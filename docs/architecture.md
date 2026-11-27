@@ -2994,6 +2994,30 @@ orchestrator's readings are marked (review) and logged in `docs/decisions.md`.
   rule and the other gates over 64, the trims. (3) Independent review (**opus**): does each
   program do what its row says, measured with its own harness; can each test fail. (4) The
   orchestrator's gate. (5) The audition render; the owner. (6) Goldens, the gate again, CI.
+- **After the drafting (2026-11-27; these win over the points above; all review):**
+  - **H7 is judged as percussion.** Every key of H7 plays a drum, so the Split phrase and the
+    eight-note chord would sum identical hits in phase and set the level by a situation nobody
+    plays (the reason 8.21.2 gives for percussion). Each half is measured with the percussion
+    phrase in its own key range and trimmed to the percussion target; the two-key headroom
+    rule holds for two keys of one half and for one key of each half. H7's category stays
+    Split in the file and the browser.
+  - **The three fixed targets** are the figures `docs/bside-factory-sounds.md` gives for the
+    first 16: the median phrase RMS of the sustained group, of the bass group, and the median
+    phrase peak of the sustained group (the percussion target).
+  - **Model A percussion: a finding, not yet explained.** With Model A the first hit of a
+    percussion phrase peaks 1.1 to 2.6 dB above the later hits on five of the drafted drums,
+    so the "peaks within 1 dB" gate fails; on Model B it holds. The drafts therefore use Model
+    B for all ten percussion programs, against the Model column above. The gate is not
+    loosened. The cause is diagnosed in its own step (a test that isolates it; **opus**); if
+    it is an engine defect it is fixed there with its own contract point, and the programs go
+    back to the row's model where the gate then holds. Until then the difference is listed in
+    `docs/bside-factory-sounds.md`.
+  - **Readings of rows.** D7 hops to the octave below the key (C8 hops above). C4, C8 and D1
+    are Solo: their eight-note chords exceed the headroom otherwise. H3 plays the same pattern
+    on every key (absolute pitches). The arpeggios use the parameter envelope, not a table
+    envelope row, so their first step lasts one tick like the others.
+  - **A program at the end of the trim range is raised in content,** as 8.21.2 says: no new
+    program ships with `mix.level` above +5 dB (D2 and G6 are the cases today).
 - **Fixed today, open to a later engine step (none is part of this section):** a chord shape
   that follows the held keys, a kit of several drums in one program, a sync or ring source that
   follows a second key, and width or filter lanes that run on across notes. Programs marked
