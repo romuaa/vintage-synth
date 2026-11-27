@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Rattle Snare",
+  "category": "Percussion",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "osc1.wave": 4,
+    "osc1.filter": 0,
+    "osc2.wave": 4,
+    "osc2.filter": 0,
+    "mix.level": 0.3
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode phase",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 0 f 5, wave noise+gate =C7",
+      "    wave pulse+gate =G5",
+      "    wave noise+gate =B6",
+      "    wave pulse+gate =F5",
+      "    wave noise+gate =A6",
+      "    wave pulse+gate =D5",
+      "    wave noise =G6 ticks 4",
+      "    end",
+      "[wave2]",
+      "    adsr 0 0 f 5, wave noise+gate =C7",
+      "    wave pulse+gate =G5",
+      "    wave noise+gate =B6",
+      "    wave pulse+gate =F5",
+      "    wave noise+gate =A6",
+      "    wave pulse+gate =D5",
+      "    wave noise =G6 ticks 4",
+      "    end",
+      "[pulse1]",
+      "    set 2048",
+      "    end",
+      "[pulse2]",
+      "    set 2048",
+      "    end"
+    ]
+  }
+}
