@@ -118,6 +118,9 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F3 | Size of the factory bank. | **64 programs** (16 today). The new ones come from a survey of original tunes written for the chip: the most common, the most interesting and the most creative sounds found there. |
 | F4 | Which plugin is open? | **Both editor windows show the plugin's name**, Vintage's and B-Side's (contract: `docs/architecture.md` 9.3.8, "Product name"). |
 | F5 | The pages of B-Side's editor (Chip, Table, Play, Arp + Seq, Effects, Browser). | **Open.** The owner asked for the wireframe files first. B-Side has no wireframes yet; they are the first step of the editor work and need the owner's approval before any code. |
+| F6 | The 48 programs the survey proposed for slots C1 to H8 (names, sound types, order). | **"Go"** (2026-11-27). The list is in `docs/architecture.md` 8.22. Models and levels are settled by ear at the audition. |
+| F7 | Sounds that a later engine step would do better (played chords, a kit, a source that follows a second key): fill their slots now or reserve them? | **Fill.** All 64 slots hold a program in the first release; programs marked "Fixed" in 8.22 may be replaced after S5. |
+| F8 | The step rate of the new table arpeggios: the frame rate or the tempo tick. | **Open:** the owner asked for an explanation (2026-11-27). Until then the drafts use the frame rate, and the audition gives one arpeggio in both forms. |
 
 Orchestrator's calls, all **(review)**:
 
@@ -128,6 +131,10 @@ Orchestrator's calls, all **(review)**:
 | 3 | B-Side shows its name now, in the placeholder editor, and again in its own editor when that exists. | The request is about both windows today; B-Side's own editor is weeks away. |
 | 4 | Company and version are drawn in the secondary text colour, not a dimmer one. | The disabled colour is reserved for inactive controls and fails the contrast rule for information. (The contract first said "dim"; amended after the review.) |
 | 5 | The shared skeleton's default editor passes the build's version itself; B-Side has no editor override. | An instrument that does not override `createEditor()` would otherwise show a name without a version. The skeleton's header fails to compile where the version definition is missing. |
+| 6 | The level targets of the three groups are fixed at the medians the first 16 programs give; the 48 new programs are trimmed to them. | A median over 64 would move when programs are added and shift the levels the owner accepted at the S4b audition. |
+| 7 | A1 to B8 are not touched by the bank step (files pinned by content hash). | They were accepted by ear in three auditions. |
+| 8 | Six more render goldens (C5, D6, E6, F5, G5, H8), generated after the audition. | One per new kind of content; goldens made before the audition would be regenerated at once. |
+| 9 | The three drafting agents work in parallel on program files only; one agent then integrates tests, levels and the document. | Program files are independent and can be measured from a folder without a rebuild; the test header and the document are serial files. |
 
 ## Faster tests: tiers and parallel runs (2026-11-26)
 
