@@ -59,11 +59,11 @@ inline double levelOffsetDb (int slot) { return slot >= 0 && slot < kBankSize ? 
 inline bool hasLevelOffset (int slot) { return levelOffsetDb (slot) > 0.0 || levelOffsetDb (slot) < 0.0; }
 
 /** The fixed level targets (8.22 "Level rule" and "After the drafting"): the figures docs/bside-factory-sounds.md gives for the first 16
-    programs (the median of the programs with offset 0: the sustained group's phrase RMS and phrase peak, the bass group's phrase RMS).
+    programs (measured medians of the programs with offset 0, three decimals: -32.0246, -33.5100 and -20.4716 dB; the sustained group's phrase RMS and phrase peak, the bass group's phrase RMS).
     Constants, so that adding programs cannot move the levels the owner accepted. */
-inline constexpr double kTargetSustainedRmsDb = -32.02;
-inline constexpr double kTargetBassRmsDb = -33.51;
-inline constexpr double kTargetPercussionPeakDb = -20.47;
+inline constexpr double kTargetSustainedRmsDb = -32.025;
+inline constexpr double kTargetBassRmsDb = -33.510;
+inline constexpr double kTargetPercussionPeakDb = -20.472;
 /** The target of a group in dB: RMS for the sustained and bass groups, the phrase peak for the percussive one (judgedByPeak). */
 inline double groupTargetDb (Group g)
 {

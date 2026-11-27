@@ -571,7 +571,7 @@ struct PhraseLevel
 };
 
 /** The first sixteen programs' medians (8.22: the fixed targets are these figures; the test shows the constants stay honest). */
-constexpr double kTargetMedianMarginDb = 0.03;
+constexpr double kTargetMedianMarginDb = 0.05; // 8.22 after the independent review: another platform's floating point cannot fail the tie
 } // namespace
 
 TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its chord headroom, sits within 2 dB of its group's fixed target, stays below the limiter's knee, round-trips its state, and releases when applied over held notes",
@@ -1251,71 +1251,139 @@ TEST_CASE ("Bank B3 Tick Hat: short noise at a high pitch, decay only, mostly ab
 
 namespace
 {
-/** What the in-time gate reads for one drum (8.22 "Percussion is in time"; note on "hidden" below). */
+/** What the in-time gate reads for one drum (8.22 "Percussion is in time" and "After the independent review"). */
 struct DrumTimes
 {
     double onsetSpreadMs = 0.0, peakSpreadDb = 0.0, meanOnsetMs = 0.0;
-    double isolatedOnsetSpreadMs = 0.0, isolatedPeakSpreadDb = 0.0; // only when `hidden` (the peak spread is reported, not gated)
-    double worstResidualDb = -200.0;     // the previous hit's tail at the worst later note-on of the standard phrase, re that hit's peak
-    double isolatedResidualDb = -200.0;  // the same on the isolated phrase
-    bool hidden = false;
+    double worstResidualDb = -200.0;     // the previous hit's tail at the worst later note-on of the standard phrase, re the next hit's peak
+    int fromDifference = 0;              // hits whose onset was read from a difference render (previous hit above kDifferenceDb at the note-on)
+    double exactnessDb = -400.0;         // the largest |difference between the two renders| before the hit's note-on, over all difference reads (dBFS; -400: bit-identical)
+    bool exact = true;                   // every difference read had two renders that agree bit for bit before the hit's note-on
+    bool hasIsolated = false;            // the previous hit sounds above kOnsetVisibleDb: the 1.0 s check is added
+    double isolatedOnsetSpreadMs = 0.0, isolatedPeakSpreadDb = 0.0, isolatedResidualDb = -200.0; // peak spread is reported, not gated
     std::string row;
 };
 
 double spreadOf (const std::vector<double>& v) { return *std::max_element (v.begin(), v.end()) - *std::min_element (v.begin(), v.end()); }
 
-/** The timing of a drum over the eight hits of the standard percussion phrase (0.25 s apart) on its key. A drum whose previous hit still
-    sounds above kOnsetVisibleDb (re the next hit's peak) at the next note-on reads an onset near 0 ms for hits 2 to 8 whatever its delay is
-    (the tail is already above the -30 dB threshold): for such a drum ("hidden": F7 and G2 among the drafts) the onsets are read on the same
-    eight hits spaced 1.0 s apart, where the tail has fallen far enough (asserted). The peaks are always those of the standard phrase (the contract's
-    "peaks within 1 dB over the eight hits"); the isolated hits' peaks are only reported (a noise drum's isolated hits differ by more than 1 dB:
-    each hit lands on a different voice, whose noise sequence differs). */
-DrumTimes drumTimes (const Drum& d)
+/** Where the previous hit is too loud at a note-on for the hit's onset to be read on the phrase itself (8.22: above -33 dB of the next hit's
+    peak, 3 dB under the -30 dB threshold of an onset): the onset is then read from a difference render. */
+constexpr double kDifferenceDb = -33.0;
+
+/** The drum as the gate plays it: its program, optionally with the restart policy of its part set (0 Clean, 1 Precondition, 2 Authentic; -1 as
+    the program has it, the mutation tests of "Bank percussion in time: the gate sees ..."). */
+void setDrumPolicy (Rig& rig, const Drum& d, int restartPolicy)
+{
+    if (restartPolicy >= 0)
+        rig.set (d.part == 0 ? "lower.restart.policy" : "upper.restart.policy", static_cast<float> (restartPolicy));
+}
+
+/** The first `hits` hits of the percussion phrase on `note` (0.25 s apart, each held 0.2 s). */
+Performance phrasePrefix (int note, int hits, double spacing = 0.25)
+{
+    Performance p;
+    for (int i = 0; i < hits; ++i)
+        addNote (p, 0.05 + spacing * i, 0.05 + spacing * i + 0.2, note, kVelocity);
+    finish (p);
+    return p;
+}
+
+/** The timing of a drum over the eight hits of the standard percussion phrase (0.25 s apart) on its key, read on the phrase for every drum
+    (8.22 after the independent review). The onset of a hit is read from the phrase itself; where the previous hit still sounds above
+    kDifferenceDb of the hit's peak at its note-on, the tail would hide a late start (it is above the -30 dB threshold at once), so the
+    onset of hit h is read from a difference render: the phrase up to and including hit h minus the phrase up to hit h-1, both rendered from a
+    fresh instance (renders are deterministic, so before hit h's note-on the two are bit-identical, asserted through `exact`, and the difference
+    is hit h alone in the state the phrase left). Renders of the first k hits are made once each and differenced pairwise. The peaks are those of
+    the standard phrase (the contract's "peaks within 1 dB over the eight hits"). A drum whose tail still sounds above kOnsetVisibleDb at the next
+    note-on of the standard phrase also gets the earlier check on eight hits 1.0 s apart as an addition (its peaks are only reported: a noise drum's
+    hits differ by more than 1 dB at some spacings, 8.22 "Noise drums differ from hit to hit"). */
+DrumTimes drumTimes (const Drum& d, int restartPolicy = -1)
 {
     DrumTimes t;
+    const auto perf = percussionPhrase (d.note);
+    const auto ons = noteOnPositions (perf);
+    Rig rig (d.slot, false);
+    setDrumPolicy (rig, d, restartPolicy);
+    const auto out = rig.play (perf, 0.5);
+    const auto hits = hitTimings (out, perf);
+    const auto residual = residualBeforeHitsDb (out, perf);
+    REQUIRE (hits.size() == 8);
+    std::vector<Stereo> prefix (9); // prefix[k]: the phrase up to and including hit k-1, rendered to the length of the whole phrase
+    prefix[8] = out;
+    std::vector<double> onsets, peaks;
+    for (size_t h = 0; h < hits.size(); ++h)
     {
-        const auto perf = percussionPhrase (d.note);
-        Rig rig (d.slot, false);
-        const auto out = rig.play (perf, 0.5);
-        const auto hits = hitTimings (out, perf);
-        REQUIRE (hits.size() == 8);
-        std::vector<double> onsets, peaks;
-        for (const auto& h : hits)
+        double onset = hits[h].onsetMs;
+        t.worstResidualDb = std::max (t.worstResidualDb, residual[h]);
+        if (residual[h] > kDifferenceDb)
         {
-            REQUIRE (h.onsetMs >= 0.0);
-            onsets.push_back (h.onsetMs);
-            peaks.push_back (h.peakDb);
-            t.row += juce::String (h.onsetMs, 2).toStdString() + "/" + juce::String (h.peakDb, 2).toStdString() + " ";
+            // the difference render of hit h: prefix[h+1] minus prefix[h]
+            for (const size_t k : { h, h + 1 })
+                if (prefix[k].l.empty())
+                {
+                    const auto pk = phrasePrefix (d.note, static_cast<int> (k));
+                    Rig fresh (d.slot, false);
+                    setDrumPolicy (fresh, d, restartPolicy);
+                    prefix[k] = fresh.render (static_cast<int> (out.l.size()), pk.midi);
+                }
+            const size_t on = static_cast<size_t> (ons[h]), end = h + 1 < ons.size() ? static_cast<size_t> (ons[h + 1]) : out.l.size();
+            const auto& with = prefix[h + 1];
+            const auto& without = prefix[h];
+            Stereo diff;
+            diff.l.assign (end, 0.0f);
+            diff.r = diff.l;
+            double before = 0.0;
+            for (size_t i = 0; i < end; ++i)
+            {
+                const double dl = static_cast<double> (with.l[i]) - without.l[i], dr = static_cast<double> (with.r[i]) - without.r[i];
+                if (i < on)
+                {
+                    before = std::max ({ before, std::abs (dl), std::abs (dr) });
+                    if (! (sameFloat (with.l[i], without.l[i]) && sameFloat (with.r[i], without.r[i])))
+                        t.exact = false;
+                }
+                else
+                {
+                    diff.l[i] = static_cast<float> (dl);
+                    diff.r[i] = static_cast<float> (dr);
+                }
+            }
+            t.exactnessDb = std::max (t.exactnessDb, before > 0.0 ? dbOf (before) : -400.0);
+            Performance one;
+            addNote (one, static_cast<double> (on) / kFs, static_cast<double> (on) / kFs + 0.2, d.note, kVelocity);
+            finish (one);
+            onset = hitTimings (diff, one)[0].onsetMs;
+            ++t.fromDifference;
+            t.row += "d";
         }
-        for (const double r : residualBeforeHitsDb (out, perf))
-            t.worstResidualDb = std::max (t.worstResidualDb, r);
-        t.hidden = t.worstResidualDb > kOnsetVisibleDb;
-        t.onsetSpreadMs = spreadOf (onsets);
-        t.peakSpreadDb = spreadOf (peaks);
-        t.meanOnsetMs = std::accumulate (onsets.begin(), onsets.end(), 0.0) / 8.0;
+        REQUIRE (onset >= 0.0);
+        onsets.push_back (onset);
+        peaks.push_back (hits[h].peakDb);
+        t.row += juce::String (onset, 2).toStdString() + "/" + juce::String (hits[h].peakDb, 2).toStdString() + " ";
     }
-    if (t.hidden)
+    t.onsetSpreadMs = spreadOf (onsets);
+    t.peakSpreadDb = spreadOf (peaks);
+    t.meanOnsetMs = std::accumulate (onsets.begin(), onsets.end(), 0.0) / 8.0;
+    t.hasIsolated = t.worstResidualDb > kOnsetVisibleDb;
+    if (t.hasIsolated)
     {
-        const auto perf = percussionPhrase (d.note, 1.0);
-        Rig rig (d.slot, false);
-        const auto out = rig.play (perf, 0.5);
-        const auto hits = hitTimings (out, perf);
-        REQUIRE (hits.size() == 8);
-        std::vector<double> onsets, peaks;
-        for (const auto& h : hits)
+        const auto iso = percussionPhrase (d.note, 1.0);
+        Rig isoRig (d.slot, false);
+        setDrumPolicy (isoRig, d, restartPolicy);
+        const auto isoOut = isoRig.play (iso, 0.5);
+        const auto isoHits = hitTimings (isoOut, iso);
+        REQUIRE (isoHits.size() == 8);
+        std::vector<double> isoOnsets, isoPeaks;
+        for (const auto& h : isoHits)
         {
             REQUIRE (h.onsetMs >= 0.0);
-            onsets.push_back (h.onsetMs);
-            peaks.push_back (h.peakDb);
+            isoOnsets.push_back (h.onsetMs);
+            isoPeaks.push_back (h.peakDb);
         }
-        for (const double r : residualBeforeHitsDb (out, perf))
+        for (const double r : residualBeforeHitsDb (isoOut, iso))
             t.isolatedResidualDb = std::max (t.isolatedResidualDb, r);
-        t.isolatedOnsetSpreadMs = spreadOf (onsets);
-        t.isolatedPeakSpreadDb = spreadOf (peaks);
-        t.meanOnsetMs = std::accumulate (onsets.begin(), onsets.end(), 0.0) / 8.0; // the delay is read where it can be seen
-        t.row += "| isolated: ";
-        for (const auto& h : hits)
-            t.row += juce::String (h.onsetMs, 2).toStdString() + "/" + juce::String (h.peakDb, 2).toStdString() + " ";
+        t.isolatedOnsetSpreadMs = spreadOf (isoOnsets);
+        t.isolatedPeakSpreadDb = spreadOf (isoPeaks);
     }
     return t;
 }
@@ -1324,30 +1392,58 @@ DrumTimes drumTimes (const Drum& d)
 TEST_CASE ("Bank percussion in time: over the eight hits every onset delay is the same within 1 ms, every peak within 1 dB, and all drums agree within 2 ms (B1 to B3, F3 to G3, both halves of H7)",
            "[bside][bank][program][time][slow]")
 {
-    // 8.21.2 after the owner's audition, extended by 8.22: the onset of a hit is the first sample at or above -30 dB of that hit's peak, counted from its
-    // note-on. For a long drum (a tail still above -40 dB re the next hit at the next note-on: "hidden") the onsets are read on isolated hits (see drumTimes).
+    // 8.21.2 after the owner's audition, 8.22 after the independent review: the onset of a hit is the first sample at or above -30 dB of that hit's
+    // peak, counted from its note-on, read on the eight hits of the phrase (0.25 s apart) for every drum; where the previous hit sounds above -33 dB
+    // of the next hit's peak at its note-on, from a difference render (see drumTimes). Hits 1.0 s apart are checked in addition where the tail
+    // outlasts the gap.
     std::vector<double> means;
     for (const auto& d : kDrums)
     {
         const auto t = drumTimes (d);
-        SAY ("%s hits (onset ms / peak dBFS): %s\n   onset spread %.3f ms, peak spread %.3f dB, mean onset %.3f ms, worst tail at a note-on %.1f dB%s\n", d.label,
-             t.row.c_str(), t.hidden ? t.isolatedOnsetSpreadMs : t.onsetSpreadMs, t.peakSpreadDb, t.meanOnsetMs, t.worstResidualDb,
-             t.hidden ? " (hidden: onsets from isolated hits)" : "");
+        SAY ("%s hits (onset ms / peak dBFS; d = difference render): %s\n   onset spread %.3f ms, peak spread %.3f dB, mean onset %.3f ms, worst tail at a note-on %.1f dB, %d hits from a difference render (exact: %s, %.0f dBFS before the note-on)\n",
+             d.label, t.row.c_str(), t.onsetSpreadMs, t.peakSpreadDb, t.meanOnsetMs, t.worstResidualDb, t.fromDifference, t.exact ? "yes" : "NO", t.exactnessDb);
+        if (t.hasIsolated)
+            SAY ("   hits 1.0 s apart: onset spread %.3f ms, peak spread %.3f dB (reported), worst tail %.1f dB\n", t.isolatedOnsetSpreadMs, t.isolatedPeakSpreadDb, t.isolatedResidualDb);
         INFO (d.label << " (slot " << kBank[d.slot].slot << " " << kBank[d.slot].name << "): hits (onset ms / peak dBFS) " << t.row << ", worst tail " << t.worstResidualDb << " dB");
-        if (t.hidden)
+        CHECK (t.exact);                  // the difference renders are exact before the hit
+        CHECK (t.onsetSpreadMs <= 1.0);
+        CHECK (t.peakSpreadDb <= 1.0);
+        if (t.hasIsolated)
         {
             CHECK (t.isolatedResidualDb <= kOnsetVisibleDb); // the isolated hits are readable
             CHECK (t.isolatedOnsetSpreadMs <= 1.0);
         }
-        else
-            CHECK (t.onsetSpreadMs <= 1.0);
-        CHECK (t.peakSpreadDb <= 1.0);
         means.push_back (t.meanOnsetMs);
     }
     const double lo = *std::min_element (means.begin(), means.end()), hi = *std::max_element (means.begin(), means.end());
     SAY ("mean onset delays of the 14 drums: %.3f .. %.3f ms\n", lo, hi);
     INFO ("mean onset delays " << lo << " .. " << hi << " ms");
     CHECK (hi - lo <= 2.0);
+}
+
+TEST_CASE ("Bank percussion in time: the gate sees a late start on the phrase of the drums whose tail hides it (restart policy Precondition on B1, F3, F8 and G1)",
+           "[bside][bank][program][time][slow]")
+{
+    // The mutation proof of the gate (8.22 after the independent review): with the restart policy of the drum's part set to Precondition (1) the
+    // hits 2 to 8 of these drums start 25 to 34 ms late in the phrase. The gate as it was first integrated read F8 and G1 on hits 1.0 s apart and
+    // let it pass. It now fails on the onset spread of the phrase.
+    struct Case
+    {
+        const char* label;
+        int slot;
+    };
+    for (const auto& c : { Case { "B1", 8 }, Case { "F3", 42 }, Case { "F8", 47 }, Case { "G1", 48 } })
+    {
+        Drum d { c.slot, 48, 0, c.label };
+        const auto clean = drumTimes (d, 0);
+        const auto late = drumTimes (d, 1);
+        SAY ("%s Precondition: onsets %s\n   onset spread %.2f ms (Clean %.2f ms), %d hits read from a difference render\n", c.label, late.row.c_str(), late.onsetSpreadMs,
+             clean.onsetSpreadMs, late.fromDifference);
+        INFO (c.label << " with Precondition: " << late.row);
+        CHECK (clean.onsetSpreadMs <= 1.0);
+        CHECK (late.exact);
+        CHECK (late.onsetSpreadMs > 1.0); // the gate's CHECK (onsetSpreadMs <= 1.0) would fail
+    }
 }
 
 TEST_CASE ("Bank percussion in time: the measurement sees a late hit and a weak hit", "[bside][bank][program][time]")
