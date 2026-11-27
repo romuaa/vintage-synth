@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Mixed Wave Pad",
+  "category": "Pad",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 7,
+    "osc1.filter": 0,
+    "osc1.attack": 8,
+    "osc1.decay": 0,
+    "osc1.sustain": 12,
+    "osc1.release": 9,
+    "mix.level": -2.1
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[pulse1]",
+      "    set 1024",
+      "    pingpong 1024 3072 24"
+    ]
+  }
+}

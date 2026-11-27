@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Siren Loop",
+  "category": "Sound FX",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 1,
+    "osc1.filter": 0,
+    "mix.level": -3.7
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    wave tri+gate +0",
+      "loop:",
+      "    pitch +1",
+      "    pitch +2",
+      "    pitch +3",
+      "    pitch +4",
+      "    pitch +5",
+      "    pitch +6",
+      "    pitch +7",
+      "    pitch +8",
+      "    pitch +9",
+      "    pitch +10",
+      "    pitch +11",
+      "    pitch +12",
+      "    pitch +11",
+      "    pitch +10",
+      "    pitch +9",
+      "    pitch +8",
+      "    pitch +7",
+      "    pitch +6",
+      "    pitch +5",
+      "    pitch +4",
+      "    pitch +3",
+      "    pitch +2",
+      "    pitch +1",
+      "    pitch +0",
+      "    jump loop",
+      "release:",
+      "    gate off",
+      "    end"
+    ]
+  }
+}

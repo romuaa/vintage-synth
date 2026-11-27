@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Minor Seventh Steps",
+  "category": "Arpeggio",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.release": 4,
+    "osc1.filter": 0,
+    "mix.level": -3.4
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    wave pulse+gate +0 ticks 0",
+      "loop:",
+      "    pitch +0",
+      "    pitch +3",
+      "    pitch +7",
+      "    pitch +10",
+      "    jump loop",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    pingpong 1024 2560 64"
+    ]
+  }
+}
