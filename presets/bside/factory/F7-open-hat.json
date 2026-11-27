@@ -11,9 +11,9 @@
     "osc2.wave": 4,
     "osc3.wave": 4,
     "filter.mode": 3,
-    "filter.cutoff": 1200,
+    "filter.cutoff": 1500,
     "filter.resonance": 2,
-    "mix.level": 2.4
+    "mix.level": 2.25
   },
   "upper": {},
   "tables": {
@@ -23,16 +23,16 @@
       "mode phase",
       "lead 2",
       "[wave1]",
-      "    adsr 0 0 f 9, wave noise+gate =F#7",
-      "    wave noise =F#7",
+      "    adsr 0 0 f 9, wave noise+gate =F7",
+      "    wave noise =F7",
       "    end",
       "[wave2]",
-      "    adsr 0 0 f 9, wave noise+gate =F#7",
-      "    wave noise =F#7",
+      "    adsr 0 0 f 9, wave noise+gate =F7",
+      "    wave noise =F7",
       "    end",
       "[wave3]",
-      "    adsr 0 0 f 9, wave noise+gate =F#7",
-      "    wave noise =F#7",
+      "    adsr 0 0 f 9, wave noise+gate =F7",
+      "    wave noise =F7",
       "    end"
     ]
   }

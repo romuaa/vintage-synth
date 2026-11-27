@@ -12,7 +12,9 @@
     "filter.mode": 2,
     "filter.key_follow": 50,
     "assign.mode": 2,
-    "mix.level": 6.0
+    "mix.level": 0.9,
+    "filter.cutoff": 500,
+    "osc2.wave": 3
   },
   "upper": {},
   "tables": {
@@ -21,11 +23,17 @@
       "[wave1]",
       "    adsr 4 8 f 9, wave pulse+gate +0",
       "    end",
+      "[wave2]",
+      "    adsr 4 8 f 9, wave pulse+gate +0",
+      "    end",
       "[pulse1]",
       "    set 1536",
       "    end",
+      "[pulse2]",
+      "    set 1536",
+      "    end",
       "[filter]",
-      "    route 1, mode bp, res 10, cutoff 500",
+      "    route 12, mode bp, res 10",
       "    sweep +8 x40",
       "    end"
     ]

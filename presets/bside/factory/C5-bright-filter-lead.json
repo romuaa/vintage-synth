@@ -24,7 +24,7 @@
       "mode classic",
       "lead 2",
       "[wave1]",
-      "    adsr 0 0 a a, wave pulse+gate +0",
+      "    adsr 0 0 a 7, wave pulse+gate +0",
       "    end",
       "[pulse1]",
       "    set 1024",

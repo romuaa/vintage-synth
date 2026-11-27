@@ -9,10 +9,10 @@
   "lower": {
     "osc1.wave": 4,
     "osc2.wave": 4,
-    "osc3.wave": 4,
+    "osc3.wave": 3,
     "filter.mode": 3,
     "filter.cutoff": 800,
-    "mix.level": 4.1
+    "mix.level": 3.5
   },
   "upper": {},
   "tables": {
@@ -54,7 +54,7 @@
       "    pitch =A#7",
       "    end",
       "[wave3]",
-      "    adsr 0 0 f 8, wave noise+gate =A#7",
+      "    adsr 0 0 f 8, wave pulse+gate =A#7",
       "    pitch =C7",
       "    pitch =G7",
       "    pitch =A#7",
@@ -62,12 +62,15 @@
       "    pitch =G7",
       "    pitch =A#7",
       "    pitch =C7",
-      "    wave noise =G7",
+      "    wave pulse =G7",
       "    pitch =A#7",
       "    pitch =C7",
       "    pitch =G7",
       "    pitch =A#7",
       "    pitch =C7",
+      "    end",
+      "[pulse3]",
+      "    set 2048",
       "    end"
     ]
   }

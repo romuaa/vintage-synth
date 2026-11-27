@@ -14,7 +14,7 @@
     "filter.cutoff": 640,
     "vel.cutoff": 0.4,
     "assign.mode": 2,
-    "mix.level": -3.4
+    "mix.level": -3.1
   },
   "upper": {},
   "tables": {
@@ -24,7 +24,7 @@
       "mode classic",
       "lead 2",
       "[wave1]",
-      "    adsr 0 9 c d, wave test+gate +0",
+      "    adsr 0 9 c 6, wave test+gate +0",
       "    wave noise+gate =C6",
       "    wave pulse+gate +0",
       "    end",
