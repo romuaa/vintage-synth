@@ -3004,14 +3004,22 @@ orchestrator's readings are marked (review) and logged in `docs/decisions.md`.
   - **The three fixed targets** are the figures `docs/bside-factory-sounds.md` gives for the
     first 16: the median phrase RMS of the sustained group, of the bass group, and the median
     phrase peak of the sustained group (the percussion target).
-  - **Model A percussion: a finding, not yet explained.** With Model A the first hit of a
-    percussion phrase peaks 1.1 to 2.6 dB above the later hits on five of the drafted drums,
-    so the "peaks within 1 dB" gate fails; on Model B it holds. The drafts therefore use Model
-    B for all ten percussion programs, against the Model column above. The gate is not
-    loosened. The cause is diagnosed in its own step (a test that isolates it; **opus**); if
-    it is an engine defect it is fixed there with its own contract point, and the programs go
-    back to the row's model where the gate then holds. Until then the difference is listed in
-    `docs/bside-factory-sounds.md`.
+  - **Model A percussion: the envelope's DC (diagnosed 2026-11-27; a property, not a defect).**
+    On Model A every voice adds a DC in proportion to its envelope (8.4.4), and the board's
+    high-pass of about 1.2 Hz (8.15.7) answers each hit with an undershoot that lasts longer
+    than the gap to the next hit. Hits 2 to 8 of the percussion phrase start on that
+    undershoot and peak 1.1 to 1.4 dB below the first on the drafted drums (measured; 0.00 dB
+    with the hits 1.5 s apart, with the board's filters off, or on Model B). Tonal notes do
+    the same (2.5 dB on Init with Model A) and no gate compares them. Each piece is modelled
+    on purpose; the behaviour with repeated gates has not been compared with the reference
+    (not verified). Nothing in the engine changes, and the gate is not loosened or measured
+    differently. **A Model A percussion program keeps the envelope's DC away from the board:**
+    its oscillators go through the chip's filter in high-pass or band-pass (measured on F5:
+    spread 0.00 dB at cutoff 100, peak 0.6 dB lower), or its envelope is short with sustain 0.
+    The drafts stay on Model B for the bank; for the audition the seven programs whose row
+    says Model A (F3, F4, F5, F6, F8, G1, and H7's halves) are also rendered on Model A under
+    this rule, as pairs, and the owner chooses the model per program. The diagnostic test
+    (`ModelAFirstHitTests.cpp`, hidden) stays as the record.
   - **Readings of rows.** D7 hops to the octave below the key (C8 hops above). C4, C8 and D1
     are Solo: their eight-note chords exceed the headroom otherwise. H3 plays the same pattern
     on every key (absolute pitches). The arpeggios use the parameter envelope, not a table
