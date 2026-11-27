@@ -172,6 +172,7 @@ if(VS_BUILD_BSIDE)
         integration/BankTests.cpp
         integration/BankRender.cpp
         integration/BankAuditionPairs.cpp
+        integration/ModelAFirstHitTests.cpp # diagnostic, hidden tag [.modela-first-hit]
         review/PartReviewTests.cpp
         review/PartReview2Tests.cpp
         review/S4bReviewTests.cpp)
