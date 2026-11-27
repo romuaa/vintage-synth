@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Filtered Chord",
+  "category": "Arpeggio",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.release": 4,
+    "mix.level": -2.2
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    wave pulse+gate +0 ticks 0",
+      "loop:",
+      "    pitch +0",
+      "    pitch +4",
+      "    pitch +7",
+      "    jump loop",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 1536",
+      "    end",
+      "[filter]",
+      "    route 1, mode lp, res 15, cutoff 1300",
+      "    sweep -40 x20",
+      "    end"
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Zap Down",
+  "category": "Sound FX",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "mix.level": -8.5
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 0 f 6, wave pulse+gate +36",
+      "    pitch +33",
+      "    pitch +30",
+      "    pitch +27",
+      "    pitch +24",
+      "    pitch +21",
+      "    pitch +18",
+      "    pitch +15",
+      "    pitch +12",
+      "    pitch +9",
+      "    pitch +6",
+      "    pitch +3",
+      "    pitch +0",
+      "    pitch -3",
+      "    pitch -6",
+      "    pitch -9",
+      "    pitch -12",
+      "    pitch -15",
+      "    pitch -18",
+      "    pitch -21",
+      "    pitch -24",
+      "    end"
+    ]
+  }
+}

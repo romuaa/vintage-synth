@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Shifting Chord",
+  "category": "Arpeggio",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 2,
+    "osc1.release": 4,
+    "filter.cutoff": 1500,
+    "filter.resonance": 8,
+    "mix.level": -2.1
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    wave pulse+gate +0",
+      "loop:",
+      "    pitch +3",
+      "    pitch +7",
+      "    wave saw+gate +0",
+      "    pitch +3",
+      "    pitch +7",
+      "    wave pulse+gate +0",
+      "    jump loop",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    sweep +24 x60",
+      "    end"
+    ]
+  }
+}

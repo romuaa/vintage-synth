@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Data Chatter",
+  "category": "Sound FX",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "mix.level": -14.0
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    wave pulse+gate =C5",
+      "loop:",
+      "    pitch =G7",
+      "    pitch =D6",
+      "    pitch =A7",
+      "    pitch =E5",
+      "    pitch =B6",
+      "    pitch =F#5",
+      "    pitch =C#7",
+      "    pitch =C5",
+      "    jump loop",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 1632",
+      "    end"
+    ]
+  }
+}
