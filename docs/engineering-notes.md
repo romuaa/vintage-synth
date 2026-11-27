@@ -3,6 +3,32 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## B-Side: the bank of 64 (2026-11-27)
+
+- **A gate that is hard to measure must not be swapped for an easier one.** For drums with long tails the integration
+  read onsets on hits 1 s apart instead of on the 0.25 s phrase; the reviewer made two drums start 25 to 34 ms late in
+  the phrase and the gate passed. Rule: measure the contract's own phrase; where a tail hides an onset, isolate the hit
+  by a difference of two deterministic renders, and add other spacings only as extra checks.
+- **A difference render is exact only up to the note-on.** Rendering the phrase with and without hit h gives
+  bit-identical samples before h's note-on, but a repeated note re-uses its voice, so the difference is "hit h minus
+  the tail it cut off", and single reads of a late start can come out too small. The gate relies on the whole phrase.
+- **Search over variants of a noisy quantity finds luck, not margin.** F7 and G2 were chosen from 18 and 54 variants
+  for the smallest hit-to-hit peak spread on one phrase; at other spacings the same programs spread up to 2.4 dB. The
+  cause was first given as "hits land on different voices" and was the opposite: a repeated note continues the same
+  voice's noise register (a short restart lead latches it and does not reset it). Rule: log which voice and which
+  register state a hit starts from before naming a mechanism.
+- **On Model A the envelope moves the DC,** and the board's 1.2 Hz high-pass answers every hit with an undershoot
+  that outlasts a 0.25 s gap: later hits peak 1.1 to 1.4 dB below the first. `chip.volume_dc` removes only the static
+  DC. A Model A drum goes through the chip's high-pass or band-pass, or uses a short envelope with sustain 0.
+- **A filter-lane `cutoff` row owns the cutoff register:** velocity-to-cutoff and key follow then do nothing (three
+  drafts). Set the base cutoff as a parameter and let the lane only sweep.
+- **A table envelope row before the first wave row costs a tick:** the drafted arpeggios held their first step for
+  two ticks. Use the parameter envelope, or put the first step and the loop in one row.
+- **The reported tail counts the release parameters only.** A table that sets a longer release rings past the tail
+  the host is told. Two drafts failed the bank's tail check for it; 14 programs overrun by less than the check sees.
+- **A program name in another test's profile:** `host_smoke` expected program 63 to be "Init". A bank change needs a
+  search for slot numbers and names outside the bank's own tests.
+
 ## Product name in the editors (2026-11-27)
 
 - **Every test that creates an editor skips under the macOS sanitizer build, B-Side's too.** The new B-Side test

@@ -5,6 +5,27 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### B-Side: the factory bank of 64 (2026-11-27)
+- **48 new factory programs, C1 to H8:** 11 leads, 8 basses, 7 table arpeggios, 9 percussion sounds, 4 pads, 5 sound
+  effects, 2 Dual and 2 Split programs. Each is our own recipe for a type of sound that a developer-only survey found
+  common in chip music; no data, title or name from any piece of music is in the repository. A1 to B8 are unchanged
+  (pinned by a content hash). Sounds, measurements and differences from the contract: `docs/bside-factory-sounds.md`,
+  "The bank of 64"; the contract is `docs/architecture.md` 8.22.
+- **The level targets are fixed** at the medians of the first 16 programs, so new programs cannot move accepted levels.
+  All 64 are within 0.1 dB of their target (plus the owner's offsets of the first 16).
+- **The new table arpeggios step at the frame rate** (50 steps per second); A7 and A8 stay on the tempo tick. The rate
+  is a setting of each program (`tick.rate`).
+- **All ten new percussion programs use Model B for now.** On Model A the envelope's DC through the board's high-pass
+  makes the later hits of a phrase quieter than the first (a modelled property, diagnosed with a hidden test); Model A
+  variants exist for the owner's audition.
+- **Tests:** the level rule, tail, state round-trip and silent apply over all 64; percussion in time over 14 drums,
+  always on the phrase (a difference render reads onsets under a long tail); a test per program row from the chip
+  registers (`tests/bside/review/Bank64ReviewTests.cpp`).
+- **Known and not fixed here:** the tail reported to the host does not include a table's envelope release (14 programs
+  sound 0.02 to 0.38 s past it); noise drums differ from hit to hit by up to 2.4 dB depending on the spacing, because a
+  repeated note continues the voice's noise register.
+- No engine, parameter or state change. Not yet done: the owner's audition, the six new render goldens.
+
 ### Editors: the product name (2026-11-27)
 - **Every editor window now says which plugin it is.** Exitium Vintage Synth shows a name block at the bottom of the page
   rail on every page and size ("EXITIUM", "Vintage Synth", the version); Exitium B-Side's placeholder editor shows
