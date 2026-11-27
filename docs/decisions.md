@@ -120,7 +120,7 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F5 | The pages of B-Side's editor (Chip, Table, Play, Arp + Seq, Effects, Browser). | **Open.** The owner asked for the wireframe files first. B-Side has no wireframes yet; they are the first step of the editor work and need the owner's approval before any code. |
 | F6 | The 48 programs the survey proposed for slots C1 to H8 (names, sound types, order). | **"Go"** (2026-11-27). The list is in `docs/architecture.md` 8.22. Models and levels are settled by ear at the audition. |
 | F7 | Sounds that a later engine step would do better (played chords, a kit, a source that follows a second key): fill their slots now or reserve them? | **Fill.** All 64 slots hold a program in the first release; programs marked "Fixed" in 8.22 may be replaced after S5. |
-| F8 | The step rate of the new table arpeggios: the frame rate or the tempo tick. | **Open:** the owner asked for an explanation (2026-11-27). Until then the drafts use the frame rate, and the audition gives one arpeggio in both forms. |
+| F8 | The step rate of the new table arpeggios: the frame rate or the tempo tick. | **Switchable in the editor** (2026-11-27): depending on the song, the player chooses the fixed rate or the rate that follows the tempo. The parameters exist (`tick.rate` Frame / Free / Tempo, `tick.sync`, `tick.mult`, `tick.free_hz`) and are host-automatable; B-Side's own editor shows them as a clear switch where the arpeggio programs are played (a requirement for the editor design, F5). The new arpeggios ship at the frame rate (review); A7 and A8 stay on the tempo tick. |
 
 Orchestrator's calls, all **(review)**:
 
