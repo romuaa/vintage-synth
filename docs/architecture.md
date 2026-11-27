@@ -3026,6 +3026,34 @@ orchestrator's readings are marked (review) and logged in `docs/decisions.md`.
     envelope row, so their first step lasts one tick like the others.
   - **A program at the end of the trim range is raised in content,** as 8.21.2 says: no new
     program ships with `mix.level` above +5 dB (D2 and G6 are the cases today).
+- **After the independent review (2026-11-27; these win over the points above; all review):**
+  - **The in-time gate is measured on the phrase, always.** Onsets are read on the eight hits
+    of the percussion phrase (0.25 s apart) for every drum. Where the previous hit still
+    sounds above -33 dB of the next hit's peak at its note-on, the onset of hit h is read
+    from a difference render: the phrase up to hit h minus the phrase up to hit h-1 (renders
+    are deterministic, so the difference is hit h alone in the state the phrase left). A
+    check on hits 1.0 s apart may be added; it replaces nothing. The integration's first
+    form (hits 1.0 s apart instead of the phrase for nine drums) let a start 25 to 34 ms
+    late pass on F8 and G1 (shown with restart policy Precondition) and is withdrawn.
+  - **Noise drums differ from hit to hit: a property (this corrects 8.6.4's sentence on
+    `phase`).** A repeated note re-uses its voice, and the noise register carries on from
+    the previous hit: a restart lead of a few ticks latches the register and does not reset
+    it (8.15.5). The peaks of B3, F4, F7 and G2 therefore differ by up to 2.4 dB between
+    hits, depending on the spacing (measured, 0.125 to 0.7 s); only a voice taken fresh
+    gives identical hits. The "peaks within 1 dB" gate holds on the contract's phrase and is
+    not a statement about other spacings; the document says so with the figures. Whether
+    Clean should also set the noise register to a fixed state at a note start is an owner
+    question for the audition, and would be its own step (it moves B2, B3 and their golden).
+  - **The reported tail leaves out a table's envelope release: a defect of 8.21.1's rule, its
+    own step before the release.** `synthTailSeconds` is computed from the release
+    parameters only; 12 new programs and A6 and A7 still sound (above -80 dB) 0.02 to 0.27 s
+    after it. The bank's tail check (silence 0.75 s after the reported tail) stays as the
+    guard in this step; the rule and a strict check ("below -80 dBFS when the reported tail
+    ends") come with the fix.
+  - **A test holds each of the 48 rows** (`tests/bside/review/Bank64ReviewTests.cpp`, the
+    reviewer's harness: wave lanes, filters, models, from the registers per tick).
+  - **The fixed targets are constants with three decimals,** and the assertion that ties
+    them to the first 16 allows 0.05 dB, so another platform's floating point cannot fail it.
 - **Fixed today, open to a later engine step (none is part of this section):** a chord shape
   that follows the held keys, a kit of several drums in one program, a sync or ring source that
   follows a second key, and width or filter lanes that run on across notes. Programs marked
