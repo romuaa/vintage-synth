@@ -31,13 +31,22 @@ first when resuming.
      "hits within 1 dB" gate (the envelope's DC through the board's high-pass: a modelled
      property, no engine change; the rule for Model A drums is in 8.22; the hidden test
      `ModelAFirstHitTests.cpp` is the record; not compared with the reference). All ten
-     percussion drafts are on Model B for now. **In flight:** the integrating agent
-     (worktree `.claude/worktrees/bank-integrate`, branch `bside/bank64-integrate`): tests
-     and level rule over 64, fixed level targets, final trims, the sound document. **Then,
-     in order:** independent review (opus, its own harness); the Model A variants of seven
-     drums for the audition; the orchestrator's full gate; the audition render and the
-     owner's audition (models per program, level offsets, the kit); six new goldens; the
-     gate again; one CI run; the owner's merge word. A finding for the S5 contract:
+     percussion drafts are on Model B for now. **Also done:** the integration (tests, level
+     rule and fixed targets over 64, final trims, the sound document); the independent
+     review ("mergeable after fixes": all 48 rows met; the in-time gate had been weakened
+     and is corrected; the document's errors fixed; the reviewer's row tests added); the
+     orchestrator's full `scripts/preflight.sh` on `7cd7314` (all seven steps PASS, 18m34s,
+     full tier). **Waits for the owner's audition:** the package is outside the repository,
+     in the developer folder of `docs/bside-oracle-adapter.md`, subfolder
+     `bank64-audition` (`AUDITION.md` is the sheet): the 48 programs, the kit with B1 to
+     B3, seven drums as Model A / Model B pairs, E4 at both step rates, and the question
+     whether Clean should make noise drums identical from hit to hit. **Then, in order:**
+     the owner's changes as their own step; six new goldens (C5, D6, E6, F5, G5, H8); the
+     gate again; push, pull request, one CI run (Windows and Linux x86_64 are **not
+     verified**: nothing is pushed); the owner's merge word. **Its own step before the
+     release (not in this branch):** the tail reported to the host leaves out a table's
+     envelope release (14 programs sound 0.02 to 0.38 s past it, A6 and A7 of `main`
+     among them; contract 8.22, "After the independent review"). A finding for the S5 contract:
      pulse-width and filter movement that keeps running across notes is common in the
      survey and is not on the S5 list.
   3. **B-Side editor design:** wireframes and help texts in `docs/ui/` for the owner's
