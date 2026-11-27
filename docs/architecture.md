@@ -3046,8 +3046,8 @@ orchestrator's readings are marked (review) and logged in `docs/decisions.md`.
     question for the audition, and would be its own step (it moves B2, B3 and their golden).
   - **The reported tail leaves out a table's envelope release: a defect of 8.21.1's rule, its
     own step before the release.** `synthTailSeconds` is computed from the release
-    parameters only; 12 new programs and A6 and A7 still sound (above -80 dB) 0.02 to 0.27 s
-    after it. The bank's tail check (silence 0.75 s after the reported tail) stays as the
+    parameters only; 12 new programs still sound (above -80 dB) 0.02 to 0.27 s after it,
+    and A6 and A7 of the first 16 by 0.38 and 0.27 s. The bank's tail check (silence 0.75 s after the reported tail) stays as the
     guard in this step; the rule and a strict check ("below -80 dBFS when the reported tail
     ends") come with the fix.
   - **A test holds each of the 48 rows** (`tests/bside/review/Bank64ReviewTests.cpp`, the
