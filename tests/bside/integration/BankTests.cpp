@@ -1,8 +1,10 @@
-// The factory bank of Exitium B-Side (docs/architecture.md 8.21.2, docs/bside-factory-sounds.md): sixteen programs, A1 to B8.
+// The factory bank of Exitium B-Side (docs/architecture.md 8.21.2 and 8.22, docs/bside-factory-sounds.md): 64 programs, A1 to H8.
 //
-//   "Bank: ..."          the bank as a whole: files, names, categories, the tables through the real reader
-//   "Bank level rule"    ONE test case over the 16 programs: loads, sounds, finite, chord headroom, phrase within 2 dB of its
-//                        group's median, the limiter's knee not reached, a state round-trip, a program applied while notes sound
+//   "Bank: ..."          the bank as a whole: files, names (all 64 in slot order), categories, the tables through the real reader;
+//                        A1 to B8 pinned by content hash
+//   "Bank level rule"    ONE test case over the 64 programs: loads, sounds, finite, chord headroom, phrase within 2 dB of its
+//                        group's fixed target, the limiter's knee not reached, a state round-trip, a program applied while notes sound
+//   "Bank percussion in time"  B1 to B3, F3 to G3 and both halves of H7: onsets, peaks, delays
 //   "Bank A2" ... "B8"   one test per program: what its row of the specification says, shown by a measurement (the chip's
 //                        registers read back while it plays, or the audio against the same program without the feature)
 //   "[apply]"            a program applied while notes sound fades the part first (Part.h "PROGRAM APPLY"); a waveform changed
@@ -17,12 +19,15 @@
 #include "BankSound.h"
 #include "bside/program/TableReader.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <set>
 #include <string>
 #include <utility>
@@ -81,6 +86,74 @@ constexpr Expected kBank[] {
     { "B6", "Band Sweep", "Sound FX" },
     { "B7", "Pulse Over Pad", "Dual" },
     { "B8", "Bass And Lead", "Split" },
+    { "C1", "Noise Edge Lead", "Lead" },
+    { "C2", "Warm Saw Lead", "Lead" },
+    { "C3", "Hollow Triangle", "Lead" },
+    { "C4", "Short Pluck", "Lead" },
+    { "C5", "Bright Filter Lead", "Lead" },
+    { "C6", "Mixed Wave Lead", "Lead" },
+    { "C7", "Ring Sync Lead", "Lead" },
+    { "C8", "Flicker Octave", "Lead" },
+    { "D1", "Ring Square Lead", "Lead" },
+    { "D2", "Narrow Band Lead", "Lead" },
+    { "D3", "Scoop Pulse", "Lead" },
+    { "D4", "Thump Bass", "Bass" },
+    { "D5", "Sweep Pulse Bass", "Bass" },
+    { "D6", "Rubber Bass", "Bass" },
+    { "D7", "Octave Hop Bass", "Bass" },
+    { "D8", "Round Saw Bass", "Bass" },
+    { "E1", "Sync Growl Bass", "Bass" },
+    { "E2", "Ring Bass", "Bass" },
+    { "E3", "Sub Triangle Bass", "Bass" },
+    { "E4", "Open Major Steps", "Arpeggio" },
+    { "E5", "Minor Seventh Steps", "Arpeggio" },
+    { "E6", "Filtered Chord", "Arpeggio" },
+    { "E7", "Fifth Stab", "Arpeggio" },
+    { "E8", "Shifting Chord", "Arpeggio" },
+    { "F1", "Suspended Steps", "Arpeggio" },
+    { "F2", "Major Seventh Steps", "Arpeggio" },
+    { "F3", "Square Kick", "Percussion" },
+    { "F4", "Falling Noise Snare", "Percussion" },
+    { "F5", "Body Snare", "Percussion" },
+    { "F6", "Key Tom", "Percussion" },
+    { "F7", "Open Hat", "Percussion" },
+    { "F8", "Rattle Snare", "Percussion" },
+    { "G1", "Swept Snare", "Percussion" },
+    { "G2", "Shimmer Cymbal", "Percussion" },
+    { "G3", "Rim Click", "Percussion" },
+    { "G4", "Slow Pulse Pad", "Pad" },
+    { "G5", "Filter Swell Pad", "Pad" },
+    { "G6", "Soft Triangle Pad", "Pad" },
+    { "G7", "Mixed Wave Pad", "Pad" },
+    { "G8", "Zap Down", "Sound FX" },
+    { "H1", "Siren Loop", "Sound FX" },
+    { "H2", "Wind Gust", "Sound FX" },
+    { "H3", "Data Chatter", "Sound FX" },
+    { "H4", "Low Blast", "Sound FX" },
+    { "H5", "Octave Stack", "Dual" },
+    { "H6", "Chord Shimmer", "Dual" },
+    { "H7", "Kick And Snare", "Split" },
+    { "H8", "Bass And Chords", "Split" },
+};
+static_assert (sizeof (kBank) / sizeof (kBank[0]) == static_cast<size_t> (kBankSize), "the bank test names all 64 programs");
+
+/** The key mode of a slot (0 Whole, 1 Dual, 2 Split) and the split point of a Split slot (8.21.2, 8.22): B7, H5, H6 are Dual; B8, H7, H8 Split. */
+int expectedKeyMode (int slot) { return slot == 14 || slot == 60 || slot == 61 ? 1 : slot == 15 || slot == 62 || slot == 63 ? 2 : 0; }
+float expectedSplitPoint (int slot) { return slot == kH7 ? 48.0f : 55.0f; }
+
+/** The 14 percussion drums judged in time (8.22): the slot, the key of the phrase and the part that sounds (B1 to B3, F3 to G3 and the
+    two halves of H7, each played in its own key range; F6 is measured at C3). */
+struct Drum
+{
+    int slot;
+    int note;
+    int part;
+    const char* label;
+};
+constexpr Drum kDrums[] {
+    { 8, 48, 0, "B1" },  { 9, 48, 0, "B2" },  { 10, 48, 0, "B3" },  { 42, 48, 0, "F3" },     { 43, 48, 0, "F4" },
+    { 44, 48, 0, "F5" }, { 45, 48, 0, "F6" }, { 46, 48, 0, "F7" },  { 47, 48, 0, "F8" },     { 48, 48, 0, "G1" },
+    { 49, 48, 0, "G2" }, { 50, 48, 0, "G3" }, { 62, 36, 0, "H7 kick half" }, { 62, 60, 1, "H7 snare half" },
 };
 
 /** Bitwise float equality, with -0 equal to 0 (GCC rejects float == under -Wfloat-equal). */
@@ -294,7 +367,7 @@ AppliedWhileSounding applyWhileSounding (int slot)
 
 // ---- the bank ----------------------------------------------------------------------------------------------------
 
-TEST_CASE ("Bank: 16 programs A1 to B8 in slot order, own names, known categories, tables through the real reader", "[bside][bank]")
+TEST_CASE ("Bank: 64 programs A1 to H8 in slot order, own names, known categories, tables through the real reader", "[bside][bank]")
 {
     Rig rig (-1);
     juce::StringArray errors;
@@ -302,23 +375,15 @@ TEST_CASE ("Bank: 16 programs A1 to B8 in slot order, own names, known categorie
     INFO (errors.joinIntoString ("; "));
     CHECK (errors.isEmpty());
     REQUIRE (bank.programs.size() == static_cast<size_t> (bs::kPresetBankSize));
+    REQUIRE (bs::kPresetBankSize == kBankSize);
     CHECK (bank.name == "Factory");
 
     const auto init = rig.schema().defaults();
     std::set<juce::String> names;
-    for (int i = 0; i < bs::kPresetBankSize; ++i)
+    for (int i = 0; i < kBankSize; ++i)
     {
         const auto& p = bank.programs[static_cast<size_t> (i)];
         INFO (rig.presets().positionName (i) << " " << p.meta.name << " [" << p.meta.category << "]");
-        if (i >= kBankSize)
-        {
-            // the rest of the bank is Init, as before the bank was designed
-            CHECK (p.meta.name == "Init");
-            CHECK (p.values == init);
-            CHECK (tableOf (p, 0).empty());
-            CHECK (tableOf (p, 1).empty());
-            continue;
-        }
         const auto& e = kBank[i];
         CHECK (rig.presets().positionName (i) == e.slot);
         CHECK (p.meta.name == e.name);
@@ -328,12 +393,15 @@ TEST_CASE ("Bank: 16 programs A1 to B8 in slot order, own names, known categorie
         const auto info = categoryInfo (p.meta.category);
         CHECK (info.known);
         CHECK ((info.group == Group::Reference) == (i == 0));
-        // mix.level is the only trim, inside its range; the shell's arpeggiator is off in every program (A7 and A8 use the table)
+        // mix.level is the only trim, inside its range, and no program but A1 to B8 and the two raised in content (D2, G6) is near the end of it
+        // (8.22: no new program ships above +5 dB); the shell's arpeggiator is off in every program (A7, A8 and E4 to F2 use the table)
         for (const char* part : { "lower.", "upper." })
         {
             const float level = valueOf (p, rig.schema(), (std::string (part) + "mix.level").c_str());
             CHECK (level >= -24.0f);
             CHECK (level <= 6.0f);
+            if (i >= kFirstSixteen)
+                CHECK (level <= 5.0f);
         }
         CHECK (valueOf (p, rig.schema(), "arp.mode") == Catch::Approx (rig.schema().defaults()[static_cast<size_t> (rig.schema().indexOf ("arp.mode"))]));
         if (i == 0)
@@ -344,15 +412,17 @@ TEST_CASE ("Bank: 16 programs A1 to B8 in slot order, own names, known categorie
                 CHECK (sameFloat (p.values[k], init[k]));
             continue;
         }
-        // its own sound: different from Init in at least three settings (the drums change little besides their table) and from every
-        // program before it
+        // its own sound: different from Init in at least three settings, a table counting as one (the drums and the table-driven sound
+        // effects, G8 and H3, change two parameters besides it: their lanes carry the rest), and from every program before it
         int different = 0;
         for (size_t k = 0; k < p.values.size(); ++k)
             different += sameFloat (p.values[k], init[k]) ? 0 : 1;
-        CHECK (different >= 3);
+        const bool hasTable = ! tableOf (p, 0).empty() || ! tableOf (p, 1).empty();
+        CHECK (different + (hasTable ? 1 : 0) >= 3);
         CHECK ((! tableOf (p, 0).empty() || different >= 5)); // a program with no table moves at least five settings
         for (int j = 1; j < i; ++j)
-            CHECK ((p.values != bank.programs[static_cast<size_t> (j)].values || tableOf (p, 0) != tableOf (bank.programs[static_cast<size_t> (j)], 0)));
+            CHECK ((p.values != bank.programs[static_cast<size_t> (j)].values || tableOf (p, 0) != tableOf (bank.programs[static_cast<size_t> (j)], 0)
+                    || tableOf (p, 1) != tableOf (bank.programs[static_cast<size_t> (j)], 1)));
         // the tables pass the real reader
         for (int part = 0; part < 2; ++part)
             if (! tableOf (p, part).empty())
@@ -361,89 +431,214 @@ TEST_CASE ("Bank: 16 programs A1 to B8 in slot order, own names, known categorie
                 INFO ("part " << part << ": " << r.message());
                 CHECK (r.ok);
             }
-        // key modes: Dual (B7) and Split (B8) only; split at G3 (55)
+        // key modes: Dual (B7, H5, H6) and Split (B8, H7, H8); split at G3 (55), H7's at C3 (48)
         const int mode = static_cast<int> (valueOf (p, rig.schema(), "key.mode"));
-        CHECK (mode == (std::string (e.slot) == "B7" ? 1 : std::string (e.slot) == "B8" ? 2 : 0));
+        CHECK (mode == expectedKeyMode (i));
         if (mode == 2)
-            CHECK (valueOf (p, rig.schema(), "key.split_point") == Catch::Approx (55.0f));
+            CHECK (valueOf (p, rig.schema(), "key.split_point") == Catch::Approx (expectedSplitPoint (i)));
+        // H7 is a Split in the file and the browser but is judged as percussion (8.22 after the drafting)
+        CHECK ((slotInfo (i, p.meta.category).group == Group::Percussive) == (std::string (e.category) == "Percussion" || i == kH7));
     }
-    // A7 and A8 carry their arpeggio in the wave lane, not in the shell's arpeggiator
-    for (const int slot : { 6, 7 })
+    // A7 and A8 carry their arpeggio in the wave lane, not in the shell's arpeggiator; so do the table arpeggios E4 to F2 (slots 35 to 41)
+    for (const int slot : { 6, 7, 35, 36, 37, 38, 39, 40, 41 })
     {
+        INFO ("slot " << slot);
         const auto text = joinLines (tableOf (bank.programs[static_cast<size_t> (slot)], 0));
         CHECK (text.find ("[wave1]") != std::string::npos);
         CHECK (text.find ("pitch +") != std::string::npos);
     }
 }
 
+namespace
+{
+/** The content hashes (SHA-256 of the file with carriage returns removed, so that a checkout with other line endings reads the same) of the 16
+    program files A1 to B8 as the owner accepted them (8.22: "A1 to B8 do not change"). Not a security measure: a guard against an edit. */
+struct PinnedFile
+{
+    const char* file;
+    const char* sha256;
+};
+constexpr PinnedFile kPinned[] {
+    { "A1-init.json", "8998ee019a040869243120e737c9dbf0f6511daef6217839a869a897d88eee11" },
+    { "A2-moving-pulse.json", "b5010149522f5f3f9d53c5e090fcc442311b7398a5f6fcd7324ec3e06c858141" },
+    { "A3-synced-climb.json", "074abb4de0b9bf1f85226783db5c83f877c916399b0466422ee7c18345a10b5d" },
+    { "A4-glass-ring.json", "8b9f75e5e4bf999005f7a67fb4f7290f3e2de21c5c6d2367720f1542ebb9739d" },
+    { "A5-closing-door.json", "5ea92bfceed552d2adb372eb33d949c042a0338917fd70f1289bd3ef791d5d51" },
+    { "A6-blip-bass.json", "384f7a63202960dbdb13ab5432e3240a3961a08a01458f7e146192bdfda90e77" },
+    { "A7-major-steps.json", "89b1509a3b69417004f3b36313c10f47c81bc4b5b73461000f1f52aeb4ef7c0f" },
+    { "A8-minor-steps.json", "939f7f1dada3b9dfa9db5d8a8d50333678d45f1eb9a91f8adde7ffd39ba1c368" },
+    { "B1-short-kick.json", "704a486fa02bdd5a192296d75c76bd5368c399b3e9982385f005f7b5dd84f51d" },
+    { "B2-dry-snare.json", "03452a957b8bc073595285d175b7500afc4e6f89c3bc1d951643a4e7c1cbcda6" },
+    { "B3-tick-hat.json", "12183c2400a4f8b1caa69a51c3ee4c82da4a29421bc2aa708494ec0e7b24019f" },
+    { "B4-slow-saw-pad.json", "768d17bd781c49fb8b8314ccc9596e802d4d62fe377ab1f916b189c3b0fea1a8" },
+    { "B5-shared-chord-pad.json", "2301bf434705c25df2cf9d9a02cc392df480e0697b56a2ae49e090a9772310c2" },
+    { "B6-band-sweep.json", "d58d6a228b70c95d274887f3db946130d46e4cd006d43ee43cbfe728b5fa44ce" },
+    { "B7-pulse-over-pad.json", "c2fe96e2cd04b9f91cfcbf2a7a6f3ba1d40ca8e9ebd6876bd4f70d7f7044e8d3" },
+    { "B8-bass-and-lead.json", "b735ff167958f39b0c6a7f61f455c1e9fe4ad0b4006b1d54fdef0f73c8dee6ef" },
+};
+static_assert (sizeof (kPinned) / sizeof (kPinned[0]) == static_cast<size_t> (kFirstSixteen), "all 16 files are pinned");
+
+/** SHA-256 (FIPS 180-4) of a byte string, as 64 lowercase hex digits (juce_cryptography is not part of the build). */
+std::string sha256Hex (const std::string& text)
+{
+    static const std::uint32_t k[64] {
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74,
+        0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d,
+        0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e,
+        0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5,
+        0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    };
+    std::uint32_t h[8] { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+    std::string msg = text;
+    const std::uint64_t bits = static_cast<std::uint64_t> (text.size()) * 8;
+    msg.push_back (static_cast<char> (0x80));
+    while (msg.size() % 64 != 56)
+        msg.push_back (0);
+    for (int i = 7; i >= 0; --i)
+        msg.push_back (static_cast<char> ((bits >> (8 * i)) & 0xff));
+    const auto rotr = [] (std::uint32_t x, int n) { return (x >> n) | (x << (32 - n)); };
+    for (size_t chunk = 0; chunk < msg.size(); chunk += 64)
+    {
+        std::uint32_t w[64];
+        for (size_t i = 0; i < 16; ++i)
+            w[i] = (static_cast<std::uint32_t> (static_cast<unsigned char> (msg[chunk + 4 * i])) << 24) | (static_cast<std::uint32_t> (static_cast<unsigned char> (msg[chunk + 4 * i + 1])) << 16)
+                   | (static_cast<std::uint32_t> (static_cast<unsigned char> (msg[chunk + 4 * i + 2])) << 8) | static_cast<std::uint32_t> (static_cast<unsigned char> (msg[chunk + 4 * i + 3]));
+        for (size_t i = 16; i < 64; ++i)
+        {
+            const auto s0 = rotr (w[i - 15], 7) ^ rotr (w[i - 15], 18) ^ (w[i - 15] >> 3);
+            const auto s1 = rotr (w[i - 2], 17) ^ rotr (w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+        auto a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+        for (size_t i = 0; i < 64; ++i)
+        {
+            const auto t1 = hh + (rotr (e, 6) ^ rotr (e, 11) ^ rotr (e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+            const auto t2 = (rotr (a, 2) ^ rotr (a, 13) ^ rotr (a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+            hh = g;
+            g = f;
+            f = e;
+            e = d + t1;
+            d = c;
+            c = b;
+            b = a;
+            a = t1 + t2;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    std::string hex;
+    for (const auto v : h)
+        for (int i = 7; i >= 0; --i)
+            hex.push_back ("0123456789abcdef"[(v >> (4 * i)) & 0xf]);
+    return hex;
+}
+
+juce::String contentHash (const juce::File& f)
+{
+    juce::MemoryBlock data;
+    if (! f.loadFileAsData (data))
+        return {};
+    std::string text (static_cast<const char*> (data.getData()), data.getSize());
+    text.erase (std::remove (text.begin(), text.end(), '\r'), text.end());
+    return sha256Hex (text);
+}
+} // namespace
+
+TEST_CASE ("Bank: the 16 files A1 to B8 are unchanged (pinned by content hash)", "[bside][bank]")
+{
+    const juce::File dir (BS_FACTORY_DIR);
+    REQUIRE (dir.isDirectory());
+    for (const auto& p : kPinned)
+    {
+        INFO (p.file);
+        const auto file = dir.getChildFile (p.file);
+        REQUIRE (file.existsAsFile());
+        CHECK (contentHash (file) == p.sha256);
+    }
+    // the slots are the files' prefixes: 16 pinned files, and the 48 others are the files C1 .. H8 (one file per slot, in order)
+    const auto files = dir.findChildFiles (juce::File::findFiles, false, "*.json");
+    CHECK (files.size() == kBankSize);
+}
+
 // ---- the level rule ----------------------------------------------------------------------------------------------
 
-TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its chord headroom, sits within 2 dB of its group, stays below the limiter's knee, round-trips its state, and releases when applied over held notes",
+namespace
+{
+/** The level of one phrase of a program: its judged value (RMS for the sustained and bass groups, the phrase peak for the percussive one)
+    against the group's fixed target plus the program's offset. */
+struct PhraseLevel
+{
+    double rmsDb = 0.0, peakDb = 0.0;
+};
+
+/** The first sixteen programs' medians (8.22: the fixed targets are these figures; the test shows the constants stay honest). */
+constexpr double kTargetMedianMarginDb = 0.03;
+} // namespace
+
+TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its chord headroom, sits within 2 dB of its group's fixed target, stays below the limiter's knee, round-trips its state, and releases when applied over held notes",
            "[bside][bank][level][slow]")
 {
-    // 8.21.2 after the drafting: sustained (the arpeggios too) and bass programs by their phrase RMS against their group's median;
-    // percussion by its phrase PEAK against the median phrase peak of the sustained group, and its headroom with two keys down.
+    // 8.22: the targets are constants (BankSound.h): sustained and bass programs by their phrase RMS, percussion (and H7, each half in its own
+    // key range) by its phrase PEAK against the sustained group's median peak of the first 16, and its headroom with two keys down.
     const auto& bank = factoryBank();
-    REQUIRE (bank.programs.size() >= static_cast<size_t> (kBankSize));
-    std::vector<double> rms (static_cast<size_t> (kBankSize)), peak (static_cast<size_t> (kBankSize));
-    std::map<Group, std::vector<double>> byGroup;
-    std::vector<double> sustainedPeaks;
+    REQUIRE (bank.programs.size() == static_cast<size_t> (kBankSize));
+    std::vector<std::vector<PhraseLevel>> levels (static_cast<size_t> (kBankSize));
     double initChordRms = 0.0, initChordPeak = 0.0;
     for (int slot = 0; slot < kBankSize; ++slot)
     {
         const auto& prog = bank.programs[static_cast<size_t> (slot)];
-        const auto info = categoryInfo (prog.meta.category);
-        const auto perf = phraseFor (prog);
-        Rig rig (slot, false); // levels with the limiter off: the rule compares programs, not the limiter
-        INFO (rig.presets().positionName (slot) << " " << prog.meta.name << " [" << prog.meta.category << ", " << groupName (info.group) << "]");
+        const auto info = slotInfo (slot, prog.meta.category);
+        Rig rig0 (slot, false);
+        INFO (rig0.presets().positionName (slot) << " " << prog.meta.name << " [" << prog.meta.category << ", " << groupName (info.group) << "]");
 
         // loads: the program is the one selected (a file the reader rejected would leave an Init in its slot), sounding on its
         // first key without touching a control
-        CHECK (rig.presets().currentIndex() == slot);
+        CHECK (rig0.presets().currentIndex() == slot);
         CHECK (prog.meta.name == kBank[slot].name);
         CHECK (info.known);
-        const double tail = rig.proc.getTailLengthSeconds();
+        const double tail = rig0.proc.getTailLengthSeconds();
         CHECK (tail <= 30.0);
-        const auto out = rig.play (perf, tail + 0.75);
-        const auto m = measure (out, perf);
-        REQUIRE (m.finite);
-        INFO ("phrase: RMS " << m.rmsDb << " dB, peak " << m.peakDb << " dBFS, last 100 ms " << m.endPeakDb << " dBFS");
-        CHECK (m.peakDb > -50.0);    // sounds
-        CHECK (m.rmsDb > -60.0);
-        CHECK (m.peakDb < 0.0);      // below full scale at the default master volume
-        CHECK (m.endPeakDb < -80.0); // nothing stuck: silent 0.75 s after the reported tail has passed
-        rms[static_cast<size_t> (slot)] = m.rmsDb;
-        peak[static_cast<size_t> (slot)] = m.peakDb;
-        // a group's median is taken over the programs with offset 0 (8.21.2 after the owner's audition)
-        if (info.group != Group::Reference && ! hasLevelOffset (slot))
-            byGroup[info.group].push_back (judgedByPeak (info.group) ? m.peakDb : m.rmsDb);
-        if (info.group == Group::Sustained && ! hasLevelOffset (slot))
-            sustainedPeaks.push_back (m.peakDb);
+        for (const auto& perf : levelPhrases (slot, prog.meta.category))
+        {
+            Rig rig (slot, false); // levels with the limiter off: the rule compares programs, not the limiter
+            const auto out = rig.play (perf, tail + 0.75);
+            const auto m = measure (out, perf);
+            REQUIRE (m.finite);
+            INFO ("phrase: RMS " << m.rmsDb << " dB, peak " << m.peakDb << " dBFS, last 100 ms " << m.endPeakDb << " dBFS");
+            CHECK (m.peakDb > -50.0);    // sounds
+            CHECK (m.rmsDb > -60.0);
+            CHECK (m.peakDb < 0.0);      // below full scale at the default master volume
+            CHECK (m.endPeakDb < -80.0); // nothing stuck: silent 0.75 s after the reported tail has passed
+            levels[static_cast<size_t> (slot)].push_back ({ m.rmsDb, m.peakDb });
 
-        // chord headroom: eight notes at full velocity; for percussion two keys, below full scale only
-        Rig chordRig (slot, false);
-        auto chord = headroomChord (info.group);
-        const auto chordOut = chordRig.play (chord, 0.0);
-        chord.firstOn = at (0.55); // the steady part
-        const auto cm = measure (chordOut, chord);
-        INFO ((judgedByPeak (info.group) ? "two keys" : "eight-note chord") << ": RMS " << cm.rmsDb << " dB, peak " << cm.peakDb << " dBFS");
-        CHECK (cm.peakDb < 0.0);
-        if (slot == 0)
-        {
-            initChordRms = cm.rmsDb;
-            initChordPeak = cm.peakDb;
-        }
-        else if (! judgedByPeak (info.group))
-        {
-            CHECK (cm.rmsDb <= initChordRms + kChordHeadroomDb);
-            CHECK (cm.peakDb <= initChordPeak + kChordHeadroomDb);
+            // the limiter on at its defaults, as a new instance plays: the phrase does not reach the knee
+            Rig onRig (slot, true);
+            const auto mOn = measure (onRig.play (perf, 0.0), perf);
+            INFO ("limiter on: phrase peak " << mOn.peakDb << " dBFS");
+            CHECK (mOn.peakDb < kLimiterKneeDbfs);
         }
 
-        // the limiter on at its defaults, as a new instance plays: the phrase does not reach the knee
-        Rig onRig (slot, true);
-        const auto mOn = measure (onRig.play (perf, 0.0), perf);
-        INFO ("limiter on: phrase peak " << mOn.peakDb << " dBFS");
-        CHECK (mOn.peakDb < kLimiterKneeDbfs);
+        // chord headroom: eight notes at full velocity; for percussion two keys (H7: two keys of one half, one key of each), below full scale only
+        for (auto chord : headroomChords (slot, info.group))
+        {
+            Rig chordRig (slot, false);
+            const auto chordOut = chordRig.play (chord, 0.0);
+            chord.firstOn = at (0.55); // the steady part
+            const auto cm = measure (chordOut, chord);
+            INFO ((judgedByPeak (info.group) ? "two keys" : "eight-note chord") << ": RMS " << cm.rmsDb << " dB, peak " << cm.peakDb << " dBFS");
+            CHECK (cm.peakDb < 0.0);
+            if (slot == 0)
+            {
+                initChordRms = cm.rmsDb;
+                initChordPeak = cm.peakDb;
+            }
+            else if (! judgedByPeak (info.group))
+            {
+                CHECK (cm.rmsDb <= initChordRms + kChordHeadroomDb);
+                CHECK (cm.peakDb <= initChordPeak + kChordHeadroomDb);
+                SAY ("%s eight-note chord: peak %.2f dBFS (limit %.2f), RMS %.2f dB (limit %.2f)\n", kBank[slot].slot, cm.peakDb, initChordPeak + kChordHeadroomDb,
+                     cm.rmsDb, initChordRms + kChordHeadroomDb);
+            }
+        }
 
         checkStateRoundTrip (slot, prog);
 
@@ -455,28 +650,44 @@ TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its c
         CHECK (applied.endPeak < 1.0e-3);
     }
 
-    // the targets: each RMS group's median RMS; for percussion the sustained group's median PEAK
-    std::map<Group, double> target;
-    for (const auto& [g, v] : byGroup)
-        target[g] = judgedByPeak (g) ? medianOf (sustainedPeaks) : medianOf (v);
-    // a peak-judged group needs no program of its own with offset 0 (with every drum carrying an offset the group is empty)
-    if (! sustainedPeaks.empty())
-        target[Group::Percussive] = medianOf (sustainedPeaks);
-    REQUIRE (sustainedPeaks.size() >= 3);
+    // the fixed targets are the first sixteen programs' medians (programs with offset 0): the constants say so, and this fails if they drift
+    std::vector<double> sustainedRms, bassRms, sustainedPeaks;
+    for (int slot = 1; slot < kFirstSixteen; ++slot)
+    {
+        if (hasLevelOffset (slot))
+            continue;
+        const auto g = slotInfo (slot, bank.programs[static_cast<size_t> (slot)].meta.category).group;
+        if (g == Group::Sustained)
+        {
+            sustainedRms.push_back (levels[static_cast<size_t> (slot)][0].rmsDb);
+            sustainedPeaks.push_back (levels[static_cast<size_t> (slot)][0].peakDb);
+        }
+        else if (g == Group::Bass)
+            bassRms.push_back (levels[static_cast<size_t> (slot)][0].rmsDb);
+    }
+    CHECK (std::abs (medianOf (sustainedRms) - kTargetSustainedRmsDb) <= kTargetMedianMarginDb);
+    CHECK (std::abs (medianOf (bassRms) - kTargetBassRmsDb) <= kTargetMedianMarginDb);
+    CHECK (std::abs (medianOf (sustainedPeaks) - kTargetPercussionPeakDb) <= kTargetMedianMarginDb);
+
     for (int slot = 1; slot < kBankSize; ++slot)
     {
         const auto& prog = bank.programs[static_cast<size_t> (slot)];
-        const auto g = categoryInfo (prog.meta.category).group;
+        const auto g = slotInfo (slot, prog.meta.category).group;
         const bool byPeak = judgedByPeak (g);
-        const double value = byPeak ? peak[static_cast<size_t> (slot)] : rms[static_cast<size_t> (slot)];
         const double offset = levelOffsetDb (slot);
-        const double dev = value - (target[g] + offset);
-        SAY ("%s %s [%s]: %s %.2f dB, target %.2f dB + offset %.1f dB, deviation %+.2f dB\n", kBank[slot].slot, kBank[slot].name, groupName (g),
-             byPeak ? "phrase peak" : "phrase RMS", value, target[g], offset, dev);
-        INFO (prog.meta.name << " [" << groupName (g) << "]: " << (byPeak ? "phrase peak " : "phrase RMS ") << value << " dB, target "
-                             << (byPeak ? "(the sustained group's median peak, offset-0 programs) " : "(the group's median RMS, offset-0 programs) ")
-                             << target[g] << " dB + the program's offset " << offset << " dB, deviation " << dev << " dB");
-        CHECK (std::abs (dev) <= kGroupToleranceDb);
+        const double target = groupTargetDb (g) + offset;
+        int half = 0;
+        for (const auto& l : levels[static_cast<size_t> (slot)])
+        {
+            const double value = byPeak ? l.peakDb : l.rmsDb;
+            const double dev = value - target;
+            SAY ("%s %s [%s]%s: %s %.2f dB, target %.2f dB (%.2f + offset %.1f), deviation %+.2f dB\n", kBank[slot].slot, kBank[slot].name, groupName (g),
+                 slot == kH7 ? (half == 0 ? " kick half" : " snare half") : "", byPeak ? "phrase peak" : "phrase RMS", value, target, groupTargetDb (g), offset, dev);
+            INFO (prog.meta.name << " [" << groupName (g) << "]: " << (byPeak ? "phrase peak " : "phrase RMS ") << value << " dB, fixed target " << groupTargetDb (g)
+                                 << " dB + the program's offset " << offset << " dB, deviation " << dev << " dB");
+            CHECK (std::abs (dev) <= kGroupToleranceDb);
+            ++half;
+        }
     }
 }
 
@@ -1038,41 +1249,108 @@ TEST_CASE ("Bank B3 Tick Hat: short noise at a high pitch, decay only, mostly ab
     CHECK (shareAbove (m, 4000.0) > 0.5);
 }
 
-TEST_CASE ("Bank B1 to B3 in time: over the eight hits every onset delay is the same within 1 ms, every peak within 1 dB, and the three drums agree within 2 ms",
-           "[bside][bank][program][time][slow]")
+namespace
 {
-    // 8.21.2 after the owner's audition: the onset of a hit is the first sample at or above -30 dB of that hit's peak, counted from its note-on.
-    const auto perf = phrase (Phrase::Percussion);
-    double meanDelay[3] {};
-    for (int d = 0; d < 3; ++d)
+/** What the in-time gate reads for one drum (8.22 "Percussion is in time"; note on "hidden" below). */
+struct DrumTimes
+{
+    double onsetSpreadMs = 0.0, peakSpreadDb = 0.0, meanOnsetMs = 0.0;
+    double isolatedOnsetSpreadMs = 0.0, isolatedPeakSpreadDb = 0.0; // only when `hidden` (the peak spread is reported, not gated)
+    double worstResidualDb = -200.0;     // the previous hit's tail at the worst later note-on of the standard phrase, re that hit's peak
+    double isolatedResidualDb = -200.0;  // the same on the isolated phrase
+    bool hidden = false;
+    std::string row;
+};
+
+double spreadOf (const std::vector<double>& v) { return *std::max_element (v.begin(), v.end()) - *std::min_element (v.begin(), v.end()); }
+
+/** The timing of a drum over the eight hits of the standard percussion phrase (0.25 s apart) on its key. A drum whose previous hit still
+    sounds above kOnsetVisibleDb (re the next hit's peak) at the next note-on reads an onset near 0 ms for hits 2 to 8 whatever its delay is
+    (the tail is already above the -30 dB threshold): for such a drum ("hidden": F7 and G2 among the drafts) the onsets are read on the same
+    eight hits spaced 1.0 s apart, where the tail has fallen far enough (asserted). The peaks are always those of the standard phrase (the contract's
+    "peaks within 1 dB over the eight hits"); the isolated hits' peaks are only reported (a noise drum's isolated hits differ by more than 1 dB:
+    each hit lands on a different voice, whose noise sequence differs). */
+DrumTimes drumTimes (const Drum& d)
+{
+    DrumTimes t;
     {
-        Rig rig (8 + d, false);
-        const auto hits = hitTimings (rig.play (perf, 0.5), perf);
+        const auto perf = percussionPhrase (d.note);
+        Rig rig (d.slot, false);
+        const auto out = rig.play (perf, 0.5);
+        const auto hits = hitTimings (out, perf);
         REQUIRE (hits.size() == 8);
-        double loD = 1.0e9, hiD = -1.0e9, loP = 1.0e9, hiP = -1.0e9, sum = 0.0;
-        std::string row;
+        std::vector<double> onsets, peaks;
         for (const auto& h : hits)
         {
             REQUIRE (h.onsetMs >= 0.0);
-            loD = std::min (loD, h.onsetMs);
-            hiD = std::max (hiD, h.onsetMs);
-            loP = std::min (loP, h.peakDb);
-            hiP = std::max (hiP, h.peakDb);
-            sum += h.onsetMs;
-            row += juce::String (h.onsetMs, 2).toStdString() + "/" + juce::String (h.peakDb, 2).toStdString() + " ";
+            onsets.push_back (h.onsetMs);
+            peaks.push_back (h.peakDb);
+            t.row += juce::String (h.onsetMs, 2).toStdString() + "/" + juce::String (h.peakDb, 2).toStdString() + " ";
         }
-        meanDelay[d] = sum / 8.0;
-        SAY ("%s hits (onset ms / peak dBFS): %s\n   onset spread %.3f ms, peak spread %.3f dB, mean onset %.3f ms\n", kBank[8 + d].slot, row.c_str(), hiD - loD,
-             hiP - loP, meanDelay[d]);
-        INFO (kBank[8 + d].slot << " " << kBank[8 + d].name << ": hits (onset ms / peak dBFS) " << row);
-        CHECK (hiD - loD <= 1.0);
-        CHECK (hiP - loP <= 1.0);
+        for (const double r : residualBeforeHitsDb (out, perf))
+            t.worstResidualDb = std::max (t.worstResidualDb, r);
+        t.hidden = t.worstResidualDb > kOnsetVisibleDb;
+        t.onsetSpreadMs = spreadOf (onsets);
+        t.peakSpreadDb = spreadOf (peaks);
+        t.meanOnsetMs = std::accumulate (onsets.begin(), onsets.end(), 0.0) / 8.0;
     }
-    INFO ("mean onset delays B1 " << meanDelay[0] << " ms, B2 " << meanDelay[1] << " ms, B3 " << meanDelay[2] << " ms");
-    CHECK (std::max ({ meanDelay[0], meanDelay[1], meanDelay[2] }) - std::min ({ meanDelay[0], meanDelay[1], meanDelay[2] }) <= 2.0);
+    if (t.hidden)
+    {
+        const auto perf = percussionPhrase (d.note, 1.0);
+        Rig rig (d.slot, false);
+        const auto out = rig.play (perf, 0.5);
+        const auto hits = hitTimings (out, perf);
+        REQUIRE (hits.size() == 8);
+        std::vector<double> onsets, peaks;
+        for (const auto& h : hits)
+        {
+            REQUIRE (h.onsetMs >= 0.0);
+            onsets.push_back (h.onsetMs);
+            peaks.push_back (h.peakDb);
+        }
+        for (const double r : residualBeforeHitsDb (out, perf))
+            t.isolatedResidualDb = std::max (t.isolatedResidualDb, r);
+        t.isolatedOnsetSpreadMs = spreadOf (onsets);
+        t.isolatedPeakSpreadDb = spreadOf (peaks);
+        t.meanOnsetMs = std::accumulate (onsets.begin(), onsets.end(), 0.0) / 8.0; // the delay is read where it can be seen
+        t.row += "| isolated: ";
+        for (const auto& h : hits)
+            t.row += juce::String (h.onsetMs, 2).toStdString() + "/" + juce::String (h.peakDb, 2).toStdString() + " ";
+    }
+    return t;
+}
+} // namespace
+
+TEST_CASE ("Bank percussion in time: over the eight hits every onset delay is the same within 1 ms, every peak within 1 dB, and all drums agree within 2 ms (B1 to B3, F3 to G3, both halves of H7)",
+           "[bside][bank][program][time][slow]")
+{
+    // 8.21.2 after the owner's audition, extended by 8.22: the onset of a hit is the first sample at or above -30 dB of that hit's peak, counted from its
+    // note-on. For a long drum (a tail still above -40 dB re the next hit at the next note-on: "hidden") the onsets are read on isolated hits (see drumTimes).
+    std::vector<double> means;
+    for (const auto& d : kDrums)
+    {
+        const auto t = drumTimes (d);
+        SAY ("%s hits (onset ms / peak dBFS): %s\n   onset spread %.3f ms, peak spread %.3f dB, mean onset %.3f ms, worst tail at a note-on %.1f dB%s\n", d.label,
+             t.row.c_str(), t.hidden ? t.isolatedOnsetSpreadMs : t.onsetSpreadMs, t.peakSpreadDb, t.meanOnsetMs, t.worstResidualDb,
+             t.hidden ? " (hidden: onsets from isolated hits)" : "");
+        INFO (d.label << " (slot " << kBank[d.slot].slot << " " << kBank[d.slot].name << "): hits (onset ms / peak dBFS) " << t.row << ", worst tail " << t.worstResidualDb << " dB");
+        if (t.hidden)
+        {
+            CHECK (t.isolatedResidualDb <= kOnsetVisibleDb); // the isolated hits are readable
+            CHECK (t.isolatedOnsetSpreadMs <= 1.0);
+        }
+        else
+            CHECK (t.onsetSpreadMs <= 1.0);
+        CHECK (t.peakSpreadDb <= 1.0);
+        means.push_back (t.meanOnsetMs);
+    }
+    const double lo = *std::min_element (means.begin(), means.end()), hi = *std::max_element (means.begin(), means.end());
+    SAY ("mean onset delays of the 14 drums: %.3f .. %.3f ms\n", lo, hi);
+    INFO ("mean onset delays " << lo << " .. " << hi << " ms");
+    CHECK (hi - lo <= 2.0);
 }
 
-TEST_CASE ("Bank B1 to B3 in time: the measurement sees a late hit and a weak hit", "[bside][bank][program][time]")
+TEST_CASE ("Bank percussion in time: the measurement sees a late hit and a weak hit", "[bside][bank][program][time]")
 {
     // The gate above can fail: three synthetic hits (a noise burst each, 0.25 s apart), the second starting 34 ms late, the third 3 dB lower.
     Performance perf;
@@ -1096,6 +1374,76 @@ TEST_CASE ("Bank B1 to B3 in time: the measurement sees a late hit and a weak hi
     CHECK (hits[1].onsetMs - hits[0].onsetMs > 30.0);   // the late hit is 34 ms later: the 1 ms bound sees it
     CHECK (hits[0].peakDb - hits[2].peakDb > 2.0);      // the weak hit is about 3 dB down: the 1 dB bound sees it
     CHECK (std::abs (hits[1].peakDb - hits[0].peakDb) < 1.0); // and a hit that is only late is not weak
+}
+
+TEST_CASE ("Bank percussion in time: a long tail hides a late hit in the phrase, and the isolated hits show it", "[bside][bank][program][time]")
+{
+    // Why drumTimes reads long drums on isolated hits (F7 and G2 among the drafts): the second hit of this synthetic drum starts 34 ms late and
+    // every hit leaves a tail (decaying noise, 250 ms long) that is still 12 dB below its peak at the next note-on. In the phrase 0.25 s apart
+    // hitTimings reads the tail as the onset (about 0 ms for hits 2 to 8, so a late hit goes unseen), and residualBeforeHitsDb flags it; on
+    // hits 1.0 s apart the tail has gone (below kOnsetVisibleDb) and the 34 ms are read.
+    const auto build = [] (double spacing, Performance& perf) {
+        for (int i = 0; i < 3; ++i)
+            addNote (perf, 0.05 + spacing * i, 0.05 + spacing * i + 0.2, 48, kVelocity);
+        finish (perf);
+        Stereo s;
+        s.l.assign (static_cast<size_t> (at (0.05 + 3.0 * spacing + 0.5)), 0.0f);
+        s.r = s.l;
+        juce::Random rnd (11);
+        const double lateMs[] { 0.5, 34.5, 0.5 };
+        for (int h = 0; h < 3; ++h)
+        {
+            const auto start = static_cast<size_t> (perf.midi[static_cast<size_t> (2 * h)].pos + at (lateMs[h] / 1000.0));
+            for (int i = 0; i < at (1.2); ++i)
+            {
+                const double t = static_cast<double> (i) / kFs;
+                const double env = t < 0.03 ? t / 0.03 : std::exp (-(t - 0.03) / 0.16); // 30 ms rise, then a decay that is -12 dB at 250 ms
+                const auto n = start + static_cast<size_t> (i);
+                if (n < s.l.size())
+                    s.l[n] = s.r[n] += static_cast<float> (0.2 * env * (2.0 * rnd.nextDouble() - 1.0));
+            }
+        }
+        return s;
+    };
+    Performance phraseP, isolatedP;
+    const auto inPhrase = build (0.25, phraseP), isolated = build (1.0, isolatedP);
+    const auto a = hitTimings (inPhrase, phraseP), b = hitTimings (isolated, isolatedP);
+    const auto ra = residualBeforeHitsDb (inPhrase, phraseP), rb = residualBeforeHitsDb (isolated, isolatedP);
+    REQUIRE (a.size() == 3);
+    REQUIRE (b.size() == 3);
+    INFO ("phrase: onsets " << a[0].onsetMs << " " << a[1].onsetMs << " " << a[2].onsetMs << " ms, tail at the note-ons " << ra[1] << " " << ra[2] << " dB");
+    CHECK (ra[1] > kOnsetVisibleDb); // flagged as hidden
+    CHECK (ra[2] > kOnsetVisibleDb);
+    CHECK (a[1].onsetMs - a[0].onsetMs < 1.0); // the late hit goes unseen in the phrase
+    INFO ("isolated: onsets " << b[0].onsetMs << " " << b[1].onsetMs << " " << b[2].onsetMs << " ms, tail at the note-ons " << rb[1] << " " << rb[2] << " dB");
+    CHECK (rb[1] <= kOnsetVisibleDb);
+    CHECK (rb[2] <= kOnsetVisibleDb);
+    CHECK (b[1].onsetMs - b[0].onsetMs > 30.0); // and the isolated hits show it
+}
+
+TEST_CASE ("Bank G3 Rim Click: after its envelope ends (80 ms) what remains is the output's DC decay, not a tail of the sound", "[bside][bank][program]")
+{
+    // The drafting read "length to -43 dB: 310 ms" from the RMS of the output, which includes the DC level: with the envelope counters at 0 the
+    // output is a constant (the waveform's offset, which the output's DC blocker lets decay, 0.65 dB per 10 ms). Mean-removed, the sound is
+    // over by 100 ms.
+    Rig rig (50, false);
+    Performance perf;
+    addNote (perf, 0.05, 0.25, 48, kVelocity);
+    finish (perf);
+    const auto out = rig.play (perf, 0.5);
+    const auto hit = hitTimings (out, perf);
+    const double peak = hit[0].peakDb;
+    const int on = perf.midi[0].pos;
+    const double acEarly = acRmsDbOf (out, on, on + at (0.04)) - peak;          // the click and tone
+    double acLate = -200.0; // after the envelope ended: the loudest 10 ms window with its own mean removed (the DC level slopes, so a long window would leave a ramp)
+    for (int w = 0; w < 10; ++w)
+        acLate = std::max (acLate, acRmsDbOf (out, on + at (0.1 + 0.01 * w), on + at (0.11 + 0.01 * w)) - peak);
+    const double dcLate = meanAbsDbOf (out, on + at (0.1), on + at (0.2)) - peak;
+    SAY ("G3: AC RMS re peak: 0 to 40 ms %.1f dB, 100 to 200 ms %.1f dB; |mean| 100 to 200 ms %.1f dB\n", acEarly, acLate, dcLate);
+    CHECK (acEarly > -12.0);
+    CHECK (acLate < -60.0); // nothing alternating is left
+    CHECK (dcLate > -43.0); // while the DC level is still within 43 dB of the peak at 100 to 200 ms: what a length from the plain RMS counts
+    CHECK (dcLate < -30.0);
 }
 
 TEST_CASE ("Bank, Clean never waits: a hat with [restart] classic, lead 2 starts on time on a hit whose voice has had its full lead", "[bside][bank][program][time]")
@@ -1428,11 +1776,11 @@ ApplySteps stepsOf (Rig& rig, const Stereo& out)
 }
 } // namespace
 
-TEST_CASE ("Bank: a program applied while notes sound fades them first: Vintage's step rule for all 16 programs over three held keys, from Init (Dual, both parts) and from the previous program",
+TEST_CASE ("Bank: a program applied while notes sound fades them first: Vintage's step rule for all 64 programs over three held keys, from Init (Dual, both parts) and from the previous program",
            "[bside][bank][apply][slow]")
 {
-    // Two rigs, each used for all 16 (a rig costs more than its render): one goes back to Init in Dual before every apply, the
-    // other plays every program in turn and applies the next one over it (from B8 to A1 first).
+    // Two rigs, each used for all 64 (a rig costs more than its render): one goes back to Init in Dual before every apply, the
+    // other plays every program in turn and applies the next one over it (from H8 to A1 first).
     int failures = 0;
     Rig fromInit (0, false), chain (kBankSize - 1, false);
     for (int slot = 0; slot < kBankSize; ++slot)
@@ -1463,7 +1811,7 @@ TEST_CASE ("Bank: a program applied while notes sound fades them first: Vintage'
             }
         }
         {
-            // from the previous program as it is (A1 after B8)
+            // from the previous program as it is (A1 after H8)
             const int from = (slot + kBankSize - 1) % kBankSize;
             auto& rig = chain;
             REQUIRE (rig.presets().currentIndex() == from);

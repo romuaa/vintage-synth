@@ -12,9 +12,9 @@
     "osc1.filter": 0,
     "osc1.attack": 7,
     "osc1.decay": 8,
-    "osc1.sustain": 5,
+    "osc1.sustain": 6,
     "osc1.release": 9,
-    "mix.level": 5.3
+    "mix.level": 3.9
   },
   "upper": {}
 }

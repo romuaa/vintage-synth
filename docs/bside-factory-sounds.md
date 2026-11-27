@@ -1,7 +1,8 @@
-# B-Side factory bank: sound specification (S4b)
+# B-Side factory bank: sound specification (S4b, extended to 64 by 8.22)
 
-The 16 programs of Exitium B-Side's factory bank (`presets/bside/factory/<slot>-<name>.json`, embedded at
-build time; contract: `docs/architecture.md` 8.21.2). This file is the written specification the programs
+The 64 programs of Exitium B-Side's factory bank: A1 to B8 (S4b, described by the sections up to "Coverage") and C1 to H8
+("The bank of 64", the last section). The first 16 programs of the bank (`presets/bside/factory/<slot>-<name>.json`, embedded at
+build time; contract: `docs/architecture.md` 8.21.2 and 8.22). This file is the written specification the programs
 were drafted from, the rules they are measured against, and the measurements that show each program does
 what its line says. The owner auditions the bank (the S4 audition gate). The numbers show what a program
 does (registers, pitches, levels, spectra); they do not say how it sounds, and nothing here claims that.
@@ -16,11 +17,11 @@ name check (`scripts/preflight/docs-check.sh`) covers `presets/` and this file.
 |---|---|
 | A | A1 Init, then leads (A2 to A4), basses (A5, A6) and the two table arpeggios (A7, A8) |
 | B | Percussion (B1 to B3), pads (B4, B5), a sound effect (B6), a Dual layer (B7) and a Split (B8) |
-| C to H | Init (slots 16 to 63 hold the default program, as before the bank was designed) |
+| C to H | The 48 programs of 8.22: see "The bank of 64" below (before it, slots 16 to 63 held the default program) |
 
-The bank is 64 slots of 8 x 8; `makeBankFromFiles` fills the slots that have no file with Init, so the
-host sees 64 programs and the first 16 are the designed ones (tested: `Bank: 16 programs A1 to B8 in slot
-order ...`).
+The bank is 64 slots of 8 x 8, all designed since 8.22 (`makeBankFromFiles` still fills a slot that has no file
+with Init). The sections from here to "Coverage" describe A1 to B8 as of the third audition; the tests of those
+sections now run over 64 programs (`Bank: 64 programs A1 to H8 in slot order ...`).
 
 ## Programs
 
@@ -638,7 +639,7 @@ gives the gate 2.83 s and the mechanism test 0.04 s). The default B-Side run gro
 - No effects: no program uses the chorus, delay or reverb, so the level rule measures the instrument.
 - Tables that loop end their wave lane at the note-off (`release:` with `gate off` and `end`), so a released
   voice goes idle once its envelope has run out and the part does not keep stepping a silent arpeggio.
-- Slots C1 to H8 are Init until a later bank step.
+- Slots C1 to H8 were Init until 8.22 (see "The bank of 64").
 
 ## Coverage
 
@@ -666,3 +667,363 @@ Computed from the files (each row: programs that use the feature in a part that 
 | Velocity to cutoff | A5 B8 |
 | Noise waveform | B1 B2 B3 B6 |
 | High-pass / band-pass / low-pass | B3 / B6 / A2 A3 A5 A7 A8 B4 B5 B7 B8 |
+
+## The bank of 64 (8.22, 2026-11-27)
+
+Slots C1 to H8 are 48 further programs (`presets/bside/factory/C1-...` to `H8-...`), drafted by three agents
+and integrated in this step: fixed level targets, the gates over all 64 programs, final trims, and this
+section. Contract: `docs/architecture.md` 8.22 on top of 8.21.2; everything above this heading describes the
+first 16 and stays as it was, except where this section says so. A1 to B8 do not change: a test pins their
+16 files by content hash (SHA-256 of each file with carriage returns removed, `Bank: the 16 files A1 to B8 are
+unchanged`). What the owner's ear has not yet judged: C1 to H8 start with offset 0 (the owner sets offsets at
+the audition); the Model column of the contract is the survey's proposal.
+
+### Layout of the 64
+
+| Group | Theme |
+|---|---|
+| A | A1 Init, then leads (A2 to A4), basses (A5, A6) and the two tempo-tick arpeggios (A7, A8) |
+| B | Percussion (B1 to B3), pads (B4, B5), a sound effect (B6), a Dual layer (B7) and a Split (B8) |
+| C | Leads C1 to C8 |
+| D | Leads D1 to D3, basses D4 to D8 |
+| E | Basses E1 to E3, frame-rate table arpeggios E4 to E8 |
+| F | Table arpeggios F1 and F2, percussion F3 to F8 |
+| G | Percussion G1 to G3, pads G4 to G7, sound effect G8 |
+| H | Sound effects H1 to H4, Dual H5 and H6, Split H7 (kick and snare) and H8 (bass and chords) |
+
+Tick rate Frame, multiplier 1 and restart policy Clean for every new program (the Tempo tick stays with A7 and
+A8). Drums use absolute pitches (every key plays the same drum) except F6, which plays at the key's pitch.
+The bank test (`Bank: 64 programs A1 to H8 in slot order, ...`) names all 64 in slot order (`kBank` in
+`BankTests.cpp`, a `static_assert` that it has 64 rows), checks each file's name, category, author, key mode
+(Dual: B7 H5 H6; Split: B8 H7 H8; the split point G3, MIDI 55, and C3, MIDI 48, for H7), that its tables pass the
+real reader, that no program differs from Init in fewer than three settings (a table counts as one setting: G8
+and H3 are two parameters and a table), that no program is equal to an earlier one, and that no program of
+C1 to H8 has `mix.level` above +5 dB.
+
+### Fixed level targets (8.22 "Level rule" and "After the drafting")
+
+The targets are constants (`BankSound.h`): they are the figures this file gives above for the first 16
+programs (the medians of the programs with offset 0) and do not move when programs are added.
+
+| Group | Judged by | Target | Source |
+|---|---|---|---|
+| Sustained (Lead, Pad, Sound FX, Dual, Split, Arpeggio) | phrase RMS | -32.02 dB | "Targets" under the first measured table: sustained median RMS |
+| Bass | phrase RMS | -33.51 dB | the bass median RMS |
+| Percussive (Percussion and H7) | phrase peak | -20.47 dBFS | the sustained median phrase peak (A4's) |
+
+The first 16 pass unchanged with their offsets (B1 +4.5, B2 +1.5, B3 +2.0, B4 +3 dB): their deviations are
+those of the first table. The level test also asserts that the constants equal the first 16 programs'
+medians (within 0.03 dB), so the constants cannot drift from the figures. Each program is within 2 dB of its
+target plus offset (the rule), and the final trims below aim at 0.2 dB. **H7 is judged as percussion** (8.22):
+its Lower half is measured with the percussion phrase on C2 (MIDI 36) and its Upper half with it on C4 (MIDI
+60), each against -20.47 dBFS; its headroom is checked with three chords at velocity 127 held 2 s, two keys of
+the lower half (C2, B2), two keys of the upper half (C4, C5) and one key of each (C2, C4), each below 0 dBFS.
+H7's category stays Split in the file and the browser. Percussion is judged by its peak with two keys for
+headroom (below 0 dBFS); every other new program meets the eight-note chord rule (peak and RMS at most 3 dB
+above Init's: -7.11 dBFS and -16.49 dB).
+
+### Programs C1 to H8
+
+Key mode: W Whole, D Dual, S Split. Model: A or B of the part(s); the drums carry no `chip.model` setting and
+are Model B (the default; see "Differences from 8.22"). Facts that say "Measured" were read from the chip's
+registers while the program plays (the register probe of `BankSound.h`, one key, velocity 100, a tick being 19.95
+ms at the Frame rate), or from the render; everything else is read from the file. "Listen for" is an
+instruction to the listener, not a claim about how the program sounds.
+
+| Slot | Name | Category | Key mode | Model | What it does (measured where stated) | Listen for |
+|---|---|---|---|---|---|---|
+| C1 | Noise Edge Lead | Lead | W | A | Solo, restart `classic` lead 2. Wave lane: tick 0 a noise tick at a fixed pitch, from tick 1 a pulse at the key's pitch; pulse lane sweeps the width from 1024 up by 48 per tick for 40 ticks. Envelope 0 0 10 8 from the table. Not through the filter. Measured at C4: control 0x81 (noise, gate) at tick 0, 0x41 (pulse, gate) from tick 1, width 1072 at tick 1 and +48 per tick; reported tail 0.90 s. | Play one key and compare its first 20 ms with the rest of the note. |
+| C2 | Warm Saw Lead | Lead | W | A | Solo. Sawtooth through the low-pass (cutoff 1500, resonance 3), envelope 1 9 10 9. The wave lane holds the key's pitch for 8 ticks and then runs an 8-tick vibrato of +0.13 +0.26 +0.13 0 -0.13 -0.26 -0.13 0 semitones (159.6 ms period, 6.3 Hz). Measured at C4: pitch constant to tick 7 (160 ms), +0.13 st at tick 8. | Hold one key for a second and compare its first 150 ms with what follows. |
+| C3 | Hollow Triangle | Lead | W | B | Whole, polyphonic. Triangle with envelope 0 0 15 2 (full level from tick 3, release 72 ms nominal). Wave lane: 3 ticks at the key's pitch, then an 8-tick vibrato of +-0.14 st. Measured: envelope counter 255 from tick 3; reported tail 0.14 s. | Press and release a key and compare how the note starts and how it stops. |
+| C4 | Short Pluck | Lead | W | A | Solo. Pulse (width 50 %) with envelope attack 0, decay 9 (750 ms nominal), sustain 0, release 0; the table ends after one row. Measured: envelope counter 109 at 1 ms and falling; reported tail 0.02 s; the eight-note chord RMS from 0.55 s is -59.7 dB (the decay has run out). | Hold one key for two seconds and listen for where the sound ends. |
+| C5 | Bright Filter Lead | Lead | W | A | Solo, restart `classic` lead 2. Pulse through the low-pass (resonance 15, cutoff 1000, `vel.cutoff` 0.5); the filter lane lowers the cutoff by 64 per tick for 6 ticks at every note (register 827 at tick 0 to 507 at tick 5 for C4 at velocity 100); pulse width from 1024 up by 32 per tick for 60 ticks. Envelope 0 0 10 7 (table release changed from 10, see "Open points"). | Play the same key hard and soft, several times, and compare the first 120 ms. |
+| C6 | Mixed Wave Lead | Lead | W | B | Solo. Combined waveform (triangle and pulse on one oscillator, control 0x51), envelope 0 10 10 5; wave lane: 6 ticks at the key's pitch, then an 8-tick vibrato of +-0.14 st; pulse width from 1024 up by 64 per tick for 20 ticks (2304). | Hold one key for half a second and follow how the tone changes over it. |
+| C7 | Ring Sync Lead | Lead | W | A | Solo, restart `classic`. Triangle with hard sync and ring modulation (control 0x17); oscillator 3, not gated, is the source at the key's pitch (Fixed: the interval is fixed). The wave lane steps oscillator 1 from +19 to +17, +15, +13, +12 semitones above the key over ticks 0 to 4, while the attack (7) rises (counter 251 at tick 4), and holds +12. | Play a key and listen to its first 100 ms against the held tone. |
+| C8 | Flicker Octave | Lead | W | A | Solo. Pulse whose pitch alternates every tick between the key and its octave above (+12, +0); width ping-pong 512 to 2048 by 64; envelope 0 7 14 7. Measured: +12.00 st at odd ticks, 0.00 at even. | Hold one key for a second. |
+| D1 | Ring Square Lead | Lead | W | B | Solo. Combined triangle and pulse (control 0x55) ring-modulated by oscillator 3 one octave below the key (`osc3.coarse` -12; Fixed: fixed interval); width ping-pong 512 to 2560 by 48; envelope 0 9 10 9. | Hold one key for a second. |
+| D2 | Narrow Band Lead | Lead | W | B | Solo. Oscillators 1 and 2 doubled in phase (a pulse of width 1536 each, doubling raises the level by 6 dB) through the band-pass (route 12, resonance 10); the filter lane sweeps the cutoff up by 8 per tick for 40 ticks; the cutoff itself is the host value 500 and `filter.key_follow` is 50 %, which is 8 register steps per semitone away from C4. Measured, cutoff register at tick 0 for C2, C4, C6: 308, 500, 692. Envelope 4 8 15 9. | Play C2, C4 and C6 in turn and compare where the band sits. |
+| D3 | Scoop Pulse | Lead | W | A | Solo, restart `classic`. A noise tick at tick 0, then a pulse that slides up into the key from -12 semitones: -12 -8 -6 -4 -3 -2 -1 0 over ticks 1 to 8; width ping-pong 1024 to 3072 by 64; envelope 0 8 8 9. | Play a key and listen to the first 160 ms. |
+| D4 | Thump Bass | Bass | W | A | Solo, restart `classic`. Tick 0 a triangle at the key, tick 1 a noise tick, from tick 2 a pulse at the key; width from 1024 up by 48 per tick for 40 ticks; envelope 0 0 10 8. | Play a low key and listen to its first 60 ms. |
+| D5 | Sweep Pulse Bass | Bass | W | A | Solo, restart `classic`. Pulse bass; width ping-pong between 1040 and 1900 by 48 per tick, restarted at every note (Fixed: no sweep that runs on across notes); envelope 0 9 8 9. | Play the same low key a few times in a row. |
+| D6 | Rubber Bass | Bass | W | A | Solo, restart `classic`. Tick 0 the test bit (silent), tick 1 a noise tick, from tick 2 a pulse; through the low-pass (resonance 15, cutoff 640, `vel.cutoff` 0.4); the filter lane opens the cutoff by 80 per tick for 4 ticks and closes it by 40 per tick for 16 ticks. Envelope 0 9 12 6 (table release changed from 13, see "Open points"). | Play a low key and follow the filter over the first 400 ms. |
+| D7 | Octave Hop Bass | Bass | W | A | Solo, restart `classic`. Pulse that hops every tick between the octave below the key and the key (-12, +0; the row reads "an octave" without a direction, see 8.22 after the drafting); width from 1024 up by 16 per tick for 60 ticks; envelope 0 9 7 2. | Hold a low key for a second. |
+| D8 | Round Saw Bass | Bass | W | A | Solo. Sawtooth through a static low-pass (cutoff 880, resonance 11), envelope attack 0, decay 9, sustain 0, release 9; no table. Reported tail 2.25 s. | Play a low key and listen to how the tone decays; play a higher one and compare. |
+| E1 | Sync Growl Bass | Bass | W | A | Solo. Oscillator 2 (sawtooth, hard-synced to oscillator 1, which is silent) steps down from +19 to +7 semitones over 13 ticks (Fixed: the sync source is at a fixed interval); through the low-pass (cutoff 1400, resonance 6); envelope 0 10 10 4. | Play a low key and listen to the first 260 ms. |
+| E2 | Ring Bass | Bass | W | B | Solo. Combined triangle and pulse ring-modulated by oscillator 3 one octave above the key (`osc3.coarse` +12; Fixed); width from 1536 down by 48 per tick for 16 ticks; through the low-pass (resonance 15, cutoff 1200 lowered by 60 per tick for 14 ticks); envelope 0 9 10 8. | Play a low key and follow the first 300 ms. |
+| E3 | Sub Triangle Bass | Bass | W | B | Solo. Triangle; a noise tick at tick 0, then the triangle at the key; envelope 0 0 15 2. | Play and release a low key: compare the first 20 ms with the held tone. |
+| E4 | Open Major Steps | Arpeggio | W | B | Whole, polyphonic, frame-rate steps (20 ms per step). Sawtooth stepping +0 +5 +9 (a major chord in second inversion) every tick through the wave lane, looping; `release:` ends the lane with gate off. One key plays the chord (Fixed: the shape does not follow the held keys). | Hold one key for two seconds; then compare with A7, which steps on the tempo tick. |
+| E5 | Minor Seventh Steps | Arpeggio | W | A | Whole. Pulse stepping +0 +3 +7 +10 every tick; pulse lane ping-pong 1024 to 2560 by 64 (Fixed). | Hold one key for two seconds. |
+| E6 | Filtered Chord | Arpeggio | W | A | Whole. Pulse (width 1536) stepping +0 +4 +7 every tick; through the low-pass (resonance 15, cutoff 1300 lowered by 40 per tick for 20 ticks) at every note (Fixed). | Hold one key for two seconds and follow the filter over the first 400 ms. |
+| E7 | Fifth Stab | Arpeggio | W | A | Whole. A noise tick at tick 0, then a pulse (width 50 %) stepping +0 +7 every tick. | Play short, repeated presses of one key. |
+| E8 | Shifting Chord | Arpeggio | W | A | Whole. Pulse and sawtooth alternating through the wave lane: pulse +0, +3, +7, then sawtooth +0, +3, +7, looping; low-pass (cutoff 1500, resonance 8); pulse width fixed at 2048 (changed from a sweep: see "Open points"; Fixed). | Hold one key for two seconds. |
+| F1 | Suspended Steps | Arpeggio | W | B | Whole. Pulse (width 25 %) stepping +0 +5 +7 every tick (Fixed). | Hold one key for two seconds. |
+| F2 | Major Seventh Steps | Arpeggio | W | B | Whole. Sawtooth stepping +0 +4 +7 +11 every tick (Fixed). | Hold one key for two seconds. |
+| F3 | Square Kick | Percussion | W | B | Kick. Oscillators 1 and 2 doubled in phase; restart `phase` lead 2; a noise tick (`=81`) then five pulse ticks whose absolute pitch steps down (`=52 =47 =43 =40 =38`); envelope 0 0 15 5. Same recipe as the kick half of H7. | Play it with B1 and compare the two kicks. |
+| F4 | Falling Noise Snare | Percussion | W | B | Snare. Oscillators 1 and 2 doubled; restart `phase`; noise whose absolute pitch falls in 2-tick steps through seven pitches from G7 to C#7; envelope 0 7 0 7. | Play it with B2 and compare the two snares. |
+| F5 | Body Snare | Percussion | W | B | Snare. Oscillators 1 and 2 doubled; restart `phase`; a triangle tick, then noise and pulse alternating tick by tick, then a triangle tail (`=G3`, 3 ticks); envelope 0 0 15 8. Same recipe as the snare half of H7. | Play it with F4 and compare how the two snares end. |
+| F6 | Key Tom | Percussion | W | B | Tom at the key's pitch (relative pitches; measured at C3). Oscillators 1 and 2 doubled; restart `phase`; a noise tick, then a triangle at +24, +16, +10, +6, +3, +1, +0 semitones above the key; envelope 0 0 15 7. | Play three keys an octave apart in turn. |
+| F7 | Open Hat | Percussion | W | B | Open hat. Oscillators 1 to 3 doubled in phase; restart `phase`; noise at a fixed high pitch (`=F7`) through the high-pass (cutoff 1500, resonance 2), gate off after one tick, envelope release 9 (changed from `=F#7`, cutoff 1200: see "Open points"). | Play it with B3 and compare the two hats, then play eight hits in a row. |
+| F8 | Rattle Snare | Percussion | W | B | Snare. Oscillators 1 and 2 doubled; restart `phase`; noise and pulse alternating every tick over six ticks (`=C7 =G5 =B6 =F5 =A6 =D5`), then a noise tail; envelope 0 0 15 5. | Play it next to F4 and F5. |
+| G1 | Swept Snare | Percussion | W | B | Snare. Oscillators 1 and 2 doubled and routed through the low-pass (route 12, resonance 15); a noise tick, a pulse tick (`=E4`), then noise (`=A6`); the filter lane lowers the cutoff from 1800 by 128 per tick for 10 ticks; envelope 0 0 15 8. | Play it next to F4 and F5. |
+| G2 | Shimmer Cymbal | Percussion | W | B | Cymbal. Oscillators 1 to 3 noise, each stepping through the pitches C7, F#7, B7 in a different rotation for 14 ticks, through the high-pass (cutoff 900); envelope 0 0 15 8 (pitches G7 and A#7 of the draft moved to F#7 and B7, cutoff 800 to 900: see "Open points"). | Play it with B3 and F7 and compare the three hats and cymbals. |
+| G3 | Rim Click | Percussion | W | B | Rim click. Oscillators 1 and 2 doubled; restart `phase`; a pulse tick (`=C6`, width 12.5 %), a noise tick (`=C7`), a pulse tick; envelope 0 3 0 3. The envelope counter is 0 from 80 ms; the reported 310 ms "length to -43 dB" is the output's DC level decaying (see "Open points"). | Play it eight times in a row, evenly. |
+| G4 | Slow Pulse Pad | Pad | W | B | Whole. Two pulses (oscillator 2 +8 fine) with a slow attack (9), sustain 12, release 9; width ping-pong 600 to 2300 by 16 on each, in opposite phase (oscillator 2 starts at 2300); vibrato after 25 ticks of +-0.2 st; mix level -8.7 dB. | Hold a chord for three seconds. |
+| G5 | Filter Swell Pad | Pad | W | A | Whole, Model A. Two sawtooths (oscillator 2 +7 fine) through the low-pass (resonance 15, cutoff 400 raised by 8 per tick for 100 ticks); slow attack 8, sustain 12, release 10; reported tail 4.5 s. | Hold a chord for four seconds. |
+| G6 | Soft Triangle Pad | Pad | W | B | Whole. Plain triangle, attack 7, decay 8, sustain 6 (changed from 5: see "Open points"), release 9; no table. | Hold a chord for three seconds. |
+| G7 | Mixed Wave Pad | Pad | W | B | Whole. Combined sawtooth and pulse with attack 8, sustain 12, release 9; pulse width ping-pong 1024 to 3072 by 24. | Hold a chord for three seconds. |
+| G8 | Zap Down | Sound FX | W | B | Whole. A pulse whose pitch falls from +36 to -24 semitones around the key in steps of 3 over 21 ticks; envelope 0 0 15 6. | Play one key and listen to the 420 ms of the fall. |
+| H1 | Siren Loop | Sound FX | W | B | Whole. Triangle whose pitch rises +1 to +12 semitones above the key and falls back in 24 steps, looping while the key is held (`jump loop`); `release:` ends the lane. | Hold one key for two seconds and release it. |
+| H2 | Wind Gust | Sound FX | W | A | Whole, Model A. Noise with a slow attack (9) and release 11, through the band-pass (resonance 12); the filter lane loops: cutoff from 300 up by 24 per tick for 40 ticks, then down by 24 for 40 ticks. Reported tail 7.2 s. | Hold a chord for four seconds. |
+| H3 | Data Chatter | Sound FX | W | B | Whole. Pulse (width 1632) stepping through eight absolute pitches (`=G7 =D6 =A7 =E5 =B6 =F#5 =C#7 =C5`) one per tick, looping; the same on every key (absolute pitches); mix level -14.0 dB. | Hold any key for one second, then another key. |
+| H4 | Low Blast | Sound FX | W | A | Whole, Model A. Noise whose absolute pitch falls over 16 ticks (`=C5` to `=30`); through the low-pass (resonance 4, cutoff 1500 lowered by 40 per tick for 30 ticks); envelope release 12; reported tail 9.0 s. | Play one key and listen for how long the sound lasts. |
+| H5 | Octave Stack | Dual | D | A + B | Dual. Lower Model A: sawtooth one octave below the played key (`osc1.coarse` -12) through the low-pass (cutoff 900, resonance 8), pan -0.4. Upper Model B: pulse lead (envelope 0 9 10 9) with a vibrato of +-0.2 st starting after 10 ticks and width ping-pong 1024 to 2560, pan +0.4. | Play a key and then each half alone (mute one part). |
+| H6 | Chord Shimmer | Dual | D | B + B | Dual. Lower Model B: plain triangle pad (envelope 7 8 5 9), pan -0.3. Upper Model B: pulse (width 25 %) whose pitch flips every tick between +24 and +12 semitones above the key, pan +0.3. | Hold a chord for three seconds. |
+| H7 | Kick And Snare | Split | S | B + B | Split at C3 (MIDI 48): Lower the kick of F3 and Upper the snare of F5, both at the key-independent absolute pitches (Fixed: a full kit needs kit mode). Judged as percussion: each half with the percussion phrase on its own key range (C2 for the kick, C4 for the snare). | Play a key below C3 and a key at or above it alternately. |
+| H8 | Bass And Chords | Split | S | A + A | Split at G3 (MIDI 55): Lower Model A the bass of D4 (triangle tick, noise tick, pulse; mix 0.0), Upper Model A the chord steps of E6 (pulse stepping +0 +4 +7 every tick through the low-pass; mix -11.5 dB). | Play a low line with the left hand and hold a key above G3 with the right. |
+
+### Measured figures, all 64
+
+From `bside_metrics.tsv` of the hidden render (below), macOS arm64, 2026-11-27, after the final trims.
+`mix.level` is Lower / Upper in dB. Phrase RMS and peak with the limiter off; the deviation is from the
+group's fixed target plus the offset (RMS for sustained and bass, peak for percussive and H7); the chord is
+the eight-note chord of rule 2, for percussion the two-key chord (for H7 the highest over its three chords,
+and its two rows are the two halves' phrases); a drum's chord RMS says nothing (its hits are over by 0.55 s).
+Reported tail is the processor's `getTailLengthSeconds`. The first 16 rows are those of the earlier table
+within rounding; their deviations are now taken from the fixed targets (A2 +0.05 where the earlier table gave
++0.06, B1 to B3 unchanged).
+
+| Slot | Name | Group | Offset dB | `mix.level` (L / U) | Phrase peak dBFS | Phrase RMS dB | Deviation dB | Chord peak dBFS | Chord RMS dB | Reported tail s | Phrase peak, limiter on | Centroid Hz |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A1 | Init | reference | 0.0 | 0.0 / 0.0 | -16.83 | -23.53 |  | -10.11 | -19.49 | 0.61 | -16.83 | 2223.33 |
+| A2 | Moving Pulse | sustained | 0.0 | -1.5 / 0.0 | -25.71 | -31.97 | +0.05 (RMS) | -24.68 | -30.49 | 0.50 | -25.71 | 4705.56 |
+| A3 | Synced Climb | sustained | 0.0 | 2.2 / 0.0 | -20.37 | -32.05 | -0.03 (RMS) | -8.53 | -22.54 | 0.50 | -20.37 | 4919.3 |
+| A4 | Glass Ring | sustained | 0.0 | 4.3 / 0.0 | -20.47 | -31.99 | +0.03 (RMS) | -11.28 | -22.67 | 0.72 | -20.47 | 3930.79 |
+| A5 | Closing Door | bass | 0.0 | -1.2 / 0.0 | -21.53 | -33.52 | -0.01 (RMS) | -20.81 | -31.32 | 0.34 | -21.53 | 2337.34 |
+| A6 | Blip Bass | bass | 0.0 | 1.6 / 0.0 | -24.08 | -33.50 | +0.01 (RMS) | -22.85 | -32.77 | 0.22 | -24.08 | 3131.14 |
+| A7 | Major Steps | sustained | 0.0 | -1.3 / 0.0 | -25.62 | -32.03 | -0.01 (RMS) | -10.88 | -21.49 | 0.34 | -25.62 | 3422.94 |
+| A8 | Minor Steps | sustained | 0.0 | -2.2 / 0.0 | -26.89 | -31.99 | +0.03 (RMS) | -10.18 | -20.22 | 0.34 | -26.89 | 3432.79 |
+| B1 | Short Kick | percussive | 4.5 | 6.0 / 0.0 | -16.23 | -30.89 | -0.26 (peak) | -9.58 (two keys) | n/a | 0.61 | -16.23 | 6350.81 |
+| B2 | Dry Snare | percussive | 1.5 | 3.2 / 0.0 | -18.97 | -32.54 | -0.00 (peak) | -12.29 (two keys) | n/a | 0.61 | -18.97 | 7511.89 |
+| B3 | Tick Hat | percussive | 2.0 | 2.7 / 0.0 | -18.47 | -36.04 | -0.00 (peak) | -11.77 (two keys) | n/a | 0.61 | -18.47 | 11308.2 |
+| B4 | Slow Saw Pad | sustained | 3.0 | -3.1 / 0.0 | -15.66 | -29.01 | +0.01 (RMS) | -10.81 | -26.46 | 2.25 | -15.66 | 3275.05 |
+| B5 | Shared Chord Pad | sustained | 0.0 | -2.4 / 0.0 | -18.60 | -32.04 | -0.02 (RMS) | -18.18 | -43.37 | 2.25 | -18.60 | 4083.25 |
+| B6 | Band Sweep | sustained | 0.0 | 2.7 / 0.0 | -15.87 | -32.02 | -0.00 (RMS) | -12.26 | -28.60 | 7.20 | -15.87 | 7122.47 |
+| B7 | Pulse Over Pad | sustained | 0.0 | -7.5 / -7.5 | -20.40 | -31.97 | +0.05 (RMS) | -15.49 | -28.62 | 2.25 | -20.40 | 3645.09 |
+| B8 | Bass And Lead | sustained | 0.0 | -4.0 / -4.0 | -21.22 | -32.03 | -0.01 (RMS) | -21.62 | -30.65 | 0.50 | -21.22 | 3313.89 |
+| C1 | Noise Edge Lead | sustained | 0.0 | 1.0 / 0.0 | -24.34 | -31.99 | +0.03 (RMS) | -23.36 | -31.44 | 0.90 | -24.34 | 5860.72 |
+| C2 | Warm Saw Lead | sustained | 0.0 | 4.7 / 0.0 | -20.19 | -32.06 | -0.04 (RMS) | -19.22 | -31.94 | 0.61 | -20.19 | 5111.06 |
+| C3 | Hollow Triangle | sustained | 0.0 | 2.2 / 0.0 | -21.36 | -31.99 | +0.03 (RMS) | -11.55 | -22.07 | 0.14 | -21.36 | 1376.07 |
+| C4 | Short Pluck | sustained | 0.0 | 2.4 / 0.0 | -20.00 | -32.03 | -0.01 (RMS) | -19.20 | -59.70 | 0.02 | -20.00 | 3736.29 |
+| C5 | Bright Filter Lead | sustained | 0.0 | -0.9 / 0.0 | -22.39 | -31.99 | +0.03 (RMS) | -22.55 | -31.14 | 0.61 | -22.39 | 2095.41 |
+| C6 | Mixed Wave Lead | sustained | 0.0 | 4.0 / 0.0 | -22.19 | -32.04 | -0.02 (RMS) | -22.98 | -37.84 | 0.61 | -22.19 | 5750.81 |
+| C7 | Ring Sync Lead | sustained | 0.0 | 1.6 / 0.0 | -22.06 | -32.04 | -0.02 (RMS) | -21.38 | -31.08 | 0.61 | -22.06 | 4887.14 |
+| C8 | Flicker Octave | sustained | 0.0 | -1.8 / 0.0 | -25.02 | -32.05 | -0.03 (RMS) | -23.79 | -31.11 | 0.61 | -25.02 | 4691.74 |
+| D1 | Ring Square Lead | sustained | 0.0 | 4.9 / 0.0 | -21.34 | -32.05 | -0.03 (RMS) | -21.19 | -32.25 | 0.61 | -21.34 | 4985.92 |
+| D2 | Narrow Band Lead | sustained | 0.0 | 0.9 / 0.0 | -19.43 | -31.99 | +0.03 (RMS) | -18.43 | -31.73 | 0.61 | -19.43 | 5069.82 |
+| D3 | Scoop Pulse | sustained | 0.0 | 2.6 / 0.0 | -20.85 | -32.02 | +0.00 (RMS) | -19.87 | -31.59 | 0.61 | -20.85 | 5599.48 |
+| D4 | Thump Bass | bass | 0.0 | 0.2 / 0.0 | -23.67 | -33.51 | -0.00 (RMS) | -25.41 | -32.24 | 0.61 | -23.67 | 3641.37 |
+| D5 | Sweep Pulse Bass | bass | 0.0 | -0.8 / 0.0 | -24.32 | -33.54 | -0.03 (RMS) | -22.27 | -35.06 | 0.61 | -24.32 | 3151.27 |
+| D6 | Rubber Bass | bass | 0.0 | -3.1 / 0.0 | -24.70 | -33.50 | +0.01 (RMS) | -23.67 | -42.95 | 0.61 | -24.70 | 2144.99 |
+| D7 | Octave Hop Bass | bass | 0.0 | -0.6 / 0.0 | -24.12 | -33.46 | +0.05 (RMS) | -22.25 | -35.21 | 0.61 | -24.12 | 2736.96 |
+| D8 | Round Saw Bass | bass | 0.0 | 3.1 / 0.0 | -21.37 | -33.50 | +0.01 (RMS) | -19.98 | -58.26 | 2.25 | -21.37 | 2129 |
+| E1 | Sync Growl Bass | bass | 0.0 | 2.1 / 0.0 | -22.50 | -33.52 | -0.01 (RMS) | -21.85 | -34.56 | 0.61 | -22.50 | 3441.03 |
+| E2 | Ring Bass | bass | 0.0 | 2.3 / 0.0 | -22.73 | -33.48 | +0.03 (RMS) | -22.62 | -30.68 | 0.61 | -22.73 | 3117.75 |
+| E3 | Sub Triangle Bass | bass | 0.0 | 2.0 / 0.0 | -26.23 | -33.50 | +0.01 (RMS) | -25.59 | -31.34 | 0.61 | -26.23 | 3773.59 |
+| E4 | Open Major Steps | sustained | 0.0 | 2.4 / 0.0 | -25.30 | -32.01 | +0.01 (RMS) | -11.16 | -22.47 | 0.34 | -25.30 | 4034.19 |
+| E5 | Minor Seventh Steps | sustained | 0.0 | -3.4 / 0.0 | -25.78 | -32.01 | +0.01 (RMS) | -8.05 | -21.08 | 0.34 | -25.78 | 3814.87 |
+| E6 | Filtered Chord | sustained | 0.0 | -2.2 / 0.0 | -24.36 | -32.05 | -0.03 (RMS) | -8.17 | -20.59 | 0.34 | -24.36 | 1437.05 |
+| E7 | Fifth Stab | sustained | 0.0 | -3.6 / 0.0 | -26.32 | -32.06 | -0.04 (RMS) | -7.51 | -22.08 | 0.34 | -26.32 | 3699.22 |
+| E8 | Shifting Chord | sustained | 0.0 | -1.5 / 0.0 | -23.98 | -32.01 | +0.01 (RMS) | -8.47 | -22.10 | 0.34 | -23.98 | 3769.04 |
+| F1 | Suspended Steps | sustained | 0.0 | -1.2 / 0.0 | -25.80 | -32.06 | -0.04 (RMS) | -11.08 | -21.47 | 0.34 | -25.80 | 3882.45 |
+| F2 | Major Seventh Steps | sustained | 0.0 | 2.4 / 0.0 | -25.32 | -32.01 | +0.01 (RMS) | -11.30 | -22.49 | 0.34 | -25.32 | 4099.2 |
+| F3 | Square Kick | percussive | 0.0 | 0.9 / 0.0 | -20.43 | -26.39 | +0.04 (peak) | -13.43 (two keys) | n/a | 0.61 | -20.43 | 3871.51 |
+| F4 | Falling Noise Snare | percussive | 0.0 | 2.4 / 0.0 | -20.46 | -37.82 | +0.01 (peak) | -13.89 (two keys) | n/a | 0.61 | -20.46 | 8923.05 |
+| F5 | Body Snare | percussive | 0.0 | 0.9 / 0.0 | -20.46 | -28.49 | +0.01 (peak) | -13.50 (two keys) | n/a | 0.61 | -20.46 | 6901.21 |
+| F6 | Key Tom | percussive | 0.0 | 1.3 / 0.0 | -20.49 | -30.93 | -0.02 (peak) | -13.92 (two keys) | n/a | 0.61 | -20.49 | 5728.15 |
+| F7 | Open Hat | percussive | 0.0 | 2.2 / 0.0 | -20.47 | -34.01 | -0.00 (peak) | -13.72 (two keys) | n/a | 0.61 | -20.47 | 14566.8 |
+| F8 | Rattle Snare | percussive | 0.0 | 0.3 / 0.0 | -20.42 | -28.37 | +0.05 (peak) | -13.84 (two keys) | n/a | 0.61 | -20.42 | 7111.99 |
+| G1 | Swept Snare | percussive | 0.0 | -3.4 / 0.0 | -20.46 | -34.45 | +0.01 (peak) | -13.49 (two keys) | n/a | 0.61 | -20.46 | 7338.1 |
+| G2 | Shimmer Cymbal | percussive | 0.0 | 4.5 / 0.0 | -20.43 | -32.89 | +0.04 (peak) | -13.44 (two keys) | n/a | 0.61 | -20.43 | 12510.8 |
+| G3 | Rim Click | percussive | 0.0 | 1.4 / 0.0 | -20.46 | -36.78 | +0.01 (peak) | -13.46 (two keys) | n/a | 0.61 | -20.46 | 5698.97 |
+| G4 | Slow Pulse Pad | sustained | 0.0 | -8.7 / 0.0 | -20.10 | -32.05 | -0.03 (RMS) | -16.20 | -27.38 | 2.25 | -20.10 | 4697.95 |
+| G5 | Filter Swell Pad | sustained | 0.0 | -5.7 / 0.0 | -17.39 | -32.07 | -0.05 (RMS) | -12.10 | -29.03 | 4.50 | -17.39 | 3793.07 |
+| G6 | Soft Triangle Pad | sustained | 0.0 | 3.9 / 0.0 | -17.05 | -32.04 | -0.02 (RMS) | -13.07 | -28.35 | 2.25 | -17.05 | 772.991 |
+| G7 | Mixed Wave Pad | sustained | 0.0 | -2.1 / 0.0 | -20.54 | -31.98 | +0.04 (RMS) | -14.48 | -28.87 | 2.25 | -20.54 | 4995.69 |
+| G8 | Zap Down | sustained | 0.0 | -8.5 / 0.0 | -24.42 | -32.05 | -0.03 (RMS) | -18.39 | -28.00 | 0.61 | -24.42 | 3137.26 |
+| H1 | Siren Loop | sustained | 0.0 | -3.7 / 0.0 | -22.11 | -32.00 | +0.02 (RMS) | -16.78 | -28.00 | 0.61 | -22.11 | 1220.23 |
+| H2 | Wind Gust | sustained | 0.0 | 2.1 / 0.0 | -16.77 | -31.99 | +0.03 (RMS) | -12.22 | -27.87 | 7.20 | -16.77 | 5631.39 |
+| H3 | Data Chatter | sustained | 0.0 | -14.0 / 0.0 | -27.92 | -32.02 | -0.00 (RMS) | -20.93 | -25.03 | 0.61 | -27.92 | 5014.21 |
+| H4 | Low Blast | sustained | 0.0 | -7.6 / 0.0 | -21.60 | -32.03 | -0.01 (RMS) | -14.61 | -25.43 | 9.00 | -21.60 | 972.081 |
+| H5 | Octave Stack | sustained | 0.0 | -5.3 / -5.6 | -19.84 | -32.04 | -0.02 (RMS) | -15.73 | -29.43 | 0.61 | -19.84 | 3926.92 |
+| H6 | Chord Shimmer | sustained | 0.0 | 3.3 / -5.7 | -15.89 | -32.05 | -0.03 (RMS) | -12.18 | -28.12 | 2.25 | -15.89 | 4140.47 |
+| H7 kick half | Kick And Snare | percussive | 0.0 | 0.9 / 0.9 | -20.43 | -26.39 | +0.04 (peak) | -13.43 (two keys) | n/a | 0.61 | -20.43 | 3871.51 |
+| H7 snare half | Kick And Snare | percussive | 0.0 | 0.9 / 0.9 | -20.46 | -28.49 | +0.01 (peak) | -13.43 (two keys) | n/a | 0.61 | -20.46 | 6901.21 |
+| H8 | Bass And Chords | sustained | 0.0 | 0.0 / -11.5 | -22.93 | -32.06 | -0.04 (RMS) | -18.47 | -28.96 | 0.61 | -22.93 | 2760.7 |
+
+Highest eight-note chord peak of the new programs: E7, -7.51 dBFS (0.40 dB inside the limit of -7.11), then
+E8 -8.47 (1.36 dB; it was -7.28, 0.17 dB, before the trim and content change below), E5 -8.05 (0.94 dB) and
+E6 -8.17 (1.06 dB). Highest phrase peak: G6 -17.05, D2 -19.43 and C2 -20.19 dBFS; the limiter's knee is at
+-4 dBFS. Largest deviation of the new programs: 0.06 dB (E8 was -0.59 before the trim).
+
+### Percussion in time: B1 to B3, F3 to G3 and both halves of H7
+
+The gate of 8.21.2 holds for the 14 drums (test `Bank percussion in time: over the eight hits ...`, slow tier):
+over the eight hits of the percussion phrase (0.25 s apart) the onsets (first sample at or above -30 dB of the
+hit's peak, counted from its note-on) are within 1 ms of each other, the peaks within 1 dB, and the mean onset
+delays of the 14 drums within 2 ms. F6 is measured at C3 (note 48), H7's kick half on C2 and its snare half on
+C4. Measured (`VS_BANK_VERBOSE=1`): onset spread 0.00 to 0.31 ms (F7 and B3 the largest), peak spread 0.05 to 0.84
+dB (B1 0.84, B2 0.80, F6 0.72, F4 0.68, F8 0.66, B3 0.62; F7 0.51 and G2 0.79 after the changes below), mean
+onset delays 0.58 to 0.83 ms (spread 0.25 ms). Drums whose tail is still sounding at the next note-on: the table below.
+
+**Long drums: what the gate measures.** For a long drum the previous hit's tail is already above the -30 dB
+threshold when the next hit starts, so the in-phrase onset of hits 2 to 8 reads about 0 ms (F7: `0.00 0.00 0.10`,
+G2: `0.00 0.02 0.02` in the drafts) whatever the drum's own delay is: the reading hides a late hit. The test
+therefore measures each drum's tail at every later note-on (`residualBeforeHitsDb`: the largest |x| in the 2 ms
+before the note-on, in dB re that hit's peak). A drum whose tail is above -40 dB is **hidden**; for a hidden drum
+the onsets are read on the same eight hits spaced 1.0 s apart (`percussionPhrase (note, 1.0)`), where the tail has
+fallen below -40 dB (asserted for every hidden drum), and gated within 1 ms; the peaks are always the standard
+phrase's (the contract's text), the isolated hits' peaks are only reported (a noise drum's isolated hits differ by
+up to 1.7 dB, see the open points). A drum that is not hidden is gated on the standard phrase. Hidden at -40 dB
+(tail at the worst later note-on, dB re the hit's peak): B1 -34.9, F5 -23.8, F6 -33.1, F7 -13.1, F8 -31.9, G1 -30.8, G2 -14.7, G3 -37.3,
+H7 snare half -23.8; not hidden: B2 -41.8, B3 -62.9, F3 -47.2, F4 -57.5, H7 kick half -47.2. Isolated onsets (ms) are
+the same on every hit for F5 0.83, F6 0.58, F8 0.58, G1 0.65, G2 0.92, G3 0.60 and H7 snare 0.83; F7 reads 0.94 0.88
+0.62 0.75 0.73 0.79 0.71 0.71 (spread 0.32 ms), B1 0.56 to 0.71 (0.15 ms).
+
+The synthetic test `Bank percussion in time: a long tail hides a late hit in the phrase, and the isolated hits
+show it` shows both halves of this with a synthetic drum whose second hit starts 34 ms late and whose tail is
+-12 dB at the next note-on: in the phrase the late hit reads less than 1 ms after the first (asserted: the reading
+is blind) and `residualBeforeHitsDb` flags it above -40 dB; on hits 1.0 s apart the tail is below -40 dB and the
+second onset reads more than 30 ms after the first.
+
+### Open points left by the drafting, settled by measurement
+
+- **G3 Rim Click, "310 ms length to -43 dB" with the envelope counter 0 at 80 ms.** Explained, no change. The
+  drafting measured the length on the RMS of the output, which includes its DC level. With the envelope at 0
+  the oscillator's output is a constant (the waveform's offset, which the output's DC blocker lets decay): per
+  10 ms window from 80 ms on, the mean equals the RMS (`mean -28.4 dB` and `rms -28.4 dB` re peak at 80 ms), and
+  both fall by 0.65 dB per 10 ms (-43.4 dB at 310 ms, which is where the "length" came from). Mean-removed,
+  the tail is over: the loudest 10 ms window between 100 and 200 ms is -63.0 dB re peak; the AC RMS over 0 to 40
+  ms is -9.4 dB. Test `Bank G3 Rim Click: after its envelope ends (80 ms) what remains is the output's DC
+  decay, not a tail of the sound`: AC RMS 0 to 40 ms above -12 dB, loudest 10 ms window from 100 to 200 ms below
+  -60 dB, the |mean| from 100 to 200 ms between -43 and -30 dB re peak.
+- **D2 `filter.key_follow` 50.** The unit is right: the parameter is a percentage (0 to 100 %), 50 % is half of
+  16 register steps per semitone, 8 steps per semitone from C4 (`Part.cpp`: `percentToFraction (key follow) x 16
+  x (note - 60)`). But it did nothing: the draft's filter lane wrote an absolute `cutoff 500` at every note, which
+  overrides the key-followed cutoff, so the register read 500 at every key (measured at C2, C4, C6). Fixed in
+  content: the lane no longer sets the cutoff (it keeps `route`, `mode bp`, `res 10` and the sweep), the host
+  `filter.cutoff` is 500, key follow 50 %. Measured cutoff register at tick 0: 308 (C2), 500 (C4), 692 (C6).
+- **D2 and G6 at the end of the trim range.** D2 (+6.0): oscillator 2 now doubles oscillator 1 (same pulse,
+  width 1536; `[wave2]` and `[pulse2]` copies, route 12), +6.14 dB at the output, `mix.level` +0.9. With the
+  key follow now working the phrase RMS of the single oscillator fell to -33.03 dB at +6.0 (the melody is above C4), so
+  doubling was the one change that reached the level. G6 (+5.3): sustain 5 to 6 (+1.37 dB over the phrase),
+  `mix.level` +3.9; it is still a plain triangle. Neither is above +5 dB; the bank test asserts it for all of C1 to H8.
+- **E8 and the headroom (E5, E7, E8).** E8's phrase RMS was -32.61 dB (-0.59 dB from the target) with its chord
+  peak at -7.28 dBFS, 0.17 dB inside the limit: raising `mix.level` by 0.59 dB would have broken the headroom.
+  The chord peak minus the phrase RMS was 25.3 dB at every filter resonance tried (0, 4, 8) and 24.0 dB with a
+  static square pulse; the program now keeps its pulse at width 2048 (the draft swept it from 1024 by 24 per tick),
+  `mix.level` -1.5: RMS -32.01 dB, chord peak -8.47 dBFS (1.36 dB inside). The alternation of pulse and sawtooth
+  is unchanged. E5 (0.94 dB), E6 (1.06 dB) and E7 (0.40 dB) stay legal as drafted.
+- **F7 and G2, close to the 1 dB peak-spread limit (0.82 and 0.96 dB).** Margin by content, not by loosening the
+  gate, noise only in both; found by measurement and **not general**. The spread is the hit-to-hit difference of
+  noise peaks, and it comes from successive hits landing on different voices: on hits whose voice is idle again
+  (spacing 1.0 s for G2, 1.5 s for F7) every hit is bit-identical (all peaks -20.50 and -21.27 dBFS in the drafts),
+  on hits that land on other voices the noise differs. It is not the tails (the drafted G2's spread is identical to three
+  decimals with release 7, 8 and 9) and not the sample alignment (the first-hit peak moves by 0.03 dB over ten note-on
+  offsets). F7: noise pitch `=F#7` to `=F7` and cutoff 1200 to 1500 Hz (peak spread 0.82 to 0.51 dB, `mix.level`
+  2.4 to 2.25); across 18 pitch and cutoff combinations the spread ran from 0.51 to 2.54 dB, so this is the best of a
+  chaotic set. G2: a search of 54 noise-only variants (pitch shifts of the three pitches by -1, 0, +1 semitone, cutoff 800
+  or 900) gave 0.79 dB at best; taken: pitches G7 to F#7 and A#7 to B7, cutoff 900, spread 0.96 to **0.786 dB, margin
+  0.214 dB**, `mix.level` 4.1 to 4.5 (peak -20.43 dBFS, deviation +0.04 dB; the draft's 3.5 dB variant with a pulse on oscillator 3
+  was tried and rejected: the row says noise). At other hit spacings than the contract's phrase the spread is larger:
+  F7 (as changed) 0.96 to 1.66 dB between 0.15 and 1.0 s spacing (0.00 at 1.5 s); for G2 the drafted version had 0.89 to
+  1.62 dB between 0.15 and 0.7 s (0.00 at 1.0 s and above); the taken G2 variant was not re-measured at other spacings.
+  The margin holds for the contract's phrase, not for any phrase. What would make it general is a deterministic voice
+  for repeated hits.
+- **Programs that did not meet the tail check.** C5 (table release `a`, 1.5 s nominal) and D6 (table release `d`,
+  9 s) rang on after the processor's reported tail (0.61 s, from the host release parameter: the processor does
+  not know a table's own release), failing "silent 0.75 s after the reported tail" (-62.7 and -33.1 dBFS in the
+  last 100 ms). C5's table release is now 7 (240 ms nominal) and D6's 6; D6's `mix.level` -3.4 to -3.1 (RMS -33.80
+  to -33.50 dB). The reported tail itself is not changed (`source/` is outside this step). Measured fact: a table envelope
+  release longer than the parameter release (`osc*.release`) is not in `getTailLengthSeconds` (it is 3 x the longest
+  host release among the enabled oscillators); the tail check over all 64 programs in `Bank level rule` is what guards it today.
+
+### Coverage of C1 to H8
+
+Computed from the files (each row: programs that use the feature in a part that sounds).
+
+| Feature | Programs |
+|---|---|
+| Model A | C1 C2 C4 C5 C7 C8 D3 D4 D5 D6 D7 D8 E1 E5 E6 E7 E8 G5 H2 H4, H5 (Lower), H8 (both parts) |
+| Model B | C3 C6 D1 D2 E2 E3 E4 F1 F2 the nine drums F3 to G3 and H7, G4 G6 G7 G8 H1 H3, H5 (Upper), H6 (both parts) |
+| Solo | C1 C2 C4 C5 C6 C7 C8 D1 D2 D3 D4 D5 D6 D7 D8 E1 E2 E3, H8 (Lower) |
+| Hard sync | C7 E1 |
+| Ring modulation | C7 D1 E2 |
+| Combined waveform | C6 D1 E2 G7 |
+| Noise in a wave lane | C1 D3 D4 D6 E3 E7 F3 F4 F5 F6 F7 F8 G1 G2 G3 H4 H7 H8 |
+| Absolute pitch rows | C1 D3 D4 D6 E3 E7 F3 F4 F5 F6 F7 F8 G1 G2 G3 H3 H4 H7 H8 |
+| Relative pitch rows | C2 C3 C6 C7 C8 D3 D7 E1 E4 E5 E6 E7 E8 F1 F2 F6 G4 G8 H1 H5 H6 H8 |
+| Looping wave lane (`jump`) | C2 C3 C6 C8 D7 E4 E5 E6 E7 E8 F1 F2 G4 H1 H2 H3 H5 H6 H8 |
+| Pulse lane | C1 C4 C5 C6 C8 D1 D2 D3 D4 D5 D6 D7 E2 E5 E6 E7 E8 F1 F3 F5 F8 G1 G2 G3 G4 G7 H3 H5 H6 H7 H8 |
+| Pulse ping-pong | C8 D1 D3 D5 E5 G4 G7 H5 |
+| Filter lane | C5 D2 D6 E2 E6 G1 G5 H2 H4 H8 |
+| Filter key follow | D2 |
+| Velocity to cutoff | C5 D6 |
+| Low-pass / band-pass / high-pass | C2 C5 D6 D8 E1 E2 E6 G1 G5 H4 H8 / D2 H2 / F7 G2 |
+| Restart `classic` / `phase` | C1 C5 C7 D3 D4 D5 D6 D7 / F3 F4 F5 F6 F7 F8 G1 G2 G3 H7 |
+| Oscillators doubled in phase (the level) | D2 (two), F3 F4 F5 F6 F8 G1 G3 H7 (two), F7 (three) |
+| Frame-rate table arpeggios | E4 E5 E6 E7 E8 F1 F2, H8 (Upper) |
+| Dual / Split | H5 H6 / H7 H8 |
+| Slow envelope (attack 7 or more) | C7 G4 G5 G6 G7 H2 |
+
+### Differences from 8.22
+
+- **Percussion is Model B for all nine drums (F3 to G3) and H7's two halves,** against the Model column (F3 to F6, F8,
+  G1 A; F7, G2, G3 B). The drums have no `chip.model` setting: they are the default, Model B. Cause of the Model A
+  peak-gate finding is diagnosed in its own step (8.22 "After the drafting"); the programs go back to the row's model
+  there if the gate then holds.
+- **"Fixed" rows built as compromises** (the engine has no such feature yet; 8.22 "Fixed today"): C7, D1, E1, E2 (a ring
+  or sync source at a fixed interval: oscillator 3 or oscillator 1 sounds at a fixed interval from the key, not at a second key);
+  D5 (the width sweep restarts at every note); E4 to F2 (the chord shape is the table's, it does not follow the
+  held keys: major second inversion, minor seventh, major, fifth, minor, suspended, major seventh);
+  E5 (the width sweeps by ping-pong but restarts at every note), E6 (the filter sweep restarts at every note), E8 (pulse
+  and sawtooth alternate; the width is fixed) and H7 (two drums, each in its own key range, not a kit).
+- **Readings of rows (8.22 "Readings of rows"):** D7 hops to the octave below, C8 hops above; C4, C8 and D1 are
+  Solo; H3 plays the same pattern on every key; the arpeggios use the parameter envelope (osc release 4) and no table
+  envelope row, so their first step lasts one tick like the others (E4 to F2 and H8's Upper).
+- **Content changed after the drafting** (reasons above): D2 (key follow made effective; oscillators doubled), G6 (sustain 6), E8
+  (static pulse width), C5 and D6 (table release), F7 (noise pitch and cutoff), G2 (two of the three noise pitches moved by a semitone and the cutoff 800 to 900, for peak-spread margin; still noise only).
+- **E4 at the frame rate** (arpeggio tick, owner's audition decides); the tempo-tick form of E4 is not built here (A7 and A8 are
+  the tempo-tick examples).
+- **No offsets for C1 to H8** (the owner sets them); the level test holds each within 2 dB of its fixed target, and the final trims within 0.06 dB.
+- **The bank test's "own sound" check** counts a table as one setting (G8 and H3 differ from Init in two parameters and carry a table).
+- **No new goldens** (C5, D6, E6, F5, G5 and H8 come after the owner's audition).
+
+### Tests, run time and what shows they can fail
+
+The enforcing cases over the 64 programs are in `BankTests.cpp`: `Bank: 64 programs A1 to H8 in slot order ...` and
+`Bank: the 16 files A1 to B8 are unchanged` (smoke tier, 0.15 s and 0.02 s); `Bank level rule: ...` (slow, 51 s: loads, sounds,
+finite, chord headroom, the level against the fixed targets, the limiter's knee, the state round-trip, applied over
+held notes, and "silent 0.75 s after the reported tail" for every program, H7's halves each on its own phrase);
+`Bank: a program applied while notes sound fades them first: Vintage's step rule for all 64 programs ...` (slow,
+0.76 s: from Init in Dual and from the previous program; the direction into Init is `S4bReviewTests.cpp`, a smoke case now over 64
+programs, 0.37 s); `Bank percussion in time: ...` (slow, 3.1 s) and its two synthetic cases (under 0.01 s); the G3 case
+(0.15 s). The first 16 programs' own cases are unchanged.
+
+Time on this Mac (arm64 Release, `ctest -R "^bside: "`, `-j 1` for the smoke tier, `-j 8` for the slow tier):
+the smoke tier 13.77 s before this step (two stale cases failed: the bank size) and 13.06 s and 14.30 s in two runs
+after; the cases added to it total 0.7 s (bank test 0.15, hash 0.02, the G3 case 0.15, the synthetic case 0.01, and the
+review case, now over 64 programs, 0.37). The slow tier 102 s of processor time before, 147 s after
+(61 s of wall time with 8 jobs, against 21.6 s): the level test about 12 s to 51 s. `scripts/check-tiers.sh` passes
+(`slow catch2=70 ctest=70, serial 7=7`).
+
+Each gate was shown to fail on a changed program or a broken check (all restored): C3 `mix.level` 2.2 to -1.0: level
+deviation 3.17 dB; F4 2.4 to 5.0: +2.61 dB; H7's Upper (snare half) 0.9 to -2.5: +3.39 dB at the snare half only (the
+half is judged on its own); E8 -1.5 to +1.5: RMS deviation +3.01 dB and the chord headroom (two failures); D6's table
+release 6 back to `d`: last 100 ms -32.8 dBFS (and before the fix C5 -62.7, D6 -33.1: the check failed on the drafts);
+A3 `mix.level` 2.2 to 2.3: the hash test fails; D3's name `Scoop Pulses`: the names test fails; H7's category: the
+category check fails; D2 back to +6.0: the +5 dB cap fails; F5 with a silent row at the start of each wave lane (onset
+20 ms late): the 2 ms bound between drums fails (mean onset 53 ms later); the in-time bounds narrowed to 0.1 ms and 0.5 dB
+(broken checks): 15 failed assertions, among them B1, B2, B3, F3, F4 and F6; the step rule narrowed to 0.02: failures, the first at the apply from H8;
+the state round-trip compared against the next slot's program: failures; G3's release 3 to 9: the AC tail check fails
+(-30.9 dB against -60). Two mutations did not fail and were replaced: F5 with only oscillator 1's lane delayed (oscillator
+2's lane starts the sound: onsets unchanged), and F3 and F5 with restart policy Authentic (no late start at this spacing).
