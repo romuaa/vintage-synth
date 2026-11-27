@@ -13,31 +13,37 @@ first when resuming.
   release: owner decisions" (F1 to F5): S5 comes after the release; one repository release
   for both plugins as version 0.10.0; a factory bank of 64 programs drawn from a survey of
   original tunes; both editor windows show the plugin's name; B-Side's editor pages are
-  still open. The steps, in order, each with its own contract before it starts (**none of
-  these contracts exists yet, except the product name's**):
-  1. **Product name in both editors** (contract 9.3.8, branch `ui/plugin-name`): built,
-     reviewed independently ("mergeable after small fixes"; fixed), and the orchestrator's
-     full `scripts/preflight.sh` passed on `1d0ea1e` (18m13s, all seven steps, full tier).
-     A first gate run had failed in the macOS sanitizer step on the new B-Side editor test:
-     the known false positive in the system's graphics code when an editor is created
-     (`docs/engineering-notes.md`); the test skips there like the Vintage editor tests.
-     **Waits for:** the owner's look at the pictures, one CI run for Windows and Linux
-     x86_64 (not dispatched yet; the owner is asked first), the owner's merge word.
-     **Open after it:** the eight pictures in `docs/images/` were taken before the name
-     block existed and do not show it.
-  2. **Survey for the bank of 64** (developer-only, outside the repository, in the developer
-     folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-survey`, `REPORT.md`): done.
-     300 tunes analysed from their register data (nothing listened to); 48 programs
-     proposed (11 leads, 8 basses, 7 arpeggios, 9 percussion sounds, 4 pads, 5 effects, 2
-     Dual, 2 Split), 35 as they are and 13 with a named compromise that S5 lifts. **Waits
-     for the owner:** "go" on the list, the arpeggio speed (frame or tempo) and whether to
-     fill all 64 slots now. Then: the bank's contract (8.21.2) is extended, the programs are
-     written and rendered, and the owner auditions them. A finding for the S5 contract:
-     pulse-width and filter movement that keeps running across notes is common in the tunes
-     and is not on the S5 list.
+  still open. The steps, in order, each with its own contract before it starts (**the
+  contracts of steps 3 to 6 do not exist yet**):
+  1. **Product name in both editors** (contract 9.3.8): **merged** (pull request 51, merge
+     commit `2a296be`, 2026-11-27; the owner's "ok" on the pictures and "dispatch and merge
+     when green"). CI run 45978859890 on `1da3e85` (`targets=no-macos`): every job green,
+     Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs and the
+     seven distro checks. The branch `ui/plugin-name` is deleted. **Open:** the eight
+     pictures in `docs/images/` were taken before the name block existed and do not show it.
+  2. **The bank of 64** (contract 8.22, branch `bside/bank64`, local, not pushed). The
+     survey (developer-only, outside the repository, subfolder `bank64-survey` of the
+     developer folder of `docs/bside-oracle-adapter.md`) proposed 48 programs; the owner
+     said "go" and "fill" (F6, F7), and the arpeggio step rate is to be switchable in the
+     editor (F8; the parameters exist). **Done so far:** the contract; the 48 program files
+     drafted by three agents in parallel and merged into the branch (measured by the agents,
+     roughly levelled, not yet under test); a diagnosis of why Model A percussion fails the
+     "hits within 1 dB" gate (the envelope's DC through the board's high-pass: a modelled
+     property, no engine change; the rule for Model A drums is in 8.22; the hidden test
+     `ModelAFirstHitTests.cpp` is the record; not compared with the reference). All ten
+     percussion drafts are on Model B for now. **In flight:** the integrating agent
+     (worktree `.claude/worktrees/bank-integrate`, branch `bside/bank64-integrate`): tests
+     and level rule over 64, fixed level targets, final trims, the sound document. **Then,
+     in order:** independent review (opus, its own harness); the Model A variants of seven
+     drums for the audition; the orchestrator's full gate; the audition render and the
+     owner's audition (models per program, level offsets, the kit); six new goldens; the
+     gate again; one CI run; the owner's merge word. A finding for the S5 contract:
+     pulse-width and filter movement that keeps running across notes is common in the
+     survey and is not on the S5 list.
   3. **B-Side editor design:** wireframes and help texts in `docs/ui/` for the owner's
      approval; no code before that. Today `docs/ui/wireframes/` holds Vintage's eight
-     pictures only.
+     pictures only. Requirement from the owner (F8): the tick rate (Frame or Tempo) is a
+     clear switch where the arpeggio programs are played.
   4. **B-Side editor build**, page by page, as M7 was done.
   5. **Packaging:** the packer, the identity check and the release run extended to B-Side.
   6. **Release 0.10.0:** rehearsal run, the owner's hands-on check, the owner publishes.
