@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Scoop Pulse",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": 2.6
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode classic",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 8 8 9, wave noise+gate =C7",
+      "    wave pulse+gate -12",
+      "    pitch -8",
+      "    pitch -6",
+      "    pitch -4",
+      "    pitch -3",
+      "    pitch -2",
+      "    pitch -1",
+      "    pitch +0",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    pingpong 1024 3072 64"
+    ]
+  }
+}

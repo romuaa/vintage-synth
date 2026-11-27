@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Noise Edge Lead",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "osc1.release": 8,
+    "assign.mode": 2,
+    "mix.level": 1.0
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode classic",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 0 a 8, wave noise+gate =A6",
+      "    wave pulse+gate +0",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    sweep +48 x40",
+      "    end"
+    ]
+  }
+}

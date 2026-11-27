@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Hollow Triangle",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 1,
+    "osc1.filter": 0,
+    "osc1.sustain": 15,
+    "osc1.release": 2,
+    "mix.level": 2.2
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 0 f 2, wave tri+gate +0 ticks 3",
+      "vib:",
+      "    pitch +0.07",
+      "    pitch +0.14",
+      "    pitch +0.07",
+      "    pitch +0",
+      "    pitch -0.07",
+      "    pitch -0.14",
+      "    pitch -0.07",
+      "    pitch +0",
+      "    jump vib"
+    ]
+  }
+}

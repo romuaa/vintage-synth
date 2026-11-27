@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Bright Filter Lead",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "filter.mode": 1,
+    "filter.resonance": 15,
+    "filter.cutoff": 1000,
+    "vel.cutoff": 0.5,
+    "assign.mode": 2,
+    "mix.level": -0.9
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode classic",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 0 a a, wave pulse+gate +0",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    sweep +32 x60",
+      "    end",
+      "[filter]",
+      "    sweep -64 x6",
+      "    end"
+    ]
+  }
+}
