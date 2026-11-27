@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Falling Noise Snare",
+  "category": "Percussion",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "osc1.wave": 4,
+    "osc1.filter": 0,
+    "osc2.wave": 4,
+    "osc2.filter": 0,
+    "mix.level": 2.4
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode phase",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 7 0 7, wave noise+gate =G7 ticks 2",
+      "    pitch =F#7 ticks 2",
+      "    pitch =F7 ticks 2",
+      "    pitch =E7 ticks 2",
+      "    wave noise =D#7 ticks 2",
+      "    pitch =D7 ticks 2",
+      "    pitch =C#7",
+      "    end",
+      "[wave2]",
+      "    adsr 0 7 0 7, wave noise+gate =G7 ticks 2",
+      "    pitch =F#7 ticks 2",
+      "    pitch =F7 ticks 2",
+      "    pitch =E7 ticks 2",
+      "    wave noise =D#7 ticks 2",
+      "    pitch =D7 ticks 2",
+      "    pitch =C#7",
+      "    end"
+    ]
+  }
+}
