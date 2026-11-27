@@ -179,6 +179,8 @@ if(VS_BUILD_BSIDE)
         bs_test_core
         Catch2::Catch2WithMain)
     set_target_properties(BSideTests PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+    # The factory program files, for the test that pins A1 to B8 by content hash (integration/BankTests.cpp).
+    target_compile_definitions(BSideTests PRIVATE BS_FACTORY_DIR="${CMAKE_SOURCE_DIR}/presets/bside/factory")
     # The prefix keeps ctest names unique next to VintageSynthTests' (both are discovered into one list).
     vs_discover_tests(BSideTests TEST_PREFIX "bside: ")
 
