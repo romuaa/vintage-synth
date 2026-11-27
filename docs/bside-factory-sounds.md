@@ -703,20 +703,20 @@ C1 to H8 has `mix.level` above +5 dB.
 ### Fixed level targets (8.22 "Level rule" and "After the drafting")
 
 The targets are constants (`BankSound.h`): they are the figures this file gives above for the first 16
-programs (the medians of the programs with offset 0) and do not move when programs are added.
+programs (the medians of the programs with offset 0, measured: -32.0246, -33.5100 and -20.4716, taken with three decimals) and do not move when programs are added.
 
 | Group | Judged by | Target | Source |
 |---|---|---|---|
-| Sustained (Lead, Pad, Sound FX, Dual, Split, Arpeggio) | phrase RMS | -32.02 dB | "Targets" under the first measured table: sustained median RMS |
-| Bass | phrase RMS | -33.51 dB | the bass median RMS |
-| Percussive (Percussion and H7) | phrase peak | -20.47 dBFS | the sustained median phrase peak (A4's) |
+| Sustained (Lead, Pad, Sound FX, Dual, Split, Arpeggio) | phrase RMS | -32.025 dB | "Targets" under the first measured table: sustained median RMS |
+| Bass | phrase RMS | -33.510 dB | the bass median RMS |
+| Percussive (Percussion and H7) | phrase peak | -20.472 dBFS | the sustained median phrase peak (A4's) |
 
 The first 16 pass unchanged with their offsets (B1 +4.5, B2 +1.5, B3 +2.0, B4 +3 dB): their deviations are
 those of the first table. The level test also asserts that the constants equal the first 16 programs'
-medians (within 0.03 dB), so the constants cannot drift from the figures. Each program is within 2 dB of its
+medians (within 0.05 dB, 8.22 after the independent review, so that another platform's floating point cannot fail it), so the constants cannot drift from the figures. Each program is within 2 dB of its
 target plus offset (the rule), and the final trims below aim at 0.2 dB. **H7 is judged as percussion** (8.22):
 its Lower half is measured with the percussion phrase on C2 (MIDI 36) and its Upper half with it on C4 (MIDI
-60), each against -20.47 dBFS; its headroom is checked with three chords at velocity 127 held 2 s, two keys of
+60), each against -20.472 dBFS; its headroom is checked with three chords at velocity 127 held 2 s, two keys of
 the lower half (C2, B2), two keys of the upper half (C4, C5) and one key of each (C2, C4), each below 0 dBFS.
 H7's category stays Split in the file and the browser. Percussion is judged by its peak with two keys for
 headroom (below 0 dBFS); every other new program meets the eight-note chord rule (peak and RMS at most 3 dB
@@ -734,7 +734,7 @@ instruction to the listener, not a claim about how the program sounds.
 |---|---|---|---|---|---|---|
 | C1 | Noise Edge Lead | Lead | W | A | Solo, restart `classic` lead 2. Wave lane: tick 0 a noise tick at a fixed pitch, from tick 1 a pulse at the key's pitch; pulse lane sweeps the width from 1024 up by 48 per tick for 40 ticks. Envelope 0 0 10 8 from the table. Not through the filter. Measured at C4: control 0x81 (noise, gate) at tick 0, 0x41 (pulse, gate) from tick 1, width 1072 at tick 1 and +48 per tick; reported tail 0.90 s. | Play one key and compare its first 20 ms with the rest of the note. |
 | C2 | Warm Saw Lead | Lead | W | A | Solo. Sawtooth through the low-pass (cutoff 1500, resonance 3), envelope 1 9 10 9. The wave lane holds the key's pitch for 8 ticks and then runs an 8-tick vibrato of +0.13 +0.26 +0.13 0 -0.13 -0.26 -0.13 0 semitones (159.6 ms period, 6.3 Hz). Measured at C4: pitch constant to tick 7 (160 ms), +0.13 st at tick 8. | Hold one key for a second and compare its first 150 ms with what follows. |
-| C3 | Hollow Triangle | Lead | W | B | Whole, polyphonic. Triangle with envelope 0 0 15 2 (full level from tick 3, release 72 ms nominal). Wave lane: 3 ticks at the key's pitch, then an 8-tick vibrato of +-0.14 st. Measured: envelope counter 255 from tick 3; reported tail 0.14 s. | Press and release a key and compare how the note starts and how it stops. |
+| C3 | Hollow Triangle | Lead | W | B | Whole, polyphonic. Triangle with envelope 0 0 15 2 (full level from tick 1, release 72 ms nominal). Wave lane: 3 ticks at the key's pitch, then an 8-tick vibrato of +-0.14 st. Measured with the register probe (`[.bank64-dump]`): envelope counter 109 at the first 1 ms sample of tick 0 and 255 from tick 1 (the vibrato, not the envelope, starts at tick 3); reported tail 0.14 s. | Press and release a key and compare how the note starts and how it stops. |
 | C4 | Short Pluck | Lead | W | A | Solo. Pulse (width 50 %) with envelope attack 0, decay 9 (750 ms nominal), sustain 0, release 0; the table ends after one row. Measured: envelope counter 109 at 1 ms and falling; reported tail 0.02 s; the eight-note chord RMS from 0.55 s is -59.7 dB (the decay has run out). | Hold one key for two seconds and listen for where the sound ends. |
 | C5 | Bright Filter Lead | Lead | W | A | Solo, restart `classic` lead 2. Pulse through the low-pass (resonance 15, cutoff 1000, `vel.cutoff` 0.5); the filter lane lowers the cutoff by 64 per tick for 6 ticks at every note (register 827 at tick 0 to 507 at tick 5 for C4 at velocity 100); pulse width from 1024 up by 32 per tick for 60 ticks. Envelope 0 0 10 7 (table release changed from 10, see "Open points"). | Play the same key hard and soft, several times, and compare the first 120 ms. |
 | C6 | Mixed Wave Lead | Lead | W | B | Solo. Combined waveform (triangle and pulse on one oscillator, control 0x51), envelope 0 10 10 5; wave lane: 6 ticks at the key's pitch, then an 8-tick vibrato of +-0.14 st; pulse width from 1024 up by 64 per tick for 20 ticks (2304). | Hold one key for half a second and follow how the tone changes over it. |
@@ -765,7 +765,7 @@ instruction to the listener, not a claim about how the program sounds.
 | F7 | Open Hat | Percussion | W | B | Open hat. Oscillators 1 to 3 doubled in phase; restart `phase`; noise at a fixed high pitch (`=F7`) through the high-pass (cutoff 1500, resonance 2), gate off after one tick, envelope release 9 (changed from `=F#7`, cutoff 1200: see "Open points"). | Play it with B3 and compare the two hats, then play eight hits in a row. |
 | F8 | Rattle Snare | Percussion | W | B | Snare. Oscillators 1 and 2 doubled; restart `phase`; noise and pulse alternating every tick over six ticks (`=C7 =G5 =B6 =F5 =A6 =D5`), then a noise tail; envelope 0 0 15 5. | Play it next to F4 and F5. |
 | G1 | Swept Snare | Percussion | W | B | Snare. Oscillators 1 and 2 doubled and routed through the low-pass (route 12, resonance 15); a noise tick, a pulse tick (`=E4`), then noise (`=A6`); the filter lane lowers the cutoff from 1800 by 128 per tick for 10 ticks; envelope 0 0 15 8. | Play it next to F4 and F5. |
-| G2 | Shimmer Cymbal | Percussion | W | B | Cymbal. Oscillators 1 to 3 noise, each stepping through the pitches C7, F#7, B7 in a different rotation for 14 ticks, through the high-pass (cutoff 900); envelope 0 0 15 8 (pitches G7 and A#7 of the draft moved to F#7 and B7, cutoff 800 to 900: see "Open points"). | Play it with B3 and F7 and compare the three hats and cymbals. |
+| G2 | Shimmer Cymbal | Percussion | W | B | Cymbal. Oscillators 1 to 3 noise, each stepping through the pitches C7, F#7, B7 in a different rotation for 14 ticks, through the high-pass (cutoff 900); envelope 0 0 15 8 (pitches G7 and A#7 of the draft moved to F#7 and B7, cutoff 800 to 900: see "Open points"). The pitch `=B7` (MIDI 107, 3951 Hz) is above the frequency register's maximum and clamps: measured register 65535 at tick 0 of oscillator 3, 3848.6 Hz, 46 cents below B7 (see "Open points").. | Play it with B3 and F7 and compare the three hats and cymbals. |
 | G3 | Rim Click | Percussion | W | B | Rim click. Oscillators 1 and 2 doubled; restart `phase`; a pulse tick (`=C6`, width 12.5 %), a noise tick (`=C7`), a pulse tick; envelope 0 3 0 3. The envelope counter is 0 from 80 ms; the reported 310 ms "length to -43 dB" is the output's DC level decaying (see "Open points"). | Play it eight times in a row, evenly. |
 | G4 | Slow Pulse Pad | Pad | W | B | Whole. Two pulses (oscillator 2 +8 fine) with a slow attack (9), sustain 12, release 9; width ping-pong 600 to 2300 by 16 on each, in opposite phase (oscillator 2 starts at 2300); vibrato after 25 ticks of +-0.2 st; mix level -8.7 dB. | Hold a chord for three seconds. |
 | G5 | Filter Swell Pad | Pad | W | A | Whole, Model A. Two sawtooths (oscillator 2 +7 fine) through the low-pass (resonance 15, cutoff 400 raised by 8 per tick for 100 ticks); slow attack 8, sustain 12, release 10; reported tail 4.5 s. | Hold a chord for four seconds. |
@@ -867,33 +867,71 @@ E6 -8.17 (1.06 dB). Highest phrase peak: G6 -17.05, D2 -19.43 and C2 -20.19 dBFS
 
 ### Percussion in time: B1 to B3, F3 to G3 and both halves of H7
 
-The gate of 8.21.2 holds for the 14 drums (test `Bank percussion in time: over the eight hits ...`, slow tier):
-over the eight hits of the percussion phrase (0.25 s apart) the onsets (first sample at or above -30 dB of the
-hit's peak, counted from its note-on) are within 1 ms of each other, the peaks within 1 dB, and the mean onset
-delays of the 14 drums within 2 ms. F6 is measured at C3 (note 48), H7's kick half on C2 and its snare half on
-C4. Measured (`VS_BANK_VERBOSE=1`): onset spread 0.00 to 0.31 ms (F7 and B3 the largest), peak spread 0.05 to 0.84
-dB (B1 0.84, B2 0.80, F6 0.72, F4 0.68, F8 0.66, B3 0.62; F7 0.51 and G2 0.79 after the changes below), mean
-onset delays 0.58 to 0.83 ms (spread 0.25 ms). Drums whose tail is still sounding at the next note-on: the table below.
+The gate of 8.21.2 as 8.22 corrects it ("After the independent review"; test `Bank percussion in time: over the
+eight hits ...`, slow tier): **the onsets of every drum are read on the eight hits of the percussion phrase (0.25 s
+apart)**, the first sample at or above -30 dB of the hit's peak counted from its note-on. They are within 1 ms of
+each other, the peaks within 1 dB, and the mean onset delays of the 14 drums within 2 ms. F6 is measured at C3
+(note 48), H7's kick half on C2 and its snare half on C4.
 
-**Long drums: what the gate measures.** For a long drum the previous hit's tail is already above the -30 dB
-threshold when the next hit starts, so the in-phrase onset of hits 2 to 8 reads about 0 ms (F7: `0.00 0.00 0.10`,
-G2: `0.00 0.02 0.02` in the drafts) whatever the drum's own delay is: the reading hides a late hit. The test
-therefore measures each drum's tail at every later note-on (`residualBeforeHitsDb`: the largest |x| in the 2 ms
-before the note-on, in dB re that hit's peak). A drum whose tail is above -40 dB is **hidden**; for a hidden drum
-the onsets are read on the same eight hits spaced 1.0 s apart (`percussionPhrase (note, 1.0)`), where the tail has
-fallen below -40 dB (asserted for every hidden drum), and gated within 1 ms; the peaks are always the standard
-phrase's (the contract's text), the isolated hits' peaks are only reported (a noise drum's isolated hits differ by
-up to 1.7 dB, see the open points). A drum that is not hidden is gated on the standard phrase. Hidden at -40 dB
-(tail at the worst later note-on, dB re the hit's peak): B1 -34.9, F5 -23.8, F6 -33.1, F7 -13.1, F8 -31.9, G1 -30.8, G2 -14.7, G3 -37.3,
-H7 snare half -23.8; not hidden: B2 -41.8, B3 -62.9, F3 -47.2, F4 -57.5, H7 kick half -47.2. Isolated onsets (ms) are
-the same on every hit for F5 0.83, F6 0.58, F8 0.58, G1 0.65, G2 0.92, G3 0.60 and H7 snare 0.83; F7 reads 0.94 0.88
-0.62 0.75 0.73 0.79 0.71 0.71 (spread 0.32 ms), B1 0.56 to 0.71 (0.15 ms).
+**Where a tail hides the onset.** Where the previous hit still sounds above -33 dB of the next hit's peak at its
+note-on (`residualBeforeHitsDb`: the largest |x| in the 2 ms before the note-on, in dB re that hit's peak; -33 dB is
+3 dB under the onset threshold), the tail would already be at or above the -30 dB threshold when the hit starts, so a
+reading on the phrase says about 0 ms whatever the hit's own delay is. The onset of hit h is then read from a
+**difference render**: the phrase up to and including hit h minus the phrase up to hit h-1, both rendered from a
+fresh instance (`phrasePrefix`); the onset is the first sample of that difference at or above -30 dB of its peak,
+counted from the note-on. The first form of the gate (hits 1.0 s apart *instead of* the phrase for nine drums) is
+withdrawn: with restart policy Precondition F8 and G1 start hits 2 to 8 25 to 34 ms late in the phrase and it passed
+them. A check on eight hits 1.0 s apart is kept as an addition for every drum whose tail is above -40 dB at a later
+note-on of the phrase (the 1.0 s tail is asserted below -40 dB); it replaces nothing.
 
-The synthetic test `Bank percussion in time: a long tail hides a late hit in the phrase, and the isolated hits
-show it` shows both halves of this with a synthetic drum whose second hit starts 34 ms late and whose tail is
--12 dB at the next note-on: in the phrase the late hit reads less than 1 ms after the first (asserted: the reading
-is blind) and `residualBeforeHitsDb` flags it above -40 dB; on hits 1.0 s apart the tail is below -40 dB and the
-second onset reads more than 30 ms after the first.
+**The difference render is exact.** Both renders are made from a fresh `BSideProcessor` with the same blocks; the
+test compares them sample by sample before hit h's note-on and fails unless they are bit-identical (`exact`).
+Measured on all 14 drums, every difference read: 0 bit differences, the largest |difference| before the note-on
+is 0 (-400 dBFS in the table). Limit of the reading: a repeated note re-uses its voice (see the open points), so
+the render without hit h carries the old tail on in the same voice and the difference is hit h minus that tail;
+a start that is late by tens of milliseconds is still seen on the other hits, but the reading of an individual
+hit can fall short of its delay (F8 with Precondition: hits read from a difference render 2.31, 3.58, 5.38 and
+33.67 ms where the true delay is about 33 ms). For the program as committed this changes nothing: every hit is
+within 0.46 ms.
+
+Measured (`VS_BANK_VERBOSE=1`, arm64 Release): `d` marks a hit read from a difference render.
+
+| Drum | Worst tail at a note-on (dB re the hit) | Hits from a difference render | Onset spread (ms) | Peak spread (dB) | Mean onset (ms) | Hits 1.0 s apart: onset spread (ms) |
+|---|---|---|---|---|---|---|
+| B1 | -34.9 | 0 | 0.104 | 0.836 | 0.589 | 0.146 |
+| B2 | -41.8 | 0 | 0.167 | 0.795 | 0.643 | not made |
+| B3 | -62.9 | 0 | 0.312 | 0.621 | 0.695 | not made |
+| F3 | -47.2 | 0 | 0.250 | 0.096 | 0.651 | not made |
+| F4 | -57.5 | 0 | 0.188 | 0.685 | 0.641 | not made |
+| F5 | -23.8 | 7 | 0.354 | 0.102 | 0.523 | 0.000 |
+| F6 | -33.1 | 0 | 0.146 | 0.723 | 0.570 | 0.000 |
+| F7 | -13.1 | 7 | 0.458 | 0.513 | 0.589 | 0.312 |
+| F8 | -31.9 | 4 | 0.104 | 0.664 | 0.628 | 0.000 |
+| G1 | -30.8 | 5 | 0.167 | 0.053 | 0.643 | 0.000 |
+| G2 | -14.7 | 7 | 0.437 | 0.786 | 0.568 | 0.000 |
+| G3 | -37.3 | 0 | 0.062 | 0.113 | 0.549 | 0.000 |
+| H7 kick half | -47.2 | 0 | 0.250 | 0.096 | 0.651 | not made |
+| H7 snare half | -23.8 | 7 | 0.354 | 0.102 | 0.523 | 0.000 |
+
+The mean onset delays of the 14 drums run from 0.523 to 0.695 ms (spread 0.172 ms against the 2 ms bound). Hits
+read from a difference render are the ones above -33 dB: F5, F7, G2 and H7's snare half at every later hit, F8
+(hits 2, 3, 5, 6 of the eight, counting from 1) and G1 (hits 2, 4, 5, 6, 7). The onsets of F7 on the phrase
+(0.94 then 0.54 0.52 0.48 0.56 0.58 0.52 0.56 ms) and G2 (0.92 then 0.50 0.54 0.56 0.50 0.48 0.50 0.54 ms) read
+0.00 to 0.04 ms on the phrase itself, which says nothing about their delay.
+
+**The gate can fail.** Test `Bank percussion in time: the gate sees a late start on the phrase of the drums whose
+tail hides it ...` sets the restart policy of the drum's part to Precondition (a late start of 25 to 34 ms) and
+asserts that the corrected gate's onset spread exceeds 1 ms for B1, F3, F8 and G1, and that it is within 1 ms
+for the same four with Clean. Measured with Precondition: B1 33.27 ms (4 hits from a difference render), F3 33.04
+ms (none needed), F8 33.08 ms (4), G1 25.10 ms (4), against 0.10, 0.25, 0.10 and 0.17 ms with Clean. The gate
+itself, run over all 14 drums with Precondition (temporary override, not committed), fails 19 assertions: the onset
+spread of B1, B2, B3, F3, F4, F8, G1 and G3, the 2 ms bound between drums, the peak spread of B1, B2, B3, F4, F6, F7, G2
+and G3, and the 1.0 s check of B1; F5, F7, G2 and H7 do not start late with Precondition.
+
+The synthetic tests are unchanged: `Bank percussion in time: the measurement sees a late hit and a weak hit` and
+`a long tail hides a late hit in the phrase, and the isolated hits show it` (a synthetic drum whose second hit starts
+34 ms late and whose tail is -12 dB at the next note-on: `hitTimings` on the phrase reads less than 1 ms after the
+first, `residualBeforeHitsDb` flags it above -40 dB, and on hits 1.0 s apart the late start reads more than 30 ms).
 
 ### Open points left by the drafting, settled by measurement
 
@@ -923,29 +961,91 @@ second onset reads more than 30 ms after the first.
   static square pulse; the program now keeps its pulse at width 2048 (the draft swept it from 1024 by 24 per tick),
   `mix.level` -1.5: RMS -32.01 dB, chord peak -8.47 dBFS (1.36 dB inside). The alternation of pulse and sawtooth
   is unchanged. E5 (0.94 dB), E6 (1.06 dB) and E7 (0.40 dB) stay legal as drafted.
-- **F7 and G2, close to the 1 dB peak-spread limit (0.82 and 0.96 dB).** Margin by content, not by loosening the
-  gate, noise only in both; found by measurement and **not general**. The spread is the hit-to-hit difference of
-  noise peaks, and it comes from successive hits landing on different voices: on hits whose voice is idle again
-  (spacing 1.0 s for G2, 1.5 s for F7) every hit is bit-identical (all peaks -20.50 and -21.27 dBFS in the drafts),
-  on hits that land on other voices the noise differs. It is not the tails (the drafted G2's spread is identical to three
-  decimals with release 7, 8 and 9) and not the sample alignment (the first-hit peak moves by 0.03 dB over ten note-on
-  offsets). F7: noise pitch `=F#7` to `=F7` and cutoff 1200 to 1500 Hz (peak spread 0.82 to 0.51 dB, `mix.level`
-  2.4 to 2.25); across 18 pitch and cutoff combinations the spread ran from 0.51 to 2.54 dB, so this is the best of a
-  chaotic set. G2: a search of 54 noise-only variants (pitch shifts of the three pitches by -1, 0, +1 semitone, cutoff 800
-  or 900) gave 0.79 dB at best; taken: pitches G7 to F#7 and A#7 to B7, cutoff 900, spread 0.96 to **0.786 dB, margin
-  0.214 dB**, `mix.level` 4.1 to 4.5 (peak -20.43 dBFS, deviation +0.04 dB; the draft's 3.5 dB variant with a pulse on oscillator 3
-  was tried and rejected: the row says noise). At other hit spacings than the contract's phrase the spread is larger:
-  F7 (as changed) 0.96 to 1.66 dB between 0.15 and 1.0 s spacing (0.00 at 1.5 s); for G2 the drafted version had 0.89 to
-  1.62 dB between 0.15 and 0.7 s (0.00 at 1.0 s and above); the taken G2 variant was not re-measured at other spacings.
-  The margin holds for the contract's phrase, not for any phrase. What would make it general is a deterministic voice
-  for repeated hits.
+- **F7 and G2, close to the 1 dB peak-spread limit (0.82 and 0.96 dB), and why noise drums differ from hit to hit.**
+  Margin by content, not by loosening the gate, noise only in both; found by measurement and **not general**.
+  Mechanism (corrected by 8.22 "Noise drums differ from hit to hit", which corrects 8.6.4's sentence on `phase`): a
+  repeated note re-uses its voice, and the noise register carries on from the previous hit, because a restart lead of a few
+  ticks latches the register and does not reset it (8.15.5). Successive hits therefore start on different noise
+  registers and their peaks differ. Only a voice taken fresh gives identical hits (the register probe shows the same
+  register at every hit then: B3 `70007f`, F4 `00ffc0`, F7 `0007fe`, G2 `01f000`). The earlier text here said the
+  difference came from hits landing on different voices; that was wrong: with the contract's phrase every hit of
+  these four drums is on voice 0. It is not the tails (the drafted G2's spread is identical to three decimals with
+  release 7, 8 and 9) and not the sample alignment (the first-hit peak moves by 0.03 dB over ten note-on offsets).
+  F7: noise pitch `=F#7` to `=F7` and cutoff 1200 to 1500 Hz (peak spread 0.82 to 0.51 dB, `mix.level` 2.4 to 2.25);
+  across 18 pitch and cutoff combinations the spread ran from 0.51 to 2.54 dB, so this is the best of a chaotic set.
+  G2: a search of 54 noise-only variants (pitch shifts of the three pitches by -1, 0, +1 semitone, cutoff 800 or 900)
+  gave 0.79 dB at best; taken: pitches G7 to F#7 and A#7 to B7, cutoff 900, spread 0.96 to **0.786 dB, margin
+  0.214 dB**, `mix.level` 4.1 to 4.5 (peak -20.43 dBFS, deviation +0.04 dB; the draft's 3.5 dB variant with a pulse
+  on oscillator 3 was tried and rejected: the row says noise). The "peaks within 1 dB" gate holds on the contract's
+  phrase and is not a statement about other spacings.
+
+  Peak spread (dB, largest minus smallest of the eight hit peaks, `hitTimings`' window) of B3, F4, F7 and G2 at other
+  spacings, played on C3 with the program's own settings (polyphonic, as saved), eight hits, hold min(0.2 s, 0.8 x
+  spacing), measured with the reviewer's hidden case `[.bank64-spread]` (its Solo rows are in the same output):
+
+  | Spacing (s) | Hold (s) | B3 | F4 | F7 | G2 |
+  |---|---|---|---|---|---|
+  | 0.125 | 0.10 | 0.73 | 1.11 | 1.37 | 1.40 |
+  | 0.15 | 0.12 | 1.58 | 2.14 | 1.45 | 1.30 |
+  | 0.2 | 0.16 | 0.95 | 1.41 | 2.40 | 1.00 |
+  | 0.25 (the phrase) | 0.20 | 0.62 | 0.68 | 0.51 | 0.79 |
+  | 0.35 | 0.20 | 0.71 | 1.59 | 1.00 | 1.52 |
+  | 0.5 | 0.20 | 1.41 | 1.56 | 1.31 | 0.98 |
+  | 0.7 | 0.20 | 0.95 | 1.50 | 0.96 | 1.01 |
+  | 1.0 | 0.20 | 0.00 (new voice at every hit) | 0.00 (new voice) | 1.66 (voice 0 every hit) | 0.00 (new voice) |
+  | 1.5 | 0.20 | 0.00 (new voice) | 0.00 (new voice) | 0.00 (new voice) | 0.00 (new voice) |
+
+  From 0.125 to 0.7 s every hit of all four drums is on voice 0 and the spread is 0.51 to 2.40 dB (largest: F7 at
+  0.2 s, 2.40 dB; F4 at 0.15 s, 2.14 dB); the spread is within 1 dB at the phrase's 0.25 s for all four, for B3
+  also at 0.125, 0.2, 0.35 and 0.7 s, for F4 nowhere else, for F7 also at 0.7 s (1.00 at 0.35 s) and for G2 also at
+  0.5 s (1.00 at 0.2 s). Where the voice is idle again (1.0 s for B3, F4 and G2, 1.5 s for all four)
+  the hits are bit-identical; F7 at 1.0 s still re-uses voice 0 (its release has not ended) and differs by 1.66 dB.
+  Whether Clean should also put the noise register into a fixed state at a note start is an owner question for the
+  audition, and would be its own step (it moves B2, B3 and their golden).
+- **G2's top pitch clamps (found by the independent review, verified).** The table's third pitch for oscillator 3 and
+  the rotations after it use `=B7` (MIDI 107, 3951 Hz). The frequency register tops out at 65535, which is
+  3848.6 Hz, about 46 cents below B7, so the pitch clamps there. Measured with the register probe
+  (`[.bank64-legato]`, G2 at tick 0): registers 35640, 50403 and 65535 for `=C7`, `=F#7` and `=B7` (the last is the
+  register's top). The table format has no way to state it honestly: absolute pitches are whole MIDI notes (`=A#7` is
+  3729 Hz, 100 cents below B7 and 54 cents below the clamp, but it would change the sound and the spread figures above), so
+  the file keeps `=B7` and the clamp is stated here. No other program uses a pitch above A#7 (searched in the
+  factory files).
 - **Programs that did not meet the tail check.** C5 (table release `a`, 1.5 s nominal) and D6 (table release `d`,
   9 s) rang on after the processor's reported tail (0.61 s, from the host release parameter: the processor does
   not know a table's own release), failing "silent 0.75 s after the reported tail" (-62.7 and -33.1 dBFS in the
   last 100 ms). C5's table release is now 7 (240 ms nominal) and D6's 6; D6's `mix.level` -3.4 to -3.1 (RMS -33.80
-  to -33.50 dB). The reported tail itself is not changed (`source/` is outside this step). Measured fact: a table envelope
-  release longer than the parameter release (`osc*.release`) is not in `getTailLengthSeconds` (it is 3 x the longest
-  host release among the enabled oscillators); the tail check over all 64 programs in `Bank level rule` is what guards it today.
+  to -33.50 dB). The reported tail itself is not changed (`source/` is outside this step); the next point is the cause.
+- **The reported tail leaves out a table's envelope release: a defect of 8.21.1's rule, fixed in a later step (8.22
+  "After the independent review").** `getTailLengthSeconds` is 3 x the longest host release among the enabled
+  oscillators (`synthTailSeconds`); a table envelope release longer than the parameter release is not in it. 12 new programs
+  and A6 and A7 therefore still sound after the reported tail. Measured with the reviewer's hidden case `[.bank64-tail]`:
+  one key held 1 s at the key the dump uses, then 12 s; the time after the note-off of the last sample above -80 dBFS
+  with the mean of each 10 ms window removed (the "AC" column: the output's slow DC decay through the board's high-pass is
+  not sound), and the same without the mean removed:
+
+  | Program | Reported tail (s) | Last sample above -80 dBFS, AC (s) | Over the tail (s) | Same, with its DC (s) | Over the tail (s) |
+  |---|---|---|---|---|---|
+  | A6 Blip Bass | 0.22 | 0.60 | +0.38 | 0.60 | +0.38 |
+  | A7 Major Steps | 0.34 | 0.61 | +0.27 | 0.62 | +0.28 |
+  | C2 Warm Saw Lead | 0.61 | 0.66 | +0.05 | 1.05 | +0.44 |
+  | C7 Ring Sync Lead | 0.61 | 0.80 | +0.19 | 0.80 | +0.19 |
+  | D1 Ring Square Lead | 0.61 | 0.66 | +0.05 | 1.00 | +0.39 |
+  | D2 Narrow Band Lead | 0.61 | 0.75 | +0.14 | 0.75 | +0.14 |
+  | D3 Scoop Pulse | 0.61 | 0.63 | +0.02 | 1.00 | +0.39 |
+  | D5 Sweep Pulse Bass | 0.61 | 0.63 | +0.02 | 0.96 | +0.35 |
+  | E5 Minor Seventh Steps | 0.34 | 0.61 | +0.27 | 0.62 | +0.28 |
+  | E6 Filtered Chord | 0.34 | 0.61 | +0.27 | 0.62 | +0.28 |
+  | E7 Fifth Stab | 0.34 | 0.61 | +0.27 | 0.62 | +0.28 |
+  | E8 Shifting Chord | 0.34 | 0.61 | +0.27 | 0.62 | +0.28 |
+  | F1 Suspended Steps | 0.34 | 0.61 | +0.27 | 0.62 | +0.28 |
+  | H5 Octave Stack (both parts) | 0.61 | 0.63 | +0.02 | 0.72 | +0.11 |
+
+  The 12 new programs (C2 to H5 in the table) ring 0.02 to 0.27 s past the reported tail on the AC measure; A7 is
+  0.27 s and A6 0.38 s (8.22 gives 0.27 s as the upper figure; A6 measures above it). The other programs end inside their reported tail on
+  that measure (a few, such as A2 and A5, show a DC tail past it only without the mean removed). **The bank's tail
+  check stays as it is** (silence in the last 100 ms, 0.75 s after the reported tail): all 64 pass it, and none of
+  these programs is above -80 dBFS 0.75 s after its tail. The rule (a table's envelope release in the reported tail) and
+  a strict check (below -80 dBFS when the reported tail ends) come with the fix, as their own step before the release.
 
 ### Coverage of C1 to H8
 
@@ -1006,15 +1106,25 @@ finite, chord headroom, the level against the fixed targets, the limiter's knee,
 held notes, and "silent 0.75 s after the reported tail" for every program, H7's halves each on its own phrase);
 `Bank: a program applied while notes sound fades them first: Vintage's step rule for all 64 programs ...` (slow,
 0.76 s: from Init in Dual and from the previous program; the direction into Init is `S4bReviewTests.cpp`, a smoke case now over 64
-programs, 0.37 s); `Bank percussion in time: ...` (slow, 3.1 s) and its two synthetic cases (under 0.01 s); the G3 case
-(0.15 s). The first 16 programs' own cases are unchanged.
+programs, 0.37 s); `Bank percussion in time: over the eight hits ...` (slow, 8.8 s with eight jobs: the phrase for every
+drum, the difference renders, the 1.0 s additions) and `... the gate sees a late start ...` (slow, 6.0 s: the mutation
+proof on B1, F3, F8 and G1 with Precondition), and the two synthetic cases (under 0.01 s each); the G3 case (0.15 s).
+The first 16 programs' own cases are unchanged.
+
+The independent review's harness is `tests/bside/review/Bank64ReviewTests.cpp` (in `BSideTests`; written from the
+contract and the program files, not from the authors' tests): a test holds each of the 48 rows of C1 to H8 (wave lanes
+per tick, filters, widths, velocity, models, key modes, Solo and split points, from the registers per tick). Its
+default cases: `Bank64 review: wave-lane sequences ...` (slow, 5.8 s), `... filter, width and velocity rows ...` (slow,
+1.7 s) and `... models, key modes, Solo and split points ...` (smoke tier, 0.27 s). Its hidden cases (print only,
+run by tag) are `[.bank64-dump]` (registers per tick), `[.bank64-spread]` (the table under the open points), `[.bank64-tail]` (the tail table: 8.3 s), `[.bank64-timing]` (the in-time gate on the phrase for every drum,
+three restart policies) and `[.bank64-legato]` (a legato note on the Solo leads; G2's frequency registers).
 
 Time on this Mac (arm64 Release, `ctest -R "^bside: "`, `-j 1` for the smoke tier, `-j 8` for the slow tier):
 the smoke tier 13.77 s before this step (two stale cases failed: the bank size) and 13.06 s and 14.30 s in two runs
-after; the cases added to it total 0.7 s (bank test 0.15, hash 0.02, the G3 case 0.15, the synthetic case 0.01, and the
+after (and, after the independent review's fixes, `-LE slow -j 1` on `^bside: `: 13.58 s on this branch, 13.83 and 13.77 s in two further runs, against 13.26 and 13.19 s for `origin/main` (90 tests against 94): growth 0.6 s, far under the 10 s limit); the cases added to it total 0.7 s (bank test 0.15, hash 0.02, the G3 case 0.15, the synthetic case 0.01, and the
 review case, now over 64 programs, 0.37). The slow tier 102 s of processor time before, 147 s after
 (61 s of wall time with 8 jobs, against 21.6 s): the level test about 12 s to 51 s. `scripts/check-tiers.sh` passes
-(`slow catch2=70 ctest=70, serial 7=7`).
+(after the review's fixes `BSideTests: slow catch2=73 ctest=73, serial 7=7`, all executables equal).
 
 Each gate was shown to fail on a changed program or a broken check (all restored): C3 `mix.level` 2.2 to -1.0: level
 deviation 3.17 dB; F4 2.4 to 5.0: +2.61 dB; H7's Upper (snare half) 0.9 to -2.5: +3.39 dB at the snare half only (the
@@ -1027,3 +1137,9 @@ category check fails; D2 back to +6.0: the +5 dB cap fails; F5 with a silent row
 the state round-trip compared against the next slot's program: failures; G3's release 3 to 9: the AC tail check fails
 (-30.9 dB against -60). Two mutations did not fail and were replaced: F5 with only oscillator 1's lane delayed (oscillator
 2's lane starts the sound: onsets unchanged), and F3 and F5 with restart policy Authentic (no late start at this spacing).
+
+After the independent review (2026-11-27) the same gates were shown to fail again where they changed: the in-time gate with restart
+policy Precondition on every drum (19 failed assertions, listed under "Percussion in time"; B1, F3, F8 and G1 each fail on the onset
+spread of the phrase, F8 33.08 ms and G1 25.10 ms, which the first integrated form let pass); the constants' tie to the first
+16 programs' medians moved from 0.03 to 0.05 dB (measured medians -32.0246, -33.5100, -20.4716 dB against the constants -32.025,
+-33.510, -20.472: deviations 0.0004, 0.00002 and 0.0004 dB).
