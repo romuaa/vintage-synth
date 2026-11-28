@@ -695,3 +695,57 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         CHECK (rule.seconds >= r.level.ac80);
     }
 }
+
+// ---- how long the wave lanes run after a note-off (the 0.3 s of 8.23's idle rule) ----------------------------------------
+
+TEST_CASE ("Tail diagnosis: how long each factory table's wave lanes run after a note-off", "[.tail-lanes]")
+{
+    // per program: the longest of its wave lanes' run after the note-off, for a note-off right after tick 0 (the worst) and for
+    // one held 1 s; "loops" = the lane never ends. Tick period from the parameters (Tempo at arp.tempo, the transport stopped).
+    const auto& bank = factoryBank();
+    for (int slot = 0; slot < kBankSize; ++slot)
+    {
+        Rig rig (slot, false);
+        rig.render (kBlock, {});
+        const auto label = rig.presets().positionName (slot).toStdString();
+        std::string row;
+        for (int part = 0; part < 2; ++part)
+        {
+            const juce::String pre = part == 0 ? "lower." : "upper.";
+            const auto& table = rig.proc.tableHandover (part).inUse();
+            const int rate = static_cast<int> (rig.get (pre + "tick.rate"));
+            const double mult = rig.get (pre + "tick.mult");
+            const double syncs[] { 6, 12, 24, 48 };
+            const double tick = rate == 0 ? 19656.0 / 985248.0 / mult
+                                : rate == 1 ? 1.0 / (rig.get (pre + "tick.free_hz") * mult)
+                                            : 60.0 / (rig.get ("arp.tempo") * syncs[static_cast<int> (rig.get (pre + "tick.sync"))] * mult);
+            double worst = 0.0, held = 0.0;
+            bool loops = false;
+            for (int n = 0; n < 3; ++n)
+            {
+                const auto& li = table.lanes[n];
+                if (li.numRows == 0)
+                    continue;
+                const bool rel = li.release != prog::kNoRelease;
+                const auto lt = laneTail (table, n);
+                if (lt.endTicks >= kForever)
+                {
+                    loops = true;
+                    continue;
+                }
+                const double all = lt.endTicks * tick;
+                worst = std::max (worst, all);
+                held = std::max (held, rel ? all : std::max (0.0, all - 1.0));
+            }
+            if (worst > 0.0 || loops)
+            {
+                char b[160];
+                std::snprintf (b, sizeof b, "  %s: %s, worst %.3f s, after 1 s held %.3f s (tick %.1f ms)", part == 0 ? "lower" : "upper", loops ? "a lane LOOPS" : "lanes end",
+                               worst, held, tick * 1000.0);
+                row += b;
+            }
+        }
+        if (! row.empty())
+            std::printf ("%-4s %-22s%s\n", label.c_str(), bank.programs[static_cast<size_t> (slot)].meta.name.toRawUTF8(), row.c_str());
+    }
+}
