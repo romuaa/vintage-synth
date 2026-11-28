@@ -6,7 +6,28 @@ first when resuming.
 
 ## Where the project is (2026-11-27) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-11-27).**
+**RESUME EXACTLY HERE (written 2026-11-28; the owner restarted the session here).**
+- **State when the session ended.** `main` is at `2a296be` (pull request 51 merged). The
+  only work in flight is the branch **`bside/bank64`: local only, 25 commits ahead of
+  `main`, head `ca871e6`, never pushed, no pull request, no CI run.** No agents, worktrees,
+  stashes or open pull requests. The full gate passed on `7cd7314`; `ca871e6` after it
+  changes this file only.
+- **Blocked on the owner. Five questions were asked on 2026-11-27 and are not answered;
+  ask them again before doing anything else on the bank:**
+  1. The 48 new programs: "ok" or changes per program (`1-new-programs/` of the audition
+     folder named in step 2 below; its `AUDITION.md` is the sheet).
+  2. Kit balance: which drums louder or quieter (`2-drum-kit/bside_kit.wav`).
+  3. Model A or B for each of F3, F4, F5, F6, F8, G1; H7 follows F3 and F5
+     (`3-drums-modelA-vs-modelB/`; the Model A program files are not in the repository,
+     they were in the session's scratchpad and may be gone: rebuild them from the changes
+     listed in that folder's `README.txt`).
+  4. Noise drums differ from hit to hit: "keep" (recommended) or "identical" (an engine
+     change to Clean, its own step; moves B2, B3 and their golden).
+  5. The reported tail leaves out table releases: "fix now" (recommended, its own pull
+     request, independent of the audition) or "later".
+- **Then, in order:** the owner's changes as a step with its own review; six goldens
+  (C5, D6, E6, F5, G5, H8); the full gate again; push, pull request, one CI run (warn the
+  owner first); merge on the owner's word.
 - **S4b is merged (pull request 48, merge commit
   `c3078d0`, owner's word "merge", 2026-11-27). S4 is done. The work now is B-Side's first
   release.** The owner's decisions on its scope are `docs/decisions.md`, "B-Side's first
