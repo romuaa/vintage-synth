@@ -180,7 +180,8 @@ if(VS_BUILD_BSIDE)
         review/PartReviewTests.cpp
         review/PartReview2Tests.cpp
         review/S4bReviewTests.cpp
-        review/Bank64ReviewTests.cpp)
+        review/Bank64ReviewTests.cpp
+        review/TailReviewTests.cpp)
     target_link_libraries(BSideTests PRIVATE
         bs_test_core
         Catch2::Catch2WithMain)
