@@ -3151,6 +3151,38 @@ Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after
   - **Not covered, stated in the document:** a table replaced while notes sound (the old
     voices keep the old table; the tail follows the new one); a switch to Whole while the
     Upper part still sounds.
+- **After the independent review (2026-11-28; these win over the points above; review).**
+  The review reproduced four ways in which the tail was still shorter than what sounds:
+  1. **Repeat counters are carried into the release section.** A note-off jumps to the
+     release row and keeps the lane's repeat counters, so the rows reachable after a
+     note-off depend on where the note-off came. The per-table analysis covers every
+     repeat-counter state a lane can be in at a note-off (exactly, if that is bounded and
+     cheap; otherwise by treating the lane as "rates recur" whenever a repeat row is
+     reachable from the release label). Shown wrong by a fuzz against the real engine
+     (686 of 12 306 tables) and a table that reported 2.08 s and sounded 30 s.
+  2. **An oscillator counts when its wave lane has rows,** as in the engine's own "active"
+     rule: a lane can raise a gate without writing a waveform, and the envelope then
+     moves the held output (reported 0.82 s, sounded 3.0 s).
+  3. **"Rates recur" reports the shell's cap.** The formula given above for that case is
+     withdrawn: a loop that writes two release rates at certain tick periods keeps the
+     rate counter from ever matching, so the envelope stalls until the 30 s rule (measured:
+     more than 60 s at chip level, 30.5 s through the processor). For such a table the
+     synth's tail is the 30 s rule plus E at the largest release, and the shell caps it.
+  4. **`firstwave` tables:** row 0 runs at tick 1, so its writes can come after the
+     note-off of a very short note; the analysis counts the first tick's burst.
+  - **Tests that could not fail are replaced or completed:** processor-level tests for
+    each of the four cases and for the recurring branch; the 30 s backstop (an envelope
+    still above 0 at 30 s) has its own test again; `TableTailTests` covers carried
+    counters and `firstwave`; the reviewer's fuzz against the real engine becomes a
+    `[slow]` test with a fixed seed (the analysis is never below the engine's count). The
+    bank's tail check keeps **both** forms: the absolute peak of the last 100 ms below
+    -80 dBFS (as before this step) and the mean-removed check from the end of the tail.
+  - **What moved, accepted (the owner is told).** 58 of the 64 programs render bit-identical
+    to before. On B1, C2, C3, C6, C8 and D7 (the tables the 0.3 s bound cuts) later notes
+    land on voices that became free earlier and start from another state: per-note RMS
+    within 0.3 dB, per-note peaks within 1.1 dB, the same registers and timbre; C3 already
+    on its category phrase (notes 6 to 8). A 16-note chord replayed after 0.4 s no longer
+    has to steal 16 voices. The document lists all six with the figures.
 - **Constraints.** `synthTailSeconds()` stays callable from any thread and `noexcept`,
   reads atomics only, never allocates, locks or walks a table. Apart from the idle rule
   above, nothing on the audio thread changes. No parameter, no state change; the shell's
