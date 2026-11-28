@@ -631,11 +631,13 @@ TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its c
             const auto m = measure (out, perf);
             REQUIRE (m.finite);
             const double t = lastSoundingSeconds (out, perf.lastOff);
-            INFO ("phrase: RMS " << m.rmsDb << " dB, peak " << m.peakDb << " dBFS, sounds until " << t << " s after the last note-off, reported tail " << tail << " s");
+            INFO ("phrase: RMS " << m.rmsDb << " dB, peak " << m.peakDb << " dBFS, last 100 ms " << m.endPeakDb << " dBFS, sounds until " << t
+                                 << " s after the last note-off, reported tail " << tail << " s");
             CHECK (m.peakDb > -50.0);    // sounds
             CHECK (m.rmsDb > -60.0);
             CHECK (m.peakDb < 0.0);      // below full scale at the default master volume
-            CHECK (t <= tail);           // nothing sounds once the reported tail has passed
+            CHECK (m.endPeakDb < -80.0); // nothing stuck: silent (absolute peak, DC included) 0.75 s after the reported tail has passed
+            CHECK (t <= tail);           // and nothing sounds (mean removed) once the reported tail has passed (8.23)
             sounds = std::max (sounds, t);
             levels[static_cast<size_t> (slot)].push_back ({ m.rmsDb, m.peakDb });
 

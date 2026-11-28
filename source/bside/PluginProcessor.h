@@ -61,6 +61,11 @@ public:
     static constexpr double kRateCounterTurn = 32768.0;
     static constexpr double kLeaveTailSeconds = Part::kLeaveSeconds + Part::kFadeSeconds + 0.001 + 0.002 + 0.010;
 
+    /** The synth's own tail (docs/architecture.md 8.23), before the shell adds the effects' tails and caps the total at 30 s
+        (getTailLengthSeconds): any thread, from parameter atomics and the published tables' tail words. Public so that tests
+        can see the part of a tail the cap hides. */
+    double synthTailSeconds() const noexcept;
+
     /** The tempo the parts' Tempo tick rate used in the last block: the host's while it plays, else arp.tempo. */
     double getTickTempo() const noexcept { return tickTempo; }
 
@@ -70,7 +75,6 @@ private:
     void applyInstrumentParams (const BSideParams&) noexcept;
     float partPan (const BSideParams& p, int part) const noexcept { return part == 0 ? p.lowerParams.mixPan : p.upperParams.mixPan; }
     void prepareParts (double hostRate, int maxBlock, int osFactor, int realtimeOsFactor);
-    double synthTailSeconds() const noexcept;
     Part& part (int p) noexcept { return parts[static_cast<size_t> (p == 0 ? 0 : 1)]; }
     const Part& part (int p) const noexcept { return parts[static_cast<size_t> (p == 0 ? 0 : 1)]; }
 

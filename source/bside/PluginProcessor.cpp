@@ -133,15 +133,17 @@ void BSideProcessor::prepareParts (double hostRate, int maxBlock, int osFactor, 
 
 double BSideProcessor::synthTailSeconds() const noexcept
 {
-    // docs/architecture.md 8.23: tail = max (max (E), 0.3 s) + kLeaveTailSeconds over the parts that can sound and their oscillators that
-    // can sound (the parameter's waveform is not Off, or the oscillator's wave lane writes a waveform), with
+    // docs/architecture.md 8.23 (after the independent review): tail = max (max (E), 0.3 s) + kLeaveTailSeconds over the
+    // parts that can sound and their oscillators that can sound (the parameter's waveform is not Off, or the oscillator's
+    // wave lane has rows: ProgramEngine's own "active" rule), with
     //   E = (756 x (P[R] + 1) + 32 768 x (1 + A)) / clock
-    // R the largest of the release parameter and the lane's adsr releases, P the chip's rate periods, A the adsr writes that
-    // can run after the note-off; a lane that writes two different rates in a loop after the note-off: E = 756 x (P[R] + 1 +
-    // 32 768) / clock. 756 rate periods take the envelope from full level to 0 (the piecewise-exponential counter); 32 768
-    // cycles are one turn of the rate counter (the delay quirk) at each change of rate. The table's part comes from the word
-    // published with it (BSideTables::tailWord); the shell adds the effects' tails and caps the total. Parameter atomics and
-    // two atomic words only: any thread, no table walked.
+    // R the largest of the release parameter and the lane's adsr releases, P the chip's rate periods, A the changes of rate
+    // the lane's adsr writes can make after the note-off, clock the chip clock. 756 rate periods take the envelope from full
+    // level to 0 (the piecewise-exponential counter); 32 768 cycles are one turn of the rate counter (the delay quirk) at each
+    // change of rate. A lane whose rates recur after the note-off can keep the rate counter from ever matching, so its
+    // envelope can stall until the 30 s rule: its E is the 30 s rule plus E as above (the shell caps the total). The table's
+    // part comes from the word published with it (BSideTables::tailWord); the shell adds the effects' tails and caps the
+    // total. Parameter atomics and two atomic words only: any thread, no table walked.
     PartParams p[2];
     lowerBinding.read (p[0]);
     upperBinding.read (p[1]);
@@ -158,13 +160,13 @@ double BSideProcessor::synthTailSeconds() const noexcept
         for (std::size_t n = 0; n < 3; ++n)
         {
             const auto& lane = table.wave[n];
-            if (wave[n] == kOscWaveOff && ! lane.writesWave)
+            if (wave[n] == kOscWaveOff && ! lane.hasRows)
                 continue;
             const int r = std::clamp (std::max (release[n], static_cast<int> (lane.maxRelease)), 0, 15);
             const double period = static_cast<double> (vs::bside::chip::kRatePeriods[static_cast<std::size_t> (r)]) + 1.0;
-            const double cycles = lane.ratesRecur ? kReleaseSteps * (period + kRateCounterTurn)
-                                                  : kReleaseSteps * period + kRateCounterTurn * (1.0 + static_cast<double> (lane.adsrAfterNoteOff));
-            longest = std::max (longest, cycles / clock);
+            const double cycles = kReleaseSteps * period + kRateCounterTurn * (1.0 + static_cast<double> (lane.adsrAfterNoteOff));
+            const double e = cycles / clock + (lane.ratesRecur ? Part::kIdleAfterNoteOffSeconds : 0.0);
+            longest = std::max (longest, e);
         }
     }
     // a voice whose wave lanes run on goes idle at most Part::kLaneWaitSeconds after the note-off (8.23)

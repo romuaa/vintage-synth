@@ -415,7 +415,10 @@ TEST_CASE ("Tail review: alternating release writes can hold the envelope far lo
             }
             std::printf ("rates %2d/%2d, T %5u: worst time to 0 %7.2f s (d %d); recurring E %6.2f s%s\n", pr.a, pr.b, T, worst, worstD, eRecur,
                          worst > eRecur ? "   <-- exceeds" : "");
-            CHECK (worst <= eRecur); // fails on bafb64d for T = 1024 .. 16 384: the envelope can stall for as long as the writes go on
+            // fails on bafb64d for T = 1024 .. 16 384: the envelope can stall for as long as the writes go on. The formula it was
+            // checked against is withdrawn (8.23, after the independent review: "rates recur" reports the 30 s rule plus E, which
+            // the shell caps); the processor-level cases ([.tail-review-stall-plugin], TailTests) check the rule in force, so
+            // this chip-level probe only prints.
         }
 }
 
@@ -471,8 +474,11 @@ TEST_CASE ("Tail review: recurring release writes in a release section, Free tic
         const int on = rig.at (0.05), off = rig.at (offAt);
         const auto out = rig.render (off + rig.at (reported + 6.0), { { on, 60, 127 }, { off, 60, 0 } });
         std::printf ("note-off at %.4f s: sounds until %.3f s after it%s\n", offAt, rig.lastSounding (out, off), rig.lastSounding (out, off) > reported ? "   <-- after the tail" : "");
-        CHECK (rig.lastSounding (out, off) <= reported); // fails on bafb64d: the envelope stalls until the 30 s rule
+        // fails on bafb64d: the envelope stalls until the 30 s rule. The rule in force (8.23 after the review): the synth's tail
+        // covers the 30 s rule and the shell reports its cap
+        CHECK (rig.lastSounding (out, off) <= rig.proc.synthTailSeconds());
     }
+    CHECK (std::abs (reported - 30.0) < 1.0e-9);
 }
 
 TEST_CASE ("Tail review: a repeat counter carried into the release section reaches a loop the analysis does not see", "[.tail-review-carried]")
@@ -503,8 +509,9 @@ TEST_CASE ("Tail review: a repeat counter carried into the release section reach
         const auto out = rig.render (off + rig.at (34.0), { { on, 60, 127 }, { off, 60, 0 } });
         const double s = rig.lastSounding (out, off);
         std::printf ("reported %.3f s; note-off at %.4f s: sounds until %.3f s after it%s\n", reported, offAt, s, s > reported ? "   <-- after the tail" : "");
-        CHECK (s <= reported); // fails on bafb64d: 2.08 s reported, 30 s sounding
+        CHECK (s <= rig.proc.synthTailSeconds()); // fails on bafb64d: 2.08 s reported, 30 s sounding
     }
+    CHECK (std::abs (reported - 30.0) < 1.0e-9); // rates recur after the note-off: the shell's cap (8.23 after the review)
 }
 
 TEST_CASE ("Tail review: margins of the leave term around the author's two thinnest cases", "[.tail-review-margins][slow]")

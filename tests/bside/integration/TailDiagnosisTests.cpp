@@ -12,6 +12,8 @@
 //                      note-off, and the level and mean of every 10 ms window (prints only)
 //   [.tail-cases]      user-built cases outside the bank (the general cases of the diagnosis): each prints its figures and
 //                      pins what today's rule misses, or that a suspected case is not one
+//   [.tail-moved]      B1, C2, C3, C6, C8 and D7 rendered (phrase, repeats, a replayed chord) into BSIDE_TAIL_DUMP, for a
+//                      comparison with the same case built on the engine before 8.23 (at the end of this file)
 //
 // Findings (2026-11-28, arm64 Release, 48 kHz):
 //   1. At the note-off sample every gate goes off and the table can no longer raise it (ProgramEngine::effControl: gate =
@@ -597,7 +599,7 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto r = held (*rig, 1.0, 12.0);
         report ("release: 20 ticks, Tempo 20 bpm / 6 (0.5 s per tick)", r, rule);
         CHECK (r.states.lastGate < 0.002); // no gate after the note-off: the table cannot hold it
-        CHECK (r.states.lastBusy < 0.01);  // idle at once (8.23): the lane that runs on cannot sound
+        CHECK (r.states.lastBusy < 0.31);  // idle 0.3 s after the note-off at the latest (8.23's bound; checked at 1 ms control points)
         CHECK (r.level.ac80 < 0.05);
         CHECK (rule.seconds >= r.level.ac80);
     }
@@ -807,5 +809,75 @@ TEST_CASE ("Tail diagnosis: B1 at long hit spacings; G8 and H4 with a 30 ms note
         for (int b = 0; b < kBands; ++b)
             std::printf (" %.2f", m.bandDb[b]);
         std::printf ("\n");
+    }
+}
+
+// ---- what moved on the six programs whose later notes land on voices freed by the 0.3 s bound (8.23, after the review) ----
+// Renders B1, C2, C3, C6, C8 and D7 (the category phrase; one key repeated at 0.4, 0.6, 0.9 and 1.5 s, each hit held 0.2 s;
+// a 16-note chord held 0.3 s and replayed 0.4 s after its release) and writes each render (float32, L then R) and its
+// note-on positions to the directory named by BSIDE_TAIL_DUMP. The same case, built on the engine before 8.23, gives the
+// other side of the comparison (the figures are in docs/bside-factory-sounds.md, "The reported tail (8.23)").
+namespace
+{
+void movedDump (const std::string& dir, const std::string& name, const bsbank::Stereo& s, const bsbank::Performance& perf)
+{
+    if (FILE* f = std::fopen ((dir + "/" + name + ".f32").c_str(), "wb"))
+    {
+        std::fwrite (s.l.data(), sizeof (float), s.l.size(), f);
+        std::fwrite (s.r.data(), sizeof (float), s.r.size(), f);
+        std::fclose (f);
+    }
+    if (FILE* f = std::fopen ((dir + "/" + name + ".on").c_str(), "w"))
+    {
+        for (const auto& m : perf.midi)
+            if (m.msg.isNoteOn())
+                std::fprintf (f, "%d %d\n", m.pos, m.msg.getNoteNumber());
+        std::fprintf (f, "end %d\n", perf.lastOff);
+        std::fclose (f);
+    }
+}
+} // namespace
+
+TEST_CASE ("Tail: what moved on B1, C2, C3, C6, C8 and D7 (renders dumped for a comparison with the engine before 8.23)", "[.tail-moved]")
+{
+    using namespace bsbank;
+    const char* dirEnv = std::getenv ("BSIDE_TAIL_DUMP");
+    REQUIRE (dirEnv != nullptr);
+    const std::string dir (dirEnv);
+    const auto& bank = factoryBank();
+    for (const char* label : { "B1", "C2", "C3", "C6", "C8", "D7" })
+    {
+        const int slot = (label[0] - 'A') * 8 + (label[1] - '1');
+        const auto& program = bank.programs[static_cast<size_t> (slot)];
+        const juce::String category = program.meta.category;
+        const int key = category == "Bass" ? 36 : category == "Percussion" ? 48 : 60;
+        int k = 0;
+        for (const auto& perf : levelPhrases (slot, category))
+        {
+            Rig rig (slot, false);
+            movedDump (dir, std::string (label) + "_phrase" + std::to_string (k++), rig.play (perf, 1.5), perf);
+        }
+        for (double spacing : { 0.4, 0.6, 0.9, 1.5 })
+        {
+            Performance perf;
+            for (int i = 0; i < 6; ++i)
+                addNote (perf, 0.05 + spacing * i, 0.05 + spacing * i + 0.2, key, kVelocity);
+            finish (perf);
+            Rig rig (slot, false);
+            char name[64];
+            std::snprintf (name, sizeof name, "%s_repeat%.1f", label, spacing);
+            movedDump (dir, name, rig.play (perf, 1.5), perf);
+        }
+        {
+            Performance perf;
+            for (int i = 0; i < 16; ++i)
+            {
+                addNote (perf, 0.05, 0.35, key - 12 + 2 * i, kVelocity);
+                addNote (perf, 0.75, 1.05, key - 12 + 2 * i, kVelocity);
+            }
+            finish (perf);
+            Rig rig (slot, false);
+            movedDump (dir, std::string (label) + "_chord", rig.play (perf, 1.5), perf);
+        }
     }
 }
