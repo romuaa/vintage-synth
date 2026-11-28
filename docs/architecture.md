@@ -3115,10 +3115,17 @@ Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after
     their last pitch writes and moved its restart writes, so the noise register each hit
     starts from changed and F4's peak spread went from 0.68 to 1.31 dB: an accepted sound
     moved and the in-time gate failed. A lane's writes after the envelope has ended are
-    silent in themselves but are part of the state the next note starts from. 0.3 s is a
-    chosen bound, not a derived one: longer than every factory table's lanes run after a
-    note-off (the step reports the longest, and the margin), short against the 500 ms leave.
-    A user's table whose lanes run longer after the note-off is cut there.
+    silent in themselves but are part of the state the next note starts from. **0.3 s is a
+    chosen bound, not a cover** (corrected after measuring, 2026-11-28): the lanes of B1
+    run up to 2.6 s after a note-off (a row that holds one pitch for 255 ticks), and those
+    of G8 and H4 up to 0.42 s and 0.32 s after a very short note; every other factory
+    table's lanes end within 0.28 s (G2; F4 and E1 0.26 s). The bound cuts B1's holding row
+    and the last silent steps of G8 and H4 on very short notes, and any user table whose
+    lanes run longer. With it the 14 drums' onsets and peaks on the phrase and all twelve
+    goldens are unchanged (measured). What it can move is the state a later note starts
+    from when it comes more than 0.3 s after the note-off on a table that was cut: the
+    step measures B1 at hit spacings from 0.5 to 3 s on the old and the new engine and
+    reports the figures; the document states them.
   - **The rule.** `tail = max(E, 0.3 s) + 0.516 s`, E's maximum taken over the parts that can sound (both
     parts outside Whole) and their oscillators that can sound (the parameter's waveform is
     not Off, or the oscillator's wave lane writes a waveform):
