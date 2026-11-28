@@ -18,9 +18,8 @@ first when resuming.
      folder named in step 2 below; its `AUDITION.md` is the sheet).
   2. Kit balance: which drums louder or quieter (`2-drum-kit/bside_kit.wav`).
   3. Model A or B for each of F3, F4, F5, F6, F8, G1; H7 follows F3 and F5
-     (`3-drums-modelA-vs-modelB/`; the Model A program files are not in the repository,
-     they were in the session's scratchpad and may be gone: rebuild them from the changes
-     listed in that folder's `README.txt`).
+     (`3-drums-modelA-vs-modelB/`; the Model A program files are not in the repository:
+     they are in that folder's `programs-modelA/`, with what differs in `README.txt`).
   4. Noise drums differ from hit to hit: "keep" (recommended) or "identical" (an engine
      change to Clean, its own step; moves B2, B3 and their golden).
   5. The reported tail leaves out table releases: "fix now" (recommended, its own pull
