@@ -3089,10 +3089,54 @@ Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after
   measurement, and it must not grow needlessly: no factory program's reported tail exceeds
   its measured time to -80 dBFS by more than 1 s or by a factor of 2, whichever is larger
   (review).
+- **After the diagnosis (2026-11-28; this completes the rule and wins over the points above;
+  review).** Measured causes (hidden test `TailDiagnosisTests.cpp`):
+  1. **No gate survives a note-off** (the engine computes the gate as "held and ..."), so a
+     release section, a slow tick or a loop cannot hold or raise a gate after it.
+  2. **The envelope's release from full level takes 756 rate periods** (the nominal time),
+     plus up to one turn of the rate counter (32 768 cycles, 33 ms) at every change of
+     rate. 3 × nominal covers that except for release 0.
+  3. **A table `adsr` row's release can be longer than the parameter's** (C2, C7, D1, D2,
+     D3, D5, H5), and a table can enable an oscillator whose parameter says Off.
+  4. **After the envelopes reach 0 the voice still carries the DC the note left in the
+     board's high-pass.** A voice whose wave lanes have ended goes idle and leaves by the
+     500 ms rule; the 3 ms fade of the remaining DC is the last sound, about 0.5 s after
+     the envelope ended (A6, A7, E5 to E8, F1, C7). **A voice whose wave lanes loop never
+     goes idle before the 30 s rule:** it holds its voice long after it is silent, and its
+     DC keeps moving for up to 0.81 s.
+  - **The idle rule changes (the one audio-thread change of this step; it amends 8.21.1's
+    idle rule).** Once a voice's note is off, the voice is idle when its envelopes are at 0,
+    whether or not its wave lanes have ended: by point 1 no lane can sound again. This also
+    frees the voices that looping tables held for up to 30 s. It is reviewed with the skill
+    `realtime-review`.
+  - **The rule.** `tail = max(E) + 0.516 s`, the maximum over the parts that can sound (both
+    parts outside Whole) and their oscillators that can sound (the parameter's waveform is
+    not Off, or the oscillator's wave lane writes a waveform):
+    `E = (756 × (P[R] + 1) + 32 768 × (1 + A)) / clock`, where R is the largest of the
+    release parameter and every `adsr` release in that oscillator's wave lane, P the chip's
+    rate periods, A the number of `adsr` writes that can run after the note-off, and clock
+    the chip clock in Hz. If a lane can write two different rates in a loop after the
+    note-off, E is `756 × (P[R] + 1 + 32 768) / clock` (about 26 s; no proof of a smaller
+    bound exists and no factory table does this). 0.516 s is the leave: the 500 ms rule,
+    the 3 ms fade, one control interval, the latency and one 10 ms measuring window.
+    The shell's cap applies as before.
+  - **Per table, computed once.** A function in `source/bside/program/` (no JUCE, no
+    allocation, bounded work with cycle detection; tested in `bside_unit`) gives, per wave
+    lane: the largest `adsr` release, the `adsr` writes after the note-off, "rates recur",
+    and "writes a waveform". It runs where a table is prepared (off the audio thread) and
+    is published with the table as one atomic word per part. `synthTailSeconds()` reads
+    the parameter atomics and those two words.
+  - **Accepted sounds do not move, or the step stops.** Voices become free sooner, so the
+    voice a later note lands on can change. All twelve goldens must pass unchanged, and no
+    program file changes; the level rule, the in-time gate and the reviewer's row tests
+    pass as they are. If one of them fails, nothing is regenerated or retrimmed: the
+    failure is reported to the orchestrator with figures.
+  - **Not covered, stated in the document:** a table replaced while notes sound (the old
+    voices keep the old table; the tail follows the new one); a switch to Whole while the
+    Upper part still sounds.
 - **Constraints.** `synthTailSeconds()` stays callable from any thread and `noexcept`,
-  reads atomics only, never allocates, locks or walks a table: whatever a table contributes
-  is worked out when the table is committed (off the audio thread) and published as an
-  atomic. Nothing on the audio thread changes. No parameter, no state change; the shell's
+  reads atomics only, never allocates, locks or walks a table. Apart from the idle rule
+  above, nothing on the audio thread changes. No parameter, no state change; the shell's
   cap and the effects' tails are untouched; Vintage is untouched.
 - **Gates.** A strict tail test over all 64 programs replaces the "silence 0.75 s after the
   tail" check of the bank test: below -80 dBFS (mean removed) from the end of the reported
