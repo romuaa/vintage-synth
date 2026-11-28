@@ -3170,6 +3170,10 @@ Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after
      synth's tail is the 30 s rule plus E at the largest release, and the shell caps it.
   4. **`firstwave` tables:** row 0 runs at tick 1, so its writes can come after the
      note-off of a very short note; the analysis counts the first tick's burst.
+  5. **A count above 255 is "rates recur"** (second review). The analysis stores at most
+     255 changes of rate per lane; a finite table with more (nested repeats: 51 712 in the
+     reviewer's case) was reported as 255 and sounded 30 s against 10.5 s reported. A lane
+     whose count exceeds what the word can hold is treated as "rates recur".
   - **Tests that could not fail are replaced or completed:** processor-level tests for
     each of the four cases and for the recurring branch; the 30 s backstop (an envelope
     still above 0 at 30 s) has its own test again; `TableTailTests` covers carried
