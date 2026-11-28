@@ -1,0 +1,10 @@
+# B-Side factory program E6 (Filtered Chord, a Model A chip arpeggio: the pulse steps through a major chord at the
+# tick rate while the filter lane lowers the cutoff at every note, one key plays the chord): one held key.
+rate 48000
+channels 2
+length 3.4
+
+0.00 program E6
+
+0.10 on 60 100
+3.00 off 60
