@@ -1096,7 +1096,29 @@ Computed from the files (each row: programs that use the feature in a part that 
   the tempo-tick examples).
 - **No offsets for C1 to H8** (the owner sets them); the level test holds each within 2 dB of its fixed target, and the final trims within 0.06 dB.
 - **The bank test's "own sound" check** counts a table as one setting (G8 and H3 differ from Init in two parameters and carry a table).
-- **No new goldens** (C5, D6, E6, F5, G5 and H8 come after the owner's audition).
+- **Six new goldens** (after the owner's audition, see "Goldens for C5 to H8" below).
+
+### Goldens for C5 to H8
+
+`bside_render` (`tests/bside/render`) holds twelve render goldens: A2, A5, A7, B2, B4 and B7 (unchanged, byte-identical when
+regenerated) and, one per new kind of content, `prog_c5_bright_filter_lead` (a lead: the same key hard and soft, then a legato
+pair), `prog_d6_rubber_bass` (a bass: eight staccato low notes, four at velocity 120 and four at 50), `prog_e6_filtered_chord`
+(an arpeggio: one held key), `prog_f5_body_snare` (percussion: four hits of one key), `prog_g5_filter_swell_pad` (a pad: a
+four-note chord and its release, 8 s) and `prog_h8_bass_and_chords` (a Split: low notes below G3, then a chord above it while a
+low note sounds). Same harness features and tolerances as the first six; nothing was loosened. Generated on macOS arm64 Release
+(`VS_UPDATE_GOLDENS=1`), the same way as the first six; the harness compares features within tolerances, not samples (Windows and Linux x86_64 are confirmed by CI only). Each new golden was shown to fail on one changed value of its program (all restored; the left channel's figures, the same at block sizes 512, 97 and 16):
+
+| Golden | Changed value | Result |
+|---|---|---|
+| C5 | `filter.cutoff` 1000 to 1500 | cells over 3 dB 53.7 % (5367 % of the limit), mean 7.76 dB, level 4.20 dB |
+| D6 | `filter.cutoff` 640 to 900 | cells over 3 dB 30.4 % (3039 %), mean 3.40 dB, level 0.90 dB |
+| E6 | `mix.level` -2.2 to -4.2 | mean 2.00 dB (499 % of the limit), level 2.00 dB |
+| F5 | `mix.level` 0.9 to 3.9 | cells over 3 dB 1.48 % (148 %), mean 2.94 dB, level 3.00 dB |
+| G5 | `mix.level` -5.7 to -8.7 | mean 2.95 dB (738 %), level 3.00 dB, tail shift 2 frames |
+| H8 | Upper `mix.level` -11.5 to -5.5 | cells over 3 dB 45.1 % (4507 %), mean 2.67 dB, level 6.00 dB |
+
+The render label takes 5.8 s for the B-Side golden case with twelve programs (about 0.48 s per program, so about 2.9 s more than
+with six).
 
 ### Tests, run time and what shows they can fail
 

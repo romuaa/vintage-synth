@@ -1,4 +1,4 @@
-# B-Side render regression (docs/architecture.md 8.21.2): six factory programs rendered through the real processor and the
+# B-Side render regression (docs/architecture.md 8.21.2): twelve factory programs rendered through the real processor and the
 # shared, instrument-independent harness (tests/render_regression/RenderHarness.cpp) with B-Side's instance file; their
 # perceptual features are compared with the references in golden/.
 #
