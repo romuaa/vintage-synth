@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### B-Side: the reported tail covers what sounds (2026-11-28)
+- **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release
+  parameter; 14 factory programs still sounded 0.02 to 0.38 s after it (A6 and A7 among them), and a table could make
+  it wrong by seconds. Now: the envelope's real release time, from the parameters and from what the program's table
+  writes (worked out once when a table is set), plus the half second in which a finished voice leaves; a table that
+  keeps rewriting the release rate reports the 30 s maximum. Long-release programs report less than before (for
+  example 3.5 s instead of 9 s). Contract: `docs/architecture.md` 8.23; figures: `docs/bside-factory-sounds.md`,
+  "The reported tail".
+- **A voice whose table loops is now freed 0.3 s after its note has ended** (once its envelope is at 0). Before, it
+  stayed occupied for up to 30 s while silent, and a chord replayed soon after had to steal voices.
+- **Sounds:** 58 of the 64 factory programs render bit-identical. On B1, C2, C3, C6, C8 and D7 later notes can start
+  on another voice than before: per-note level within 0.3 dB, per-note peaks within 1.1 dB, the same registers. B1's
+  hits are more even at spacings of 1 to 2 s (peak spread 0.6 dB instead of 1.2 to 2.1 dB). No program file and no
+  golden changed.
+- No parameter or state change.
+
 ### B-Side: the factory bank of 64 (2026-11-27)
 - **48 new factory programs, C1 to H8:** 11 leads, 8 basses, 7 table arpeggios, 9 percussion sounds, 4 pads, 5 sound
   effects, 2 Dual and 2 Split programs. Each is our own recipe for a type of sound that a developer-only survey found

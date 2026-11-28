@@ -3,6 +3,28 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## B-Side: the reported tail (2026-11-28)
+
+- **Diagnose before writing the rule.** The contract first named "table releases are not counted" as the cause. The
+  measurement found the main cause elsewhere: after the envelope ends, the DC a note left in the board's high-pass is
+  faded out when the voice leaves, half a second later, and that fade is the last sound.
+- **Silent writes are state.** Freeing a voice the moment its envelope reached 0 stopped a drum's last table steps and
+  moved its restart writes; nothing audible at that moment, but the next hit started from another noise state and an
+  accepted sound moved (F4, 0.68 to 1.31 dB). A guard "goldens and gates unchanged, or stop" caught it.
+- **Check a stated reason against the data before writing it into a contract.** "0.3 s is longer than every factory
+  table runs after a note-off" was false for B1 (2.6 s). The bound stayed; the reason was corrected.
+- **A static analysis of a table must start from the state the engine is really in.** The first analysis assumed the
+  repeat counters are 0 at the release label; the engine carries them over a note-off. A differential fuzz against
+  the real engine found it at once (686 of 12 306 tables). Rule: an analysis that mirrors the engine gets a fuzz
+  against the engine as a test.
+- **A formula for a stall is not a bound.** Rewriting the release rate at certain tick periods keeps the rate counter
+  from ever matching; the envelope stands until the 30 s rule. Such tables report the maximum tail.
+- **Goldens cover twelve programs.** A change in voice allocation moved six other programs' later notes without
+  failing any golden or gate; only the reviewer's old-against-new renders of all 64 showed it.
+- **A check that the bank already satisfies proves nothing about the rule:** the bank's strict tail test still passed
+  with table releases ignored, because the 0.3 s floor covers every factory program. The rule is tested with tables
+  built for it.
+
 ## B-Side: the bank of 64 (2026-11-27)
 
 - **A gate that is hard to measure must not be swapped for an easier one.** For drums with long tails the integration
