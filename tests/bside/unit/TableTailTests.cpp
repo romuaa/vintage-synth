@@ -159,6 +159,22 @@ TEST_CASE ("table tail: repeat counters carried into the release section are cov
     CHECK (many.wave[0].ratesRecur);
 }
 
+TEST_CASE ("table tail: more than 255 changes of rate after the note-off are \"rates recur\", not 255 (8.23 point 5)", "[bside][table][tail]")
+{
+    // the reviewer's table: 2 x 256 x 101 changes, finite
+    const auto many = tailOf (kHead + "[wave1]\n    wave pulse+gate +0\n    end\nrelease:\no:\nr:\n    adsr 0 f f 0\n    adsr 0 f f a\n    repeat r 255\n    repeat o 100\n    end\n");
+    CHECK (many.wave[0].ratesRecur);
+    CHECK (unpackTableTail (packTableTail (many)).wave[0].ratesRecur);
+    // the boundary: a first write of rate 5, then pairs 0 / a; `repeat r 126` makes 127 passes, 1 + 2 x 127 = 255 changes
+    const std::string head = kHead + "[wave1]\n    wave pulse+gate +0\n    end\nrelease:\n    adsr 0 f f 5\nr:\n    adsr 0 f f 0\n    adsr 0 f f a\n    repeat r 126\n";
+    const auto exact = tailOf (head + "    end\n");
+    CHECK (exact.wave[0].adsrAfterNoteOff == 255);
+    CHECK_FALSE (exact.wave[0].ratesRecur);
+    // one more change of rate (a last write of rate 3) makes 256
+    const auto over = tailOf (head + "    adsr 0 f f 3\n    end\n");
+    CHECK (over.wave[0].ratesRecur);
+}
+
 TEST_CASE ("table tail: firstwave's first burst can come after the note-off and counts", "[bside][table][tail]")
 {
     // with firstwave (restart on) row 0 runs at tick 1: a note released before tick 1 hears row 0's change of rate

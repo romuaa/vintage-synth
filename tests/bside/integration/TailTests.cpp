@@ -247,6 +247,39 @@ TEST_CASE ("B-Side tail: rates that recur after the note-off sound until the 30 
     }
 }
 
+namespace
+{
+/** A finite release section that alternates two rates 2 x 256 x 101 times (51 712 changes of rate after the note-off). */
+std::vector<std::string> manyChangesTable()
+{
+    return lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0", "    end", "release:", "o:", "r:", "    adsr 0 f f 0", "    adsr 0 f f a", "    repeat r 255",
+                    "    repeat o 100", "    end" });
+}
+} // namespace
+
+TEST_CASE ("B-Side tail: more than 255 changes of rate count as rates that recur, the shell reports its cap", "[bside][tail]")
+{
+    auto rig = initWith (manyChangesTable());
+    rig->render (kBlock, {});
+    INFO ("synth's tail " << rig->proc.synthTailSeconds() << " s");
+    CHECK (rig->proc.synthTailSeconds() >= bs::Part::kIdleAfterNoteOffSeconds + ruleE (10, 0) + bs::BSideProcessor::kLeaveTailSeconds - 1e-9);
+    CHECK (rig->proc.getTailLengthSeconds() == Catch::Approx (30.0).margin (1e-9));
+}
+
+TEST_CASE ("B-Side tail: a finite alternation of more than 255 changes of rate sounds within the synth's tail", "[bside][tail][slow]")
+{
+    // about 51 700 ticks of alternating writes at Free ticks of 1024 cycles (about 54 s): the 30 s rule ends it
+    auto rig = initWith (manyChangesTable());
+    rig->set ("lower.osc1.decay", 15.0f);
+    freeTicks (*rig, 1024.0);
+    const double sounds = soundsAfter (*rig, 0.3023, 32.0);
+    INFO ("synth's tail " << rig->proc.synthTailSeconds() << " s, reported " << rig->proc.getTailLengthSeconds() << " s, sounds until " << sounds
+                         << " s after the note-off");
+    CHECK (sounds > 29.0);
+    CHECK (sounds <= rig->proc.synthTailSeconds());
+    CHECK (rig->proc.getTailLengthSeconds() == Catch::Approx (30.0).margin (1e-9));
+}
+
 TEST_CASE ("B-Side tail: the 30 s rule ends a voice whose envelope is still above 0 at 30 s", "[bside][tail][slow]")
 {
     // rates written in a loop after the note-off keep the rate counter from matching: the envelope stays above 0, so only the

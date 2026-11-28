@@ -1075,7 +1075,9 @@ table is prepared (`program/TableTail`) and published with it as one 64-bit word
    can keep the rate counter from ever matching at some tick periods: the envelope stalls until the 30 s rule
    (measured: more than 60 s at chip level, 30.03 s through the processor). For such a table E is the 30 s rule plus E
    as above, and the shell caps the reported total at 30 s. The withdrawn formula `756 x (P[R] + 1 + 32 768) / clock`
-   (about 26 s) was not a bound. No factory table does this.
+   (about 26 s) was not a bound. No factory table does this. A lane with more than 255 changes of rate after the
+   note-off (the count is stored in 8 bits) counts as "rates recur" too, finite or not: a finite table of 51 712 changes
+   sounded 30.03 s after its note-off while 255 was reported (10.53 s); it now reports the cap.
 4. **`firstwave`:** with the restart section on, each wave lane's row 0 runs at tick 1, so a note released before
    tick 1 hears row 0's writes: they count.
 
@@ -1188,7 +1190,7 @@ no note's figures change.
 | D7 Octave Hop Bass | same | same | +1.3 dB; RMS -0.21, peak -0.99 | +0.9 dB; RMS +0.21, peak +0.71 | +1.2 dB; RMS +0.15, peak +1.09 | +1.0 dB; RMS +0.02, peak +0.11 |
 
 A difference near or above the render's peak is a waveform that starts at another phase or noise state, not a louder
-note: per note the RMS stays within 0.33 dB and the peak within 1.09 dB, the registers and the timbre are the same.
+note: per note the RMS stays within 0.33 dB and the peak within 1.09 dB, the registers are the same.
 C3 moves on its own category phrase: notes 4 and 5 differ below -99 dB, notes 6 to 8 by more, in phase (peak
 -0.50, -0.75 and +0.72 dB; RMS within 0.08 dB). A 16-note chord replayed after 0.4 s no longer has to steal 16
 voices on these tables: the voices of the first chord are free 0.3 s after its release.

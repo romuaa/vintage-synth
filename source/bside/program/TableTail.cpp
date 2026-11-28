@@ -321,7 +321,7 @@ LaneTail laneTail (const Program& p, int lane) noexcept
     {
         const bool firstwave = p.restart.mode != static_cast<std::uint8_t> (RestartMode::off) && p.restart.hasFirstWave != 0;
         const auto r = runLane (p, lane, LaneState {}, firstwave ? 0u : 1u, kMaxTicks, ignore);
-        lt.ratesRecur = r.recur || r.unresolved;
+        lt.ratesRecur = r.recur || r.unresolved || r.changes > kMaxAdsrCount; // more than 255 changes: "rates recur"
         lt.adsrAfterNoteOff = static_cast<std::uint8_t> (std::min<std::uint32_t> (r.changes, kMaxAdsrCount));
         return lt;
     }
@@ -363,6 +363,8 @@ LaneTail laneTail (const Program& p, int lane) noexcept
             break;
         }
     }
+    if (changes > kMaxAdsrCount)
+        lt.ratesRecur = true; // more than 255 changes: "rates recur"
     lt.adsrAfterNoteOff = static_cast<std::uint8_t> (std::min<std::uint32_t> (changes, kMaxAdsrCount));
     return lt;
 }
