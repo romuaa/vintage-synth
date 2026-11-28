@@ -2,7 +2,7 @@
 // note-off, which stage still has energy when the reported tail ends, and prototypes of a rule computed from the parameters
 // and from quantities of the committed table. Hidden tags only; nothing here gates a build, nothing under source/ changes.
 //
-//   [.tail-diagnosis]  all 64 programs, one key held 1 s and the category phrase: today's reported tail, the prototype
+//   [.tail-diagnosis]  all 64 programs, one key held 1 s and the category phrase: the reported tail, the prototype
 //                      rules R1 and R2, the measured times to -80 and -60 dBFS, and per render the times (after the note-off)
 //                      of the last gate, the last envelope counter above 0, the last voice that had not entered idle, the
 //                      last voice in the sum. Pins: exactly the fourteen of 8.23 overrun on the held key (and five more on
@@ -28,6 +28,7 @@
 //
 // The measurement: a sample counts as sounding when |x - m| > 1e-4 (-80 dBFS) on either channel, m being the mean of the
 // 10 ms window (from the note-off on) that holds it. "Measured" is the time of the last such sample after the last note-off.
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "BankSound.h"
@@ -414,17 +415,10 @@ std::vector<int> probeNotes (int slot, const juce::String& cat)
     return { 60 };
 }
 
-/** Today's rule leaves these out (8.23, "The defect"). */
-const std::set<std::string> kFourteen { "A6", "A7", "E5", "E6", "E7", "E8", "F1", "C7", "D2", "C2", "D1", "D3", "D5", "H5" };
-/** Cause 1: the envelope is at 0 within today's tail; the voice is idle but the board high-pass (1.196 Hz) still carries
-    the DC it took from the note, so the idle voice is never quiet (-120 dB) and leaves by the 500 ms rule with a 3 ms fade:
-    that fade of the remaining DC is the last sound. */
-const std::set<std::string> kLeaveFade { "A6", "A7", "E5", "E6", "E7", "E8", "F1", "C7" };
-/** Cause 2: a table adsr row sets a longer release than the parameter, and the envelope itself still sounds after the tail. */
-const std::set<std::string> kTableRelease { "C2", "D1", "D2", "D3", "D5", "H5" };
-/** C7's table release (8) is longer than its parameter (6) too, but its envelope still ends within today's tail: it is in
-    the first group. On the category phrase five more overrun, all by cause 1 (C4 also by finding 2). */
-const std::set<std::string> kPhraseExtra { "C4", "D4", "D6", "E1", "H8" };
+// Pinned at commit c7c369f (before 8.23's fix): the fourteen of 8.23 overran on the held key (A6, A7, E5, E6, E7, E8, F1,
+// C7, D2, C2, D1, D3, D5, H5) and C4, D4, D6, E1, H8 as well on the phrase. Cause 1, the leave fade of the board high-pass's
+// DC 500 ms after an idle voice's envelopes: A6, A7, E5 .. F1, C7 (and the five on the phrase). Cause 2, a table adsr release
+// longer than the parameter: C2, D1, D2, D3, D5, H5 (C7 in part).
 } // namespace
 
 TEST_CASE ("Tail diagnosis: the 64 programs, measured against today's tail and the prototype rule", "[.tail-diagnosis]")
@@ -478,28 +472,13 @@ TEST_CASE ("Tail diagnosis: the 64 programs, measured against today's tail and t
                      key.level.ac80 > today || phr.level.ac80 > today ? "   PAST TODAY'S TAIL" : "", "",
                      s.lanesRunningAtEnv0 > 0 ? "   (lanes run on at envelope 0)" : "");
 
-        // today's defect, exactly the fourteen (on the held key; 8.23's table), and five more on the phrase
-        CHECK ((key.level.ac80 > today) == (kFourteen.count (label) > 0));
-        CHECK ((phr.level.ac80 > today) == (kFourteen.count (label) + kPhraseExtra.count (label) > 0));
         // finding 1: no gate after the note-off
         CHECK (s.lastGate < 0.002);
         CHECK (phr.states.lastGate < 0.002);
-        // the causes
-        if (kLeaveFade.count (label) > 0)
-        {
-            INFO (label << ": the last sound is the leave fade, 500 ms after the voice went idle");
-            CHECK (s.lastEnv < today);                              // the envelope ended within today's tail
-            CHECK (std::abs (key.level.ac80 - s.lastActive) < 0.015); // the last sound is where the voice leaves the sum
-            CHECK (s.lastActive - s.lastBusy > 0.49);               // ... by the 500 ms rule, not because it was quiet
-        }
-        if (kTableRelease.count (label) > 0)
-        {
-            INFO (label << ": a table adsr row's release is longer than the parameter's");
-            CHECK (s.maxReleaseNibble > rPar);
-            CHECK (s.lastEnv > today); // the envelope itself still runs when today's tail ends
-        }
-        if (label == "C7")
-            CHECK (s.maxReleaseNibble > rPar);
+        // The defect and its causes (the fourteen, the five more on the phrase, the leave fade, the table releases) were pinned
+        // on the code before 8.23's fix, at commit c7c369f: the idle rule has changed since, so they are not pinned here. The
+        // reported tail is now R2 itself:
+        CHECK (today == Catch::Approx (rule.withIdleFix).margin (1.0e-9));
         // the prototype rule: never shorter than the measured time, and within max (1 s, x2) of it (8.23)
         CHECK (rule.seconds >= measured);
         CHECK (rule.withIdleFix >= measured);
@@ -596,7 +575,6 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto rule = prototypeRule (*rig);
         const auto r = held (*rig, 1.0, 12.0);
         report ("table release d, parameter release 0", r, rule);
-        CHECK (r.level.ac80 > r.reported); // today's rule misses it
         CHECK (rule.seconds >= r.level.ac80);
     }
     SECTION ("a release section that writes a longer release after the note-off")
@@ -606,7 +584,6 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto rule = prototypeRule (*rig);
         const auto r = held (*rig, 1.0, 6.0);
         report ("release: adsr 0 0 f c, parameter release 0", r, rule);
-        CHECK (r.level.ac80 > r.reported);
         CHECK (rule.seconds >= r.level.ac80);
     }
     SECTION ("a release section that waits 20 ticks under Tempo at 20 bpm, 6 per beat: the gate still ends at the note-off")
@@ -620,7 +597,7 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto r = held (*rig, 1.0, 12.0);
         report ("release: 20 ticks, Tempo 20 bpm / 6 (0.5 s per tick)", r, rule);
         CHECK (r.states.lastGate < 0.002); // no gate after the note-off: the table cannot hold it
-        CHECK (r.states.lastBusy > 9.5);   // the lane runs on for 20 ticks, silently
+        CHECK (r.states.lastBusy < 0.01);  // idle at once (8.23): the lane that runs on cannot sound
         CHECK (r.level.ac80 < 0.05);
         CHECK (rule.seconds >= r.level.ac80);
     }
@@ -631,7 +608,7 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto r = held (*rig, 1.0, 3.0);
         report ("loop that sets the gate, no release label", r, rule);
         CHECK (r.states.lastGate < 0.002);
-        CHECK (r.states.lastBusy > 2.9); // not idle (a wave lane runs) until the 30 s rule
+        CHECK (r.states.lastBusy < 0.3); // idle when its envelope is at 0 (8.23), the lane still running
         CHECK (rule.seconds >= r.level.ac80);
     }
     SECTION ("short notes on tables that set the gate after tick 0 (A4 at tick 10, D3 at tick 1): no hang")
@@ -652,7 +629,7 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto rule = prototypeRule (*rig);
         const auto r = held (*rig, 1.0, 3.0);
         report ("vibrato loop, no release label", r, rule);
-        CHECK (r.states.lastBusy > 2.9);
+        CHECK (r.states.lastBusy < 0.3); // before 8.23: not idle until the 30 s rule
         CHECK (rule.seconds >= r.level.ac80);
     }
     SECTION ("the board high-pass's DC after the envelopes, lanes running on (no leave): worst sums")
@@ -704,7 +681,6 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto rule = prototypeRule (*rig);
         const auto r = held (*rig, 1.0, 6.0);
         report ("osc 2 by the table only (parameter Off), its release 11", r, rule);
-        CHECK (r.level.ac80 > r.reported);
         CHECK (rule.seconds >= r.level.ac80);
     }
     SECTION ("a long table release on the Upper part in Split")
@@ -716,7 +692,6 @@ TEST_CASE ("Tail diagnosis: user-built cases", "[.tail-cases]")
         const auto rule = prototypeRule (*rig);
         const auto r = held (*rig, 1.0, 6.0, { 72 });
         report ("H8 Split, Upper table release c", r, rule);
-        CHECK (r.level.ac80 > r.reported);
         CHECK (rule.seconds >= r.level.ac80);
     }
 }

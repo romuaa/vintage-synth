@@ -454,6 +454,33 @@ inline double peakAbs (const std::vector<float>& x, size_t from, size_t to)
     return p;
 }
 
+/** The time (s after sample `from`) of the last sample that sounds above -80 dBFS with the mean of its 10 ms window removed
+    (windows counted from `from`; either channel): the measure of the reported tail (docs/architecture.md 8.23). 0 when
+    nothing sounds after `from`. */
+inline double lastSoundingSeconds (const Stereo& s, int from, double thresholdDbfs = -80.0)
+{
+    const double threshold = std::pow (10.0, thresholdDbfs / 20.0);
+    const size_t w = static_cast<size_t> (at (0.01));
+    const size_t n = std::min (s.l.size(), s.r.size());
+    double last = 0.0;
+    for (size_t i0 = static_cast<size_t> (std::max (from, 0)); i0 < n; i0 += w)
+    {
+        const size_t i1 = std::min (n, i0 + w);
+        double ml = 0.0, mr = 0.0;
+        for (size_t i = i0; i < i1; ++i)
+        {
+            ml += s.l[i];
+            mr += s.r[i];
+        }
+        ml /= static_cast<double> (i1 - i0);
+        mr /= static_cast<double> (i1 - i0);
+        for (size_t i = i0; i < i1; ++i)
+            if (std::max (std::abs (s.l[i] - ml), std::abs (s.r[i] - mr)) > threshold)
+                last = static_cast<double> (static_cast<int> (i) - from) / kFs;
+    }
+    return last;
+}
+
 struct TempDir
 {
     juce::File dir;

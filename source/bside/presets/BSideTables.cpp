@@ -81,6 +81,8 @@ std::unique_ptr<vs::presets::PreparedTable> BSideTables::prepareTable (int tone,
             return nullptr;
         compiled->program = r.program;
     }
+    // the reported tail's quantities of this table (8.23): bounded work, here, before the hold
+    compiled->tail = packTableTail (tableTail (compiled->program));
     return compiled;
 }
 
@@ -88,7 +90,9 @@ void BSideTables::publishTable (int tone, vs::presets::PreparedTable& prepared) 
 {
     if (tone < 0 || tone >= kParts)
         return;
-    parts[tone].publish (static_cast<Compiled&> (prepared).program); // prepared by prepareTable or emptyTable: always a Compiled
+    auto& compiled = static_cast<Compiled&> (prepared); // prepared by prepareTable or emptyTable: always a Compiled
+    parts[tone].publish (compiled.program);
+    tails[tone].store (compiled.tail, std::memory_order_release);
 }
 
 vs::presets::PreparedTable& BSideTables::emptyTable (int) noexcept { return empty; }

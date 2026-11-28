@@ -9,6 +9,7 @@ set(BS_JUCEFREE_SOURCES
     ${PROJECT_SOURCE_DIR}/source/bside/program/Program.cpp
     ${PROJECT_SOURCE_DIR}/source/bside/program/TableReader.cpp
     ${PROJECT_SOURCE_DIR}/source/bside/program/TableWriter.cpp
+    ${PROJECT_SOURCE_DIR}/source/bside/program/TableTail.cpp
     ${PROJECT_SOURCE_DIR}/source/bside/trace/Sha256.cpp
     ${PROJECT_SOURCE_DIR}/source/bside/trace/TraceFormat.cpp
     ${PROJECT_SOURCE_DIR}/source/bside/trace/ReferenceFormat.cpp
@@ -38,6 +39,7 @@ add_executable(bside_unit
     unit/TableSpecTests.cpp
     unit/TableBoundsTests.cpp
     unit/TableRoundTripTests.cpp
+    unit/TableTailTests.cpp
     unit/TextScannerTests.cpp
     unit/TraceFormatTests.cpp
     unit/ReferenceFormatTests.cpp
@@ -173,6 +175,7 @@ if(VS_BUILD_BSIDE)
         integration/BankRender.cpp
         integration/BankAuditionPairs.cpp
         integration/ModelAFirstHitTests.cpp # diagnostic, hidden tag [.modela-first-hit]
+        integration/TailTests.cpp
         integration/TailDiagnosisTests.cpp # diagnostic, hidden tags [.tail-*] (docs/architecture.md 8.23)
         review/PartReviewTests.cpp
         review/PartReview2Tests.cpp

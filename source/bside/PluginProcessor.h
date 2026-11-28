@@ -53,6 +53,14 @@ public:
         inside the same ApplyGate hold as the parameters. Valid for the processor's lifetime. */
     vs::bside::program::ProgramHandover& tableHandover (int part) noexcept;
 
+    /** The reported tail's constants (docs/architecture.md 8.23). kReleaseSteps: rate periods from full level to 0 (162 x 1 +
+        39 x 2 + 28 x 4 + 12 x 8 + 8 x 16 + 6 x 30); kRateCounterTurn: cycles of one turn of the 15-bit rate counter (the delay
+        quirk); kLeaveTailSeconds: after the envelopes, the idle voice's 500 ms rule, its 3 ms fade, one control interval
+        (1 ms), the latency (at most 2 ms) and one 10 ms measuring window. */
+    static constexpr double kReleaseSteps = 756.0;
+    static constexpr double kRateCounterTurn = 32768.0;
+    static constexpr double kLeaveTailSeconds = Part::kLeaveSeconds + Part::kFadeSeconds + 0.001 + 0.002 + 0.010;
+
     /** The tempo the parts' Tempo tick rate used in the last block: the host's while it plays, else arp.tempo. */
     double getTickTempo() const noexcept { return tickTempo; }
 

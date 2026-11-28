@@ -6,8 +6,11 @@
 // the JUCE-free ones in bside/program/; the common preset code only sees the functions below.
 
 #include "bside/program/ProgramHandover.h"
+#include "bside/program/TableTail.h"
 #include "common/presets/PresetManager.h"
 
+#include <atomic>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -39,13 +42,23 @@ public:
     void publishTable (int tone, vs::presets::PreparedTable& prepared) noexcept override;
     vs::presets::PreparedTable& emptyTable (int tone) noexcept override;
 
+    /** The published table's tail quantities (program/TableTail.h, packTableTail), one word per part: written by
+        publishTable inside the hold, read by the reported tail from any thread (docs/architecture.md 8.23). */
+    std::uint64_t tailWord (int part) const noexcept { return tails[part == 0 ? 0 : 1].load (std::memory_order_acquire); }
+
+    /** The word of an empty table (every lane empty: no release, no writes, no waveform; tested in bside_unit). */
+    static constexpr std::uint64_t kEmptyTail = 0;
+
     struct Compiled final : vs::presets::PreparedTable
     {
         vs::bside::program::Program program = vs::bside::program::emptyProgram();
+        std::uint64_t tail = kEmptyTail; // packTableTail (tableTail (program)), worked out where the table is prepared
     };
 
 private:
     vs::bside::program::ProgramHandover parts[kParts];
+    std::atomic<std::uint64_t> tails[kParts] { kEmptyTail, kEmptyTail };
+    static_assert (std::atomic<std::uint64_t>::is_always_lock_free, "the tail word must be lock-free on every target");
     Compiled empty; // the program of an empty table, ready in advance
 };
 } // namespace bs
