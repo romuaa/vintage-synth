@@ -3105,11 +3105,21 @@ Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after
      goes idle before the 30 s rule:** it holds its voice long after it is silent, and its
      DC keeps moving for up to 0.81 s.
   - **The idle rule changes (the one audio-thread change of this step; it amends 8.21.1's
-    idle rule).** Once a voice's note is off, the voice is idle when its envelopes are at 0,
-    whether or not its wave lanes have ended: by point 1 no lane can sound again. This also
-    frees the voices that looping tables held for up to 30 s. It is reviewed with the skill
+    idle rule).** Once a voice's note is off, the voice is idle when its envelopes are at 0
+    **and** either its wave lanes have ended or 0.3 s have passed since the note-off. By
+    point 1 no lane can sound again, so a lane is not waited for without limit; this frees
+    the voices that looping tables held for up to 30 s. It is reviewed with the skill
     `realtime-review`.
-  - **The rule.** `tail = max(E) + 0.516 s`, the maximum over the parts that can sound (both
+    **Why the lanes are still given 0.3 s (found while building it, 2026-11-28).** The
+    first form ("whether or not its wave lanes have ended") stopped F4's wave lanes before
+    their last pitch writes and moved its restart writes, so the noise register each hit
+    starts from changed and F4's peak spread went from 0.68 to 1.31 dB: an accepted sound
+    moved and the in-time gate failed. A lane's writes after the envelope has ended are
+    silent in themselves but are part of the state the next note starts from. 0.3 s is a
+    chosen bound, not a derived one: longer than every factory table's lanes run after a
+    note-off (the step reports the longest, and the margin), short against the 500 ms leave.
+    A user's table whose lanes run longer after the note-off is cut there.
+  - **The rule.** `tail = max(E, 0.3 s) + 0.516 s`, E's maximum taken over the parts that can sound (both
     parts outside Whole) and their oscillators that can sound (the parameter's waveform is
     not Off, or the oscillator's wave lane writes a waveform):
     `E = (756 × (P[R] + 1) + 32 768 × (1 + A)) / clock`, where R is the largest of the
