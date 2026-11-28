@@ -1,4 +1,4 @@
-// B-Side render-regression tests (ctest label "render"): six factory programs rendered through the real processor and the
+// B-Side render-regression tests (ctest label "render"): twelve factory programs rendered through the real processor and the
 // shared harness (tests/render_regression/RenderHarness, instrument-independent; BSideInstance.cpp says which instrument),
 // compared with the references in golden/ by the harness's own features and tolerances (docs/architecture.md 8.21.2).
 //
@@ -61,7 +61,7 @@ void printMargins (const char* label, const char* channel, const Comparison& c)
 TEST_CASE ("B-Side render regression: every script matches its golden reference", "[render][slow]")
 {
     const auto files = scriptDir().findChildFiles (juce::File::findFiles, false, "*.txt");
-    REQUIRE (files.size() == 6);
+    REQUIRE (files.size() == 12);
 
     for (const auto& file : files)
     {

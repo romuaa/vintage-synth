@@ -1,0 +1,16 @@
+# B-Side factory program G5 (Filter Swell Pad, a Model A pad: two sawtooths through the low-pass whose cutoff is
+# raised by the filter lane for 100 ticks, slow attack, Whole): a chord and its release.
+rate 48000
+channels 2
+length 8.0
+
+0.00 program G5
+
+0.10 on 60 100
+0.10 on 64 100
+0.10 on 67 100
+0.10 on 72 100
+4.00 off 60
+4.00 off 64
+4.00 off 67
+4.00 off 72

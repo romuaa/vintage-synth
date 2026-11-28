@@ -15,16 +15,19 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   All 64 are within 0.1 dB of their target (plus the owner's offsets of the first 16).
 - **The new table arpeggios step at the frame rate** (50 steps per second); A7 and A8 stay on the tempo tick. The rate
   is a setting of each program (`tick.rate`).
-- **All ten new percussion programs use Model B for now.** On Model A the envelope's DC through the board's high-pass
-  makes the later hits of a phrase quieter than the first (a modelled property, diagnosed with a hidden test); Model A
-  variants exist for the owner's audition.
+- **All ten new percussion programs use Model B** (owner's choice after comparing pairs). On Model A the envelope's DC
+  through the board's high-pass makes the later hits of a phrase quieter than the first (a modelled property,
+  diagnosed with a hidden test).
 - **Tests:** the level rule, tail, state round-trip and silent apply over all 64; percussion in time over 14 drums,
   always on the phrase (a difference render reads onsets under a long tail); a test per program row from the chip
   registers (`tests/bside/review/Bank64ReviewTests.cpp`).
 - **Known and not fixed here:** the tail reported to the host does not include a table's envelope release (14 programs
   sound 0.02 to 0.38 s past it); noise drums differ from hit to hit by up to 2.4 dB depending on the spacing, because a
   repeated note continues the voice's noise register.
-- No engine, parameter or state change. Not yet done: the owner's audition, the six new render goldens.
+- **The owner auditioned and accepted the bank (2026-11-28):** all 48 programs as rendered, the kit balance as it is,
+  Model B for every drum, noise drums left as they are.
+- **Six more render goldens** (C5, D6, E6, F5, G5, H8); `bside_render` now holds twelve programs.
+- No engine, parameter or state change.
 
 ### Editors: the product name (2026-11-27)
 - **Every editor window now says which plugin it is.** Exitium Vintage Synth shows a name block at the bottom of the page
