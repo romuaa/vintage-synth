@@ -398,7 +398,7 @@ RuleResult prototypeRule (Rig& rig)
             res.seconds = t;
             res.why = why + (lanesEnd <= env ? ", lanes end" : endTicks >= kForever ? ", lanes run on" : ", lanes end late");
         }
-        res.withIdleFix = std::max (res.withIdleFix, env + kLeaveTail);
+        res.withIdleFix = std::max (res.withIdleFix, std::max (env, bs::Part::kLaneWaitSeconds) + kLeaveTail); // as amended (0.3 s)
     }
     return res;
 }
@@ -747,5 +747,65 @@ TEST_CASE ("Tail diagnosis: how long each factory table's wave lanes run after a
         }
         if (! row.empty())
             std::printf ("%-4s %-22s%s\n", label.c_str(), bank.programs[static_cast<size_t> (slot)].meta.name.toRawUTF8(), row.c_str());
+    }
+}
+
+// ---- the cut of the 0.3 s bound on the programs whose lanes run longer (8.23: B1, G8, H4) -------------------------------
+
+TEST_CASE ("Tail diagnosis: B1 at long hit spacings; G8 and H4 with a 30 ms note twice", "[.tail-spacing]")
+{
+    // B1 Short Kick: eight hits of C3, each held 0.2 s (the percussion phrase's hold), at each spacing: onset spread, peak
+    // spread, mean onset (hitTimings: first sample at -30 dB of the hit's peak) and the voice each hit starts on
+    for (const double spacing : { 0.5, 0.75, 1.0, 1.5, 2.0, 3.0 })
+    {
+        Rig rig (slotOf ("B1"), false);
+        const auto perf = percussionPhrase (48, spacing);
+        std::vector<int> voiceAt;
+        std::uint64_t lastOrder = 0;
+        const auto& part = rig.proc.getLowerPart();
+        const auto out = rig.render (perf.lastOff + at (0.5), perf.midi, 48, {}, [&] (int) {
+            for (int i = 0; i < bs::Part::kVoices; ++i)
+            {
+                const auto& v = part.getVoice (i);
+                if (v.active && v.startOrder > lastOrder)
+                {
+                    lastOrder = v.startOrder;
+                    voiceAt.push_back (i);
+                }
+            }
+        });
+        const auto hits = hitTimings (out, perf);
+        double lo = 1e9, hi = -1e9, plo = 1e9, phi = -1e9, sum = 0.0;
+        std::string voices;
+        for (size_t h = 0; h < hits.size(); ++h)
+        {
+            lo = std::min (lo, hits[h].onsetMs);
+            hi = std::max (hi, hits[h].onsetMs);
+            plo = std::min (plo, hits[h].peakDb);
+            phi = std::max (phi, hits[h].peakDb);
+            sum += hits[h].onsetMs;
+            voices += " v" + std::to_string (h < voiceAt.size() ? voiceAt[h] : -1);
+        }
+        std::printf ("B1 spacing %.2f s: onset spread %.3f ms, peak spread %.3f dB, mean onset %.3f ms, voices%s\n", spacing, hi - lo, phi - plo,
+                     sum / static_cast<double> (hits.size()), voices.c_str());
+    }
+    // G8 and H4: a 30 ms note, then the same note 0.5 s later: the second note's peak, RMS and octave bands over 0.5 s
+    for (const char* label : { "G8", "H4" })
+    {
+        Rig rig (slotOf (label), false);
+        Performance perf;
+        addNote (perf, 0.05, 0.08, 60, kVelocity);
+        addNote (perf, 0.55, 0.58, 60, kVelocity);
+        finish (perf);
+        const auto out = rig.render (at (1.05), perf.midi);
+        Performance second;
+        second.firstOn = at (0.55);
+        second.lastOff = at (1.05);
+        const auto m = measure (out, second);
+        const double peak = std::max (peakAbs (out.l, static_cast<size_t> (second.firstOn), out.l.size()), peakAbs (out.r, static_cast<size_t> (second.firstOn), out.r.size()));
+        std::printf ("%s second note: peak %.3f dBFS, RMS %.3f dB, bands", label, dbOf (peak), m.rmsDb);
+        for (int b = 0; b < kBands; ++b)
+            std::printf (" %.2f", m.bandDb[b]);
+        std::printf ("\n");
     }
 }

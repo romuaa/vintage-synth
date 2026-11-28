@@ -65,7 +65,8 @@ TEST_CASE ("B-Side tail: user-built tables with short release parameters sound n
           lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0", "vib:", "    pitch +0.2", "    pitch -0.2", "    jump vib", "[pulse1]", "    set 5%" }), nullptr, 0.0f },
         { "an oscillator the table alone enables (parameter Off, its release 9)", lines ({ "bside-table 1", "[wave2]", "    wave saw+gate +0", "    end" }),
           "lower.osc2.release", 9.0f },
-        { "release 0 (no table)", {}, nullptr, 0.0f },
+        { "a lane that holds a row for 1 s after the note-off, then ends (narrow pulse)",
+          lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0 ticks 100", "    pitch +12", "    end", "[pulse1]", "    set 5%" }), nullptr, 0.0f },
     };
     for (const auto& c : cases)
     {
@@ -79,17 +80,49 @@ TEST_CASE ("B-Side tail: user-built tables with short release parameters sound n
     }
 }
 
-TEST_CASE ("B-Side tail: a voice whose wave lane loops is free after its note-off once its envelopes are at 0", "[bside][tail]")
+TEST_CASE ("B-Side tail: a voice whose wave lane loops is free 0.3 s after its note-off, its envelopes at 0, and not before", "[bside][tail]")
 {
-    auto rig = initWith (lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0", "vib:", "    pitch +0.2", "    pitch -0.2", "    jump vib" }));
+    // release 0: the envelope is at 0 within 50 ms of the note-off. The lane loops for ever: the idle rule waits for it until
+    // Part::kLaneWaitSeconds (0.3 s) after the note-off (checked at the part's 1 ms control points), then the voice leaves when
+    // quiet or by the 500 ms rule and its 3 ms fade. Both sides of the bound, at two block lengths.
+    for (const int block : { 7, 512 })
+    {
+        auto rig = initWith (lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0", "vib:", "    pitch +0.2", "    pitch -0.2", "    jump vib" }));
+        Performance perf;
+        addNote (perf, 0.05, 0.35, 60, kVelocity);
+        finish (perf);
+        const auto& voice = rig->proc.getLowerPart().getVoice (0);
+        rig->render (perf.lastOff + at (0.295), perf.midi, block);
+        INFO ("block " << block);
+        CHECK (voice.active);
+        CHECK_FALSE (voice.idleSent); // envelope at 0, lane running: not yet
+        rig->render (at (0.010), {}, block);
+        CHECK (voice.idleSent); // 0.305 s after the note-off
+        rig->render (at (0.510), {}, block);
+        int active = 0;
+        for (int i = 0; i < bs::Part::kVoices; ++i)
+            active += rig->proc.getLowerPart().getVoice (i).active ? 1 : 0;
+        CHECK (active == 0);
+    }
+}
+
+TEST_CASE ("B-Side tail: the loudest looping case (16 keys, velocity 127, Model A, pulse width 0, release 0) ends within the reported tail",
+           "[bside][tail]")
+{
+    // the worst DC sum measured in the diagnosis: on the engine before 8.23 its DC slope sounded for 0.81 s after the note-off,
+    // the voices never idle
+    auto rig = initWith (lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0", "vib:", "    pitch +0.2", "    pitch -0.2", "    jump vib", "[pulse1]", "    set 0" }));
+    rig->set ("lower.chip.model", 0.0f);
+    rig->set ("lower.vel.volume", 0.0f);
+    rig->render (kBlock, {});
+    const double reported = rig->proc.getTailLengthSeconds();
     Performance perf;
-    addNote (perf, 0.05, 0.35, 60, kVelocity);
+    for (int k = 0; k < 16; ++k)
+        addNote (perf, 0.05, 1.05, 36 + 3 * k, 127);
     finish (perf);
-    // the envelope (release 0) is at 0 within 50 ms of the note-off; the voice then leaves within the 500 ms rule
-    rig->render (perf.lastOff + at (0.8), perf.midi);
-    int active = 0;
-    const auto& part = rig->proc.getLowerPart();
-    for (int i = 0; i < bs::Part::kVoices; ++i)
-        active += part.getVoice (i).active ? 1 : 0;
-    CHECK (active == 0);
+    const auto out = rig->render (perf.lastOff + at (reported + 1.0), perf.midi);
+    const double sounds = lastSoundingSeconds (out, perf.lastOff);
+    INFO ("reported " << reported << " s, sounds until " << sounds << " s after the note-off");
+    CHECK (sounds > 0.3);
+    CHECK (sounds <= reported);
 }

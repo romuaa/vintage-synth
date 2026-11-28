@@ -14,6 +14,7 @@
  #include "../../seq_unit/AllocationCounter.h"
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <string>
@@ -484,13 +485,15 @@ TEST_CASE ("B-Side: mix.pan pans each part with the no-boost law; the tail is th
     CHECK (peakOf (left) <= 0.0); // hard right: the left side is exactly 0
     CHECK (peakOf (out.second) > 0.01);
 
-    // the tail (8.23): max over the oscillators that can sound of (756 x (P[R] + 1) + 32 768 x (1 + A)) / clock, plus 0.516 s;
+    // the tail (8.23): max (0.3 s, the max over the oscillators that can sound of (756 x (P[R] + 1) + 32 768 x (1 + A)) / clock),
+    // plus 0.516 s;
     // P the chip's rate periods (release 6: 267, 9: 977, 12: 3907, 15: 31 251 cycles), the 50 Hz system's clock, effects off
     const auto rule = [] (double period, int writesAfterNoteOff) {
-        return (756.0 * (period + 1.0) + 32768.0 * (1.0 + writesAfterNoteOff)) / 985248.0 + 0.5 + 0.003 + 0.001 + 0.002 + 0.010;
+        return std::max (0.3, (756.0 * (period + 1.0) + 32768.0 * (1.0 + writesAfterNoteOff)) / 985248.0) + 0.5 + 0.003 + 0.001 + 0.002 + 0.010;
     };
     Rig t (false);
-    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (267, 0)).margin (1e-9)); // Lower's osc 1, release 6
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (267, 0)).margin (1e-9)); // Lower's osc 1, release 6: E 0.239 s, so 0.3 s
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (0.816).margin (1e-9));
     t.set ("upper.osc1.release", 15.0f);
     CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (267, 0)).margin (1e-9)); // Upper counts in Dual and Split only
     t.set ("key.mode", 1.0f);

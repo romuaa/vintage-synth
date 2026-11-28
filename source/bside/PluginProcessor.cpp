@@ -133,7 +133,7 @@ void BSideProcessor::prepareParts (double hostRate, int maxBlock, int osFactor, 
 
 double BSideProcessor::synthTailSeconds() const noexcept
 {
-    // docs/architecture.md 8.23: tail = max (E) + kLeaveTailSeconds over the parts that can sound and their oscillators that
+    // docs/architecture.md 8.23: tail = max (max (E), 0.3 s) + kLeaveTailSeconds over the parts that can sound and their oscillators that
     // can sound (the parameter's waveform is not Off, or the oscillator's wave lane writes a waveform), with
     //   E = (756 x (P[R] + 1) + 32 768 x (1 + A)) / clock
     // R the largest of the release parameter and the lane's adsr releases, P the chip's rate periods, A the adsr writes that
@@ -167,7 +167,8 @@ double BSideProcessor::synthTailSeconds() const noexcept
             longest = std::max (longest, cycles / clock);
         }
     }
-    return longest + kLeaveTailSeconds;
+    // a voice whose wave lanes run on goes idle at most Part::kLaneWaitSeconds after the note-off (8.23)
+    return std::max (longest, Part::kLaneWaitSeconds) + kLeaveTailSeconds;
 }
 
 void BSideProcessor::migrateState (juce::ValueTree& state)
