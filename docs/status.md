@@ -14,14 +14,14 @@ first when resuming.
   `3ca503c` (`targets=no-macos`): every job green (Windows x64 and ARM64, Linux x86_64 and
   ARM64, the sanitizers, both bundle jobs, the seven distro checks). The branch is deleted.
 - **In flight: the tail fix** (contract 8.23, owner decision F13 "fix now"), branch
-  `bside/tail`, worktree `.claude/worktrees/tail`, local, not pushed. Built (opus), reviewed
-  independently ("not mergeable yet": four ways the tail was still too short for tables a
-  user can build, tests that could not fail), fixed (commits `aee2c3b`, `41fd696`), and a
-  **second, narrow review of the rewritten table analysis is running** (worktree
-  `.claude/worktrees/tail-review2`). **Then:** fixes if any; the orchestrator's full
-  `scripts/preflight.sh`; push and pull request; one CI run (ask the owner first); merge on
-  the owner's word. **Not verified:** Linux, the sanitizers, Windows (only the quick macOS
-  gate has run on it).
+  `bside/tail`, local, not pushed; the main checkout is on it and no worktree is left.
+  Built (opus); reviewed independently ("not mergeable yet": four ways the tail was still
+  too short for tables a user can build, tests that could not fail); fixed; reviewed a
+  second time with the reviewer's own fuzz of 51 200 tables against the real engine
+  ("mergeable after one fix": a count of rate changes above 255); fixed (`9039153`).
+  **Next:** the orchestrator's full `scripts/preflight.sh` on the branch; push and pull
+  request; one CI run (ask the owner first); merge on the owner's word. **Not verified
+  until then:** Linux, the sanitizers, Windows.
 - **Open question to the owner (asked 2026-11-28, not answered):** six programs (B1, C2,
   C3, C6, C8, D7) no longer render bit-identical after the tail fix (later notes start on
   another voice; per-note level within 0.3 dB, peaks within 1.1 dB). "ok", or "render" for
