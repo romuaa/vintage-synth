@@ -2870,6 +2870,242 @@ marked (review) are the orchestrator's and are logged in `docs/decisions.md`.
   says, measured; can each test fail); the orchestrator's gate; the audition render; the
   owner. Serial throughout: every step touches the bank or the part.
 
+### 8.22 The bank of 64 (contract, 2026-11-27; extends 8.21.2; owner decisions F3, F6 and F7)
+
+The factory bank grows from 16 to 64 programs for B-Side's first release (owner decision F3).
+Built on the branch `bside/bank64`, one pull request, merged after the owner's audition. Where
+this section is silent, 8.21.2 holds for the new programs as it does for the first 16. The
+orchestrator's readings are marked (review) and logged in `docs/decisions.md`.
+
+- **Where the 48 come from.** A developer-only survey of sound types (outside the repository,
+  see `docs/bside-oracle-adapter.md` for the folder) counted how often each type of sound occurs
+  in a large sample of chip music, from register data. The repository receives **our own
+  recipes for a type of sound** and nothing else: no data from any piece of music, no title, no
+  name of a composer, game or machine, and no instrument copied from a piece (decision 1 of
+  2026-11-27). The owner approved the 48 names and types below ("go", 2026-11-27; F6).
+- **A1 to B8 do not change:** not their files, their levels, their offsets or their six goldens.
+  A test pins the 16 files by content hash.
+- **The 48 programs, C1 to H8,** in `presets/bside/factory/`, in the bank's order (leads, basses,
+  arpeggios, percussion, pads, sound effects, Dual, Split). Whole key mode unless the row says
+  otherwise; tick rate Frame, multiplier 1 and restart policy Clean unless the row says otherwise.
+  "Fixed" marks a compromise that a later engine step may lift (see the last point).
+
+  | Slot | Name | Category | Model | Sound specification |
+  |---|---|---|---|---|
+  | C1 | Noise Edge Lead | Lead | A | tonal lead whose first tick is noise, then the tone |
+  | C2 | Warm Saw Lead | Lead | A | sawtooth lead through the low-pass, delayed vibrato from the wave lane |
+  | C3 | Hollow Triangle | Lead | B | triangle lead with an organ-type envelope (full sustain, short release) |
+  | C4 | Short Pluck | Lead | A | pulse with a decay-only envelope: a plucked note |
+  | C5 | Bright Filter Lead | Lead | A | lead with a filter sweep from the filter lane at every note |
+  | C6 | Mixed Wave Lead | Lead | B | combined waveform, triangle and pulse on one oscillator |
+  | C7 | Ring Sync Lead | Lead | A | triangle with hard sync and ring modulation, the source at a fixed interval that falls during the attack (Fixed) |
+  | C8 | Flicker Octave | Lead | A | pitch alternating between the key and its octave every tick |
+  | D1 | Ring Square Lead | Lead | B | combined triangle and pulse with ring modulation, the source at a fixed interval (Fixed) |
+  | D2 | Narrow Band Lead | Lead | B | lead through the band-pass |
+  | D3 | Scoop Pulse | Lead | A | pulse that slides up into the note, with a noise tick at the start |
+  | D4 | Thump Bass | Bass | A | a triangle tick, a noise tick, then a pulse |
+  | D5 | Sweep Pulse Bass | Bass | A | pulse bass with a width sweep that restarts at every note (Fixed: a sweep that runs on across notes does not exist) |
+  | D6 | Rubber Bass | Bass | A | resonant low-pass that opens and then closes within the note |
+  | D7 | Octave Hop Bass | Bass | A | bass alternating between the key and its octave |
+  | D8 | Round Saw Bass | Bass | A | sawtooth through a static low-pass |
+  | E1 | Sync Growl Bass | Bass | A | hard-sync bass, the source at a fixed interval (Fixed) |
+  | E2 | Ring Bass | Bass | B | combined triangle and pulse with ring modulation through the low-pass (Fixed) |
+  | E3 | Sub Triangle Bass | Bass | B | sustained triangle with a noise tick at the start |
+  | E4 | Open Major Steps | Arpeggio | B | table arpeggio +0 +5 +9 (a major chord in second inversion), sawtooth (Fixed: the shape does not follow the held keys) |
+  | E5 | Minor Seventh Steps | Arpeggio | A | +0 +3 +7 +10, pulse with a width sweep (Fixed) |
+  | E6 | Filtered Chord | Arpeggio | A | major chord steps with a filter sweep at every note (Fixed) |
+  | E7 | Fifth Stab | Arpeggio | A | +0 +7 steps with a noise tick at the start |
+  | E8 | Shifting Chord | Arpeggio | A | minor chord steps whose waveform alternates between sawtooth and pulse (Fixed) |
+  | F1 | Suspended Steps | Arpeggio | B | +0 +5 +7 (Fixed) |
+  | F2 | Major Seventh Steps | Arpeggio | B | +0 +4 +7 +11 (Fixed) |
+  | F3 | Square Kick | Percussion | A | kick: a pulse falling in pitch by table |
+  | F4 | Falling Noise Snare | Percussion | A | snare: noise whose pitch falls |
+  | F5 | Body Snare | Percussion | A | snare: a triangle tick, noise and pulse alternating, a triangle tail |
+  | F6 | Key Tom | Percussion | A | tom at the played key's pitch (relative pitches), falling |
+  | F7 | Open Hat | Percussion | B | long high noise |
+  | F8 | Rattle Snare | Percussion | A | noise and pulse alternating every tick |
+  | G1 | Swept Snare | Percussion | A | mixed snare with a filter sweep |
+  | G2 | Shimmer Cymbal | Percussion | B | noise whose pitch steps by table |
+  | G3 | Rim Click | Percussion | B | a short click with a tone |
+  | G4 | Slow Pulse Pad | Pad | B | pad with a slow width sweep |
+  | G5 | Filter Swell Pad | Pad | A | pad whose low-pass opens slowly |
+  | G6 | Soft Triangle Pad | Pad | B | plain triangle pad |
+  | G7 | Mixed Wave Pad | Pad | B | combined sawtooth and pulse |
+  | G8 | Zap Down | Sound FX | B | a wide downward slide |
+  | H1 | Siren Loop | Sound FX | B | a pitch sweep that repeats while the key is held |
+  | H2 | Wind Gust | Sound FX | A | noise with a looping filter sweep |
+  | H3 | Data Chatter | Sound FX | B | wide pitch steps every tick |
+  | H4 | Low Blast | Sound FX | A | noise falling in pitch: an explosion type |
+  | H5 | Octave Stack | Dual | A + B | Lower a Model A sawtooth lead an octave down, Upper a Model B width-swept pulse lead |
+  | H6 | Chord Shimmer | Dual | B + B | Lower a plain pad, Upper an octave-flicker lead |
+  | H7 | Kick And Snare | Split | A + A | a kick below the split point, a mixed snare above (Fixed: a full kit needs kit mode) |
+  | H8 | Bass And Chords | Split | A + A | a tick bass below the split point, filtered chord steps above |
+
+  Drums use absolute pitches (every key plays the same drum), except F6. As in 8.21.2 every
+  program sounds on its first key, uses only parameters and table commands that exist, loads
+  through the real preset path, survives a state round-trip, and leaves the shell's arpeggiator,
+  step sequencer and effects off.
+- **The drafts are a start, not the specification.** The survey left one draft table per program
+  in the developer folder. A draft is checked only for syntax. The implementer makes each
+  program do what its row says, shown by a measurement (the register probe or the render), and
+  may change any value of a draft. Where a row cannot be met, the program is not bent quietly:
+  the difference is reported and listed in `docs/bside-factory-sounds.md`.
+- **Arpeggio tick (review until the owner's audition).** E4 to F2 and H8's Upper run at the
+  frame rate, one step per tick (20 ms), where the steps blur into one chord-like tone; A7 and
+  A8 stay on the tempo tick, where the steps are heard as a rhythm. The audition gives E4 in
+  both forms; the owner's choice then holds for all eight.
+- **Models (review until the owner's audition).** The Model column is the survey's proposal;
+  the owner's ear settles it per program at the audition.
+- **Level rule.** 8.21.2's rule as amended holds for all 64, measured the same way. The table
+  arpeggios E4 to F2 belong to the sustained group. **The targets do not move:** each group's
+  target is fixed at the median that the first 16 give today (a constant per group in
+  `BankSound.h`, with the measured figure in the document), so adding programs cannot shift the
+  levels the owner accepted (review). New programs start with offset 0; the owner's ear sets
+  offsets at the audition. The eight-note chord headroom, the two-key rule for percussion and
+  the limiter rule hold for every program.
+- **Percussion is in time.** The gate of 8.21.2 holds for F3 to G3 and for both halves of H7
+  (each played in its own key range): onsets within 1 ms over the eight hits, peaks within
+  1 dB, and the onset delays of all percussion programs of the bank, B1 to B3 included, within
+  2 ms of each other. F6 is measured at C3.
+- **Applying a program is silent:** the step rule for all 64, in both directions.
+- **Goldens.** `bside_render` gains six programs, one per new kind of content: C5, D6, E6, F5,
+  G5 and H8, with the features and tolerances of the first six. Each is shown to fail on a
+  changed parameter of its program. They are generated once after the owner's audition.
+- **The document.** `docs/bside-factory-sounds.md` covers all 64: layout, the program table
+  with what each does and what to listen for, the measured figures, the coverage table, and
+  every difference from this section. Nothing in it is a claim by ear.
+- **Test time.** The smoke tier (`ctest -LE slow`) grows by at most 10 s on this Mac; anything
+  slower over 64 programs is tagged `[slow]` and `scripts/check-tiers.sh` still passes. The
+  figures before and after are reported.
+- **Gates:** every program loads, sounds, is finite, meets the level rule and survives a state
+  round-trip (one test over the bank); the bank test names all 64 in slot order; the hygiene
+  check passes on `presets/`; the CPU gates of 8.21 still pass; every gate of 8.21.1 and 8.21.2
+  still green; `scripts/preflight.sh` in full; one dispatched CI run.
+- **Audition (owner gate; outside the repository).** One rendered phrase per new program (WAV,
+  48 kHz, 24 bit) and a contact sheet (slot, name, category, what to listen for); the
+  percussion also as a kit together with B1 to B3; E4 at the frame rate and on the tempo tick
+  as a pair. The owner's verdicts are recorded as owner decisions; changes that follow are
+  their own step, and the goldens come after them.
+- **Order and routing.** (1) Three drafting agents in parallel (**sonnet**), each writing only
+  its own program files and measuring them with the hidden render from a folder
+  (`VS_BANK_DIR`): leads and basses (C1 to E3); arpeggios, pads, sound effects, Dual and Split
+  (E4 to F2, G4 to H8 without H7); percussion and H7 (F3 to G3, H7). (2) One integrating agent
+  (**sonnet**, serial: `BankSound.h`, `BankTests.cpp`, the document): fixed targets, the level
+  rule and the other gates over 64, the trims. (3) Independent review (**opus**): does each
+  program do what its row says, measured with its own harness; can each test fail. (4) The
+  orchestrator's gate. (5) The audition render; the owner. (6) Goldens, the gate again, CI.
+- **After the drafting (2026-11-27; these win over the points above; all review):**
+  - **H7 is judged as percussion.** Every key of H7 plays a drum, so the Split phrase and the
+    eight-note chord would sum identical hits in phase and set the level by a situation nobody
+    plays (the reason 8.21.2 gives for percussion). Each half is measured with the percussion
+    phrase in its own key range and trimmed to the percussion target; the two-key headroom
+    rule holds for two keys of one half and for one key of each half. H7's category stays
+    Split in the file and the browser.
+  - **The three fixed targets** are the figures `docs/bside-factory-sounds.md` gives for the
+    first 16: the median phrase RMS of the sustained group, of the bass group, and the median
+    phrase peak of the sustained group (the percussion target).
+  - **Model A percussion: the envelope's DC (diagnosed 2026-11-27; a property, not a defect).**
+    On Model A every voice adds a DC in proportion to its envelope (8.4.4), and the board's
+    high-pass of about 1.2 Hz (8.15.7) answers each hit with an undershoot that lasts longer
+    than the gap to the next hit. Hits 2 to 8 of the percussion phrase start on that
+    undershoot and peak 1.1 to 1.4 dB below the first on the drafted drums (measured; 0.00 dB
+    with the hits 1.5 s apart, with the board's filters off, or on Model B). Tonal notes do
+    the same (2.5 dB on Init with Model A) and no gate compares them. Each piece is modelled
+    on purpose; the behaviour with repeated gates has not been compared with the reference
+    (not verified). Nothing in the engine changes, and the gate is not loosened or measured
+    differently. **A Model A percussion program keeps the envelope's DC away from the board:**
+    its oscillators go through the chip's filter in high-pass or band-pass (measured on F5:
+    spread 0.00 dB at cutoff 100, peak 0.6 dB lower), or its envelope is short with sustain 0.
+    The drafts stay on Model B for the bank; for the audition the seven programs whose row
+    says Model A (F3, F4, F5, F6, F8, G1, and H7's halves) are also rendered on Model A under
+    this rule, as pairs, and the owner chooses the model per program. The diagnostic test
+    (`ModelAFirstHitTests.cpp`, hidden) stays as the record.
+  - **Readings of rows.** D7 hops to the octave below the key (C8 hops above). C4, C8 and D1
+    are Solo: their eight-note chords exceed the headroom otherwise. H3 plays the same pattern
+    on every key (absolute pitches). The arpeggios use the parameter envelope, not a table
+    envelope row, so their first step lasts one tick like the others.
+  - **A program at the end of the trim range is raised in content,** as 8.21.2 says: no new
+    program ships with `mix.level` above +5 dB (D2 and G6 are the cases today).
+- **After the independent review (2026-11-27; these win over the points above; all review):**
+  - **The in-time gate is measured on the phrase, always.** Onsets are read on the eight hits
+    of the percussion phrase (0.25 s apart) for every drum. Where the previous hit still
+    sounds above -33 dB of the next hit's peak at its note-on, the onset of hit h is read
+    from a difference render: the phrase up to hit h minus the phrase up to hit h-1 (renders
+    are deterministic, so the difference is hit h alone in the state the phrase left). A
+    check on hits 1.0 s apart may be added; it replaces nothing. The integration's first
+    form (hits 1.0 s apart instead of the phrase for nine drums) let a start 25 to 34 ms
+    late pass on F8 and G1 (shown with restart policy Precondition) and is withdrawn.
+  - **Noise drums differ from hit to hit: a property (this corrects 8.6.4's sentence on
+    `phase`).** A repeated note re-uses its voice, and the noise register carries on from
+    the previous hit: a restart lead of a few ticks latches the register and does not reset
+    it (8.15.5). The peaks of B3, F4, F7 and G2 therefore differ by up to 2.4 dB between
+    hits, depending on the spacing (measured, 0.125 to 0.7 s); only a voice taken fresh
+    gives identical hits. The "peaks within 1 dB" gate holds on the contract's phrase and is
+    not a statement about other spacings; the document says so with the figures. Whether
+    Clean should also set the noise register to a fixed state at a note start is an owner
+    question for the audition, and would be its own step (it moves B2, B3 and their golden).
+  - **The reported tail leaves out a table's envelope release: a defect of 8.21.1's rule, its
+    own step before the release.** `synthTailSeconds` is computed from the release
+    parameters only; 12 new programs still sound (above -80 dB) 0.02 to 0.27 s after it,
+    and A6 and A7 of the first 16 by 0.38 and 0.27 s. The bank's tail check (silence 0.75 s after the reported tail) stays as the
+    guard in this step; the rule and a strict check ("below -80 dBFS when the reported tail
+    ends") come with the fix.
+  - **A test holds each of the 48 rows** (`tests/bside/review/Bank64ReviewTests.cpp`, the
+    reviewer's harness: wave lanes, filters, models, from the registers per tick).
+  - **The fixed targets are constants with three decimals,** and the assertion that ties
+    them to the first 16 allows 0.05 dB, so another platform's floating point cannot fail it.
+- **After the owner's audition (2026-11-28; owner decisions F9 to F12; these win over the
+  points above):** all 48 programs are accepted as rendered; the kit balance is right, so
+  every new program keeps offset 0; **all percussion programs stay on Model B** (the Model
+  column of F3, F4, F5, F6, F8, G1 and H7 above reads B; the Model A variants are dropped);
+  noise drums keep differing from hit to hit, and Clean is not changed. What remains of this
+  section: the six goldens, the gate, one CI run, the merge.
+- **Fixed today, open to a later engine step (none is part of this section):** a chord shape
+  that follows the held keys, a kit of several drums in one program, a sync or ring source that
+  follows a second key, and width or filter lanes that run on across notes. Programs marked
+  Fixed may be replaced after such a step; the slots are filled now (owner decision F7).
+
+### 8.23 The reported tail covers what sounds (contract, 2026-11-28; amends "Tail" of 8.21.1; owner decision F13)
+
+Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after it).
+
+- **The defect.** `synthTailSeconds` is 3 × the nominal time of the longest release
+  parameter among the enabled oscillators. Fourteen factory programs still sound above
+  -80 dBFS after the reported tail has ended (one key held 1 s, measured from the note-off,
+  10 ms windows with their mean removed): A6 by 0.38 s; A7, E5, E6, E7, E8 and F1 by 0.27 s;
+  C7 0.19 s; D2 0.14 s; C2 and D1 0.05 s; D3, D5 and H5 0.02 s. A host that trusts the tail
+  cuts them off at the end of a render.
+- **Diagnose first.** Not every case has a table envelope row (the arpeggios use the
+  parameter envelope), so "table releases are not counted" is at most one cause. The step
+  starts with a measurement that names the cause of each of the fourteen (candidates, none
+  verified: a table `adsr` row's release; the wait until the table's `release:` section
+  acts; the envelope's real time to -80 dB against 3 × the nominal time; the filter's
+  ringing; the board's filters; the part's idle fade). The rule below is then completed in
+  this section, in its own commit, before the code.
+- **The rule (outcome).** For every factory program and for any program a user can build,
+  the reported tail is not shorter than the time the part still sounds: after the last
+  note-off, the output is below -80 dBFS (mean removed) from the moment the reported tail
+  ends. It is an upper estimate from the parameters and the committed tables, not a
+  measurement, and it must not grow needlessly: no factory program's reported tail exceeds
+  its measured time to -80 dBFS by more than 1 s or by a factor of 2, whichever is larger
+  (review).
+- **Constraints.** `synthTailSeconds()` stays callable from any thread and `noexcept`,
+  reads atomics only, never allocates, locks or walks a table: whatever a table contributes
+  is worked out when the table is committed (off the audio thread) and published as an
+  atomic. Nothing on the audio thread changes. No parameter, no state change; the shell's
+  cap and the effects' tails are untouched; Vintage is untouched.
+- **Gates.** A strict tail test over all 64 programs replaces the "silence 0.75 s after the
+  tail" check of the bank test: below -80 dBFS (mean removed) from the end of the reported
+  tail, for the category phrase and for one key held 1 s; and the upper bound above. A test
+  with user-built tables (a long table release, a looping table, a release section, each
+  with short release parameters) holds the rule outside the bank. Each test is shown to
+  fail on the code as it is today. C5 and D6 keep their shortened releases (the bank is
+  accepted). pluginval and the validator still pass (they read the tail);
+  `scripts/preflight.sh` in full; one CI run.
+- **Routing.** Diagnosis and fix: **opus** (`source/bside/PluginProcessor.*` is a serial
+  file). Independent review: **opus**, with the skill `realtime-review` for the claim that
+  the audio thread is untouched.
+
 ## 9. M7 — custom editor
 
 The custom editor of Exitium Vintage Synth, replacing the preset bar + generic editor. Built on a

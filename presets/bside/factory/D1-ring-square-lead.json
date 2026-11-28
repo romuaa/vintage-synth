@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Ring Square Lead",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 6,
+    "osc1.ring": 1,
+    "osc1.filter": 0,
+    "osc3.coarse": -12,
+    "assign.mode": 2,
+    "mix.level": 4.9
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 9 a 9, wave tri+pulse+ring+gate +0",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    pingpong 512 2560 48"
+    ]
+  }
+}

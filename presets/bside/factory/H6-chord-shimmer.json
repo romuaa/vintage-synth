@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Chord Shimmer",
+  "category": "Dual",
+  "author": "Exitium",
+  "global": {
+    "key.mode": 1
+  },
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 1,
+    "osc1.filter": 0,
+    "mix.pan": -0.3,
+    "osc1.attack": 7,
+    "osc1.decay": 8,
+    "osc1.sustain": 5,
+    "osc1.release": 9,
+    "mix.level": 3.3
+  },
+  "upper": {
+    "chip.model": 1,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "mix.pan": 0.3,
+    "mix.level": -5.7
+  },
+  "tables": {
+    "upper": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 0 a 8, wave pulse+gate +12",
+      "flip:",
+      "    pitch +24",
+      "    pitch +12",
+      "    jump flip",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 25%"
+    ]
+  }
+}

@@ -12,7 +12,7 @@ Open it with `scripts/dev-host.sh --plugin bside` (the "Exitium B-Side" node). I
 own yet; the general sections below apply too.
 - The editor shows the preset bar above the generic parameter list (master volume, key mode, split point,
   balance, effects, arpeggiator/sequencer, limiter, then the chip parameters of both parts). The program
-  menu lists 64 programs: the 16 factory programs (A1 to B8), then "Init".
+  menu lists the 64 factory programs, A1 (Init) to H8.
 - Play keys on Init: a pulse tone per note, up to 16 notes at once, no clicks. Pitch bend moves it.
 - Load one program of each kind (a lead, a bass, a table arpeggio, a drum, a pad, the Dual program B7
   and the Split program B8): each sounds like its name, and changing program while holding keys fades

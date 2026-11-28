@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Bass And Chords",
+  "category": "Split",
+  "author": "Exitium",
+  "global": {
+    "key.mode": 2,
+    "key.split_point": 55
+  },
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": 0.0
+  },
+  "upper": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.release": 4,
+    "mix.level": -11.5
+  },
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 0 a 8, wave tri+gate +0",
+      "    wave noise+gate =C6",
+      "    wave pulse+gate +0",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    sweep +48 x40",
+      "    end"
+    ],
+    "upper": [
+      "bside-table 1",
+      "[wave1]",
+      "    wave pulse+gate +0 ticks 0",
+      "loop:",
+      "    pitch +0",
+      "    pitch +4",
+      "    pitch +7",
+      "    jump loop",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 1536",
+      "    end",
+      "[filter]",
+      "    route 1, mode lp, res 15, cutoff 1300",
+      "    sweep -40 x20",
+      "    end"
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Octave Hop Bass",
+  "category": "Bass",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": -0.6
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode classic",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 9 7 2, wave pulse+gate +0",
+      "hop:",
+      "    pitch -12",
+      "    pitch +0",
+      "    jump hop",
+      "[pulse1]",
+      "    set 1024",
+      "    sweep +16 x60",
+      "    end"
+    ]
+  }
+}

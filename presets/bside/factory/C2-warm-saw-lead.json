@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Warm Saw Lead",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 2,
+    "osc1.filter": 1,
+    "filter.mode": 1,
+    "filter.cutoff": 1500,
+    "filter.resonance": 3,
+    "assign.mode": 2,
+    "mix.level": 4.7
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 1 9 a 9, wave saw+gate +0 ticks 8",
+      "vib:",
+      "    pitch +0.13",
+      "    pitch +0.26",
+      "    pitch +0.13",
+      "    pitch +0",
+      "    pitch -0.13",
+      "    pitch -0.26",
+      "    pitch -0.13",
+      "    pitch +0",
+      "    jump vib"
+    ]
+  }
+}

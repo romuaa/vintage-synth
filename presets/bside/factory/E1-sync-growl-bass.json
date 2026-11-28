@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Sync Growl Bass",
+  "category": "Bass",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 0,
+    "osc2.wave": 2,
+    "osc2.sync": 1,
+    "filter.mode": 1,
+    "filter.cutoff": 1400,
+    "filter.resonance": 6,
+    "assign.mode": 2,
+    "mix.level": 2.1
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave2]",
+      "    adsr 0 a a 4, wave saw+sync+gate +19",
+      "    pitch +18",
+      "    pitch +17",
+      "    pitch +16",
+      "    pitch +15",
+      "    pitch +14",
+      "    pitch +13",
+      "    pitch +12",
+      "    pitch +11",
+      "    pitch +10",
+      "    pitch +9",
+      "    pitch +8",
+      "    pitch +7",
+      "    end"
+    ]
+  }
+}

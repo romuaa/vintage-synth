@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Rubber Bass",
+  "category": "Bass",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "filter.mode": 1,
+    "filter.resonance": 15,
+    "filter.cutoff": 640,
+    "vel.cutoff": 0.4,
+    "assign.mode": 2,
+    "mix.level": -3.1
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode classic",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 9 c 6, wave test+gate +0",
+      "    wave noise+gate =C6",
+      "    wave pulse+gate +0",
+      "    end",
+      "[pulse1]",
+      "    set 1248",
+      "    sweep +32 x30",
+      "    end",
+      "[filter]",
+      "    sweep +80 x4",
+      "    sweep -40 x16",
+      "    end"
+    ]
+  }
+}

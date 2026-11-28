@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Soft Triangle Pad",
+  "category": "Pad",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 1,
+    "osc1.filter": 0,
+    "osc1.attack": 7,
+    "osc1.decay": 8,
+    "osc1.sustain": 6,
+    "osc1.release": 9,
+    "mix.level": 3.9
+  },
+  "upper": {}
+}

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Low Blast",
+  "category": "Sound FX",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 4,
+    "osc1.release": 12,
+    "mix.level": -7.6
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 0 f c, wave noise+gate =C5",
+      "    pitch =58",
+      "    pitch =56",
+      "    pitch =54",
+      "    pitch =52",
+      "    pitch =50",
+      "    pitch =48",
+      "    pitch =46",
+      "    pitch =44",
+      "    pitch =42",
+      "    pitch =40",
+      "    pitch =38",
+      "    pitch =36",
+      "    pitch =34",
+      "    pitch =32",
+      "    pitch =30",
+      "    end",
+      "[filter]",
+      "    route 1, mode lp, res 4, cutoff 1500",
+      "    sweep -40 x30",
+      "    end"
+    ]
+  }
+}

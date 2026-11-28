@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Sweep Pulse Bass",
+  "category": "Bass",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": -0.8
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode classic",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 9 8 9, wave pulse+gate +0",
+      "    end",
+      "[pulse1]",
+      "    set 1040",
+      "    pingpong 1040 1900 48"
+    ]
+  }
+}

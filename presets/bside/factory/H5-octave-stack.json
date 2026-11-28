@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Octave Stack",
+  "category": "Dual",
+  "author": "Exitium",
+  "global": {
+    "key.mode": 1
+  },
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 2,
+    "osc1.coarse": -12,
+    "filter.cutoff": 900,
+    "filter.resonance": 8,
+    "mix.pan": -0.4,
+    "mix.level": -5.3
+  },
+  "upper": {
+    "chip.model": 1,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "mix.pan": 0.4,
+    "mix.level": -5.6
+  },
+  "tables": {
+    "upper": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 9 a 9, wave pulse+gate +0 ticks 10",
+      "vib:",
+      "    pitch +0.10",
+      "    pitch +0.20",
+      "    pitch +0.10",
+      "    pitch +0.00",
+      "    pitch -0.10",
+      "    pitch -0.20",
+      "    pitch -0.10",
+      "    pitch +0.00",
+      "    jump vib",
+      "release:",
+      "    gate off",
+      "    end",
+      "[pulse1]",
+      "    set 1024",
+      "    pingpong 1024 2560 48"
+    ]
+  }
+}

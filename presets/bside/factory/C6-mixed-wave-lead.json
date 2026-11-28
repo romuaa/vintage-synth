@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Mixed Wave Lead",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 6,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": 4.0
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 a a 5, wave tri+pulse+gate +0 ticks 6",
+      "vib:",
+      "    pitch +0.07",
+      "    pitch +0.14",
+      "    pitch +0.07",
+      "    pitch +0",
+      "    pitch -0.07",
+      "    pitch -0.14",
+      "    pitch -0.07",
+      "    pitch +0",
+      "    jump vib",
+      "[pulse1]",
+      "    set 1024",
+      "    sweep +64 x20",
+      "    end"
+    ]
+  }
+}

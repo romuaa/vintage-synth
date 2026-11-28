@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Sub Triangle Bass",
+  "category": "Bass",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 1,
+    "osc1.wave": 1,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": 2.0
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 0 f 2, wave noise+gate =C6",
+      "    wave tri+gate +0",
+      "    end"
+    ]
+  }
+}

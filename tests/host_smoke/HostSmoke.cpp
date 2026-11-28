@@ -64,7 +64,7 @@ struct Profile
 // 2 + 2 * 48 + 3 + 11 + 10 + 16 * 3 + 2 = 172 (docs/architecture.md 6c.2); B-Side: 75 shared + 2 * 64 per part + chip.clock = 204 (8.3, 8.7).
 constexpr Profile kVintage { "Exitium Vintage Synth", 2 + 2 * 48 + 3 + 11 + 10 + 16 * 3 + 2, 64, "Init", "Copper Fanfare", "Chorus Garden",
                              "Low Sun Horns", "Lower VCF Cutoff", { -1, -1, -1 }, -1.0f, -1.0f };
-constexpr Profile kBSide { "Exitium B-Side", 204, 64, "Init", "Moving Pulse", "Init", "Synced Climb", nullptr, { 31, 22, 41 }, 0.059f, 0.095f };
+constexpr Profile kBSide { "Exitium B-Side", 204, 64, "Init", "Moving Pulse", "Bass And Chords", "Synced Climb", nullptr, { 31, 22, 41 }, 0.059f, 0.095f };
 
 RenderStats render (juce::AudioPluginInstance& p, int numSamples, int blockSize, juce::MidiBuffer firstBlockMidi)
 {

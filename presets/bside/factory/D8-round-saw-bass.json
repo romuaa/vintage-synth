@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Round Saw Bass",
+  "category": "Bass",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 2,
+    "osc1.decay": 9,
+    "osc1.sustain": 0,
+    "osc1.release": 9,
+    "filter.mode": 1,
+    "filter.cutoff": 880,
+    "filter.resonance": 11,
+    "assign.mode": 2,
+    "mix.level": 3.1
+  },
+  "upper": {}
+}

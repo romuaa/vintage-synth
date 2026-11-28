@@ -30,7 +30,9 @@ namespace bsbank
 inline constexpr double kFs = 48000.0;
 inline constexpr int kBlock = 256;
 inline constexpr int kVelocity = 100;
-inline constexpr int kBankSize = 16; // the programs of the bank; slots 16 .. 63 are empty
+inline constexpr int kBankSize = 64;  // the programs of the bank (8.22): A1 .. H8
+inline constexpr int kFirstSixteen = 16; // A1 .. B8: accepted by the owner's audition, not to change (8.22)
+inline constexpr int kH7 = 62;           // Kick And Snare: category Split, judged as percussion (8.22 after the drafting)
 
 /** What is played for a category. */
 enum class Phrase
@@ -51,10 +53,29 @@ enum class Group { Reference, Sustained, Percussive, Bass };
 /** The owner's level offsets (8.21.2 after the owner's audition, docs/bside-factory-sounds.md): a program may sit this many dB above its
     group's target, by the owner's ear. The level test holds each program within 2 dB of its group's target plus its offset, and a
     group's target (its median) is taken over the programs with offset 0. Indexed by slot (A1 = 0 ... B8 = 15). */
-inline constexpr double kLevelOffsetDb[16] { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  // A1 .. A8
-                                             4.5, 1.5, 2.0, 3.0, 0.0, 0.0, 0.0, 0.0 }; // B1 Short Kick +4.5, B2 Dry Snare +1.5, B3 Tick Hat +2, B4 Slow Saw Pad +3, B5 .. B8
-inline double levelOffsetDb (int slot) { return slot >= 0 && slot < 16 ? kLevelOffsetDb[slot] : 0.0; }
+inline constexpr double kLevelOffsetDb[kBankSize] { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  // A1 .. A8
+                                                    4.5, 1.5, 2.0, 3.0, 0.0, 0.0, 0.0, 0.0 }; // B1 Short Kick +4.5, B2 Dry Snare +1.5, B3 Tick Hat +2, B4 Slow Saw Pad +3, B5 .. B8; C1 .. H8: 0 (8.22: offsets are the owner's, set at the audition)
+inline double levelOffsetDb (int slot) { return slot >= 0 && slot < kBankSize ? kLevelOffsetDb[slot] : 0.0; }
 inline bool hasLevelOffset (int slot) { return levelOffsetDb (slot) > 0.0 || levelOffsetDb (slot) < 0.0; }
+
+/** The fixed level targets (8.22 "Level rule" and "After the drafting"): the figures docs/bside-factory-sounds.md gives for the first 16
+    programs (measured medians of the programs with offset 0, three decimals: -32.0246, -33.5100 and -20.4716 dB; the sustained group's phrase RMS and phrase peak, the bass group's phrase RMS).
+    Constants, so that adding programs cannot move the levels the owner accepted. */
+inline constexpr double kTargetSustainedRmsDb = -32.025;
+inline constexpr double kTargetBassRmsDb = -33.510;
+inline constexpr double kTargetPercussionPeakDb = -20.472;
+/** The target of a group in dB: RMS for the sustained and bass groups, the phrase peak for the percussive one (judgedByPeak). */
+inline double groupTargetDb (Group g)
+{
+    switch (g)
+    {
+        case Group::Sustained: return kTargetSustainedRmsDb;
+        case Group::Bass: return kTargetBassRmsDb;
+        case Group::Percussive: return kTargetPercussionPeakDb;
+        case Group::Reference: break;
+    }
+    return 0.0;
+}
 
 /** Whether a group is judged by its phrase peak (against the sustained group's median peak) rather than its RMS. */
 inline bool judgedByPeak (Group g) { return g == Group::Percussive; }
@@ -98,6 +119,18 @@ inline CategoryInfo categoryInfo (const juce::String& c)
         if (c == r.name)
             return { true, r.phrase, r.group };
     return {};
+}
+
+/** The category's info, except that slot H7 (category Split) is judged as percussion (8.22): every key of it plays a drum. */
+inline CategoryInfo slotInfo (int slot, const juce::String& category)
+{
+    auto info = categoryInfo (category);
+    if (slot == kH7)
+    {
+        info.phrase = Phrase::Percussion;
+        info.group = Group::Percussive;
+    }
+    return info;
 }
 
 struct Midi
@@ -194,6 +227,17 @@ inline Performance phrase (Phrase kind, int velocity = kVelocity)
     return p;
 }
 
+/** The percussion phrase on another key (8.22: the halves of H7 are played in their own key ranges) and at another hit spacing
+    (the isolated hits of the drums whose tail outlasts 0.25 s, `hitTimingsFor`): eight hits, each held 0.2 s. */
+inline Performance percussionPhrase (int note, double spacing = 0.25, int velocity = kVelocity)
+{
+    Performance p;
+    for (int i = 0; i < 8; ++i)
+        addNote (p, 0.05 + spacing * i, 0.05 + spacing * i + 0.2, note, velocity);
+    finish (p);
+    return p;
+}
+
 /** The headroom check: an eight-note chord at full velocity, held 2 s. */
 inline Performance fullVelocityChord()
 {
@@ -217,6 +261,34 @@ inline Performance twoKeyChord()
 
 /** The chord a program's headroom is checked with: two keys for percussion, eight notes for everything else. */
 inline Performance headroomChord (Group g) { return judgedByPeak (g) ? twoKeyChord() : fullVelocityChord(); }
+
+/** Two keys at full velocity, held 2 s, of the given notes. */
+inline Performance keysChord (std::initializer_list<int> notes)
+{
+    Performance p;
+    for (int n : notes)
+        addNote (p, 0.05, 2.05, n, 127);
+    finish (p);
+    return p;
+}
+
+/** The level phrases of a program: its category's phrase, and for H7 the percussion phrase of each half in its own key range (kick
+    half on C2, snare half on C4; the split point is C3). Each is judged on its own against the target of the group (8.22). */
+inline std::vector<Performance> levelPhrases (int slot, const juce::String& category)
+{
+    if (slot == kH7)
+        return { percussionPhrase (36), percussionPhrase (60) };
+    return { phrase (slotInfo (slot, category).phrase) };
+}
+
+/** The chords a percussion program's headroom is checked with, all at full velocity and held 2 s, all below 0 dBFS: two keys (C3
+    and C4) for a drum program; for H7 two keys of the lower half, two keys of the upper half, and one key of each half. */
+inline std::vector<Performance> headroomChords (int slot, Group g)
+{
+    if (slot == kH7)
+        return { keysChord ({ 36, 47 }), keysChord ({ 60, 72 }), keysChord ({ 36, 60 }) };
+    return { headroomChord (g) };
+}
 
 inline double dbOf (double v) { return 20.0 * std::log10 (std::max (v, 1.0e-10)); }
 
@@ -346,6 +418,26 @@ inline std::vector<HitTiming> hitTimings (const Stereo& s, const Performance& p)
     return out;
 }
 
+/** How far the previous hit's tail has fallen at each note-on after the first: the largest |x| of both channels in the 2 ms before
+    the note-on, in dB relative to that hit's own peak (hitTimings' window). A hit whose onset reads 0 ms because the tail is still above its
+    -30 dB threshold is hidden by the tail; a reading counts only where this is at most kOnsetVisibleDb. Element 0 is -200 (nothing before). */
+inline constexpr double kOnsetVisibleDb = -40.0;
+inline std::vector<double> residualBeforeHitsDb (const Stereo& s, const Performance& p)
+{
+    const auto ons = noteOnPositions (p);
+    const auto hits = hitTimings (s, p);
+    std::vector<double> out (ons.size(), -200.0);
+    for (size_t h = 1; h < ons.size(); ++h)
+    {
+        const size_t b = static_cast<size_t> (ons[h]), a = b - static_cast<size_t> (at (0.002));
+        double r = 0.0;
+        for (size_t i = a; i < b && i < s.l.size(); ++i)
+            r = std::max ({ r, std::abs (static_cast<double> (s.l[i])), std::abs (static_cast<double> (s.r[i])) });
+        out[h] = dbOf (r) - hits[h].peakDb;
+    }
+    return out;
+}
+
 /** The largest sample-to-sample step of x over [from, to). */
 inline double maxStep (const std::vector<float>& x, size_t from, size_t to)
 {
@@ -462,9 +554,6 @@ inline const vs::presets::Bank& factoryBank()
     }();
     return bank;
 }
-
-/** The phrase for a program: its category's phrase. */
-inline Performance phraseFor (const vs::presets::Program& prog) { return phrase (categoryInfo (prog.meta.category).phrase); }
 
 /** WAV, 48 kHz / 24 bit, stereo. */
 inline void writeWav (const juce::File& file, const std::vector<float>& l, const std::vector<float>& r)

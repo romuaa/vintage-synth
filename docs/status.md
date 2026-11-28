@@ -6,38 +6,75 @@ first when resuming.
 
 ## Where the project is (2026-11-27) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-11-27).**
+**RESUME EXACTLY HERE (written 2026-11-28; the owner restarted the session here).**
+- **State when the session ended.** `main` is at `2a296be` (pull request 51 merged). The
+  only work in flight is the branch **`bside/bank64`: local only, 25 commits ahead of
+  `main`, head `ca871e6`, never pushed, no pull request, no CI run.** No agents, worktrees,
+  stashes or open pull requests. The full gate passed on `7cd7314`; the commits after it
+  change records and the contract only.
+- **The owner answered the audition on 2026-11-28 (F9 to F13 in `docs/decisions.md`):** all
+  48 programs "ok", the kit balance is good, **Model B for all drums**, noise drums "keep",
+  the tail "fix now". The contract has both (8.22 "After the owner's audition"; 8.23).
+- **The bank of 64 is in its pull request** (branch `bside/bank64`, pushed 2026-11-28): the
+  six goldens are in (twelve in `bside_render`), and the orchestrator's full
+  `scripts/preflight.sh` passed on `af6b32a` (all seven steps, 14m38s, full tier; the log is
+  in the audition folder, `gate/`). One CI run is dispatched for Windows and Linux x86_64
+  (the owner said "dispatch when ready"); **they are not verified until it is green.**
+  Then: merge on the owner's word, delete the branch.
+- **In flight: the tail fix (8.23),** worktree `.claude/worktrees/tail`, branch `bside/tail`
+  (local, based on `bside/bank64`). The diagnosis is done and the rule is complete in the
+  contract (commit `f3985cc` on that branch: the leave fade of the DC in the board's
+  high-pass is the main cause; table releases the second; voices with looping tables were
+  never freed). The agent (opus) is implementing it, including one audio-thread change (the
+  idle rule after a note-off). It must stop and report if any golden, the level rule or the
+  in-time gate moves. Then: independent review (opus, skill `realtime-review`), the full
+  gate, its own pull request after the bank's, one CI run, the owner's merge word.
 - **S4b is merged (pull request 48, merge commit
   `c3078d0`, owner's word "merge", 2026-11-27). S4 is done. The work now is B-Side's first
   release.** The owner's decisions on its scope are `docs/decisions.md`, "B-Side's first
   release: owner decisions" (F1 to F5): S5 comes after the release; one repository release
   for both plugins as version 0.10.0; a factory bank of 64 programs drawn from a survey of
   original tunes; both editor windows show the plugin's name; B-Side's editor pages are
-  still open. The steps, in order, each with its own contract before it starts (**none of
-  these contracts exists yet, except the product name's**):
-  1. **Product name in both editors** (contract 9.3.8, branch `ui/plugin-name`): built,
-     reviewed independently ("mergeable after small fixes"; fixed), and the orchestrator's
-     full `scripts/preflight.sh` passed on `1d0ea1e` (18m13s, all seven steps, full tier).
-     A first gate run had failed in the macOS sanitizer step on the new B-Side editor test:
-     the known false positive in the system's graphics code when an editor is created
-     (`docs/engineering-notes.md`); the test skips there like the Vintage editor tests.
-     **Waits for:** the owner's look at the pictures, one CI run for Windows and Linux
-     x86_64 (not dispatched yet; the owner is asked first), the owner's merge word.
-     **Open after it:** the eight pictures in `docs/images/` were taken before the name
-     block existed and do not show it.
-  2. **Survey for the bank of 64** (developer-only, outside the repository, in the developer
-     folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-survey`, `REPORT.md`): done.
-     300 tunes analysed from their register data (nothing listened to); 48 programs
-     proposed (11 leads, 8 basses, 7 arpeggios, 9 percussion sounds, 4 pads, 5 effects, 2
-     Dual, 2 Split), 35 as they are and 13 with a named compromise that S5 lifts. **Waits
-     for the owner:** "go" on the list, the arpeggio speed (frame or tempo) and whether to
-     fill all 64 slots now. Then: the bank's contract (8.21.2) is extended, the programs are
-     written and rendered, and the owner auditions them. A finding for the S5 contract:
-     pulse-width and filter movement that keeps running across notes is common in the tunes
-     and is not on the S5 list.
+  still open. The steps, in order, each with its own contract before it starts (**the
+  contracts of steps 3 to 6 do not exist yet**):
+  1. **Product name in both editors** (contract 9.3.8): **merged** (pull request 51, merge
+     commit `2a296be`, 2026-11-27; the owner's "ok" on the pictures and "dispatch and merge
+     when green"). CI run 45978859890 on `1da3e85` (`targets=no-macos`): every job green,
+     Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs and the
+     seven distro checks. The branch `ui/plugin-name` is deleted. **Open:** the eight
+     pictures in `docs/images/` were taken before the name block existed and do not show it.
+  2. **The bank of 64** (contract 8.22, branch `bside/bank64`, local, not pushed). The
+     survey (developer-only, outside the repository, subfolder `bank64-survey` of the
+     developer folder of `docs/bside-oracle-adapter.md`) proposed 48 programs; the owner
+     said "go" and "fill" (F6, F7), and the arpeggio step rate is to be switchable in the
+     editor (F8; the parameters exist). **Done so far:** the contract; the 48 program files
+     drafted by three agents in parallel and merged into the branch (measured by the agents,
+     roughly levelled, not yet under test); a diagnosis of why Model A percussion fails the
+     "hits within 1 dB" gate (the envelope's DC through the board's high-pass: a modelled
+     property, no engine change; the rule for Model A drums is in 8.22; the hidden test
+     `ModelAFirstHitTests.cpp` is the record; not compared with the reference). All ten
+     percussion drafts are on Model B for now. **Also done:** the integration (tests, level
+     rule and fixed targets over 64, final trims, the sound document); the independent
+     review ("mergeable after fixes": all 48 rows met; the in-time gate had been weakened
+     and is corrected; the document's errors fixed; the reviewer's row tests added); the
+     orchestrator's full `scripts/preflight.sh` on `7cd7314` (all seven steps PASS, 18m34s,
+     full tier). **Waits for the owner's audition:** the package is outside the repository,
+     in the developer folder of `docs/bside-oracle-adapter.md`, subfolder
+     `bank64-audition` (`AUDITION.md` is the sheet): the 48 programs, the kit with B1 to
+     B3, seven drums as Model A / Model B pairs, E4 at both step rates, and the question
+     whether Clean should make noise drums identical from hit to hit. **Then, in order:**
+     the owner's changes as their own step; six new goldens (C5, D6, E6, F5, G5, H8); the
+     gate again; push, pull request, one CI run (Windows and Linux x86_64 are **not
+     verified**: nothing is pushed); the owner's merge word. **Its own step before the
+     release (not in this branch):** the tail reported to the host leaves out a table's
+     envelope release (14 programs sound 0.02 to 0.38 s past it, A6 and A7 of `main`
+     among them; contract 8.22, "After the independent review"). A finding for the S5 contract:
+     pulse-width and filter movement that keeps running across notes is common in the
+     survey and is not on the S5 list.
   3. **B-Side editor design:** wireframes and help texts in `docs/ui/` for the owner's
      approval; no code before that. Today `docs/ui/wireframes/` holds Vintage's eight
-     pictures only.
+     pictures only. Requirement from the owner (F8): the tick rate (Frame or Tempo) is a
+     clear switch where the arpeggio programs are played.
   4. **B-Side editor build**, page by page, as M7 was done.
   5. **Packaging:** the packer, the identity check and the release run extended to B-Side.
   6. **Release 0.10.0:** rehearsal run, the owner's hands-on check, the owner publishes.

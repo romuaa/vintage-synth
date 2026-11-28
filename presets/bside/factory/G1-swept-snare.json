@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Swept Snare",
+  "category": "Percussion",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "osc1.wave": 4,
+    "osc2.wave": 4,
+    "mix.level": -3.4
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode phase",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 0 f 8, wave noise+gate =C7",
+      "    wave pulse+gate =E4",
+      "    wave noise =A6 ticks 8",
+      "    end",
+      "[wave2]",
+      "    adsr 0 0 f 8, wave noise+gate =C7",
+      "    wave pulse+gate =E4",
+      "    wave noise =A6 ticks 8",
+      "    end",
+      "[pulse1]",
+      "    set 2048",
+      "    end",
+      "[pulse2]",
+      "    set 2048",
+      "    end",
+      "[filter]",
+      "    route 12, mode lp, res 15, cutoff 1800",
+      "    sweep -128 x10",
+      "    end"
+    ]
+  }
+}

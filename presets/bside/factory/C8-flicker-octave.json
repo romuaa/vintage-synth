@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Flicker Octave",
+  "category": "Lead",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "chip.model": 0,
+    "osc1.wave": 3,
+    "osc1.filter": 0,
+    "assign.mode": 2,
+    "mix.level": -1.8
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[wave1]",
+      "    adsr 0 7 e 7, wave pulse+gate +0",
+      "flip:",
+      "    pitch +12",
+      "    pitch +0",
+      "    jump flip",
+      "[pulse1]",
+      "    set 512",
+      "    pingpong 512 2048 64"
+    ]
+  }
+}

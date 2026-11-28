@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "instrument": "b-side",
+  "kind": "program",
+  "name": "Open Hat",
+  "category": "Percussion",
+  "author": "Exitium",
+  "global": {},
+  "lower": {
+    "osc1.wave": 4,
+    "osc2.wave": 4,
+    "osc3.wave": 4,
+    "filter.mode": 3,
+    "filter.cutoff": 1500,
+    "filter.resonance": 2,
+    "mix.level": 2.25
+  },
+  "upper": {},
+  "tables": {
+    "lower": [
+      "bside-table 1",
+      "[restart]",
+      "mode phase",
+      "lead 2",
+      "[wave1]",
+      "    adsr 0 0 f 9, wave noise+gate =F7",
+      "    wave noise =F7",
+      "    end",
+      "[wave2]",
+      "    adsr 0 0 f 9, wave noise+gate =F7",
+      "    wave noise =F7",
+      "    end",
+      "[wave3]",
+      "    adsr 0 0 f 9, wave noise+gate =F7",
+      "    wave noise =F7",
+      "    end"
+    ]
+  }
+}
