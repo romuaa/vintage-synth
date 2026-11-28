@@ -1052,16 +1052,32 @@ first, `residualBeforeHitsDb` flags it above -40 dB, and on hits 1.0 s apart the
 
 ### The reported tail (8.23, 2026-11-28)
 
-**The rule.** `getTailLengthSeconds` (before the effects' tails and the shell's 30 s cap) is
+**The rule.** The synth's tail (`synthTailSeconds`, before the effects' tails and the shell's 30 s cap) is
 `max (E, 0.3 s) + 0.516 s`, E the largest, over the parts that can sound (both outside Whole) and their oscillators
-that can sound (the parameter's waveform is not Off, or the oscillator's wave lane writes a waveform), of
-`(756 x (P[R] + 1) + 32 768 x (1 + A)) / clock`: R the largest of the release parameter and every `adsr` release in
-that oscillator's wave lane, P the chip's rate periods, A the changes of release an `adsr` row can make after the
-note-off, clock the chip clock. 756 rate periods take the envelope from full level to 0; 32 768 cycles are one turn of
-the rate counter (the delay quirk) at each change of rate. A lane that writes two different releases in a loop after
-the note-off gives `756 x (P[R] + 1 + 32 768) / clock` (about 26 s; no factory table does it). 0.516 s is the leave: the
-500 ms rule, the 3 ms fade, one control interval, the latency and one 10 ms measuring window. The table's part is
-worked out when the table is prepared (`program/TableTail`) and published with it as one 64-bit word per part.
+that can sound (the parameter's waveform is not Off, or the oscillator's wave lane has rows: the engine's own "active"
+rule), of `(756 x (P[R] + 1) + 32 768 x (1 + A)) / clock`: R the largest of the release parameter and every `adsr`
+release in that oscillator's wave lane, P the chip's rate periods, A the changes of release the lane's `adsr` rows can
+make after the note-off, clock the chip clock. 756 rate periods take the envelope from full level to 0; 32 768 cycles
+are one turn of the rate counter (the delay quirk) at each change of rate. 0.516 s is the leave: the 500 ms rule, the
+3 ms fade, one control interval, the latency and one 10 ms measuring window. The table's part is worked out when the
+table is prepared (`program/TableTail`) and published with it as one 64-bit word per part.
+
+**The four cases the analysis covers (after the independent review).**
+1. **Repeat counters carried into the release section.** A note-off jumps to the `release:` row and keeps the lane's
+   repeat counters, so which rows run after it depends on when it came. The analysis runs the lane's held trajectory
+   once, collects every distinct state of the counters of the repeat rows the release section can reach (at most 64),
+   and runs the release section from each; more states than that, or runs beyond the tick budget, count as "rates
+   recur". Exact for every table the reviewer's fuzz produced and for all factory tables; the work stays bounded
+   (worst table measured: 28 ms, three lanes).
+2. **A lane with rows makes its oscillator count,** whether or not it writes a waveform: a lane that only raises the
+   gate makes the oscillator sound with its parameter at Off, and its envelope then moves the held output.
+3. **Rates that recur after the note-off report the cap.** A loop after the note-off that writes two release rates
+   can keep the rate counter from ever matching at some tick periods: the envelope stalls until the 30 s rule
+   (measured: more than 60 s at chip level, 30.03 s through the processor). For such a table E is the 30 s rule plus E
+   as above, and the shell caps the reported total at 30 s. The withdrawn formula `756 x (P[R] + 1 + 32 768) / clock`
+   (about 26 s) was not a bound. No factory table does this.
+4. **`firstwave`:** with the restart section on, each wave lane's row 0 runs at tick 1, so a note released before
+   tick 1 hears row 0's writes: they count.
 
 **Why the old rule was short (measured, hidden case `[.tail-diagnosis]`).** No gate survives a note-off (the table
 cannot raise one after it), so release sections, slow ticks and loops were never the cause. The causes: a table
@@ -1116,6 +1132,12 @@ held 1 s and for the category phrase, on the new engine:
 | D7 Octave Hop Bass | 0.61 | 0.82 | 0.26 | 0.31 | H7 Kick And Snare | 0.61 | 0.85 | 0.00 | 0.20 |
 | D8 Round Saw Bass | 2.25 | 1.30 | 0.00 | 0.54 | H8 Bass And Chords | 0.61 | 0.85 | 0.27 | 0.69 |
 
+Regenerated after the fixes of the independent review (2026-11-28, bank test with `VS_BANK_VERBOSE`): every reported
+tail and every measured time is unchanged to the table's precision. No factory table carries a repeat counter that
+matters into its release section, uses `firstwave`, has rates that recur after the note-off, or has a wave lane with
+rows under an oscillator whose parameter is Off that changes the largest E. The smallest margin to the upper bound
+(max (measured + 1 s, 2 x measured) minus reported) is G3's 0.18 s; the largest reported tail is H4's 3.55 s.
+
 Every program now ends within its reported tail on both measures, and no reported tail exceeds what sounds by more
 than max (1 s, a factor of 2) (the bank test asserts both). The pads' tails get shorter (B4 2.25 to 1.30 s, H4 9.0 to
 3.55 s): the old rule took 3 x a nominal time that is already the real release from full level.
@@ -1147,6 +1169,29 @@ voice not used since starts the hit). At 0.25 s (the phrase) and 0.5 s nothing c
 G8 and H4, a 30 ms note and the same note 0.5 s later: the second note's peak (-35.93 and -36.26 dBFS) and RMS (-48.11 and
 -45.49 dB) are identical old and new; its octave bands are identical for H4 and within 0.1 dB for G8 except the
 125 to 250 Hz band (-50.96 to -52.78 dB, 51 dB under the strongest band).
+
+**What moved on six programs (accepted; old engine `origin/main` against the new one, hidden case `[.tail-moved]`).**
+58 of the 64 programs render bit-identical to before. On B1, C2, C3, C6, C8 and D7, the tables the 0.3 s bound cuts,
+a later note can land on a voice that became free earlier and start from another state. Renders: the category phrase;
+one key (the category's) hit six times, each held 0.2 s, at spacings of 0.4, 0.6, 0.9 and 1.5 s; a 16-note chord
+held 0.3 s and replayed 0.4 s after its release. "Difference" is the peak of new minus old re the render's peak; per
+note (or chord), the largest change of RMS and of peak between its onset and the next; "same" means below -48 dB and
+no note's figures change.
+
+| Program | Phrase | Repeat 0.4 s | Repeat 0.6 s | Repeat 0.9 s | Repeat 1.5 s | Chord replay |
+|---|---|---|---|---|---|---|
+| B1 Short Kick | same | same | same (-48 dB) | +2.9 dB; RMS -0.17, peak +1.01 | +4.3 dB; RMS +0.33, peak -0.77 | same |
+| C2 Warm Saw Lead | same | same | same | +2.3 dB; RMS 0.00, peak -0.11 | +2.5 dB; RMS 0.00, peak +0.01 | same |
+| C3 Hollow Triangle | +1.5 dB; notes 6 to 8, RMS -0.08, peak -0.75 | same | +5.7 dB; RMS 0.00, peak -0.03 | +5.4 dB; RMS 0.00, peak +0.03 | +5.0 dB; RMS 0.00, peak +0.02 | -2.9 dB; RMS 0.00, peak 0.00 |
+| C6 Mixed Wave Lead | same | same | +5.3 dB; RMS -0.01, peak +0.01 | +5.4 dB; RMS -0.01, peak +0.02 | +4.1 dB; RMS 0.00, peak +0.05 | +2.1 dB; RMS 0.00, peak -0.10 |
+| C8 Flicker Octave | same | same | +1.4 dB; RMS +0.01, peak -1.09 | +1.4 dB; RMS 0.00, peak -0.48 | +1.2 dB; RMS -0.01, peak +1.00 | +1.2 dB; RMS 0.00, peak -0.13 |
+| D7 Octave Hop Bass | same | same | +1.3 dB; RMS -0.21, peak -0.99 | +0.9 dB; RMS +0.21, peak +0.71 | +1.2 dB; RMS +0.15, peak +1.09 | +1.0 dB; RMS +0.02, peak +0.11 |
+
+A difference near or above the render's peak is a waveform that starts at another phase or noise state, not a louder
+note: per note the RMS stays within 0.33 dB and the peak within 1.09 dB, the registers and the timbre are the same.
+C3 moves on its own category phrase: notes 4 and 5 differ below -99 dB, notes 6 to 8 by more, in phase (peak
+-0.50, -0.75 and +0.72 dB; RMS within 0.08 dB). A 16-note chord replayed after 0.4 s no longer has to steal 16
+voices on these tables: the voices of the first chord are free 0.3 s after its release.
 
 **Not covered by the rule (8.23).** A table replaced while notes sound: the sounding voices keep the old table (their
 own copy), while the reported tail follows the new one. A switch to Whole while the Upper part still sounds: the tail
