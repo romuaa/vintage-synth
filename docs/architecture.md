@@ -3054,10 +3054,57 @@ orchestrator's readings are marked (review) and logged in `docs/decisions.md`.
     reviewer's harness: wave lanes, filters, models, from the registers per tick).
   - **The fixed targets are constants with three decimals,** and the assertion that ties
     them to the first 16 allows 0.05 dB, so another platform's floating point cannot fail it.
+- **After the owner's audition (2026-11-28; owner decisions F9 to F12; these win over the
+  points above):** all 48 programs are accepted as rendered; the kit balance is right, so
+  every new program keeps offset 0; **all percussion programs stay on Model B** (the Model
+  column of F3, F4, F5, F6, F8, G1 and H7 above reads B; the Model A variants are dropped);
+  noise drums keep differing from hit to hit, and Clean is not changed. What remains of this
+  section: the six goldens, the gate, one CI run, the merge.
 - **Fixed today, open to a later engine step (none is part of this section):** a chord shape
   that follows the held keys, a kit of several drums in one program, a sync or ring source that
   follows a second key, and width or filter lanes that run on across notes. Programs marked
   Fixed may be replaced after such a step; the slots are filled now (owner decision F7).
+
+### 8.23 The reported tail covers what sounds (contract, 2026-11-28; amends "Tail" of 8.21.1; owner decision F13)
+
+Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after it).
+
+- **The defect.** `synthTailSeconds` is 3 × the nominal time of the longest release
+  parameter among the enabled oscillators. Fourteen factory programs still sound above
+  -80 dBFS after the reported tail has ended (one key held 1 s, measured from the note-off,
+  10 ms windows with their mean removed): A6 by 0.38 s; A7, E5, E6, E7, E8 and F1 by 0.27 s;
+  C7 0.19 s; D2 0.14 s; C2 and D1 0.05 s; D3, D5 and H5 0.02 s. A host that trusts the tail
+  cuts them off at the end of a render.
+- **Diagnose first.** Not every case has a table envelope row (the arpeggios use the
+  parameter envelope), so "table releases are not counted" is at most one cause. The step
+  starts with a measurement that names the cause of each of the fourteen (candidates, none
+  verified: a table `adsr` row's release; the wait until the table's `release:` section
+  acts; the envelope's real time to -80 dB against 3 × the nominal time; the filter's
+  ringing; the board's filters; the part's idle fade). The rule below is then completed in
+  this section, in its own commit, before the code.
+- **The rule (outcome).** For every factory program and for any program a user can build,
+  the reported tail is not shorter than the time the part still sounds: after the last
+  note-off, the output is below -80 dBFS (mean removed) from the moment the reported tail
+  ends. It is an upper estimate from the parameters and the committed tables, not a
+  measurement, and it must not grow needlessly: no factory program's reported tail exceeds
+  its measured time to -80 dBFS by more than 1 s or by a factor of 2, whichever is larger
+  (review).
+- **Constraints.** `synthTailSeconds()` stays callable from any thread and `noexcept`,
+  reads atomics only, never allocates, locks or walks a table: whatever a table contributes
+  is worked out when the table is committed (off the audio thread) and published as an
+  atomic. Nothing on the audio thread changes. No parameter, no state change; the shell's
+  cap and the effects' tails are untouched; Vintage is untouched.
+- **Gates.** A strict tail test over all 64 programs replaces the "silence 0.75 s after the
+  tail" check of the bank test: below -80 dBFS (mean removed) from the end of the reported
+  tail, for the category phrase and for one key held 1 s; and the upper bound above. A test
+  with user-built tables (a long table release, a looping table, a release section, each
+  with short release parameters) holds the rule outside the bank. Each test is shown to
+  fail on the code as it is today. C5 and D6 keep their shortened releases (the bank is
+  accepted). pluginval and the validator still pass (they read the tail);
+  `scripts/preflight.sh` in full; one CI run.
+- **Routing.** Diagnosis and fix: **opus** (`source/bside/PluginProcessor.*` is a serial
+  file). Independent review: **opus**, with the skill `realtime-review` for the claim that
+  the audio thread is untouched.
 
 ## 9. M7 — custom editor
 
