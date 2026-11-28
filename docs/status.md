@@ -10,23 +10,21 @@ first when resuming.
 - **State when the session ended.** `main` is at `2a296be` (pull request 51 merged). The
   only work in flight is the branch **`bside/bank64`: local only, 25 commits ahead of
   `main`, head `ca871e6`, never pushed, no pull request, no CI run.** No agents, worktrees,
-  stashes or open pull requests. The full gate passed on `7cd7314`; `ca871e6` after it
-  changes this file only.
-- **Blocked on the owner. Five questions were asked on 2026-11-27 and are not answered;
-  ask them again before doing anything else on the bank:**
-  1. The 48 new programs: "ok" or changes per program (`1-new-programs/` of the audition
-     folder named in step 2 below; its `AUDITION.md` is the sheet).
-  2. Kit balance: which drums louder or quieter (`2-drum-kit/bside_kit.wav`).
-  3. Model A or B for each of F3, F4, F5, F6, F8, G1; H7 follows F3 and F5
-     (`3-drums-modelA-vs-modelB/`; the Model A program files are not in the repository:
-     they are in that folder's `programs-modelA/`, with what differs in `README.txt`).
-  4. Noise drums differ from hit to hit: "keep" (recommended) or "identical" (an engine
-     change to Clean, its own step; moves B2, B3 and their golden).
-  5. The reported tail leaves out table releases: "fix now" (recommended, its own pull
-     request, independent of the audition) or "later".
-- **Then, in order:** the owner's changes as a step with its own review; six goldens
-  (C5, D6, E6, F5, G5, H8); the full gate again; push, pull request, one CI run (warn the
-  owner first); merge on the owner's word.
+  stashes or open pull requests. The full gate passed on `7cd7314`; the commits after it
+  change records and the contract only.
+- **The owner answered the audition on 2026-11-28 (F9 to F13 in `docs/decisions.md`):** all
+  48 programs "ok", the kit balance is good, **Model B for all drums**, noise drums "keep",
+  the tail "fix now". The contract has both (8.22 "After the owner's audition"; 8.23).
+- **In flight (two agents, started 2026-11-28):**
+  1. The six goldens (C5, D6, E6, F5, G5, H8): worktree `.claude/worktrees/bank-goldens`,
+     branch `bside/bank64-goldens`, based on `bside/bank64`. Then: merge it into
+     `bside/bank64`, the full gate again, push, pull request, one CI run (warn the owner
+     first), merge on the owner's word.
+  2. The tail fix (8.23): worktree `.claude/worktrees/tail`, branch `bside/tail`, based on
+     `bside/bank64`. Phase 1 is a diagnosis only (the cause of each of the 14 overruns and
+     a proposed rule); the orchestrator then completes 8.23's rule in its own commit and
+     continues the agent for the fix; then an independent review (opus, with the skill
+     `realtime-review`), the gate, its own pull request after the bank's.
 - **S4b is merged (pull request 48, merge commit
   `c3078d0`, owner's word "merge", 2026-11-27). S4 is done. The work now is B-Side's first
   release.** The owner's decisions on its scope are `docs/decisions.md`, "B-Side's first
