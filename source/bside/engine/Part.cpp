@@ -1505,8 +1505,10 @@ bool Part::voiceControl (NoteVoice& v, const CtlState& c) noexcept
         return false;
     if (! v.idleSent)
     {
+        // once the note is off no wave lane can raise a gate again (ProgramEngine: the gate is "held and ..."), so the voice
+        // is idle when its envelopes are at 0 in release, whether or not its lanes have ended (8.23, amending 8.21.1)
         const auto& chipNow = v.chain.chip();
-        bool silent = ! v.engine.anyWaveLaneRunning();
+        bool silent = true;
         for (int n = 0; n < 3 && silent; ++n)
             silent = chipNow.envelope (n) == 0 && chipNow.envelopePhase (n) == chip::EnvPhase::release;
         const auto idleAfterNoteOff = static_cast<std::int64_t> (std::llround (kIdleAfterNoteOffSeconds * internalRate));

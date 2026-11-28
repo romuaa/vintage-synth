@@ -1,6 +1,6 @@
 // The reported tail outside the bank (docs/architecture.md 8.23, "Gates"): user-built tables with short release parameters
-// sound no longer than the reported tail (below -80 dBFS with the mean of 10 ms windows removed, from the end of the tail on).
-// The bank's own check is in
+// sound no longer than the reported tail (below -80 dBFS with the mean of 10 ms windows removed, from the end of the tail on),
+// and a voice whose wave lane loops is free soon after its note-off (the idle rule of 8.23). The bank's own check is in
 // BankTests.cpp (the level rule's loop).
 #include <catch2/catch_test_macros.hpp>
 
@@ -77,4 +77,19 @@ TEST_CASE ("B-Side tail: user-built tables with short release parameters sound n
         CHECK (r.sounds > 0.0);
         CHECK (r.sounds <= r.reported);
     }
+}
+
+TEST_CASE ("B-Side tail: a voice whose wave lane loops is free after its note-off once its envelopes are at 0", "[bside][tail]")
+{
+    auto rig = initWith (lines ({ "bside-table 1", "[wave1]", "    wave pulse+gate +0", "vib:", "    pitch +0.2", "    pitch -0.2", "    jump vib" }));
+    Performance perf;
+    addNote (perf, 0.05, 0.35, 60, kVelocity);
+    finish (perf);
+    // the envelope (release 0) is at 0 within 50 ms of the note-off; the voice then leaves within the 500 ms rule
+    rig->render (perf.lastOff + at (0.8), perf.midi);
+    int active = 0;
+    const auto& part = rig->proc.getLowerPart();
+    for (int i = 0; i < bs::Part::kVoices; ++i)
+        active += part.getVoice (i).active ? 1 : 0;
+    CHECK (active == 0);
 }

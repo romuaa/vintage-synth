@@ -24,8 +24,8 @@
 // then every voice whose engine runs gets its host inputs (setHost) and a sync at its current cycle; then the idle
 // rule (8.5) is checked. A tick on the same cycle has run before (it ends the sample before).
 //
-// IDLE (8.5, 8.21.1): after its note-off a voice is idle when its three envelope counters are 0 in release and every
-// wave lane has ended, or 30 s after the note-off: it gets enterIdle, renders on until its output at the part's
+// IDLE (8.5, 8.21.1, 8.23): after its note-off a voice is idle when its three envelope counters are 0 in release (its wave
+// lanes may still run: after the note-off they cannot raise a gate), or 30 s after the note-off: it gets enterIdle, renders on until its output at the part's
 // output has stayed below -120 dB re full scale for one control interval (checked at control points; at most 500 ms,
 // then a 3 ms fade), leaves the sum and the allocator gets voiceIdle (in the order the voices left: the sample, then
 // the index).
