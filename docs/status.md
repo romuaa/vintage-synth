@@ -15,16 +15,20 @@ first when resuming.
 - **The owner answered the audition on 2026-11-28 (F9 to F13 in `docs/decisions.md`):** all
   48 programs "ok", the kit balance is good, **Model B for all drums**, noise drums "keep",
   the tail "fix now". The contract has both (8.22 "After the owner's audition"; 8.23).
-- **In flight (two agents, started 2026-11-28):**
-  1. The six goldens (C5, D6, E6, F5, G5, H8): worktree `.claude/worktrees/bank-goldens`,
-     branch `bside/bank64-goldens`, based on `bside/bank64`. Then: merge it into
-     `bside/bank64`, the full gate again, push, pull request, one CI run (warn the owner
-     first), merge on the owner's word.
-  2. The tail fix (8.23): worktree `.claude/worktrees/tail`, branch `bside/tail`, based on
-     `bside/bank64`. Phase 1 is a diagnosis only (the cause of each of the 14 overruns and
-     a proposed rule); the orchestrator then completes 8.23's rule in its own commit and
-     continues the agent for the fix; then an independent review (opus, with the skill
-     `realtime-review`), the gate, its own pull request after the bank's.
+- **The bank of 64 is in its pull request** (branch `bside/bank64`, pushed 2026-11-28): the
+  six goldens are in (twelve in `bside_render`), and the orchestrator's full
+  `scripts/preflight.sh` passed on `af6b32a` (all seven steps, 14m38s, full tier; the log is
+  in the audition folder, `gate/`). One CI run is dispatched for Windows and Linux x86_64
+  (the owner said "dispatch when ready"); **they are not verified until it is green.**
+  Then: merge on the owner's word, delete the branch.
+- **In flight: the tail fix (8.23),** worktree `.claude/worktrees/tail`, branch `bside/tail`
+  (local, based on `bside/bank64`). The diagnosis is done and the rule is complete in the
+  contract (commit `f3985cc` on that branch: the leave fade of the DC in the board's
+  high-pass is the main cause; table releases the second; voices with looping tables were
+  never freed). The agent (opus) is implementing it, including one audio-thread change (the
+  idle rule after a note-off). It must stop and report if any golden, the level rule or the
+  in-time gate moves. Then: independent review (opus, skill `realtime-review`), the full
+  gate, its own pull request after the bank's, one CI run, the owner's merge word.
 - **S4b is merged (pull request 48, merge commit
   `c3078d0`, owner's word "merge", 2026-11-27). S4 is done. The work now is B-Side's first
   release.** The owner's decisions on its scope are `docs/decisions.md`, "B-Side's first
