@@ -2,6 +2,8 @@
 
 #include "bside/presets/BSidePresets.h"
 #include "bside/presets/BSideTables.h"
+#include "bside/chip/ChipTypes.h"
+#include "bside/program/TableTail.h"
 
 #include <algorithm>
 
@@ -131,23 +133,44 @@ void BSideProcessor::prepareParts (double hostRate, int maxBlock, int osFactor, 
 
 double BSideProcessor::synthTailSeconds() const noexcept
 {
-    // The longest release among the enabled oscillators of the parts that can sound, 3 x its nominal time (8.7,
-    // 8.21.1); the shell caps the total. From the parameter atomics: any thread.
+    // docs/architecture.md 8.23 (after the independent review): tail = max (max (E), 0.3 s) + kLeaveTailSeconds over the
+    // parts that can sound and their oscillators that can sound (the parameter's waveform is not Off, or the oscillator's
+    // wave lane has rows: ProgramEngine's own "active" rule), with
+    //   E = (756 x (P[R] + 1) + 32 768 x (1 + A)) / clock
+    // R the largest of the release parameter and the lane's adsr releases, P the chip's rate periods, A the changes of rate
+    // the lane's adsr writes can make after the note-off, clock the chip clock. 756 rate periods take the envelope from full
+    // level to 0 (the piecewise-exponential counter); 32 768 cycles are one turn of the rate counter (the delay quirk) at each
+    // change of rate. A lane whose rates recur after the note-off can keep the rate counter from ever matching, so its
+    // envelope can stall until the 30 s rule: its E is the 30 s rule plus E as above (the shell caps the total). The table's
+    // part comes from the word published with it (BSideTables::tailWord); the shell adds the effects' tails and caps the
+    // total. Parameter atomics and two atomic words only: any thread, no table walked.
     PartParams p[2];
     lowerBinding.read (p[0]);
     upperBinding.read (p[1]);
+    const int clockIndex = clockBinding.read();
+    const double clock = static_cast<double> (Part::kClockHz[clockIndex == 1 ? 1 : 0]);
     const int soundingParts = currentKeyMode() == vs::KeyMode::Whole ? 1 : 2;
-    int longestMs = 0;
+    double longest = 0.0;
     for (int i = 0; i < soundingParts; ++i)
     {
         const PartParams& q = p[i];
+        const auto table = vs::bside::program::unpackTableTail (tables != nullptr ? tables->tailWord (i) : BSideTables::kEmptyTail);
         const std::array<int, 3> wave { q.osc1Wave, q.osc2Wave, q.osc3Wave };
         const std::array<int, 3> release { q.osc1Release, q.osc2Release, q.osc3Release };
         for (std::size_t n = 0; n < 3; ++n)
-            if (wave[n] != kOscWaveOff)
-                longestMs = std::max (longestMs, map::envNominalMs (map::EnvStage::Release, release[n]));
+        {
+            const auto& lane = table.wave[n];
+            if (wave[n] == kOscWaveOff && ! lane.hasRows)
+                continue;
+            const int r = std::clamp (std::max (release[n], static_cast<int> (lane.maxRelease)), 0, 15);
+            const double period = static_cast<double> (vs::bside::chip::kRatePeriods[static_cast<std::size_t> (r)]) + 1.0;
+            const double cycles = kReleaseSteps * period + kRateCounterTurn * (1.0 + static_cast<double> (lane.adsrAfterNoteOff));
+            const double e = cycles / clock + (lane.ratesRecur ? Part::kIdleAfterNoteOffSeconds : 0.0);
+            longest = std::max (longest, e);
+        }
     }
-    return 3.0 * static_cast<double> (longestMs) / 1000.0;
+    // a voice whose wave lanes run on goes idle at most Part::kLaneWaitSeconds after the note-off (8.23)
+    return std::max (longest, Part::kLaneWaitSeconds) + kLeaveTailSeconds;
 }
 
 void BSideProcessor::migrateState (juce::ValueTree& state)

@@ -103,8 +103,9 @@ The headroom checks (rule 2) are unchanged.
    knee from -4 dBFS) it stays below the knee, so the limiter never shapes a factory sound played normally.
 4. Also tested for every program in the same case: it loads (the selected slot holds the file's program), is
    finite, is not silent (peak above -50 dBFS, RMS above -60 dB; the drums play eight short hits, so
-   Vintage's -40 dB would not fit them), is below -80 dBFS in the last 100 ms 0.75 s after the tail the
-   processor reports, saves and restores its state (every parameter and both tables the same, and saving
+   Vintage's -40 dB would not fit them), is below -80 dBFS (10 ms windows, mean removed) from the end of the
+   tail the processor reports, for the phrase and for one key held 1 s, and that tail is at most max (1 s, twice)
+   the time it sounds (8.23; "The reported tail (8.23)" below), saves and restores its state (every parameter and both tables the same, and saving
    again gives the same bytes), and, applied over three held keys, releases them to silence.
 
 Levels are trimmed with `mix.level` (a smoothed per-part gain, -24 to +6 dB; the chip's volume register
@@ -788,7 +789,8 @@ From `bside_metrics.tsv` of the hidden render (below), macOS arm64, 2026-11-27, 
 group's fixed target plus the offset (RMS for sustained and bass, peak for percussive and H7); the chord is
 the eight-note chord of rule 2, for percussion the two-key chord (for H7 the highest over its three chords,
 and its two rows are the two halves' phrases); a drum's chord RMS says nothing (its hits are over by 0.55 s).
-Reported tail is the processor's `getTailLengthSeconds`. The first 16 rows are those of the earlier table
+Reported tail is the processor's `getTailLengthSeconds` under the rule before 8.23 (3 x the longest release parameter); the
+tails of the current rule are in "The reported tail (8.23)" below. The first 16 rows are those of the earlier table
 within rounding; their deviations are now taken from the fixed targets (A2 +0.05 where the earlier table gave
 +0.06, B1 to B3 unchanged).
 
@@ -1046,6 +1048,156 @@ first, `residualBeforeHitsDb` flags it above -40 dB, and on hits 1.0 s apart the
   check stays as it is** (silence in the last 100 ms, 0.75 s after the reported tail): all 64 pass it, and none of
   these programs is above -80 dBFS 0.75 s after its tail. The rule (a table's envelope release in the reported tail) and
   a strict check (below -80 dBFS when the reported tail ends) come with the fix, as their own step before the release.
+  (Done: "The reported tail (8.23)" below.)
+
+### The reported tail (8.23, 2026-11-28)
+
+**The rule.** The synth's tail (`synthTailSeconds`, before the effects' tails and the shell's 30 s cap) is
+`max (E, 0.3 s) + 0.516 s`, E the largest, over the parts that can sound (both outside Whole) and their oscillators
+that can sound (the parameter's waveform is not Off, or the oscillator's wave lane has rows: the engine's own "active"
+rule), of `(756 x (P[R] + 1) + 32 768 x (1 + A)) / clock`: R the largest of the release parameter and every `adsr`
+release in that oscillator's wave lane, P the chip's rate periods, A the changes of release the lane's `adsr` rows can
+make after the note-off, clock the chip clock. 756 rate periods take the envelope from full level to 0; 32 768 cycles
+are one turn of the rate counter (the delay quirk) at each change of rate. 0.516 s is the leave: the 500 ms rule, the
+3 ms fade, one control interval, the latency and one 10 ms measuring window. The table's part is worked out when the
+table is prepared (`program/TableTail`) and published with it as one 64-bit word per part.
+
+**The four cases the analysis covers (after the independent review).**
+1. **Repeat counters carried into the release section.** A note-off jumps to the `release:` row and keeps the lane's
+   repeat counters, so which rows run after it depends on when it came. The analysis runs the lane's held trajectory
+   once, collects every distinct state of the counters of the repeat rows the release section can reach (at most 64),
+   and runs the release section from each; more states than that, or runs beyond the tick budget, count as "rates
+   recur". Exact for every table the reviewer's fuzz produced and for all factory tables; the work stays bounded
+   (worst table measured: 28 ms, three lanes).
+2. **A lane with rows makes its oscillator count,** whether or not it writes a waveform: a lane that only raises the
+   gate makes the oscillator sound with its parameter at Off, and its envelope then moves the held output.
+3. **Rates that recur after the note-off report the cap.** A loop after the note-off that writes two release rates
+   can keep the rate counter from ever matching at some tick periods: the envelope stalls until the 30 s rule
+   (measured: more than 60 s at chip level, 30.03 s through the processor). For such a table E is the 30 s rule plus E
+   as above, and the shell caps the reported total at 30 s. The withdrawn formula `756 x (P[R] + 1 + 32 768) / clock`
+   (about 26 s) was not a bound. No factory table does this. A lane with more than 255 changes of rate after the
+   note-off (the count is stored in 8 bits) counts as "rates recur" too, finite or not: a finite table of 51 712 changes
+   sounded 30.03 s after its note-off while 255 was reported (10.53 s); it now reports the cap.
+4. **`firstwave`:** with the restart section on, each wave lane's row 0 runs at tick 1, so a note released before
+   tick 1 hears row 0's writes: they count.
+
+**Why the old rule was short (measured, hidden case `[.tail-diagnosis]`).** No gate survives a note-off (the table
+cannot raise one after it), so release sections, slow ticks and loops were never the cause. The causes: a table
+`adsr` release longer than the parameter's (C2, D1, D2, D3, D5, H5; C7 in part), and, after the envelopes reach 0, the
+DC the note left in the board's high-pass (1.196 Hz): a voice whose wave lanes have ended goes idle, is not quiet
+(-120 dB) and leaves by the 500 ms rule; the 3 ms fade of the remaining DC (about -72 dB) is its last sound (A6, A7,
+E5 to E8, F1, C7, and on the phrase C4, D4, D6, E1 and H8).
+
+**The idle rule (changed by 8.23).** Once a voice's note is off it is idle when its three envelopes are at 0 and its
+wave lanes have ended or 0.3 s have passed since the note-off (before: only when the lanes had ended, or after 30 s).
+The voices that looping tables (C2, C3, C6, C8, D7) held for 30 s are free 0.3 s after the note-off. 0.3 s is a bound,
+not a cover: B1's holding row (`ticks 255`, 10 ms ticks) runs up to 2.62 s after a note-off and is cut there; G8 (0.42 s)
+and H4 (0.32 s) lose their last silent steps on notes released right after the first tick; all other tables' lanes end
+within 0.28 s of a note-off (G2 0.28, E1 and F4 0.26, A4 0.22 s; hidden case `[.tail-lanes]`).
+
+**Before and after, all 64.** Reported tail in seconds (before: 3 x the longest release parameter; after: the rule
+above); the time the output last sounds above -80 dBFS (10 ms windows, mean removed) after the note-off, for one key
+held 1 s and for the category phrase, on the new engine:
+
+| Program | Before | After | Held key | Phrase | Program | Before | After | Held key | Phrase |
+|---|---|---|---|---|---|---|---|---|---|
+| A1 Init | 0.61 | 0.82 | 0.21 | 0.21 | E1 Sync Growl Bass | 0.61 | 0.82 | 0.60 | 0.64 |
+| A2 Moving Pulse | 0.50 | 0.82 | 0.19 | 0.17 | E2 Ring Bass | 0.61 | 0.85 | 0.30 | 0.30 |
+| A3 Synced Climb | 0.50 | 0.82 | 0.17 | 0.17 | E3 Sub Triangle Bass | 0.61 | 0.82 | 0.05 | 0.05 |
+| A4 Glass Ring | 0.72 | 0.82 | 0.22 | 0.22 | E4 Open Major Steps | 0.34 | 0.82 | 0.11 | 0.11 |
+| A5 Closing Door | 0.34 | 0.82 | 0.11 | 0.10 | E5 Minor Seventh Steps | 0.34 | 0.82 | 0.62 | 0.62 |
+| A6 Blip Bass | 0.22 | 0.82 | 0.61 | 0.57 | E6 Filtered Chord | 0.34 | 0.82 | 0.62 | 0.62 |
+| A7 Major Steps | 0.34 | 0.82 | 0.62 | 0.62 | E7 Fifth Stab | 0.34 | 0.82 | 0.62 | 0.62 |
+| A8 Minor Steps | 0.34 | 0.82 | 0.18 | 0.11 | E8 Shifting Chord | 0.34 | 0.82 | 0.62 | 0.62 |
+| B1 Short Kick | 0.61 | 0.85 | 0.00 | 0.11 | F1 Suspended Steps | 0.34 | 0.82 | 0.62 | 0.62 |
+| B2 Dry Snare | 0.61 | 0.82 | 0.00 | 0.04 | F2 Major Seventh Steps | 0.34 | 0.82 | 0.11 | 0.11 |
+| B3 Tick Hat | 0.61 | 0.82 | 0.00 | 0.01 | F3 Square Kick | 0.61 | 0.82 | 0.00 | 0.07 |
+| B4 Slow Saw Pad | 2.25 | 1.30 | 0.70 | 1.20 | F4 Falling Noise Snare | 0.61 | 0.82 | 0.00 | 0.04 |
+| B5 Shared Chord Pad | 2.25 | 1.30 | 0.70 | 1.20 | F5 Body Snare | 0.61 | 0.85 | 0.00 | 0.20 |
+| B6 Band Sweep | 7.20 | 2.95 | 2.39 | 2.40 | F6 Key Tom | 0.61 | 0.82 | 0.00 | 0.12 |
+| B7 Pulse Over Pad | 2.25 | 1.30 | 0.70 | 0.74 | F7 Open Hat | 0.61 | 1.30 | 0.00 | 0.57 |
+| B8 Bass And Lead | 0.50 | 0.82 | 0.17 | 0.17 | F8 Rattle Snare | 0.61 | 0.82 | 0.00 | 0.09 |
+| C1 Noise Edge Lead | 0.90 | 0.85 | 0.27 | 0.31 | G1 Swept Snare | 0.61 | 0.85 | 0.00 | 0.14 |
+| C2 Warm Saw Lead | 0.61 | 1.30 | 0.67 | 0.67 | G2 Shimmer Cymbal | 0.61 | 0.85 | 0.00 | 0.26 |
+| C3 Hollow Triangle | 0.14 | 0.82 | 0.05 | 0.05 | G3 Rim Click | 0.61 | 0.82 | 0.00 | 0.00 |
+| C4 Short Pluck | 0.02 | 0.82 | 0.00 | 0.04 | G4 Slow Pulse Pad | 2.25 | 1.30 | 0.70 | 0.70 |
+| C5 Bright Filter Lead | 0.61 | 0.82 | 0.26 | 0.33 | G5 Filter Swell Pad | 4.50 | 2.05 | 1.40 | 1.40 |
+| C6 Mixed Wave Lead | 0.61 | 0.82 | 0.36 | 0.80 | G6 Soft Triangle Pad | 2.25 | 1.30 | 0.60 | 0.60 |
+| C7 Ring Sync Lead | 0.61 | 0.85 | 0.80 | 0.80 | G7 Mixed Wave Pad | 2.25 | 1.30 | 0.70 | 0.70 |
+| C8 Flicker Octave | 0.61 | 0.82 | 0.80 | 0.37 | G8 Zap Down | 0.61 | 0.82 | 0.19 | 0.20 |
+| D1 Ring Square Lead | 0.61 | 1.30 | 0.67 | 0.67 | H1 Siren Loop | 0.61 | 0.82 | 0.20 | 0.21 |
+| D2 Narrow Band Lead | 0.61 | 1.30 | 0.75 | 0.75 | H2 Wind Gust | 7.20 | 2.95 | 2.40 | 2.40 |
+| D3 Scoop Pulse | 0.61 | 1.30 | 0.63 | 0.63 | H3 Data Chatter | 0.61 | 0.82 | 0.19 | 0.20 |
+| D4 Thump Bass | 0.61 | 0.85 | 0.27 | 0.77 | H4 Low Blast | 9.00 | 3.55 | 2.87 | 3.00 |
+| D5 Sweep Pulse Bass | 0.61 | 1.30 | 0.63 | 0.63 | H5 Octave Stack | 0.61 | 1.30 | 0.64 | 0.71 |
+| D6 Rubber Bass | 0.61 | 0.82 | 0.28 | 0.69 | H6 Chord Shimmer | 2.25 | 1.30 | 0.57 | 0.77 |
+| D7 Octave Hop Bass | 0.61 | 0.82 | 0.26 | 0.31 | H7 Kick And Snare | 0.61 | 0.85 | 0.00 | 0.20 |
+| D8 Round Saw Bass | 2.25 | 1.30 | 0.00 | 0.54 | H8 Bass And Chords | 0.61 | 0.85 | 0.27 | 0.69 |
+
+Regenerated after the fixes of the independent review (2026-11-28, bank test with `VS_BANK_VERBOSE`): every reported
+tail and every measured time is unchanged to the table's precision. No factory table carries a repeat counter that
+matters into its release section, uses `firstwave`, has rates that recur after the note-off, or has a wave lane with
+rows under an oscillator whose parameter is Off that changes the largest E. The smallest margin to the upper bound
+(max (measured + 1 s, 2 x measured) minus reported) is G3's 0.18 s; the largest reported tail is H4's 3.55 s.
+
+Every program now ends within its reported tail on both measures, and no reported tail exceeds what sounds by more
+than max (1 s, a factor of 2) (the bank test asserts both). The pads' tails get shorter (B4 2.25 to 1.30 s, H4 9.0 to
+3.55 s): the old rule took 3 x a nominal time that is already the real release from full level.
+
+**Programs that now end later than before.** Three looping tables used to hold their voice until the 30 s rule, so
+their DC decayed uncut; now the voice goes idle 0.3 s after the note-off and leaves by the 500 ms rule, and the fade of
+what is left of the DC is heard: C6 Mixed Wave Lead on the phrase 0.39 to 0.80 s, C8 Flicker Octave on the held key 0.41
+to 0.80 s; D7 Octave Hop Bass measured 0.58 s on both with the first form of the rule (idle at once) and is back to
+0.26 / 0.31 s with the 0.3 s bound. All stay inside the new tail (0.82 s). The loudest looping case (16 keys, velocity
+127, Model A, pulse width 0, release 0) sounded 0.81 s on the old engine, its tail reported as 0.02 s; on the new one
+0.80 s against 0.816 s (test `B-Side tail: the loudest looping case`).
+
+**B1 at long hit spacings (old engine `origin/main`, new engine).** Eight hits of C3, each held 0.2 s; onset spread,
+peak spread, mean onset (first sample at -30 dB of the hit's peak) and the voice each hit starts on (hidden case
+`[.tail-spacing]`):
+
+| Spacing (s) | Old: onset spread (ms) | Old: peak spread (dB) | Old: mean onset (ms) | Old: voices | New: onset spread (ms) | New: peak spread (dB) | New: mean onset (ms) | New: voices |
+|---|---|---|---|---|---|---|---|---|
+| 0.5 | 0.188 | 0.832 | 0.643 | v0 x 8 | 0.188 | 0.832 | 0.643 | v0 x 8 |
+| 0.75 | 0.167 | 0.837 | 0.656 | v0 x 8 | 0.167 | 0.837 | 0.656 | v0 x 8 |
+| 1.0 | 0.146 | **1.594** | 0.641 | v0 x 8 | 0.146 | 0.622 | 0.635 | v0 x 4, v1 x 4 |
+| 1.5 | 0.167 | **1.246** | 0.648 | v0 x 8 | 0.000 | 0.000 | 0.562 | v0 .. v7 |
+| 2.0 | 0.146 | **2.139** | 0.651 | v0 x 8 | 0.000 | 0.000 | 0.562 | v0 .. v7 |
+| 3.0 | 0.000 | 0.000 | 0.562 | v0 .. v7 | 0.000 | 0.000 | 0.562 | v0 .. v7 |
+
+No figure gets worse; at 1.0 to 2.0 s the old engine was above 1 dB of peak spread (every hit on voice 0, its holding
+row still running) and the new one is within the in-time bounds (the voice is free 0.3 s after the note-off, and a
+voice not used since starts the hit). At 0.25 s (the phrase) and 0.5 s nothing changes.
+G8 and H4, a 30 ms note and the same note 0.5 s later: the second note's peak (-35.93 and -36.26 dBFS) and RMS (-48.11 and
+-45.49 dB) are identical old and new; its octave bands are identical for H4 and within 0.1 dB for G8 except the
+125 to 250 Hz band (-50.96 to -52.78 dB, 51 dB under the strongest band).
+
+**What moved on six programs (accepted; old engine `origin/main` against the new one, hidden case `[.tail-moved]`).**
+58 of the 64 programs render bit-identical to before. On B1, C2, C3, C6, C8 and D7, the tables the 0.3 s bound cuts,
+a later note can land on a voice that became free earlier and start from another state. Renders: the category phrase;
+one key (the category's) hit six times, each held 0.2 s, at spacings of 0.4, 0.6, 0.9 and 1.5 s; a 16-note chord
+held 0.3 s and replayed 0.4 s after its release. "Difference" is the peak of new minus old re the render's peak; per
+note (or chord), the largest change of RMS and of peak between its onset and the next; "same" means below -48 dB and
+no note's figures change.
+
+| Program | Phrase | Repeat 0.4 s | Repeat 0.6 s | Repeat 0.9 s | Repeat 1.5 s | Chord replay |
+|---|---|---|---|---|---|---|
+| B1 Short Kick | same | same | same (-48 dB) | +2.9 dB; RMS -0.17, peak +1.01 | +4.3 dB; RMS +0.33, peak -0.77 | same |
+| C2 Warm Saw Lead | same | same | same | +2.3 dB; RMS 0.00, peak -0.11 | +2.5 dB; RMS 0.00, peak +0.01 | same |
+| C3 Hollow Triangle | +1.5 dB; notes 6 to 8, RMS -0.08, peak -0.75 | same | +5.7 dB; RMS 0.00, peak -0.03 | +5.4 dB; RMS 0.00, peak +0.03 | +5.0 dB; RMS 0.00, peak +0.02 | -2.9 dB; RMS 0.00, peak 0.00 |
+| C6 Mixed Wave Lead | same | same | +5.3 dB; RMS -0.01, peak +0.01 | +5.4 dB; RMS -0.01, peak +0.02 | +4.1 dB; RMS 0.00, peak +0.05 | +2.1 dB; RMS 0.00, peak -0.10 |
+| C8 Flicker Octave | same | same | +1.4 dB; RMS +0.01, peak -1.09 | +1.4 dB; RMS 0.00, peak -0.48 | +1.2 dB; RMS -0.01, peak +1.00 | +1.2 dB; RMS 0.00, peak -0.13 |
+| D7 Octave Hop Bass | same | same | +1.3 dB; RMS -0.21, peak -0.99 | +0.9 dB; RMS +0.21, peak +0.71 | +1.2 dB; RMS +0.15, peak +1.09 | +1.0 dB; RMS +0.02, peak +0.11 |
+
+A difference near or above the render's peak is a waveform that starts at another phase or noise state, not a louder
+note: per note the RMS stays within 0.33 dB and the peak within 1.09 dB, the registers are the same.
+C3 moves on its own category phrase: notes 4 and 5 differ below -99 dB, notes 6 to 8 by more, in phase (peak
+-0.50, -0.75 and +0.72 dB; RMS within 0.08 dB). A 16-note chord replayed after 0.4 s no longer has to steal 16
+voices on these tables: the voices of the first chord are free 0.3 s after its release.
+
+**Not covered by the rule (8.23).** A table replaced while notes sound: the sounding voices keep the old table (their
+own copy), while the reported tail follows the new one. A switch to Whole while the Upper part still sounds: the tail
+counts Lower only from that moment.
 
 ### Coverage of C1 to H8
 

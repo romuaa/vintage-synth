@@ -220,6 +220,7 @@ if(VS_BUILD_BSIDE)
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/program/Program.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/program/TableReader.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/program/TableWriter.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/program/TableTail.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/params/ParameterLayout.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/chip/Chip.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/chip/ChipRender.cpp

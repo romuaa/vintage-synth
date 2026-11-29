@@ -16,6 +16,7 @@
 #      directories include no JUCE header; no two files differ only by case; no Python bytecode
 #      (`__pycache__/`, `*.pyc`, `*.pyo`) is tracked; no tracked file, text or binary, contains an
 #      absolute home path (macOS, Windows or Linux user directory followed by a user name).
+#      No std::getenv or std::fopen outside tests/support/Env.h (a Windows-only build error).
 #   5. Shell scripts pass `bash -n` (and shellcheck at error severity, when it is installed).
 #   6. The self-test of the pluginval teardown-crash wrapper (scripts/linux-check/pluginval-run-selftest.sh).
 set -uo pipefail
@@ -253,6 +254,15 @@ if [[ -n $bad ]]; then
   fail "JUCE include in a directory that is JUCE-free by design:"; echo "$bad" >&2
 else
   ok "the JUCE-free directories (common dsp/fx/seq/engine incl. UiFeed.h, ui/models, shell/EditorState.h, vintage dsp, bside chip/text/program/trace) include no JUCE header"
+fi
+# MSVC deprecates std::getenv and std::fopen (C4996) and our warnings are errors there; macOS and Linux
+# never show it, so this Mac must (docs/engineering-notes.md). The one allowed use is tests/support/Env.h.
+bad=$(git grep -n --untracked -E '(^|[^_[:alnum:]])(getenv|fopen)[[:space:]]*\(' -- \
+        'source/*' 'tests/*' 'tools/*' ':!tests/support/Env.h' || true)
+if [[ -n $bad ]]; then
+  fail "getenv or fopen (a Windows build error, C4996; use juce::SystemStats / juce::File or tests/support/Env.h):"; echo "$bad" >&2
+else
+  ok "no getenv or fopen outside tests/support/Env.h"
 fi
 dups=$(tr '\0' '\n' < "$tmp/files" | tr 'A-Z' 'a-z' | sort | uniq -d)
 if [[ -n $dups ]]; then

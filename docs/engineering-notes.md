@@ -3,6 +3,28 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## B-Side: the reported tail (2026-11-28)
+
+- **Diagnose before writing the rule.** The contract first named "table releases are not counted" as the cause. The
+  measurement found the main cause elsewhere: after the envelope ends, the DC a note left in the board's high-pass is
+  faded out when the voice leaves, half a second later, and that fade is the last sound.
+- **Silent writes are state.** Freeing a voice the moment its envelope reached 0 stopped a drum's last table steps and
+  moved its restart writes; nothing audible at that moment, but the next hit started from another noise state and an
+  accepted sound moved (F4, 0.68 to 1.31 dB). A guard "goldens and gates unchanged, or stop" caught it.
+- **Check a stated reason against the data before writing it into a contract.** "0.3 s is longer than every factory
+  table runs after a note-off" was false for B1 (2.6 s). The bound stayed; the reason was corrected.
+- **A static analysis of a table must start from the state the engine is really in.** The first analysis assumed the
+  repeat counters are 0 at the release label; the engine carries them over a note-off. A differential fuzz against
+  the real engine found it at once (686 of 12 306 tables). Rule: an analysis that mirrors the engine gets a fuzz
+  against the engine as a test.
+- **A formula for a stall is not a bound.** Rewriting the release rate at certain tick periods keeps the rate counter
+  from ever matching; the envelope stands until the 30 s rule. Such tables report the maximum tail.
+- **Goldens cover twelve programs.** A change in voice allocation moved six other programs' later notes without
+  failing any golden or gate; only the reviewer's old-against-new renders of all 64 showed it.
+- **A check that the bank already satisfies proves nothing about the rule:** the bank's strict tail test still passed
+  with table releases ignored, because the 0.3 s floor covers every factory program. The rule is tested with tables
+  built for it.
+
 ## B-Side: the bank of 64 (2026-11-27)
 
 - **A gate that is hard to measure must not be swapped for an easier one.** For drums with long tails the integration
@@ -257,6 +279,7 @@ is a rule, a line here.
 |---|---|---|
 | `1L << 40` in a tool compiled on macOS and Linux and was undefined on Windows (MSVC C4293). | `long` is 64 bits on LP64 (macOS, Linux) and 32 bits on Windows, x64 and ARM64 alike. Only the compiler on Windows says so. | Never use `long`, `unsigned long` or an `L`/`UL` suffix where 64 bits are meant: use `std::int64_t`, `std::uint64_t` and `std::int64_t { 1 } << n`. Print 64-bit values as `long long` with `%lld`. Small counters may stay `long`. |
 | `std::getenv` failed the Windows build in seven test sources. | MSVC deprecates it (C4996) and our warnings are errors; a macOS and Linux build never shows it. | Tests read the environment only through `tests/support/Env.h` (`testenv::get`, `_dupenv_s` on Windows). No global `_CRT_SECURE_NO_WARNINGS`. |
+| The same trap again (2026-11-29): `std::getenv` and `std::fopen` in one diagnostic test file failed both Windows builds of the tail fix, after the full local gate had passed. | A written rule alone does not stop a file that only this Mac and Linux compile. | The `docs` step of the local gate (`scripts/preflight/docs-check.sh`) refuses `getenv` and `fopen` in `source/`, `tests/` and `tools/` outside `tests/support/Env.h`. Use `juce::SystemStats::getEnvironmentVariable` and `juce::File`. |
 | The 30-minute job timeout cancelled the Linux x86_64 row during pluginval. | The figure came from warm-cache runs (ccache or sccache hits); the first run builds cold (about 15 to 20 min) and its unit tests took about 14 min. | Size a job timeout for the cold cache, not the warm one (now 60 min). A new compiler or runner image starts cold too. |
 
 ## B-Side alias follow-up step (2026-11-19)

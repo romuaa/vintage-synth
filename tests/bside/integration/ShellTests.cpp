@@ -14,6 +14,7 @@
  #include "../../seq_unit/AllocationCounter.h"
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <string>
@@ -474,7 +475,7 @@ TEST_CASE ("B-Side: a structural switch on Lower leaves Upper's output bit-ident
     }
 }
 
-TEST_CASE ("B-Side: mix.pan pans each part with the no-boost law; the tail is 3 x the longest release of the parts that can sound", "[bside][shell][part]")
+TEST_CASE ("B-Side: mix.pan pans each part with the no-boost law; the tail is the rule of 8.23 over the parts and oscillators that can sound", "[bside][shell][part]")
 {
     Rig rig;
     rig.set ("master.limiter", 0.0f);
@@ -484,17 +485,30 @@ TEST_CASE ("B-Side: mix.pan pans each part with the no-boost law; the tail is 3 
     CHECK (peakOf (left) <= 0.0); // hard right: the left side is exactly 0
     CHECK (peakOf (out.second) > 0.01);
 
-    // the tail: Lower's osc 1 release 6 (204 ms nominal) x 3, effects off; Upper counts in Dual only
+    // the tail (8.23): max (0.3 s, the max over the oscillators that can sound of (756 x (P[R] + 1) + 32 768 x (1 + A)) / clock),
+    // plus 0.516 s;
+    // P the chip's rate periods (release 6: 267, 9: 977, 12: 3907, 15: 31 251 cycles), the 50 Hz system's clock, effects off
+    const auto rule = [] (double period, int writesAfterNoteOff) {
+        return std::max (0.3, (756.0 * (period + 1.0) + 32768.0 * (1.0 + writesAfterNoteOff)) / 985248.0) + 0.5 + 0.003 + 0.001 + 0.002 + 0.010;
+    };
     Rig t (false);
-    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (3.0 * 0.204).margin (1e-9));
-    t.set ("upper.osc1.release", 15.0f); // 24 s nominal
-    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (3.0 * 0.204).margin (1e-9));
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (267, 0)).margin (1e-9)); // Lower's osc 1, release 6: E 0.239 s, so 0.3 s
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (0.816).margin (1e-9));
+    t.set ("upper.osc1.release", 15.0f);
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (267, 0)).margin (1e-9)); // Upper counts in Dual and Split only
     t.set ("key.mode", 1.0f);
-    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (30.0).margin (1e-9)); // 72 s, capped by the shell
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (31251, 0)).margin (1e-9)); // 24.5 s, under the shell's cap
     t.set ("key.mode", 0.0f);
     t.set ("lower.osc2.wave", 2.0f);
-    t.set ("lower.osc2.release", 9.0f); // 750 ms nominal
-    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (3.0 * 0.750).margin (1e-9));
+    t.set ("lower.osc2.release", 9.0f);
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (977, 0)).margin (1e-9));
+    // a table's adsr release and an adsr write after the note-off count; an oscillator the table alone enables counts
+    t.set ("lower.osc2.wave", 0.0f);
+    REQUIRE (t.proc.getPresets().setTable (0, { "bside-table 1", "[wave1]", "    wave pulse+gate +0", "    end", "release:", "    adsr 0 0 0 c", "    end" }).isEmpty());
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (3907, 1)).margin (1e-9));
+    REQUIRE (t.proc.getPresets().setTable (0, { "bside-table 1", "[wave3]", "    wave saw+gate +0", "    end" }).isEmpty());
+    t.set ("lower.osc3.release", 9.0f); // osc 3's parameter says Off; the table enables it
+    CHECK (t.proc.getTailLengthSeconds() == Catch::Approx (rule (977, 0)).margin (1e-9));
 }
 
 TEST_CASE ("B-Side: the Tempo tick rate follows arp.tempo while the host gives no tempo", "[bside][shell][part]")

@@ -3089,10 +3089,107 @@ Its own pull request, branch `bside/tail` (based on `bside/bank64`, merged after
   measurement, and it must not grow needlessly: no factory program's reported tail exceeds
   its measured time to -80 dBFS by more than 1 s or by a factor of 2, whichever is larger
   (review).
+- **After the diagnosis (2026-11-28; this completes the rule and wins over the points above;
+  review).** Measured causes (hidden test `TailDiagnosisTests.cpp`):
+  1. **No gate survives a note-off** (the engine computes the gate as "held and ..."), so a
+     release section, a slow tick or a loop cannot hold or raise a gate after it.
+  2. **The envelope's release from full level takes 756 rate periods** (the nominal time),
+     plus up to one turn of the rate counter (32 768 cycles, 33 ms) at every change of
+     rate. 3 × nominal covers that except for release 0.
+  3. **A table `adsr` row's release can be longer than the parameter's** (C2, C7, D1, D2,
+     D3, D5, H5), and a table can enable an oscillator whose parameter says Off.
+  4. **After the envelopes reach 0 the voice still carries the DC the note left in the
+     board's high-pass.** A voice whose wave lanes have ended goes idle and leaves by the
+     500 ms rule; the 3 ms fade of the remaining DC is the last sound, about 0.5 s after
+     the envelope ended (A6, A7, E5 to E8, F1, C7). **A voice whose wave lanes loop never
+     goes idle before the 30 s rule:** it holds its voice long after it is silent, and its
+     DC keeps moving for up to 0.81 s.
+  - **The idle rule changes (the one audio-thread change of this step; it amends 8.21.1's
+    idle rule).** Once a voice's note is off, the voice is idle when its envelopes are at 0
+    **and** either its wave lanes have ended or 0.3 s have passed since the note-off. By
+    point 1 no lane can sound again, so a lane is not waited for without limit; this frees
+    the voices that looping tables held for up to 30 s. It is reviewed with the skill
+    `realtime-review`.
+    **Why the lanes are still given 0.3 s (found while building it, 2026-11-28).** The
+    first form ("whether or not its wave lanes have ended") stopped F4's wave lanes before
+    their last pitch writes and moved its restart writes, so the noise register each hit
+    starts from changed and F4's peak spread went from 0.68 to 1.31 dB: an accepted sound
+    moved and the in-time gate failed. A lane's writes after the envelope has ended are
+    silent in themselves but are part of the state the next note starts from. **0.3 s is a
+    chosen bound, not a cover** (corrected after measuring, 2026-11-28): the lanes of B1
+    run up to 2.6 s after a note-off (a row that holds one pitch for 255 ticks), and those
+    of G8 and H4 up to 0.42 s and 0.32 s after a very short note; every other factory
+    table's lanes end within 0.28 s (G2; F4 and E1 0.26 s). The bound cuts B1's holding row
+    and the last silent steps of G8 and H4 on very short notes, and any user table whose
+    lanes run longer. With it the 14 drums' onsets and peaks on the phrase and all twelve
+    goldens are unchanged (measured). What it can move is the state a later note starts
+    from when it comes more than 0.3 s after the note-off on a table that was cut: the
+    step measures B1 at hit spacings from 0.5 to 3 s on the old and the new engine and
+    reports the figures; the document states them.
+  - **The rule.** `tail = max(E, 0.3 s) + 0.516 s`, E's maximum taken over the parts that can sound (both
+    parts outside Whole) and their oscillators that can sound (the parameter's waveform is
+    not Off, or the oscillator's wave lane writes a waveform):
+    `E = (756 × (P[R] + 1) + 32 768 × (1 + A)) / clock`, where R is the largest of the
+    release parameter and every `adsr` release in that oscillator's wave lane, P the chip's
+    rate periods, A the number of `adsr` writes that can run after the note-off, and clock
+    the chip clock in Hz. If a lane can write two different rates in a loop after the
+    note-off, E is `756 × (P[R] + 1 + 32 768) / clock` (about 26 s; no proof of a smaller
+    bound exists and no factory table does this). 0.516 s is the leave: the 500 ms rule,
+    the 3 ms fade, one control interval, the latency and one 10 ms measuring window.
+    The shell's cap applies as before.
+  - **Per table, computed once.** A function in `source/bside/program/` (no JUCE, no
+    allocation, bounded work with cycle detection; tested in `bside_unit`) gives, per wave
+    lane: the largest `adsr` release, the `adsr` writes after the note-off, "rates recur",
+    and "writes a waveform". It runs where a table is prepared (off the audio thread) and
+    is published with the table as one atomic word per part. `synthTailSeconds()` reads
+    the parameter atomics and those two words.
+  - **Accepted sounds do not move, or the step stops.** Voices become free sooner, so the
+    voice a later note lands on can change. All twelve goldens must pass unchanged, and no
+    program file changes; the level rule, the in-time gate and the reviewer's row tests
+    pass as they are. If one of them fails, nothing is regenerated or retrimmed: the
+    failure is reported to the orchestrator with figures.
+  - **Not covered, stated in the document:** a table replaced while notes sound (the old
+    voices keep the old table; the tail follows the new one); a switch to Whole while the
+    Upper part still sounds.
+- **After the independent review (2026-11-28; these win over the points above; review).**
+  The review reproduced four ways in which the tail was still shorter than what sounds:
+  1. **Repeat counters are carried into the release section.** A note-off jumps to the
+     release row and keeps the lane's repeat counters, so the rows reachable after a
+     note-off depend on where the note-off came. The per-table analysis covers every
+     repeat-counter state a lane can be in at a note-off (exactly, if that is bounded and
+     cheap; otherwise by treating the lane as "rates recur" whenever a repeat row is
+     reachable from the release label). Shown wrong by a fuzz against the real engine
+     (686 of 12 306 tables) and a table that reported 2.08 s and sounded 30 s.
+  2. **An oscillator counts when its wave lane has rows,** as in the engine's own "active"
+     rule: a lane can raise a gate without writing a waveform, and the envelope then
+     moves the held output (reported 0.82 s, sounded 3.0 s).
+  3. **"Rates recur" reports the shell's cap.** The formula given above for that case is
+     withdrawn: a loop that writes two release rates at certain tick periods keeps the
+     rate counter from ever matching, so the envelope stalls until the 30 s rule (measured:
+     more than 60 s at chip level, 30.5 s through the processor). For such a table the
+     synth's tail is the 30 s rule plus E at the largest release, and the shell caps it.
+  4. **`firstwave` tables:** row 0 runs at tick 1, so its writes can come after the
+     note-off of a very short note; the analysis counts the first tick's burst.
+  5. **A count above 255 is "rates recur"** (second review). The analysis stores at most
+     255 changes of rate per lane; a finite table with more (nested repeats: 51 712 in the
+     reviewer's case) was reported as 255 and sounded 30 s against 10.5 s reported. A lane
+     whose count exceeds what the word can hold is treated as "rates recur".
+  - **Tests that could not fail are replaced or completed:** processor-level tests for
+    each of the four cases and for the recurring branch; the 30 s backstop (an envelope
+    still above 0 at 30 s) has its own test again; `TableTailTests` covers carried
+    counters and `firstwave`; the reviewer's fuzz against the real engine becomes a
+    `[slow]` test with a fixed seed (the analysis is never below the engine's count). The
+    bank's tail check keeps **both** forms: the absolute peak of the last 100 ms below
+    -80 dBFS (as before this step) and the mean-removed check from the end of the tail.
+  - **What moved, accepted (the owner is told).** 58 of the 64 programs render bit-identical
+    to before. On B1, C2, C3, C6, C8 and D7 (the tables the 0.3 s bound cuts) later notes
+    land on voices that became free earlier and start from another state: per-note RMS
+    within 0.3 dB, per-note peaks within 1.1 dB, the same registers and timbre; C3 already
+    on its category phrase (notes 6 to 8). A 16-note chord replayed after 0.4 s no longer
+    has to steal 16 voices. The document lists all six with the figures.
 - **Constraints.** `synthTailSeconds()` stays callable from any thread and `noexcept`,
-  reads atomics only, never allocates, locks or walks a table: whatever a table contributes
-  is worked out when the table is committed (off the audio thread) and published as an
-  atomic. Nothing on the audio thread changes. No parameter, no state change; the shell's
+  reads atomics only, never allocates, locks or walks a table. Apart from the idle rule
+  above, nothing on the audio thread changes. No parameter, no state change; the shell's
   cap and the effects' tails are untouched; Vintage is untouched.
 - **Gates.** A strict tail test over all 64 programs replaces the "silence 0.75 s after the
   tail" check of the bank test: below -80 dBFS (mean removed) from the end of the reported

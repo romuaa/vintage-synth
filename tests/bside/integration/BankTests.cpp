@@ -570,6 +570,18 @@ struct PhraseLevel
     double rmsDb = 0.0, peakDb = 0.0;
 };
 
+/** The keys the tail is checked with on one key held 1 s: the category's register (H7 and H8: one key in each half). */
+std::vector<int> tailKeys (int slot, const juce::String& category)
+{
+    if (slot == kH7 || slot == kH7 + 1)
+        return { 36, 60 };
+    if (category == "Bass")
+        return { 36 };
+    if (category == "Percussion")
+        return { 48 };
+    return { 60 };
+}
+
 /** The first sixteen programs' medians (8.22: the fixed targets are these figures; the test shows the constants stay honest). */
 constexpr double kTargetMedianMarginDb = 0.05; // 8.22 after the independent review: another platform's floating point cannot fail the tie
 } // namespace
@@ -597,17 +609,36 @@ TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its c
         CHECK (info.known);
         const double tail = rig0.proc.getTailLengthSeconds();
         CHECK (tail <= 30.0);
+        // the reported tail (8.23): after the last note-off nothing sounds above -80 dBFS (10 ms windows, mean removed) from the
+        // end of the tail on, for the category phrase and for one key held 1 s; and the tail exceeds the longest of those times by
+        // at most max (1 s, a factor of 2)
+        double sounds = 0.0;
+        for (int note : tailKeys (slot, prog.meta.category))
+        {
+            Rig rig (slot, false);
+            Performance key;
+            addNote (key, 0.05, 1.05, note, kVelocity);
+            finish (key);
+            const double t = lastSoundingSeconds (rig.play (key, tail + 0.75), key.lastOff);
+            INFO ("one key (" << note << ") held 1 s: sounds until " << t << " s after the note-off, reported tail " << tail << " s");
+            CHECK (t <= tail);
+            sounds = std::max (sounds, t);
+        }
         for (const auto& perf : levelPhrases (slot, prog.meta.category))
         {
             Rig rig (slot, false); // levels with the limiter off: the rule compares programs, not the limiter
             const auto out = rig.play (perf, tail + 0.75);
             const auto m = measure (out, perf);
             REQUIRE (m.finite);
-            INFO ("phrase: RMS " << m.rmsDb << " dB, peak " << m.peakDb << " dBFS, last 100 ms " << m.endPeakDb << " dBFS");
+            const double t = lastSoundingSeconds (out, perf.lastOff);
+            INFO ("phrase: RMS " << m.rmsDb << " dB, peak " << m.peakDb << " dBFS, last 100 ms " << m.endPeakDb << " dBFS, sounds until " << t
+                                 << " s after the last note-off, reported tail " << tail << " s");
             CHECK (m.peakDb > -50.0);    // sounds
             CHECK (m.rmsDb > -60.0);
             CHECK (m.peakDb < 0.0);      // below full scale at the default master volume
-            CHECK (m.endPeakDb < -80.0); // nothing stuck: silent 0.75 s after the reported tail has passed
+            CHECK (m.endPeakDb < -80.0); // nothing stuck: silent (absolute peak, DC included) 0.75 s after the reported tail has passed
+            CHECK (t <= tail);           // and nothing sounds (mean removed) once the reported tail has passed (8.23)
+            sounds = std::max (sounds, t);
             levels[static_cast<size_t> (slot)].push_back ({ m.rmsDb, m.peakDb });
 
             // the limiter on at its defaults, as a new instance plays: the phrase does not reach the knee
@@ -639,6 +670,10 @@ TEST_CASE ("Bank level rule: every program loads, sounds, is finite, keeps its c
                      cm.rmsDb, initChordRms + kChordHeadroomDb);
             }
         }
+
+        INFO ("reported tail " << tail << " s, sounds until " << sounds << " s");
+        CHECK (tail <= std::max (sounds + 1.0, 2.0 * sounds));
+        SAY ("%s tail: reported %.3f s, sounds until %.3f s\n", kBank[slot].slot, tail, sounds);
 
         checkStateRoundTrip (slot, prog);
 

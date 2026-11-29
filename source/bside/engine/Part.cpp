@@ -1505,8 +1505,14 @@ bool Part::voiceControl (NoteVoice& v, const CtlState& c) noexcept
         return false;
     if (! v.idleSent)
     {
+        // once the note is off no wave lane can raise a gate again (ProgramEngine: the gate is "held and ..."), so the voice
+        // is idle when its envelopes are at 0 in release and its wave lanes have ended or kLaneWaitSeconds have passed since
+        // the note-off (8.23, amending 8.21.1): the lanes' last silent writes are part of the state the next note starts
+        // from, but a lane is not waited for without limit. sinceNoteOff counts the part's internal samples and this check
+        // runs at the part's control points, so the bound acts at the same sample whatever the host's block length.
         const auto& chipNow = v.chain.chip();
-        bool silent = ! v.engine.anyWaveLaneRunning();
+        const auto laneWait = static_cast<std::int64_t> (std::llround (kLaneWaitSeconds * internalRate));
+        bool silent = ! v.engine.anyWaveLaneRunning() || v.sinceNoteOff >= laneWait;
         for (int n = 0; n < 3 && silent; ++n)
             silent = chipNow.envelope (n) == 0 && chipNow.envelopePhase (n) == chip::EnvPhase::release;
         const auto idleAfterNoteOff = static_cast<std::int64_t> (std::llround (kIdleAfterNoteOffSeconds * internalRate));

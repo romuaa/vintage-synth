@@ -756,22 +756,24 @@ TEST_CASE ("Part idle: an idle voice's chip time keeps running with the part's",
     CHECK (rig.part->getVoice (5).chain.chip().cycle() == cycles);
 }
 
-TEST_CASE ("Part idle: 30 s after its note-off a voice with a running wave lane goes idle", "[bside][part][idle]")
+TEST_CASE ("Part idle: after its note-off a voice with a running wave lane goes idle 0.3 s after it, its envelopes at 0", "[bside][part][idle]")
 {
-    // a wave lane that loops for ever: the envelope rule cannot make the voice idle (8.5)
+    // a wave lane that loops for ever: once the note is off no lane can raise the gate, so the idle rule waits for the lane
+    // only until Part::kLaneWaitSeconds after the note-off (8.23, amending 8.5 and 8.21.1; before it the voice waited for the
+    // 30 s rule); release 0, so the envelope is at 0 long before
     const auto prog = compile ("bside-table 1\n[wave1]\n    wave pulse+gate +0\nloop:\n    pitch +0\n    pitch +12\n    jump loop\n");
     bs::PartParams p;
     p.osc1Release = 0;
     Rig rig ({ 48000.0, 2 }, p);
     rig.part->setProgram (&prog);
     rig.run (4800, { on (0, 60) });
-    rig.run (480, { off (0, 60) });
-    rig.run (static_cast<int> (29.9 * 48000.0));
-    CHECK (rig.part->numActiveVoices() == 1);
+    rig.run (480, { off (0, 60) });                                // 10 ms after the note-off
+    rig.run (static_cast<int> (0.28 * 48000.0));                   // 0.29 s
+    CHECK (rig.part->getVoice (0).engine.anyWaveLaneRunning());
     CHECK_FALSE (rig.part->getVoice (0).idleSent);
-    rig.run (static_cast<int> (0.2 * 48000.0));
+    rig.run (static_cast<int> (0.02 * 48000.0));                   // 0.31 s
     CHECK (rig.part->getVoice (0).idleSent);
-    rig.run (static_cast<int> (0.6 * 48000.0));
+    rig.run (static_cast<int> (0.6 * 48000.0));                    // quiet, or the 500 ms rule and its fade
     CHECK (rig.part->numActiveVoices() == 0);
 }
 

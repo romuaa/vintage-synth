@@ -6,7 +6,35 @@ first when resuming.
 
 ## Where the project is (2026-11-27) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-11-28; the owner restarted the session here).**
+**RESUME EXACTLY HERE (written 2026-11-29).**
+- **The bank of 64 is merged** (pull request 52, merge commit `494f1d6`, 2026-11-28, the
+  owner's "merge when green"): 64 factory programs, twelve render goldens. The owner
+  auditioned it (F9 to F12 in `docs/decisions.md`): all 48 new programs "ok", the kit
+  balance good, Model B for every drum, noise drums left as they are. CI run 46173087728 on
+  `3ca503c` (`targets=no-macos`): every job green (Windows x64 and ARM64, Linux x86_64 and
+  ARM64, the sanitizers, both bundle jobs, the seven distro checks). The branch is deleted.
+- **In flight: the tail fix** (contract 8.23, owner decision F13 "fix now"), branch
+  `bside/tail`, pull request 53. Built (opus); reviewed independently twice, with the
+  reviewer's own fuzz of 51 200 tables against the real engine; fixed after each review.
+  The orchestrator's full `scripts/preflight.sh` passed on `af08f91` (2026-11-28).
+- **First CI run failed on Windows** (run 46303856000 on `af08f91`, 2026-11-29): both
+  Windows builds stopped on `std::getenv` and `std::fopen` in `TailDiagnosisTests.cpp`
+  (MSVC C4996, a known trap). Every other job passed (Linux x86_64 and ARM64, the
+  sanitizers, the seven distro checks). Fixed with JUCE's calls; the `docs` step of the
+  local gate now refuses both functions outside `tests/support/Env.h`. **Next:** the full
+  local gate, then a second run (the owner's "dispatch when ready"), then the merge (the
+  owner's "merge when green"). **Not verified until that run:** Windows.
+- **The six programs that moved** (B1, C2, C3, C6, C8, D7; later notes start on another
+  voice; per-note level within 0.33 dB, peaks within 1.09 dB): the owner listened to
+  before-and-after files of all six on 2026-11-29 and accepted them ("All good"). The
+  files are outside the repository, subfolder `bank64-audition/5-tail-before-after`.
+- **After the tail fix, the steps of B-Side's first release continue at step 3** (the
+  list below; steps 1 and 2 are done).
+- **Kept outside the repository:** the bank's audition package and gate logs, in the
+  developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
+- **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it
+  is history now.
+**Record of 2026-11-27 and 28: how the bank of 64 was made (finished; not a resume point).**
 - **State when the session ended.** `main` is at `2a296be` (pull request 51 merged). The
   only work in flight is the branch **`bside/bank64`: local only, 25 commits ahead of
   `main`, head `ca871e6`, never pushed, no pull request, no CI run.** No agents, worktrees,

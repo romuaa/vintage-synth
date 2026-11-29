@@ -126,6 +126,7 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F11 | Model A or Model B for the seven percussion programs planned for Model A (F3, F4, F5, F6, F8, G1, H7). | **Model B for all.** The Model A variants are dropped; they stay outside the repository. |
 | F12 | Noise drums differ from hit to hit, as on the chip: keep, or make every hit identical under Clean? | **Keep.** No engine change. |
 | F13 | The tail reported to the host is shorter than some programs sound. | **Fix now**, as its own pull request (`docs/architecture.md` 8.23). |
+| F14 | Six programs (B1, C2, C3, C6, C8, D7) render slightly differently after the tail fix. | **Accepted** after listening to before-and-after files of all six (2026-11-29, "All good"). |
 
 Orchestrator's calls, all **(review)**:
 
@@ -140,6 +141,9 @@ Orchestrator's calls, all **(review)**:
 | 7 | A1 to B8 are not touched by the bank step (files pinned by content hash). | They were accepted by ear in three auditions. |
 | 8 | Six more render goldens (C5, D6, E6, F5, G5, H8), generated after the audition. | One per new kind of content; goldens made before the audition would be regenerated at once. |
 | 9 | The three drafting agents work in parallel on program files only; one agent then integrates tests, levels and the document. | Program files are independent and can be measured from a folder without a rebuild; the test header and the document are serial files. |
+| 10 | The tail fix changes one rule on the audio thread: a voice is idle once its note is off, its envelopes are at 0, and its wave lanes have ended or 0.3 s have passed (8.23). | Without it the tail would have to cover lanes that run on silently, and voices with looping tables stayed occupied for up to 30 s. 0.3 s is a chosen bound: it keeps every accepted drum's hits unchanged on the phrase. |
+| 11 | Six programs (B1, C2, C3, C6, C8, D7) no longer render bit-identical after the tail fix: later notes can start on another voice. Accepted; the owner was told and offered before-and-after renders. | It follows from freeing voices; per-note level within 0.3 dB, peaks within 1.1 dB, same registers; no golden or gate moved. |
+| 12 | A table that can keep rewriting the release rate reports the maximum tail (the shell's cap). | No smaller bound holds: the envelope can stall until the 30 s rule. |
 
 ## Faster tests: tiers and parallel runs (2026-11-26)
 
