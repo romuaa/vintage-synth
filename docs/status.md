@@ -13,23 +13,22 @@ first when resuming.
   balance good, Model B for every drum, noise drums left as they are. CI run 46173087728 on
   `3ca503c` (`targets=no-macos`): every job green (Windows x64 and ARM64, Linux x86_64 and
   ARM64, the sanitizers, both bundle jobs, the seven distro checks). The branch is deleted.
-- **In flight: the tail fix** (contract 8.23, owner decision F13 "fix now"), branch
-  `bside/tail`, pull request 53. Built (opus); reviewed independently twice, with the
-  reviewer's own fuzz of 51 200 tables against the real engine; fixed after each review.
-  The orchestrator's full `scripts/preflight.sh` passed on `af08f91` (2026-11-28).
-- **First CI run failed on Windows** (run 46303856000 on `af08f91`, 2026-11-29): both
-  Windows builds stopped on `std::getenv` and `std::fopen` in `TailDiagnosisTests.cpp`
-  (MSVC C4996, a known trap). Every other job passed (Linux x86_64 and ARM64, the
-  sanitizers, the seven distro checks). Fixed with JUCE's calls; the `docs` step of the
-  local gate now refuses both functions outside `tests/support/Env.h`. **Next:** the full
-  local gate, then a second run (the owner's "dispatch when ready"), then the merge (the
-  owner's "merge when green"). **Not verified until that run:** Windows.
-- **The six programs that moved** (B1, C2, C3, C6, C8, D7; later notes start on another
-  voice; per-note level within 0.33 dB, peaks within 1.09 dB): the owner listened to
-  before-and-after files of all six on 2026-11-29 and accepted them ("All good"). The
-  files are outside the repository, subfolder `bank64-audition/5-tail-before-after`.
-- **After the tail fix, the steps of B-Side's first release continue at step 3** (the
-  list below; steps 1 and 2 are done).
+- **The tail fix is merged** (pull request 53, merge commit `8a63e31`, 2026-11-29, the
+  owner's "merge when green"; contract 8.23, owner decision F13). The first CI run
+  (46303856000) failed on Windows only: `std::getenv` and `std::fopen` in
+  `TailDiagnosisTests.cpp` (MSVC C4996); fixed, and the `docs` step of the local gate now
+  refuses both functions outside `tests/support/Env.h`. The second run (46308525170 on
+  `117fb33`, `targets=no-macos`) passed in every job: Windows x64 and ARM64, Linux x86_64
+  and ARM64, the sanitizers, both bundle jobs, the seven distro checks. The branch is
+  deleted. The six programs that moved (B1, C2, C3, C6, C8, D7) were accepted by the owner
+  after listening to before-and-after files (F14).
+- **In flight: step 3, the B-Side editor design**, branch `bside/editor-design` (local,
+  not pushed): round 1 of the wireframes (`docs/ui/wireframes/bside/`, 12 pictures with
+  their sources), the help texts (`docs/ui/bside-help-texts.md`) and the design note
+  (`docs/ui/bside-editor-design.md`, seven decisions for the owner at its top). No code
+  and no contract change. **Waiting for the owner:** the seven decisions and any changes
+  to the pictures. **Next after approval:** the editor's contract (its own commit), then
+  step 4, the build, page by page.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it
