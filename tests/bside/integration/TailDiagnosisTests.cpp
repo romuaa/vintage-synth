@@ -493,8 +493,11 @@ TEST_CASE ("Tail diagnosis: the 64 programs, measured against today's tail and t
 
 TEST_CASE ("Tail diagnosis: one program traced", "[.tail-trace]")
 {
-    const int slot = std::getenv ("TAIL_SLOT") ? std::atoi (std::getenv ("TAIL_SLOT")) : 6;
-    const int note = std::getenv ("TAIL_NOTE") ? std::atoi (std::getenv ("TAIL_NOTE")) : 60;
+    // the environment through JUCE (MSVC rejects the C library call, C4996: docs/engineering-notes.md)
+    const auto slotEnv = juce::SystemStats::getEnvironmentVariable ("TAIL_SLOT", {});
+    const auto noteEnv = juce::SystemStats::getEnvironmentVariable ("TAIL_NOTE", {});
+    const int slot = slotEnv.isNotEmpty() ? slotEnv.getIntValue() : 6;
+    const int note = noteEnv.isNotEmpty() ? noteEnv.getIntValue() : 60;
     Rig rig (slot, false);
     Performance perf;
     addNote (perf, 0.05, 1.05, note, kVelocity);
@@ -819,31 +822,30 @@ TEST_CASE ("Tail diagnosis: B1 at long hit spacings; G8 and H4 with a 30 ms note
 // other side of the comparison (the figures are in docs/bside-factory-sounds.md, "The reported tail (8.23)").
 namespace
 {
-void movedDump (const std::string& dir, const std::string& name, const bsbank::Stereo& s, const bsbank::Performance& perf)
+void movedDump (const juce::File& dir, const std::string& name, const bsbank::Stereo& s, const bsbank::Performance& perf)
 {
-    if (FILE* f = std::fopen ((dir + "/" + name + ".f32").c_str(), "wb"))
-    {
-        std::fwrite (s.l.data(), sizeof (float), s.l.size(), f);
-        std::fwrite (s.r.data(), sizeof (float), s.r.size(), f);
-        std::fclose (f);
-    }
-    if (FILE* f = std::fopen ((dir + "/" + name + ".on").c_str(), "w"))
-    {
-        for (const auto& m : perf.midi)
-            if (m.msg.isNoteOn())
-                std::fprintf (f, "%d %d\n", m.pos, m.msg.getNoteNumber());
-        std::fprintf (f, "end %d\n", perf.lastOff);
-        std::fclose (f);
-    }
+    // files through JUCE (MSVC rejects the C library call, C4996: docs/engineering-notes.md)
+    juce::MemoryBlock samples;
+    samples.append (s.l.data(), s.l.size() * sizeof (float));
+    samples.append (s.r.data(), s.r.size() * sizeof (float));
+    dir.getChildFile (juce::String (name) + ".f32").replaceWithData (samples.getData(), samples.getSize());
+
+    juce::String notes;
+    for (const auto& m : perf.midi)
+        if (m.msg.isNoteOn())
+            notes << juce::String (m.pos) << " " << juce::String (m.msg.getNoteNumber()) << "\n";
+    notes << "end " << juce::String (perf.lastOff) << "\n";
+    dir.getChildFile (juce::String (name) + ".on").replaceWithText (notes, false, false, "\n");
 }
 } // namespace
 
 TEST_CASE ("Tail: what moved on B1, C2, C3, C6, C8 and D7 (renders dumped for a comparison with the engine before 8.23)", "[.tail-moved]")
 {
     using namespace bsbank;
-    const char* dirEnv = std::getenv ("BSIDE_TAIL_DUMP");
-    REQUIRE (dirEnv != nullptr);
-    const std::string dir (dirEnv);
+    const auto dirEnv = juce::SystemStats::getEnvironmentVariable ("BSIDE_TAIL_DUMP", {});
+    REQUIRE (juce::File::isAbsolutePath (dirEnv)); // an absolute folder that exists
+    const juce::File dir (dirEnv);
+    REQUIRE (dir.isDirectory());
     const auto& bank = factoryBank();
     for (const char* label : { "B1", "C2", "C3", "C6", "C8", "D7" })
     {

@@ -20,6 +20,8 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   hits are more even at spacings of 1 to 2 s (peak spread 0.6 dB instead of 1.2 to 2.1 dB). No program file and no
   golden changed.
 - No parameter or state change.
+- **Local gate:** the `docs` step refuses `getenv` and `fopen` outside `tests/support/Env.h`. Both fail the Windows
+  build only (MSVC C4996), which the first CI run of this change showed.
 
 ### B-Side: the factory bank of 64 (2026-11-27)
 - **48 new factory programs, C1 to H8:** 11 leads, 8 basses, 7 table arpeggios, 9 percussion sounds, 4 pads, 5 sound

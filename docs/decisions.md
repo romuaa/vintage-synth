@@ -126,6 +126,7 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F11 | Model A or Model B for the seven percussion programs planned for Model A (F3, F4, F5, F6, F8, G1, H7). | **Model B for all.** The Model A variants are dropped; they stay outside the repository. |
 | F12 | Noise drums differ from hit to hit, as on the chip: keep, or make every hit identical under Clean? | **Keep.** No engine change. |
 | F13 | The tail reported to the host is shorter than some programs sound. | **Fix now**, as its own pull request (`docs/architecture.md` 8.23). |
+| F14 | Six programs (B1, C2, C3, C6, C8, D7) render slightly differently after the tail fix. | **Accepted** after listening to before-and-after files of all six (2026-11-29, "All good"). |
 
 Orchestrator's calls, all **(review)**:
 
