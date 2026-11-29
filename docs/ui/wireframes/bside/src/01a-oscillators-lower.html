@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 01a Oscillators, Lower</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program B4 "Slow Saw Pad" (Model A): three sawtooths at -14, 0 and +14 cents; attack 9, sustain 12, release 9.
+page({
+  title: 'B-Side round 1: Oscillators (LOWER part)', part: 'lower', rail: 0,
+  program: { slot: 'B4', name: 'Slow Saw Pad' },
+  help: ['Osc 2 waveform', 'The basic tone of oscillator 2. Triangle is soft, Saw bright, Pulse hollow, Noise a hiss; the combined waves are thinner and buzzier.'],
+  notes: [
+    '- Three strips, one per oscillator of the chip. Each strip is one complete sound source: waveform, pitch, pulse width, sync and ring, and its own loudness envelope.',
+    '- Read a strip from top to bottom: the picture shows the wave you chose.',
+    '- Combined waves (second row) are the chip\'s own mixtures of two or three waves.',
+    '- Sync and Ring name their source: oscillator 1 listens to oscillator 3, 2 to 1, 3 to 2.',
+    '- Dimmed controls have no effect in this setting (Pulse width without a Pulse wave; Ring without Triangle) but stay editable.',
+    '- The header says where the oscillator goes: through the filter or direct (set on Filter + Chip).'
+  ],
+  count: '30 controls: 10 per oscillator (wave, coarse, fine, width, sync, ring, attack, decay, sustain, release). Envelope dots move the same values.'
+});
+const strip = (o) => Object.assign({ coarse: 0, fine: 0, pw: 50, sync: false, ring: false, route: 'filter' }, o);
+oscStrip(1, 124, strip({ wave: 2, fine: -14, a: 9, d: 0, s: 12, r: 9 }));
+oscStrip(2, 536, strip({ wave: 2, a: 9, d: 0, s: 12, r: 9 }));
+oscStrip(3, 948, strip({ wave: 2, fine: 14, a: 9, d: 0, s: 12, r: 9 }));
+// hover on oscillator 2's waveform
+dashed(544, 228, 384, 70);
+bubble(560, 304, 352, 'The basic tone of oscillator 2. Triangle is soft, Saw bright, Pulse hollow, Noise a hiss; the combined waves are thinner and buzzier.');
+</script></body></html>

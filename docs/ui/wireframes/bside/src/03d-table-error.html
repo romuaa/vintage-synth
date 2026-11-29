@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 03d Table, text with errors</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program A7 "Major Steps" while the player edits its table: two mistakes, so Apply is refused and the last applied table keeps playing.
+// The messages are the table reader's own (line, column, what, expected); the exact wording comes from the reader.
+page({
+  title: 'B-Side round 1: Table, edited text with errors (LOWER part)', part: 'lower', rail: 2,
+  program: { slot: 'A7', name: 'Major Steps' },
+  help: ['Apply', 'Uses the text as this part\'s table. If the text has mistakes nothing changes: the list below the text says where they are.'],
+  notes: [
+    '- The text was edited but not applied: the chip says so in red, with the number of errors.',
+    '- Each mistake is marked in its line and listed under the text: line, column, what is wrong, what was expected. Click a message to jump to it.',
+    '- You still hear the last applied table, so a typo never silences the sound.',
+    '- Revert brings back the applied text. The picture above still shows the applied table.',
+    '- If a new table arrives while you edit (a program change), a bar offers: show the new table, or keep your edits.'
+  ],
+  count: '9 controls, as in 03a. Apply, Revert and Clear are buttons of the text, not parameters.'
+});
+const lines = ['bside-table 1', '[wave1]', '    wave pulse+gate +0 ticks 0', 'loop:', '    pitch +0', '    pitch +3', '    pich +7', '    pitch +12', '    pitch +7', '    pitch +3 ticks 300', '    jump loop', 'release:', '    gate off', '    end', '[pulse1]', '    set 25%'];
+const bytes = lines.reduce((n, l) => n + l.length + 1, 0);
+tablePage({
+  mode: 'tempo', clock: 0, sync: 1, mult: 1, freeHz: 50,
+  sentence: 'Follow tempo: the steps follow your song\'s tempo. 12 per beat at 128 bpm (from the host) = 25.6 steps a second.',
+  macros: [0, 0, 100], restart: 0,
+  timeRight: 'shows the applied table',
+  timeline: {
+    steps: 48, release: 40, beats: [0, 12, 24, 36], beatsAligned: true,
+    timeLabels: [[12, '0.47 s'], [24, '0.94 s'], [36, '1.41 s'], [48, '1.88 s']],
+    lanes: [
+      { name: 'Osc 1', sub: 'pitch', h: 96, kind: 'pitch', values: [0, 4, 7, 12, 7, 4], labels: true, labelSteps: 6, wave: 'Pulse' },
+      { name: 'Pulse 1', sub: 'width', h: 34, kind: 'line', values: () => 0.25 },
+      { name: 'Osc 2, 3', h: 28, kind: 'none' },
+      { name: 'Filter', h: 28, kind: 'none', note: 'not used by the table: follows the Filter + Chip page' }
+    ]
+  },
+  status: { text: 'Not applied: 2 errors', color: C.warn, w: 160, note: 'You still hear the last applied table.' },
+  canApply: false, edited: true, cursorLine: 10,
+  err: { 7: true, 10: true }, mark: { 7: 'pich', 10: '300' },
+  errors: [
+    "line 7, column 5: unknown command 'pich' (expected one of wave, pitch, gate, adsr, jump, repeat, end)",
+    "line 10, column 20: value '300' is out of range (expected a delay of 0 to 255 ticks)"
+  ],
+  lines, footer: `${lines.length} lines, ${bytes} bytes (at most 1024 lines and 32 768 bytes).`
+});
+dashed(1076, 405, 94, 36);
+bubble(820, 444, 340, 'Uses the text as this part\'s table. If the text has mistakes nothing changes: the list below the text says where they are.');
+</script></body></html>

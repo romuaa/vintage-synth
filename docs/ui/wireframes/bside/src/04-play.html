@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 04 Play</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program H8 "Bass And Chords" (Split at G3): Lower a Solo tick bass, Upper filtered chord steps from its table.
+page({
+  title: 'B-Side round 1: Play (how the two parts combine and are played)', part: null, rail: 3,
+  program: { slot: 'H8', name: 'Bass And Chords' },
+  help: ['Table steps', 'The step speed of this part\'s table (Fixed rate, Free rate or Follow tempo). Click to open the Table page and change it.'],
+  notes: [
+    '- The same page as in Vintage Synth: the keyboard shows who plays where (orange = Lower, teal = Upper); drag the Split pill; the keys play notes.',
+    '- Both parts side by side, so their playing settings are compared at a glance.',
+    '- B-Side adds per part: vibrato speed, how much softer playing makes it quieter, and the part level.',
+    '- The last line of each part says how fast its table steps, and leads to the Table page (owner decision F8).',
+    '- Unison settings are dimmed outside Unison; Glide mode is dimmed while Glide time is off.'
+  ],
+  count: '25 controls: keyboard layout 3 (mode, split key, balance) + 11 per part.'
+});
+// ---- Keyboard layout ----
+panel(124, 60, 1224, 300, 'Keyboard layout');
+seg(136, 100, 360, 34, ['Whole', 'Dual', 'Split'], 2, { size: 15 });
+txt(512, 109, 'Split: Lower plays below the split key, Upper from it upwards.', { size: 14 });
+slider(1000, 96, 336, 'Balance Lower <-> Upper', 'centre', 0.5, { bi: true });
+txt(136, 142, 'Whole = one sound on all keys (Lower). Dual = both sounds on every key.', { size: 11.5, color: C.sec });
+const kbX = 136, kbW = 1200, whites = 43, kw = kbW / whites;
+const splitIdx = 18; // G3 is the 19th white key from C1
+add(`<div class="abs" style="left:${kbX + splitIdx * kw - 34}px;top:160px;width:68px;height:22px;border-radius:11px;background:${C.text};color:${C.onAccent};font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center">Split G3</div>`);
+add(`<div class="abs" style="left:${kbX}px;top:188px;width:${splitIdx * kw - 2}px;height:20px;background:${C.lower};color:${C.onAccent};font-weight:700;font-size:12px;padding-left:8px;line-height:20px;border-radius:3px">LOWER C1 - F#3</div>`);
+add(`<div class="abs" style="left:${kbX + splitIdx * kw + 2}px;top:188px;width:${kbW - splitIdx * kw - 2}px;height:20px;background:${C.upper};color:${C.onAccent};font-weight:700;font-size:12px;padding-left:8px;line-height:20px;border-radius:3px">UPPER G3 - C7</div>`);
+keyboard(kbX, 212, kbW, 136, 'split', 55, { held: [36, 64, 67, 72] });
+
+// ---- Part panels ----
+function partPanel(x, part, o) {
+  const acc = part === 'lower' ? C.lower : C.upper;
+  const tint = part === 'lower' ? C.tintL : C.tintU;
+  panel(x, 372, 606, 376, part === 'lower' ? 'Lower part' : 'Upper part', { tint, color: acc });
+  const c1 = x + 12, c2 = x + 306, y = 372;
+  seg(c1, y + 56, 278, 30, ['Poly', 'Unison', 'Solo'], o.assign, { acc, label: 'Voices' });
+  const uni = o.assign === 1;
+  seg(c1, y + 112, 278, 28, ['2', '4', '8', '16'], 1, { acc, dis: !uni, label: 'Unison voices' });
+  slider(c1, y + 150, 278, 'Unison detune', '15.0 ct', 0.3, { acc, dis: !uni });
+  slider(c1, y + 200, 278, 'Glide time', o.porta, o.portaFrac, { acc });
+  seg(c1, y + 268, 278, 28, ['Always', 'Legato only'], 0, { acc, dis: o.portaFrac === 0, label: 'Glide' });
+  slider(c2, y + 40, 288, 'Pitch bend range', '2 st', 2 / 12, { acc });
+  slider(c2, y + 84, 288, 'Mod wheel vibrato', '30 ct', 0.3, { acc });
+  slider(c2, y + 128, 288, 'Vibrato speed', '5.50 Hz', (5.5 - 0.5) / 11.5, { acc });
+  slider(c2, y + 172, 288, 'Playing softer makes it quieter by', '50 %', 0.5, { acc });
+  slider(c2, y + 216, 288, 'Pan L <-> R', 'C', 0.5, { acc, bi: true });
+  slider(c2, y + 260, 288, 'Level', o.level, o.levelFrac, { acc });
+  hline(c1, y + 316, 582);
+  add(`<div class="abs" style="left:${c1}px;top:${y + 326}px;width:582px;height:30px;border:1px solid #3A3F48;border-radius:4px;background:#1B1D22;display:flex;align-items:center;padding:0 10px;font-size:12.5px;white-space:nowrap"><span style="color:${C.sec}">Table steps:&nbsp;</span><b>${o.steps}</b><span style="margin-left:auto;color:${acc};font-weight:700">Table page &gt;</span></div>`);
+}
+partPanel(124, 'lower', { assign: 2, porta: 'off', portaFrac: 0, level: '0.0 dB', levelFrac: 24 / 30, steps: 'Fixed rate, 50 per second (20 ms)' });
+partPanel(742, 'upper', { assign: 0, porta: 'off', portaFrac: 0, level: '-11.5 dB', levelFrac: 12.5 / 30, steps: 'Fixed rate, 50 per second (20 ms)' });
+dashed(750, 694, 590, 38);
+bubble(900, 636, 360, 'The step speed of this part\'s table (Fixed rate, Free rate or Follow tempo). Click to open the Table page and change it.');
+</script></body></html>

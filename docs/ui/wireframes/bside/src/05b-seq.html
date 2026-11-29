@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 05b Arp + Seq, sequencer</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// The shared Arp + Seq page in its sequencer view, with B-Side's program D7 "Octave Hop Bass" playing a pattern on Lower.
+page({
+  title: 'B-Side round 1: Arp + Seq, sequencer view (shared page)', part: null, rail: 4,
+  program: { slot: 'D7', name: 'Octave Hop Bass', modified: true },
+  help: ['Step 6 type', 'Note plays the step, Rest stays silent, Tie holds the previous note on without a new attack.'],
+  notes: [
+    '- The same sequencer as in Vintage Synth: top row of bars is the pitch of each step, the middle row how hard, the bottom R (rest) or T (tie).',
+    '- Drag the length flag to shorten the pattern; dimmed steps are skipped.',
+    '- The pattern plays from the lowest key you hold and moves with it.',
+    '- A sound with its own table (here an octave hop) keeps running its table inside every note the sequencer plays.'
+  ],
+  count: '58 controls in all on this page, as in Vintage Synth: 16 steps x 3 (pitch, velocity, rest/tie), length, and the 9 shared ones.'
+});
+arpTop(2, 0, 'Hold a key: the sequence plays from the lowest key you hold and moves with it.');
+
+panel(124, 212, 1224, 384, 'Steps');
+const pitch = [0, 3, null, 12, 7, 3, 0, -5, 0, null, 7, 10, 3, 5, 7, 0];
+const vel = [0.9, 0.6, 0.6, 1, 0.6, 0.55, 0.75, 0.5, 0.9, 0.55, 0.7, 0.9, 0.5, 0.5, 0.5, 0.5];
+const type = ['N', 'N', 'R', 'N', 'N', 'T', 'N', 'N', 'N', 'R', 'N', 'N', 'N', 'N', 'N', 'N'];
+const len = 12, X0 = 236, CW = 68;
+txt(136, 262, 'Pitch', { color: C.sec }); txt(136, 278, '(semitones)', { size: 11, color: C.sec });
+txt(136, 400, 'Velocity', { color: C.sec }); txt(136, 452, 'Rest / Tie', { color: C.sec });
+for (let i = 0; i < 16; ++i) {
+  const x = X0 + i * CW, dim = i >= len, op = dim ? 'opacity:.35;' : '';
+  add(`<div class="abs" style="left:${x}px;top:250px;width:${CW - 8}px;height:136px;background:#1B1D22;border:1px solid #30343B;border-radius:4px;${op}"></div>`);
+  if (pitch[i] != null) {
+    const yy = 318 - pitch[i] * 4;
+    add(`<div class="abs" style="left:${x + 8}px;top:${yy}px;width:${CW - 24}px;height:${Math.max(6, 6 + Math.abs(pitch[i]))}px;border-radius:3px;background:${C.global};${op}"></div>`);
+    txt(x, 232, (pitch[i] >= 0 ? '+' : '') + pitch[i], { size: 11.5, bold: true, w: CW - 8, align: 'center', color: dim ? C.dis : C.text });
+  } else txt(x, 312, 'rest', { size: 11, w: CW - 8, align: 'center', color: C.sec });
+  add(`<div class="abs" style="left:${x}px;top:396px;width:${CW - 8}px;height:60px;background:#1B1D22;border:1px solid #30343B;border-radius:4px;${op}"></div>`);
+  add(`<div class="abs" style="left:${x + 8}px;top:${452 - vel[i] * 50}px;width:${CW - 24}px;height:${vel[i] * 50}px;border-radius:3px;background:${C.lower};${op}"></div>`);
+  btn(x + 2, 466, 26, 24, 'R', { on: type[i] === 'R', size: 12, dis: dim });
+  btn(x + 32, 466, 26, 24, 'T', { on: type[i] === 'T', size: 12, dis: dim });
+  txt(x, 498, String(i + 1), { size: 11.5, w: CW - 8, align: 'center', color: dim ? C.dis : C.sec });
+}
+const fx0 = X0 + len * CW - 4;
+add(`<div class="abs" style="left:${fx0}px;top:238px;width:0;height:290px;border-left:2px dashed ${C.text}"></div>`);
+add(`<div class="abs" style="left:${fx0 - 42}px;top:526px;width:84px;height:24px;border-radius:12px;background:${C.text};color:${C.onAccent};font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center">Length 12</div>`);
+txt(X0 + 2 * CW + 14, 530, '^ playing now', { size: 11, color: C.sec });
+txt(136, 566, 'R = rest (a silent step)   T = tie (holds the previous note, no new attack)   neither = a normal note', { size: 11.5, color: C.sec });
+
+panel(124, 608, 1224, 140, 'Timing and feel');
+seg(136, 662, 420, 30, ['1/4', '1/8', '1/8T', '1/16', '1/16T', '1/32'], 3, { label: 'Rate' });
+slider(580, 646, 240, 'Gate', '50 %', 0.5, {});
+slider(844, 646, 240, 'Swing', '50 %', 0, {});
+toggle(1108, 654, 228, 30, 'Hold (keep playing)', false);
+slider(580, 698, 240, 'Length (steps)', '12', 11 / 15, {});
+slider(844, 698, 240, 'Tempo (host stopped)', '120 bpm', 0.36, { dis: true });
+dashed(X0 + 5 * CW - 2, 462, 64, 32);
+bubble(X0 + 5 * CW - 120, 410, 320, 'Note plays the step, Rest stays silent, Tie holds the previous note on without a new attack.');
+</script></body></html>

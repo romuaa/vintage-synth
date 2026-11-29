@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 03b Table, follow tempo</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program A7 "Major Steps": +0 +4 +7 +12 +7 +4 on a 25 % pulse, tick rate Tempo, 12 steps per beat, multiplier 1.
+page({
+  title: 'B-Side round 1: Table, step speed "Follow tempo" (LOWER part)', part: 'lower', rail: 2,
+  program: { slot: 'A7', name: 'Major Steps' },
+  help: ['Steps per beat', 'How many table steps fit in one beat when the step speed follows the tempo. 12 per beat at 120 bpm is 24 steps a second.'],
+  notes: [
+    '- Follow tempo is chosen: the beat lines are solid and fall on steps. Each note starts its own steps, so a note played on the beat stays in time.',
+    '- Steps per beat is now the active row; Fixed rate and Free rate are dimmed but stay editable.',
+    '- The sentence gives the tempo in use: the host\'s while it plays, the arpeggiator\'s Tempo when the host is stopped.',
+    '- The Pulse 1 row shows the pulse width the table sets (here a fixed 25 %).'
+  ],
+  count: '9 controls, as in 03a. Same layout in all three modes: only the dimming and the picture change.'
+});
+const lines = ['bside-table 1', '[wave1]', '    wave pulse+gate +0 ticks 0', 'loop:', '    pitch +0', '    pitch +4', '    pitch +7', '    pitch +12', '    pitch +7', '    pitch +4', '    jump loop', 'release:', '    gate off', '    end', '[pulse1]', '    set 25%'];
+const bytes = lines.reduce((n, l) => n + l.length + 1, 0);
+tablePage({
+  mode: 'tempo', clock: 0, sync: 1, mult: 1, freeHz: 50,
+  sentence: 'Follow tempo: the steps follow your song\'s tempo. 12 per beat at 128 bpm (from the host) = 25.6 steps a second.',
+  macros: [0, 0, 100], restart: 0,
+  timeRight: 'song: 128 bpm (host)',
+  timeline: {
+    steps: 48, release: 40, beats: [0, 12, 24, 36], beatsAligned: true,
+    timeLabels: [[12, '0.47 s'], [24, '0.94 s'], [36, '1.41 s'], [48, '1.88 s']],
+    lanes: [
+      { name: 'Osc 1', sub: 'pitch', h: 96, kind: 'pitch', values: [0, 4, 7, 12, 7, 4], labels: true, labelSteps: 6, wave: 'Pulse' },
+      { name: 'Pulse 1', sub: 'width', h: 34, kind: 'line', values: () => 0.25 },
+      { name: 'Osc 2, 3', h: 28, kind: 'none' },
+      { name: 'Filter', h: 28, kind: 'none', note: 'not used by the table: follows the Filter + Chip page' }
+    ]
+  },
+  status: { text: 'Applied: this is what you hear', color: '#8FD18A', w: 214 }, canApply: false, edited: false,
+  lines, footer: `${lines.length} lines, ${bytes} bytes (at most 1024 lines and 32 768 bytes). Saved with the program and in tone files.`
+});
+dashed(132, 252, 388, 40);
+bubble(560, 296, 360, 'How many table steps fit in one beat when the step speed follows the tempo. 12 per beat at 120 bpm is 24 steps a second.');
+</script></body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 03c Table, free rate</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program E4 "Open Major Steps" after the player chose Free rate at 30 steps a second (so the program shows as changed).
+page({
+  title: 'B-Side round 1: Table, step speed "Free rate" (LOWER part)', part: 'lower', rail: 2,
+  program: { slot: 'E4', name: 'Open Major Steps', modified: true },
+  help: ['Free rate', 'The number of table steps per second when the step speed is Free rate, from 10 to 400. The song tempo does not change it.'],
+  notes: [
+    '- Free rate is chosen: its slider is the active control; the other two rows are dimmed.',
+    '- 30 steps a second makes the arpeggio slower than the fixed 50: the blocks in the picture get wider.',
+    '- The song\'s beats (dashed) still drift against the steps: Free rate does not follow the tempo.',
+    '- The star after the program name: the program was changed since it was loaded.'
+  ],
+  count: '9 controls, as in 03a.'
+});
+const lines = ['bside-table 1', '[wave1]', '    wave saw+gate +0 ticks 0', 'loop:', '    pitch +0', '    pitch +5', '    pitch +9', '    jump loop', 'release:', '    gate off', '    end'];
+const bytes = lines.reduce((n, l) => n + l.length + 1, 0);
+tablePage({
+  mode: 'free', clock: 0, sync: 2, mult: 1, freeHz: 30,
+  sentence: 'Free rate: you choose the steps per second. Now 30 a second (33 ms each). It does not follow your song\'s tempo.',
+  macros: [0, 0, 100], restart: 0,
+  timeRight: 'song: 128 bpm (host)',
+  timeline: {
+    steps: 40, release: 28, beats: [0, 14.0625, 28.125], beatsAligned: false,
+    timeLabels: [[6, '0.2 s'], [12, '0.4 s'], [18, '0.6 s'], [24, '0.8 s'], [30, '1.0 s'], [36, '1.2 s']],
+    lanes: [
+      { name: 'Osc 1', sub: 'pitch', h: 96, kind: 'pitch', values: [0, 5, 9], labels: true, labelSteps: 4, wave: 'Saw' },
+      { name: 'Osc 2', h: 28, kind: 'none' },
+      { name: 'Osc 3', h: 28, kind: 'none' },
+      { name: 'Filter', h: 28, kind: 'none', note: 'not used by the table: follows the Filter + Chip page' }
+    ]
+  },
+  status: { text: 'Applied: this is what you hear', color: '#8FD18A', w: 214 }, canApply: false, edited: false,
+  lines, footer: `${lines.length} lines, ${bytes} bytes (at most 1024 lines and 32 768 bytes). Saved with the program and in tone files.`
+});
+dashed(132, 306, 388, 44);
+bubble(560, 288, 360, 'The number of table steps per second when the step speed is Free rate, from 10 to 400. The song tempo does not change it.');
+</script></body></html>

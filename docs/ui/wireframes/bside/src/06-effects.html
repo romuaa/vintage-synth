@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 06 Effects</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// The shared Effects page with B-Side's program B7 "Pulse Over Pad" after the player added chorus, delay and reverb.
+page({
+  title: 'B-Side round 1: Effects (shared page, output settings open)', part: null, rail: 5,
+  program: { slot: 'B7', name: 'Pulse Over Pad', modified: true },
+  help: ['Limiter ceiling', 'The highest level the limiter lets through. Lower leaves more headroom but is quieter.'],
+  notes: [
+    '- The same page and the same 11 parameters as in Vintage Synth: Chorus, Delay, Reverb, left to right in signal order.',
+    '- Each block has one picture that redraws as you move its sliders.',
+    '- Delay and Reverb have a power switch in the header: it sets the level to 0 and back.',
+    '- The output settings (open, top right) hold the limiter and its ceiling. They are saved with the session, not with a program.'
+  ],
+  count: '11 controls: chorus 2, delay 5, reverb 4. Output settings: 2 more (limiter, ceiling); Master is in the top bar.'
+});
+// Chorus
+panel(124, 60, 396, 688, 'Chorus');
+let g = svgText(10, 18, 'dry (grey) + a delayed copy that wobbles (white)', { size: 10.5 });
+let a = '', b = '';
+for (let i = 0; i <= 200; ++i) { const x = 14 + i * 1.8, y = 100 + 34 * Math.sin(i / 200 * Math.PI * 8); a += (i ? ' L' : 'M') + x + ' ' + y; b += (i ? ' L' : 'M') + x + ' ' + (100 + 34 * Math.sin(i / 200 * Math.PI * 8 - 0.6 - 0.3 * Math.sin(i / 30))); }
+g += `<path d="${a}" fill="none" stroke="${C.dis}" stroke-width="2"/><path d="${b}" fill="none" stroke="${C.global}" stroke-width="2"/>`;
+g += svgText(10, 186, 'The wobble makes the sound wide and shimmering.', { size: 10.5 });
+gbox(136, 100, 372, 200, g);
+seg(136, 340, 372, 40, ['Off', 'I', 'II'], 1, { size: 15, label: 'Mode' });
+slider(136, 408, 372, 'Mix', '50 %', 0.5, {});
+// Delay
+panel(532, 60, 408, 688, 'Delay', { right: '' });
+toggle(870, 64, 58, 22, 'ON', true, { size: 11 });
+g = svgText(10, 18, 'input', { size: 10.5 }) + svgText(8, 50, 'L', { size: 11 }) + svgText(8, 140, 'R', { size: 11 });
+g += `<rect x="30" y="24" width="5" height="70" fill="${C.global}"/>`;
+[[100, 40, 0], [170, 26, 1], [240, 18, 0], [310, 12, 1]].forEach(([x, hgt, r]) => { g += `<rect x="${x}" y="${r ? 170 - hgt * 1.4 : 94 - hgt * 1.4}" width="6" height="${hgt * 1.4}" fill="${C.global}"/>`; });
+g += `<line x1="30" y1="176" x2="100" y2="176" stroke="${C.sec}"/>` + svgText(40, 192, 'delay time', { size: 10.5 });
+gbox(544, 100, 384, 200, g);
+seg(544, 340, 384, 36, ['Off', 'On'], 1, { size: 14, label: 'Ping-pong (bounce left and right)' });
+slider(544, 396, 384, 'Time', '350 ms', 0.45, {});
+slider(544, 446, 384, 'Repeats (feedback)', '35 %', 0.35, {});
+slider(544, 496, 384, 'Darkening (damping)', '30 %', 0.3, {});
+slider(544, 546, 384, 'Level (0 = off)', '30 %', 0.3, {});
+// Reverb
+panel(952, 60, 396, 688, 'Reverb');
+toggle(1278, 64, 58, 22, 'ON', true, { size: 11 });
+g = `<path d="M20 180 L20 30 L40 30 Q90 120 360 178" fill="${C.global}" opacity=".15"/><path d="M20 180 L20 30 L40 30 Q90 120 360 178" fill="none" stroke="${C.global}" stroke-width="2"/>`;
+g += svgText(10, 196, 'time >', { size: 10.5 }) + svgText(44, 26, '< pre-delay', { size: 10.5 });
+gbox(964, 100, 372, 200, g);
+slider(964, 340, 372, 'Pre-delay', '20 ms', 0.2, {});
+slider(964, 390, 372, 'Decay time', '2.5 s', 0.5, {});
+slider(964, 440, 372, 'Darkening (damping)', '50 %', 0.5, {});
+slider(964, 490, 372, 'Level (0 = off)', '25 %', 0.25, {});
+// Output popover (opened by the LIMIT chip)
+add(`<div class="abs" style="left:1040px;top:52px;width:310px;height:176px;background:#2A2E35;border:2px solid ${C.text};border-radius:8px;z-index:10;box-shadow:0 6px 18px rgba(0,0,0,.6)"></div>`);
+const z = (n) => { n.style.zIndex = 11; return n; };
+z(txt(1054, 64, 'OUTPUT SETTINGS', { size: 12, bold: true, ls: '.04em' }));
+z(txt(1054, 88, 'Limiter', { size: 12, color: C.sec }));
+z(add(`<div class="segrow" style="left:1054px;top:106px;width:150px;height:30px"><div class="seg">Off</div><div class="seg" style="background:${C.global};color:${C.onAccent};font-weight:700">On</div></div>`));
+z(txt(1218, 92, 'Reduction', { size: 11, color: C.sec }));
+z(add(`<div class="abs" style="left:1218px;top:112px;width:118px;height:8px;background:#3A3F48;border-radius:2px"><div style="width:18px;height:8px;background:${C.global};border-radius:2px"></div></div>`));
+z(add(`<div class="lbl" style="left:1054px;top:148px">Ceiling</div>`));
+z(add(`<div class="val" style="left:1176px;top:148px;width:160px">-1.0 dB</div>`));
+z(add(`<div class="track" style="left:1054px;top:170px;width:282px"></div>`));
+z(add(`<div class="fill" style="left:1054px;top:170px;width:262px;background:${C.global}"></div>`));
+z(add(`<div class="thumb" style="left:1309px;top:163px"></div>`));
+z(txt(1054, 200, 'Saved with the session, not with a program.', { size: 11, color: C.sec }));
+dashed(1048, 142, 296, 52);
+bubble(1040, 236, 310, 'The highest level the limiter lets through. Lower leaves more headroom but is quieter.');
+</script></body></html>

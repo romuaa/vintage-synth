@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 01b Oscillators, Upper</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program H5 "Octave Stack" (Dual), Upper part: Model B pulse lead, not filtered. Its table sets the envelope
+// (adsr 0 9 a 9), the wave and pitch (a slow vibrato) and the pulse width (1024, ping-pong 1024 to 2560).
+page({
+  title: 'B-Side round 1: Oscillators (UPPER part, a sound with a table)', part: 'upper', rail: 0,
+  program: { slot: 'H5', name: 'Octave Stack' },
+  help: ['Set by table', 'This sound\'s table writes this value at every note, so the control changes little while a note plays. The Table page shows what the table does.'],
+  notes: [
+    '- The page is tinted teal: you are editing UPPER.',
+    '- SET BY TABLE marks a value that this sound\'s table writes at every note. The control still works, but the table wins while a note plays.',
+    '- The caption under the envelope says what the table sets, in the same units as the sliders.',
+    '- Oscillators 2 and 3 are Off: their envelopes are dimmed. Their pitch stays active, because an Off oscillator can still drive sync or ring.',
+    '- Oscillator 1 goes direct: this sound does not use the filter.'
+  ],
+  count: '30 controls, as on the Lower page. The SET BY TABLE marks are display only.'
+});
+const strip = (o) => Object.assign({ coarse: 0, fine: 0, pw: 50, sync: false, ring: false, route: 'filter', a: 0, d: 0, s: 15, r: 6 }, o);
+oscStrip(1, 124, strip({ wave: 3, route: 'direct', table: { wave: true, env: true, pw: true },
+  envNote: 'Table at each note: A 2 ms, D 750 ms, S 10, R 750 ms', pwNote: 'table: 25 %, moving to 62 %' }));
+oscStrip(2, 536, strip({ wave: 0 }));
+oscStrip(3, 948, strip({ wave: 0 }));
+dashed(208, 212, 96, 24);
+bubble(150, 236, 360, 'This sound\'s table writes this value at every note, so the control changes little while a note plays. The Table page shows what the table does.');
+</script></body></html>
