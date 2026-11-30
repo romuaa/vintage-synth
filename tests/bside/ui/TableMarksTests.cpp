@@ -850,7 +850,7 @@ juce::String voiceValue (bs::itest::EditorRig& rig, int part, const std::string&
     {
         // the chip's mode bits (low 1, band 2, high 4) as the parameter's choices name them
         const int bits = (v.r[chip::reg::modeVolume] >> 4) & 7;
-        static const char* const modes[8] = { "Off", "Low", "Band", "Low+Band", "High", "Low+High", "Band+High", "Low+Band+High" };
+        static const char* const modes[8] = { "Off", "Low", "Band", "Low+Band", "High", "Low+High", "Band+High", "All" };
         return modes[bits];
     }
     if (what == "chip.volume")
@@ -924,7 +924,7 @@ TEST_CASE ("Table marks against the voice: a sweep's caption follows the control
 }
 
 TEST_CASE ("Table marks against the voice: key follow and velocity are marked no effect only while a cutoff command owns the cutoff from the note-on",
-           "[bside-ui][table][marks][voice][f25]")
+           "[bside-ui][table][marks][voice][f25][slow]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     bs::itest::EditorRig rig;
@@ -1062,4 +1062,141 @@ TEST_CASE ("Table marks: a table alternating a fixed and a relative pitch shows 
                 CHECK (m.caption == c.caption);
             CHECK (compareWithVoice (rig, part) == juce::String()); // the note at the step the caption names
         }
+}
+
+namespace
+{
+/** One row of 9.9.7's mapping table against the voice, on both parts: each table is applied, every caption with a value is compared
+    with the voice at the step it names, and `suffixes` must all be marked with a value. Smooth and Authentic resolution. */
+void checkRowAgainstVoice (const std::vector<std::string>& bodies, const std::vector<std::string>& suffixes)
+{
+    bs::itest::EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+    {
+        const auto pre = bs::ui::prefixOf (part);
+        // values away from the defaults, so a caption that showed the control's own value would differ
+        rig.set (pre + "osc1.pw", 30.0f);
+        rig.set (pre + "osc2.pw", 65.0f);
+        rig.set (pre + "filter.cutoff", 1500.0f);
+        rig.set (pre + "macro.pw_offset", 7.0f);
+        rig.set (pre + "macro.cutoff_offset", 5.0f);
+        for (const float resolution : { 1.0f, 0.0f })
+        {
+            rig.set (pre + "chip.resolution", resolution);
+            for (const auto& body : bodies)
+            {
+                INFO ("part " << part << ", resolution " << resolution << "\n" << body);
+                REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n" + body)).isEmpty());
+                settle (rig);
+                const auto& st = rig.editor->getOscillatorsPage (part).getServices().marks->update (part);
+                for (const auto& s : suffixes)
+                {
+                    INFO (s);
+                    const auto* e = bs::ui::TableMarkSource::find (st, rig.editor->getMirror().indexOf (pre + juce::String (s)));
+                    REQUIRE (e != nullptr);
+                    CHECK (e->hasValue);
+                }
+                int compared = 0;
+                CHECK (compareWithVoice (rig, part, 60, 1.0f, &compared) == juce::String());
+                CHECK (compared >= static_cast<int> (suffixes.size()));
+            }
+            REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+        }
+    }
+}
+} // namespace
+
+TEST_CASE ("Table marks against the voice, row wave: waveform, sync and ring", "[bside-ui][table][marks][voice][row-wave][slow]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[wave1]\n    wave saw+sync+gate\n", "[wave2]\n    wave tri+ring+gate\n", "[wave3]\n    wave noise+pulse+sync+gate\n",
+                            "[wave1]\n    wave tri+saw+gate\n    wave pulse+ring+gate\n", "[wave2]\n    wave tri+pulse+gate\n" },
+                          { });
+    checkRowAgainstVoice ({ "[wave1]\n    wave saw+sync+gate\n" }, { "osc1.wave", "osc1.sync", "osc1.ring" });
+    checkRowAgainstVoice ({ "[wave2]\n    wave tri+ring+gate\n" }, { "osc2.wave", "osc2.sync", "osc2.ring" });
+}
+
+TEST_CASE ("Table marks against the voice, row adsr: the four envelope values", "[bside-ui][table][marks][voice][row-adsr]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[wave1]\n    adsr 1 9 a 3\n", "[wave3]\n    adsr c 2 5 e\n" }, {});
+    checkRowAgainstVoice ({ "[wave2]\n    adsr 1 9 a 3, wave saw+gate\n" }, { "osc2.attack", "osc2.decay", "osc2.sustain", "osc2.release" });
+}
+
+TEST_CASE ("Table marks against the voice, row absolute pitch: coarse and fine", "[bside-ui][table][marks][voice][row-pitch]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[wave1]\n    wave pulse+gate =C#5\n", "[wave2]\n    pitch =40\n    pitch =E6\n" }, {});
+    checkRowAgainstVoice ({ "[wave3]\n    wave tri+gate =G2\n" }, { "osc3.coarse", "osc3.fine" });
+}
+
+TEST_CASE ("Table marks against the voice, row pulse: set, sweep and ping-pong", "[bside-ui][table][marks][voice][row-pulse][slow]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[pulse1]\n    set 1000\n", "[pulse1]\n    sweep +40 x8\n", "[pulse2]\n    pingpong 100 900 20\n", "[pulse3]\n    set 25%\n    set 3000\n" },
+                          {});
+    checkRowAgainstVoice ({ "[pulse2]\n    set 3100\n" }, { "osc2.pw" });
+}
+
+TEST_CASE ("Table marks against the voice, row cutoff", "[bside-ui][table][marks][voice][row-cutoff]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[filter]\n    cutoff 600\n    sweep -10 x8\n", "[filter]\n    res 0 ticks 5\n    cutoff 1900\n" }, {});
+    checkRowAgainstVoice ({ "[filter]\n    cutoff 333\n" }, { "filter.cutoff" });
+}
+
+TEST_CASE ("Table marks against the voice, row resonance", "[bside-ui][table][marks][voice][row-res]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[filter]\n    res 12\n", "[filter]\n    res 3\n    res 9\n" }, { "filter.resonance" });
+}
+
+TEST_CASE ("Table marks against the voice, row mode", "[bside-ui][table][marks][voice][row-mode][slow]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[filter]\n    mode lp\n", "[filter]\n    mode bp\n", "[filter]\n    mode hp\n", "[filter]\n    mode lp+bp\n", "[filter]\n    mode lp+hp\n",
+                            "[filter]\n    mode bp+hp\n", "[filter]\n    mode lp+bp+hp\n", "[filter]\n    mode off\n" },
+                          { "filter.mode" });
+}
+
+TEST_CASE ("Table marks against the voice, row route: the three routings", "[bside-ui][table][marks][voice][row-route]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[filter]\n    route 1\n", "[filter]\n    route 3\n", "[filter]\n    route 12\n", "[filter]\n    route none\n" },
+                          { "osc1.filter", "osc2.filter", "osc3.filter" });
+}
+
+TEST_CASE ("Table marks against the voice, row volume", "[bside-ui][table][marks][voice][row-volume]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    checkRowAgainstVoice ({ "[filter]\n    volume 9\n", "[filter]\n    volume 2\n" }, { "chip.volume" });
+}
+
+TEST_CASE ("Table marks against the voice: every factory program, both parts, every marked control at the step its caption names",
+           "[bside-ui][table][marks][voice][factory][slow]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    auto& pm = rig.proc.getPresets();
+    REQUIRE (pm.bankSize() == 64);
+    int parts = 0, compared = 0;
+    for (int slot = 0; slot < pm.bankSize(); ++slot)
+    {
+        REQUIRE (pm.selectProgram (slot));
+        settle (rig);
+        for (int part = 0; part < 2; ++part)
+        {
+            INFO (pm.programName (slot) << ", part " << part);
+            if (pm.currentTable (part).empty())
+            {
+                CHECK (shownMarks (rig, part).empty());
+                continue;
+            }
+            ++parts;
+            CHECK (compareWithVoice (rig, part, 60, 1.0f, &compared) == juce::String());
+        }
+    }
+    CHECK (parts >= 60);
+    CHECK (compared > 300);
+    WARN ("factory parts with a table: " << parts << ", captions compared with the voice: " << compared);
 }
