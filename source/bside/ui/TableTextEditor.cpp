@@ -171,12 +171,56 @@ private:
 class TableTextEditor::MistakeList final : public juce::Component
 {
 public:
+    /** One visible row as an accessible item: its message as the name, and, when the row has a place in the text, the press
+        action that jumps there. No mouse and no focus of its own (the list takes both; the keys move its selection). */
+    class RowItem final : public juce::Component
+    {
+    public:
+        RowItem (MistakeList& l) : list (l)
+        {
+            setInterceptsMouseClicks (false, false);
+            setWantsKeyboardFocus (false);
+        }
+        void setRow (int newRow, const juce::String& text, bool canJump)
+        {
+            if (newRow == row && text == getTitle() && canJump == jumpable)
+                return;
+            row = newRow;
+            jumpable = canJump;
+            setTitle (text);
+            invalidateAccessibilityHandler(); // the role follows jumpable
+        }
+        int getRow() const noexcept { return row; }
+        bool canJump() const noexcept { return jumpable; }
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+        {
+            if (! jumpable)
+                return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
+            return std::make_unique<juce::AccessibilityHandler> (
+                *this, juce::AccessibilityRole::button,
+                juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { list.owner.jumpTo (row); }));
+        }
+
+    private:
+        MistakeList& list;
+        int row = -1;
+        bool jumpable = false;
+    };
+
     MistakeList (const vs::ui::Theme& theme, TableTextEditor& ownerEditor) : font (theme.font (kText)), owner (ownerEditor)
     {
         setWantsKeyboardFocus (true);
         setComponentID ("table.text.mistakes");
         setTitle (partName (owner.getPart()) + " table text: mistakes");
+        for (auto& item : items)
+        {
+            item = std::make_unique<RowItem> (*this);
+            addChildComponent (*item);
+        }
     }
+    /** The accessible item of visible row `i` (tests). */
+    RowItem& getItem (int i) noexcept { return *items[static_cast<size_t> (i)]; }
+    int visibleItemCount() const noexcept { return shownRows; }
     /** The rows: the stored messages, then "and N more" when there were more. `jumpable` rows have a place in the text. */
     void setRows (std::vector<juce::String> newRows, int jumpableRows)
     {
@@ -301,14 +345,19 @@ private:
         {
             auto& mark = marks[static_cast<size_t> (i)];
             auto& line = texts[static_cast<size_t> (i)];
+            auto& item = *items[static_cast<size_t> (i)];
             if (i >= shownRows)
             {
                 mark.clear();
                 line.clear();
+                item.setVisible (false);
                 continue;
             }
             const int row = first + i;
             const auto r = rowBounds (i).toFloat();
+            item.setBounds (rowBounds (i));
+            item.setRow (row, rows[static_cast<size_t> (row)], row < jumpable);
+            item.setVisible (true);
             mark.setLine (row < jumpable ? "x" : "", font, r.withWidth (16.0f).translated (6.0f, 0.0f), juce::Justification::centredLeft);
             line.setLine (rows[static_cast<size_t> (row)], font, r.withTrimmedLeft (24.0f), juce::Justification::centredLeft);
         }
@@ -319,6 +368,7 @@ private:
     std::vector<juce::String> rows;
     int jumpable = 0, selected = 0, first = 0, shownRows = 0, rebuilds = 0;
     std::array<vs::ui::PreparedText, kVisibleRows> marks, texts;
+    std::array<std::unique_ptr<RowItem>, kVisibleRows> items;
 };
 
 // ---- SizeLine: "L lines, B bytes (at most 1024 lines and 32 768 bytes)" ------------------------------------------------------

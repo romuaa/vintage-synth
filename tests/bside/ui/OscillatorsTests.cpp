@@ -1074,57 +1074,6 @@ TEST_CASE ("Oscillators page: picture budgets (UI bench)", "[.uibench][bside-ui]
     CHECK (envLongMs <= 2.0);
 }
 
-TEST_CASE ("Oscillators page shots: a pulse with sync and a combined wave on Model A, at 100 % and 200 % (for human review)", "[.uishots-oscillators]")
-{
-    // Like UiShots.cpp: writes only to $VS_UISHOT_DIR (outside the repository), never compared.
-    const auto dir = juce::SystemStats::getEnvironmentVariable ("VS_UISHOT_DIR", {});
-    if (dir.isEmpty())
-        SKIP ("VS_UISHOT_DIR not set");
-    const juce::File out (dir);
-    REQUIRE (out.createDirectory());
-    EditorRig rig;
-    // Lower: oscillator 1 Pulse synced to a lower oscillator 3, oscillator 2 Tri+Saw, oscillator 3 Triangle, envelopes apart.
-    rig.set ("lower.osc1.wave", 3.0f);
-    rig.set ("lower.osc1.sync", 1.0f);
-    rig.set ("lower.osc1.coarse", 7.0f);
-    rig.set ("lower.osc1.pw", 30.0f);
-    rig.set ("lower.osc2.wave", 5.0f);
-    rig.set ("lower.osc2.attack", 9.0f);
-    rig.set ("lower.osc2.decay", 10.0f);
-    rig.set ("lower.osc2.sustain", 6.0f);
-    rig.set ("lower.osc2.release", 11.0f);
-    rig.set ("lower.osc3.wave", 1.0f);
-    rig.set ("lower.osc3.ring", 1.0f);
-    rig.set ("lower.osc3.coarse", -3.0f); // not an octave below oscillator 1: the sync resets show
-    rig.set ("lower.osc1.attack", 3.0f);
-    rig.set ("lower.osc1.decay", 7.0f);
-    rig.set ("lower.osc1.sustain", 10.0f);
-    rig.set ("lower.osc1.release", 8.0f);
-    // Upper: Model A, combined waves (Tri+Saw, Tri+Pulse) and noise.
-    rig.set ("upper.chip.model", 0.0f);
-    rig.set ("upper.osc1.wave", 5.0f);
-    rig.set ("upper.osc2.wave", 6.0f);
-    rig.set ("upper.osc2.pw", 70.0f);
-    rig.set ("upper.osc3.wave", 4.0f);
-    rig.tick();
-    for (int scale : { 100, 75, 200 })
-    {
-        rig.editor->setSizePercent (scale);
-        for (int part = 0; part < 2; ++part)
-        {
-            rig.editor->selectPage (0, part);
-            rig.tick();
-            rig.tick();
-            const auto image = rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
-            const auto file = out.getChildFile (juce::String ("oscillators_examples_") + (part == 0 ? "lower" : "upper") + "_" + juce::String (scale) + ".png");
-            file.deleteFile();
-            juce::FileOutputStream stream (file);
-            REQUIRE (stream.openedOk());
-            REQUIRE (juce::PNGImageFormat().writeImageToStream (image, stream));
-        }
-    }
-}
-
 TEST_CASE ("Loudness envelope: cost over every attack, decay and release at sustain 0, 7 and 15 (UI bench)", "[.uibench][bside-ui][oscillators]")
 {
     // 9.9.9: envelope <= 2 ms. Every one of 16 x 16 x 16 settings at sustain 0, 7, 15 once; the 8 slowest again, best of 5.

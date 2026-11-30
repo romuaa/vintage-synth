@@ -3,8 +3,8 @@
 // "What goes through the filter" (docs/architecture.md 9.9.4.5): three oscillator boxes with their `oscN.filter` switches, lines
 // into the Filter box or around it to the Volume box, `osc3.mute` below. The four switches are children of this view (they stay
 // the primary controls of their parameters; the page lays the view out). A line is grey when its oscillator's wave is Off and
-// its lane has no rows. The table's `route` and its marks (9.9.7) are E8's: `setLaneHasRows` is where E8 tells the view which
-// lanes the compiled table uses (no lane by default).
+// its lane has no rows. The page tells the view which lanes the compiled table uses (`setLaneHasRows`: no lane by
+// default) and whether the table has a `route` (`setTableRoute`).
 
 #include "bside/ui/PageSupport.h"
 #include "common/ui/PreparedText.h"
@@ -34,9 +34,9 @@ public:
     bool lineIsGrey (int n) const noexcept { return grey[static_cast<std::size_t> (n)]; }
     /** How many hops the drawing has (a direct line crossing a filtered one is drawn over it with a small arch). */
     int crossingsDrawn() const noexcept { return hops; }
-    /** E8: the compiled table's lane n has rows (the lane drives the oscillator even while its wave is Off). */
+    /** The compiled table's lane n has rows (the lane drives the oscillator even while its wave is Off). */
     void setLaneHasRows (int n, bool hasRows);
-    /** E8: the compiled table's filter lane writes the routing (`route`): the filter can be fed by the table while a note plays. */
+    /** The compiled table's filter lane writes the routing (`route`): the filter can be fed by the table while a note plays. */
     void setTableRoute (bool hasRoute);
     bool tableRoutes() const noexcept { return tableRoute; }
     /** The accessibility text of the picture: which oscillators are filtered and the filter's passes. */

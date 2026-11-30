@@ -1,7 +1,7 @@
 // The table summary behind the "Set by table" marks (docs/architecture.md 9.9.7): program::tableMarks over every command of the
 // table language (8.6.3), with loops, release sections, unreached rows and empty lanes; the mapping to controls row by row; the
-// caption source (the first value the display run writes); and every factory program as a no-crash, bounded-work check. Step E5
-// writes the summary; step E8 wires the marks onto the controls (and adds its tests here).
+// caption source (the first value the display run writes); and every factory program as a no-crash, bounded-work check. The last
+// cases wire the summary to the controls of the pages.
 //
 // The expected marks are written from 9.9.7's mapping table, not from the code.
 
@@ -319,7 +319,7 @@ TEST_CASE ("Table marks: the caption source counts table writes equal to the con
     CHECK (fc.moves);
 }
 
-// ---- E8: the marks on the pages (9.9.7), through the editor ---------------------------------------------------------------
+// ---- the marks on the pages (9.9.7), through the editor ---------------------------------------------------------------
 
 #include "BSideEditorRig.h"
 #include "bside/ui/FilterChipPage.h"

@@ -5,8 +5,8 @@
 // response for the part's model and variation, the cutoff offset included, Model A at the operating point of a note held at
 // rest, the other model dashed), with the cutoff handle
 // (cutoff left and right, resonance up and down: secondary bindings). The three mode toggles (FilterModeToggles) and the routing
-// picture (RoutingView, which holds the four oscN.filter / osc3.mute switches) are E4's too. The table-dependent rules (the
-// "no oscillator goes through the filter" dimming and the SET BY TABLE marks) are E8's.
+// picture (RoutingView, which holds the four oscN.filter / osc3.mute switches) are E4's too. The table-dependent rules (no `route` in the
+// "no oscillator goes through the filter" dimming, the lanes that have rows) and the SET BY TABLE marks come from TableMarkSource.
 
 #include "bside/ui/FilterModeToggles.h"
 #include "bside/ui/PageSupport.h"

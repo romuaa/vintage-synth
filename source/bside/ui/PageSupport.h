@@ -1,8 +1,7 @@
 #pragma once
 
 // What B-Side's pages share (docs/architecture.md 9.9): the services every part page receives, the base class that
-// subscribes a page to the parameters its display rules read, and the neutral placeholder that stands where a later
-// step draws a picture. Message thread only.
+// subscribes a page to the parameters its display rules read, and the shared tempo and step-speed helpers. Message thread only.
 
 #include "bside/params/PartParamList.h"
 #include "bside/ui/TableDrafts.h"
@@ -170,32 +169,5 @@ protected:
 
     vs::ui::UiContext& ctx;
     int part;
-};
-
-/** A neutral box with a caption where a later step draws a picture or places a component (E1c). Not a control: no
-    mouse, no focus, hidden from accessibility. */
-class PicturePlaceholder : public juce::Component
-{
-public:
-    PicturePlaceholder (const vs::ui::Theme& theme, const juce::String& captionText, const juce::String& name)
-        : font (theme.font (vs::ui::metrics::kText)), caption (captionText)
-    {
-        setTitle (name);
-        setInterceptsMouseClicks (false, false);
-        setAccessible (false);
-    }
-    void paint (juce::Graphics& g) override
-    {
-        const auto r = getLocalBounds().toFloat();
-        g.setColour (vs::ui::colour (vs::ui::Tok::BgTrack));
-        g.fillRoundedRectangle (r, vs::ui::metrics::kRadiusControl);
-        g.setColour (vs::ui::colour (vs::ui::Tok::TextDisabled));
-        g.setFont (font);
-        g.drawText (caption, r.reduced (8.0f), juce::Justification::centred, true);
-    }
-
-private:
-    juce::Font font;
-    juce::String caption;
 };
 } // namespace bs::ui

@@ -10,8 +10,8 @@
 // macro.pw_offset, chip.model, chip.resolution, chip.clock); each envelope by its view when one of its four values
 // moved. Inactive rules (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle, and the four
 // envelope sliders (and the picture, dimmed) need the wave on or rows in the compiled table's wave lane N (read again
-// when the part's table generation changes). The "set by table" marks are E5's summary and E8's wiring: every bound
-// control here keeps BoundComponent::setOverrideMark for them.
+// when the part's table generation changes). The "set by table" marks (TableMarkSource) are set on the bound controls of the page
+// (BoundComponent::setOverrideMark).
 
 #include "bside/ui/PageSupport.h"
 #include "bside/ui/models/ChipEnvelopeModel.h"

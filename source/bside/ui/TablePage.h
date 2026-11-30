@@ -6,8 +6,8 @@
 // Left column: the Step speed panel first (F17: the page's first control in reading order), with the sentence of 9.9.8 under the
 // switch (real figures: the steps per second of the chosen mode at the tempo the part uses), then "Shape the table" (the live
 // offsets, the sweep depth and how each note starts, with the policy's sentence). Right column: "What the table plays" (the
-// timeline, 9.9.4.4) and "Table text" (the text editor: step E6 builds TableTextEditor and places it in `textPanel`; this
-// page keeps that panel as one bounded member, `textPanel` holding `text`, laid out in resized()).
+// timeline, 9.9.4.4) and "Table text" (the text editor, TableTextEditor, in `textPanel`; the page keeps that panel as one
+// bounded member, `textPanel` holding `text`, laid out in resized()).
 //
 // Derived state (message thread, on the mirror's tick): the page is an idle client of the mirror and recomputes the compiled
 // table, its TableMarks, the timeline run and the sentence only when an input changed: the table generation, the part's
@@ -59,7 +59,7 @@ public:
     void paintOverChildren (juce::Graphics&) override;
     void visibilityChanged() override;
 
-    // ---- read by the tests (and E8) ----
+    // ---- read by the tests ----
     /** Recomputes now if an input changed (what the next mirror tick would do while the page is shown). */
     void refreshNow();
     bool hasTable() const noexcept { return tableOk; }
@@ -104,7 +104,7 @@ private:
     vs::ui::Slider freeHz, pwOffset, cutoffOffset, sweepDepth;
     SentenceView speedSentence, restartSentence;
     TableTimelineView timeline;
-    TableTextEditor text; // step E6: the table text editor, in textPanel
+    TableTextEditor text; // the table text editor, in textPanel
     int rateIndex = -1, clockIndex = -1, restartIndex = -1, arpTempoIndex = -1;
 
     // inputs seen by the last recompute

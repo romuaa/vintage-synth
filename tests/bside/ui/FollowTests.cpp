@@ -1,7 +1,7 @@
 // Automation follow (docs/architecture.md 9.6, 9.9.10): every one of B-Side's 204 parameters at min, default, a random
 // value and max, set from another thread as host automation does, shows within one tick on every binding and in the
 // parameter's own text (the cutoff included, after a change of model or variation); and after program changes, Init, tone
-// loads and a session restore. The marks and pictures of later steps (E3 to E5, E8) extend checkEverythingFollows.
+// loads and a session restore. The marks and pictures extend checkEverythingFollows.
 
 #include <catch2/catch_test_macros.hpp>
 

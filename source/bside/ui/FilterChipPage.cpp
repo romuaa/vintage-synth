@@ -255,7 +255,7 @@ void FilterChipPage::updateStates()
     // rule that reads the compiled table (no `route`) is applied below.
     variation.setInactive (stepOf (modelIndex, 2) != 0);
     // 9.9.3.2, the part that needs no table: while all three oscillators go direct nothing reaches the filter, so everything
-    // about it except "Filter for" has no effect. (The table's `route` command can send an oscillator through: E8.)
+    // about it except "Filter for" has no effect. (The table's `route` command can send an oscillator through: it lifts the dimming.)
     const bool nothingFiltered = ! tableRoute && stepOf (osc1FilterIndex, 2) == 0 && stepOf (osc2FilterIndex, 2) == 0 && stepOf (osc3FilterIndex, 2) == 0;
     for (auto* control : std::initializer_list<vs::ui::BoundComponent*> { &toggles, &cutoff, &resonance, &keyFollow, &softer })
         control->setInactive (nothingFiltered);

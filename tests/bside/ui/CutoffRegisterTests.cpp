@@ -140,7 +140,7 @@ TEST_CASE ("CutoffParameter: both cutoff parameters are CutoffParameters bound t
     CHECK (cu->currentModelAndVariation().variationPercent == Approx (50.0));
 }
 
-TEST_CASE ("CutoffParameter: unbound, it answers Model B and 50 %; its text is still the register value (E2 makes it Hz)", "[cutoff][bside-ui]")
+TEST_CASE ("CutoffParameter: unbound, it answers Model B and 50 %; it carries no model of its own", "[cutoff][bside-ui]")
 {
     const juce::NormalisableRange<float> range { 0.0f, 2047.0f };
     bs::CutoffParameter unbound (juce::ParameterID { "test.cutoff", 1 }, "Cutoff", range, 1024.0f);

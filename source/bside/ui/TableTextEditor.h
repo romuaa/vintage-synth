@@ -67,7 +67,7 @@ public:
     /** What a tick does: a new table from outside, the check when it is due, the marks after a scroll. */
     void poll (double nowMs);
 
-    // ---- read by the tests (and E8) ----
+    // ---- read by the tests ----
     juce::CodeEditorComponent& getCodeEditor() noexcept { return code; }
     juce::CodeDocument& getDocument() noexcept { return document; }
     const model::TableDraftModel& getModel() const noexcept { return *model; }
