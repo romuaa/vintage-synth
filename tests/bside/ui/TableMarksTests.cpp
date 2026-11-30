@@ -686,6 +686,14 @@ TEST_CASE ("Table marks on the pages: a badge never covers the value, every capt
         REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
         settle (rig);
     }
+    // a line too narrow for the long wording shows the short one, whole
+    bs::ui::MarkLine line (rig.editor->getContext(), 0, "probe");
+    line.setBounds (0, 0, 190, 14);
+    line.set ("table: attack 8 s, decay 24 s, sustain 15, release 24 s, then moves", "table: A 8 s, D 24 s, S 15, R 24 s, moves");
+    CHECK (line.getText() == "table: A 8 s, D 24 s, S 15, R 24 s, moves");
+    CHECK (line.fits());
+    line.setBounds (0, 0, 560, 14);
+    CHECK (line.getText() == "table: attack 8 s, decay 24 s, sustain 15, release 24 s, then moves");
 }
 
 TEST_CASE ("Table marks on the pages: a combined wave with Noise is named from its bits, not shown as Off", "[bside-ui][table][marks][pages][wavename]")

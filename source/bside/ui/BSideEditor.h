@@ -71,6 +71,8 @@ public:
     vs::ui::BrowserPage& getBrowserPage() noexcept { return *browser; }
     const vs::ui::HelpTexts& getHelpTexts() const noexcept { return help; }
     const vs::ui::Theme& getTheme() const noexcept { return theme; }
+    /** The controls' context (tests build a component with it). */
+    vs::ui::UiContext& getContext() noexcept { return ctx; }
     /** Selects a page and the edited part as the rail and the part switch do (UI state). */
     void selectPage (int page, int part);
     float getScale() const noexcept { return scale; }
