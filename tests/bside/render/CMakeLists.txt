@@ -13,7 +13,8 @@ endif()
 add_executable(bside_render
     ${PROJECT_SOURCE_DIR}/tests/render_regression/RenderHarness.cpp
     BSideInstance.cpp
-    BSideRenderTests.cpp)
+    BSideRenderTests.cpp
+    BSideBitDump.cpp) # hidden [.bside-bitdump]: raw output for build-to-build comparison (docs/architecture.md 9.9.1)
 target_include_directories(bside_render PRIVATE ${PROJECT_SOURCE_DIR}/tests/render_regression)
 target_compile_definitions(bside_render PRIVATE
     BS_RR_SCRIPT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scripts"
