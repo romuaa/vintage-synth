@@ -33,6 +33,16 @@ juce::String storedStepSpeed (const vs::presets::PresetManager& presets, int slo
 }
 } // namespace
 
+juce::String browserStepSpeedText (const vs::presets::PresetManager& presets, int slot)
+{
+    // Upper is shown unless its key mode is Whole; a missing value counts as shown, as the Browser's own "heard" rule does
+    const float keyMode = presets.slotValue (slot, presets.getSchema().indexOf ("key.mode"));
+    const bool upperShown = std::isnan (keyMode) || keyMode >= 0.5f;
+    if (! upperShown)
+        return storedStepSpeed (presets, slot, 0);
+    return "Lower: " + storedStepSpeed (presets, slot, 0) + "\nUpper: " + storedStepSpeed (presets, slot, 1);
+}
+
 void installSharedPageHooks (vs::ui::ArpSeqPage& arpSeq, vs::ui::BrowserPage& browser, PageServices& services)
 {
     // 9.9.3.5: the arpeggiator plays through the keys; the arpeggios inside a sound are timed on the Table page
@@ -40,16 +50,6 @@ void installSharedPageHooks (vs::ui::ArpSeqPage& arpSeq, vs::ui::BrowserPage& br
 
     // the Browser's line for the selected stored program: Lower, and Upper too when its key mode is not Whole
     auto& presets = services.presets;
-    const int keyModeIndex = presets.getSchema().indexOf ("key.mode");
-    browser.setExtraLine (
-        "Step speed (table)",
-        [&presets, keyModeIndex] (int slot) {
-            const float keyMode = keyModeIndex >= 0 ? presets.slotValue (slot, keyModeIndex) : 0.0f;
-            const bool upperShown = std::isfinite (keyMode) && keyMode >= 0.5f;
-            if (! upperShown)
-                return storedStepSpeed (presets, slot, 0);
-            return "Lower: " + storedStepSpeed (presets, slot, 0) + "\nUpper: " + storedStepSpeed (presets, slot, 1);
-        },
-        "ui.browser_steps");
+    browser.setExtraLine ("Step speed (table)", [&presets] (int slot) { return browserStepSpeedText (presets, slot); }, "ui.browser_steps");
 }
 } // namespace bs::ui

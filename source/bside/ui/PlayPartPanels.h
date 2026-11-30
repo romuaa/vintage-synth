@@ -18,7 +18,6 @@
 namespace bs::ui
 {
 /** One part's panel of the Play page (Lower or Upper). */
-class TableStepsLine;
 class TableLink;
 
 class PlayPartPanels final : public vs::ui::Panel, private vs::ui::ParamMirror::Listener, private vs::ui::ParamMirror::IdleClient
@@ -40,9 +39,13 @@ public:
     const juce::String& stepsText() const noexcept { return stepsLineText; }
     /** The inputs the line was built from (the same StepSpeed the Table page builds for the same state). */
     const model::StepSpeed& stepSpeed() const noexcept { return speed; }
-    /** The line component and the link component ("Table page >"). */
+    /** The line and the link are one component, a hyperlink over the whole bar ("Table steps: ..." and "Table page >"). */
     juce::Component& getStepsLine() noexcept;
     juce::Component& getTableLink() noexcept;
+    /** The width the line's caption and figures need in their fonts and the room left of the "Table page >" label. */
+    void measureStepsLine (float& needed, float& available) const;
+    /** Panels that hold a mirror idle registration right now (test hook: it returns to its old value when a panel is destroyed). */
+    static int registeredIdleClients() noexcept;
     /** How often the line was rebuilt (an unrelated parameter write must not change it). */
     int lineRebuilds() const noexcept { return rebuilds; }
     /** Rebuilds the line now if an input changed (what the next mirror tick does). */
@@ -63,7 +66,6 @@ private:
 
     PartParamReader reader;
     int clockIndex = -1, arpTempoIndex = -1;
-    std::unique_ptr<TableStepsLine> stepsLine;
     std::unique_ptr<TableLink> link;
     model::StepSpeed speed;
     juce::String stepsLineText;

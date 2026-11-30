@@ -11,5 +11,9 @@
 
 namespace bs::ui
 {
+/** The Browser line's text for a stored program: "Fixed rate, 50.1 per second" for Lower; "Lower: ...\nUpper: ..." when its key mode
+    is not Whole (a missing key mode counts as not Whole, as the Browser's own Upper-tone rule does). */
+juce::String browserStepSpeedText (const vs::presets::PresetManager& presets, int slot);
+
 void installSharedPageHooks (vs::ui::ArpSeqPage& arpSeq, vs::ui::BrowserPage& browser, PageServices& services);
 } // namespace bs::ui

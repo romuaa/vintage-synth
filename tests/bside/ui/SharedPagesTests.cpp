@@ -109,11 +109,11 @@ void checkSentenceAgrees (const std::string& line, const std::string& sentence, 
 
 struct Mouse
 {
-    static void click (juce::Component& c)
+    static void click (juce::Component& c, juce::ModifierKeys mods = {})
     {
         const auto source = juce::Desktop::getInstance().getMainMouseSource();
         const auto pos = c.getLocalBounds().getCentre().toFloat();
-        const juce::MouseEvent e (source, pos, juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, juce::Time::getCurrentTime(), pos,
+        const juce::MouseEvent e (source, pos, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, juce::Time::getCurrentTime(), pos,
                                   juce::Time::getCurrentTime(), 1, false);
         c.mouseUp (e);
     }
@@ -315,8 +315,12 @@ TEST_CASE ("Play page: the Table page link opens the Table page for its part (mo
             CHECK (rig.editor->getFrame().getPart() == part);
             CHECK (rig.proc.getEditorState().part.load() == part);
         }
-    // another key does nothing
+    // a right click (the popup-menu click) does not open it; a left click on the far left of the bar does
     showPage (rig, 3, 0);
+    Mouse::click (panelOf (rig, 0).getTableLink(), juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+    rig.tick();
+    CHECK (rig.editor->getFrame().getPage() == 3);
+    // another key does nothing
     CHECK_FALSE (panelOf (rig, 0).getTableLink().keyPressed (juce::KeyPress ('a')));
     rig.tick();
     CHECK (rig.editor->getFrame().getPage() == 3);
@@ -400,6 +404,23 @@ TEST_CASE ("Play page: the line follows tick.*, a table, the tempo and the host'
     CHECK (upper.lineRebuilds() > upperBefore); // the upper line did follow its own
     CHECK (upper.stepsText().startsWith ("Free rate"));
     feed.hostPlaying.store (false);
+
+    // the tempo and the playing state matter only under Follow tempo, and are picked up when the mode becomes Follow tempo
+    rig.set ("lower.tick.rate", 0.0f);
+    rig.tick();
+    setTable (rig, 0, bst::kArpeggio);
+    rig.tick();
+    CHECK (rebuilt ([&] { rig.set ("arp.tempo", 140.0f); }) == 0);
+    CHECK (rebuilt ([&] { feed.hostBpm.store (170.0f); feed.hostPlaying.store (true); }) == 0);
+    CHECK (rebuilt ([&] { feed.hostPlaying.store (false); }) == 0);
+    CHECK (rebuilt ([&] { rig.set ("arp.tempo", 150.0f); }) == 0);
+    CHECK (rebuilt ([&] { rig.set ("lower.tick.rate", 2.0f); }) == 1);
+    CHECK (lower.stepsText().contains ("at 150 bpm"));
+    CHECK (rebuilt ([&] { rig.set ("arp.tempo", 160.0f); }) == 1);
+    CHECK (lower.stepsText().contains ("at 160 bpm"));
+    CHECK (rebuilt ([&] { feed.hostPlaying.store (true); }) == 1);
+    CHECK (lower.stepsText().contains ("at 170 bpm"));
+    feed.hostPlaying.store (false);
 }
 
 TEST_CASE ("Play page: the line and the link are in the registry's world: roles, names, help, focus, place", "[bside-ui][e7shared][play][a11y]")
@@ -422,33 +443,23 @@ TEST_CASE ("Play page: the line and the link are in the registry's world: roles,
     for (int part = 0; part < 2; ++part)
     {
         auto& panel = panelOf (rig, part);
-        auto& line = panel.getStepsLine();
         auto& link = panel.getTableLink();
         INFO ("part " << part);
-        // the line: static text, named "Table steps: <figures>", with the help text, no mouse, no focus
-        {
-            const auto h = line.createAccessibilityHandler();
-            REQUIRE (h != nullptr);
-            CHECK (h->getRole() == juce::AccessibilityRole::staticText);
-            CHECK (h->getTitle() == "Table steps: " + panel.stepsText());
-            CHECK (line.getDescription().isNotEmpty());
-            CHECK (line.getProperties()["vsHelpId"].toString() == "ui.table_steps");
-            CHECK_FALSE (line.getWantsKeyboardFocus());
-            bool onThis = true, onChildren = true;
-            line.getInterceptsMouseClicks (onThis, onChildren);
-            CHECK_FALSE (onThis);
-        }
-        // the link: a hyperlink, named, with the same help, focusable
+        CHECK (&panel.getStepsLine() == &link); // one component: the whole bar is the link
+        // a hyperlink named with the step speed and where it leads, with the help text, focusable, taking clicks over the whole bar
         {
             const auto h = link.createAccessibilityHandler();
             REQUIRE (h != nullptr);
             CHECK (h->getRole() == juce::AccessibilityRole::hyperlink);
-            CHECK (h->getTitle() == juce::String ("Table page, ") + (part == 0 ? "Lower" : "Upper") + " part");
+            CHECK (h->getTitle() == "Table steps: " + panel.stepsText() + ". Opens the Table page, " + (part == 0 ? "Lower" : "Upper") + " part");
             CHECK (link.getDescription().isNotEmpty());
             CHECK (link.getProperties()["vsHelpId"].toString() == "ui.table_steps");
             CHECK (link.getWantsKeyboardFocus());
             CHECK (link.isAccessible());
-            // reached by Tab
+            bool onThis = false, onChildren = false;
+            link.getInterceptsMouseClicks (onThis, onChildren);
+            CHECK (onThis);
+            // reached by Tab: in the editor's order, and in the panel's: the Level slider is followed by the link
             auto traverser = rig.editor->createFocusTraverser();
             REQUIRE (traverser != nullptr);
             bool reached = false;
@@ -456,17 +467,23 @@ TEST_CASE ("Play page: the line and the link are in the registry's world: roles,
             for (int guard = 0; c != nullptr && guard < 2000 && ! reached; ++guard, c = traverser->getNextComponent (c))
                 reached = c == &link;
             CHECK (reached);
+            juce::Component* level = nullptr;
+            for (auto* child : panel.getChildren())
+                if (child->getComponentID() == (part == 0 ? "lower.mix.level" : "upper.mix.level"))
+                    level = child;
+            REQUIRE (level != nullptr);
+            CHECK (traverser->getNextComponent (level) == &link);
+            CHECK (traverser->getPreviousComponent (&link) == level);
         }
-        // placement: the line is inside the panel, below every control; the link is inside the line's right end
-        const auto lineBox = line.getBounds();
-        CHECK (panel.getLocalBounds().contains (lineBox));
-        CHECK (lineBox.contains (link.getBounds()));
-        CHECK (link.getBounds().getRight() <= lineBox.getRight());
+        // placement: the bar is inside the panel and below every control
+        const auto bar = link.getBounds();
+        CHECK (panel.getLocalBounds().contains (bar));
+        CHECK (bar.getWidth() >= panel.getWidth() - 30); // the link spans the whole bar: a click anywhere on it opens the Table page
         for (auto* child : panel.getChildren())
-            if (child != &line && child != &link && child->isVisible())
+            if (child != &link && child->isVisible())
             {
                 INFO (child->getTitle() << " " << child->getBounds().toString());
-                CHECK_FALSE (child->getBounds().intersects (lineBox));
+                CHECK_FALSE (child->getBounds().intersects (bar));
             }
     }
     // the panels' controls are the same eleven as before, each bound
@@ -482,22 +499,75 @@ TEST_CASE ("Play page: the line and the link are in the registry's world: roles,
         }
 }
 
-TEST_CASE ("Play page: the longest line fits beside the link at the design size (the panel is scaled as a whole at 75 % and 200 %)", "[bside-ui][e7shared][play][layout]")
+TEST_CASE ("Play page: the longest line fits beside the Table page label at 75 %, 100 % and 200 % (measured in the line's own fonts)", "[bside-ui][e7shared][play][layout]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     EditorRig rig;
+    auto& feed = rig.proc.getUiFeed();
     showPage (rig, 3, 0);
     setTable (rig, 0, bst::kArpeggio);
+    setTable (rig, 1, bst::kArpeggio);
     rig.set ("lower.tick.rate", 2.0f);
     rig.set ("lower.tick.mult", 8.0f);
     rig.set ("lower.tick.sync", 3.0f);
-    rig.set ("arp.tempo", 127.5f);
+    feed.hostPlaying.store (true);
+    feed.hostBpm.store (300.0f);
+    rig.set ("chip.clock", 1.0f); // the 60 Hz clock: 1 022 727 x 60 / (300 x 48 x 8) = 533 cycles a step
     rig.tick();
     auto& panel = panelOf (rig, 0);
-    CHECK (panel.stepsText() == "Follow tempo x8, 48 per beat (816.3 per second at 127.5 bpm)");
-    // the longest text of any mode is shorter than 70 characters, bold 13 px text is under 8 px a character: it needs about 500 px;
-    // the line is 582 px and the link takes 110: 470 px remain for "Table steps: " + the text (the picture check is in the shots)
-    CHECK (panel.stepsText().length() + juce::String ("Table steps: ").length() < 75);
+    CHECK (panel.stepsText() == "Follow tempo x8, 48 per beat (1918.8 per second at 300 bpm)");
+    for (int scale : { 75, 100, 200 })
+    {
+        rig.editor->setSizePercent (scale);
+        showPage (rig, 3, 0);
+        for (int part = 0; part < 2; ++part)
+        {
+            float needed = 0.0f, available = 0.0f;
+            panelOf (rig, part).measureStepsLine (needed, available);
+            INFO ("scale " << scale << " part " << part << ": needs " << needed << " px, room " << available << " px");
+            CHECK (needed > 150.0f); // measured something
+            CHECK (needed < available);
+        }
+    }
+    feed.hostPlaying.store (false);
+}
+
+TEST_CASE ("Play page: panels register their idle client and give it back when they are destroyed", "[bside-ui][e7shared][play][lifetime]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    const int before = bs::ui::PlayPartPanels::registeredIdleClients();
+    {
+        EditorRig rig;
+        CHECK (bs::ui::PlayPartPanels::registeredIdleClients() == before + 2);
+        for (int i = 0; i < 5; ++i)
+        {
+            rig.editor.reset();
+            CHECK (bs::ui::PlayPartPanels::registeredIdleClients() == before);
+            rig.open();
+            CHECK (bs::ui::PlayPartPanels::registeredIdleClients() == before + 2);
+            rig.tick();
+            rig.set ("lower.tick.rate", static_cast<float> (i % 3));
+            rig.tick();
+        }
+    }
+    CHECK (bs::ui::PlayPartPanels::registeredIdleClients() == before);
+}
+
+TEST_CASE ("Browser: the line shows Upper when the stored key mode is missing, as the Browser's own heard rule does", "[bside-ui][e7shared][browser][keymode]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& pm = rig.proc.getPresets();
+    // a slot out of range has no stored values: NaN for the key mode
+    CHECK (std::isnan (pm.slotValue (999, pm.getSchema().indexOf ("key.mode"))));
+    CHECK (bs::ui::browserStepSpeedText (pm, 999) == "Lower: No table\nUpper: No table");
+    // a stored Whole program shows Lower only
+    for (int slot = 0; slot < pm.bankSize(); ++slot)
+        if (pm.slotValue (slot, pm.getSchema().indexOf ("key.mode")) < 0.5f)
+        {
+            CHECK_FALSE (bs::ui::browserStepSpeedText (pm, slot).contains ("Upper"));
+            break;
+        }
 }
 
 // ---- the Arp + Seq note ---------------------------------------------------------------------------------------------------------
