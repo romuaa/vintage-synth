@@ -823,4 +823,17 @@ TEST_CASE ("Arp + Seq: the note line is drawn as a link (the accent colour), not
     };
     // thin glyphs (Linux) may not reach their full colour: the brightest pixel is nearer to the accent than to the caption grey
     CHECK (distance (brightest, accent) < distance (brightest, grey));
+    // and it is underlined: one row holds a long unbroken run of the link's colour under the text (glyph rows have short runs)
+    int longest = 0;
+    for (int y = 0; y < image.getHeight(); ++y)
+    {
+        int run = 0;
+        for (int x = 0; x < image.getWidth(); ++x)
+        {
+            run = distance (image.getPixelAt (x, y), accent) < 60 ? run + 1 : 0;
+            longest = std::max (longest, run);
+        }
+    }
+    INFO ("longest run of the link colour in one row: " << longest << " of " << image.getWidth() << " px");
+    CHECK (longest > image.getWidth() / 4);
 }
