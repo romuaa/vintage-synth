@@ -26,19 +26,23 @@ Editor 0 0 1360 784
   Help 0 760 1360 24
   filter.lower 112 48 1248 712
     Filter 12 12 606 688
-      lower.filter.mode 12 36 582 46
-      Filter response picture 12 96 582 270
+      lower.filter.mode 12 36 270 28
+        filter.mode.low 0 0 86 28
+        filter.mode.band 92 0 86 28
+        filter.mode.high 184 0 86 28
+      Filter response 12 72 582 296
+        Filter cutoff 486 91 28 28
       lower.filter.cutoff 12 400 282 40
       lower.filter.resonance 312 400 282 40
       lower.filter.key_follow 12 450 282 40
       lower.vel.cutoff 312 450 282 40
       lower.filter.topology 12 540 282 46
     What goes through the filter 630 12 606 300
-      Routing 12 36 582 150
-      lower.osc1.filter 150 40 240 28
-      lower.osc2.filter 150 86 240 28
-      lower.osc3.filter 150 132 240 28
-      lower.osc3.mute 12 230 260 46
+      Lower Signal path: which oscillators go through the filter 12 36 582 252
+        lower.osc1.filter 140 6 170 28
+        lower.osc2.filter 140 52 170 28
+        lower.osc3.filter 140 98 170 28
+        lower.osc3.mute 0 190 260 46
     Chip 630 324 606 376
       lower.chip.model 12 36 582 46
       lower.chip.variation 12 138 582 40
