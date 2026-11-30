@@ -56,6 +56,7 @@ const Allowed kAllowList[] {
     { "OutputPopover", Kind::Container, false, "the output settings dialog: its controls are checked, Esc closes it" },
     { "Scrim", Kind::Container, false, "hidden from accessibility; a click outside the open output settings closes them, Esc does the same from the keyboard" },
     { "PlayPartPanels", Kind::Container, false, "a panel of the Play page: its controls are checked" },
+    { "ExtraLine", Kind::Display, false, "E7: the Browser's step speed line (static text with a name, help on hover); nothing to operate" },
     // ---- Entries for the classes of the later steps (9.9.12): none is a blanket exemption, each says what is still required. ----
     // E3: B-Side's ScopeView (above, Display: role and name required) and EnvelopeView (above, Container) are the shared classes; the
     //     envelope's four handles are GraphHandles and are checked as keyboard targets.

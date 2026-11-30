@@ -40,6 +40,7 @@ Editor 0 0 1360 784
       lower.vel.volume 312 180 270 40
       lower.mix.pan 312 228 270 40
       lower.mix.level 312 276 270 40
+      play.lower.table_steps 12 328 582 32
     Upper part 630 330 606 370
       upper.assign.mode 12 36 270 46
       upper.assign.unison_voices 12 90 270 46
@@ -52,3 +53,4 @@ Editor 0 0 1360 784
       upper.vel.volume 312 180 270 40
       upper.mix.pan 312 228 270 40
       upper.mix.level 312 276 270 40
+      play.upper.table_steps 12 328 582 32

@@ -37,3 +37,4 @@ Editor 0 0 1360 784
       Arpeggiator preview 12 36 1224 264
     arp.mode 12 14 780 74
     arp.target 816 30 420 44
+    Arpeggios inside a sound (its table) are timed on the Table page > 816 80 420 26

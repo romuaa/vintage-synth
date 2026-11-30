@@ -1,5 +1,10 @@
 #include "bside/ui/PlayPartPanels.h"
 
+#include "common/ui/PreparedText.h"
+
+#include <atomic>
+#include <cstring>
+
 namespace bs::ui
 {
 // Names, not `using namespace vs::ui`: that would make vs::ui::model visible next to bs::ui::model (9.9.1).
@@ -16,10 +21,123 @@ using vs::ui::UiContext;
 using vs::ui::partPrefix;
 using namespace vs::ui::metrics;
 
+
+// ---- the "Table steps" line, one link over the whole bar (9.9.8) -------------------------------------------------------------
+
+/** "Table steps: <figures>" with "Table page >" on its right: one focusable hyperlink over the whole bar (a click anywhere on it,
+    Return, Space and the accessibility press open the Table page). Its name carries the step speed. */
+class TableLink final : public juce::Component
+{
+public:
+    static constexpr float kLabelWidth = 100.0f, kPadding = 10.0f;
+
+    TableLink (const vs::ui::Theme& theme, int partIndex, std::function<void()> onOpenIn)
+        : fonts (theme), part (partIndex), onOpen (std::move (onOpenIn))
+    {
+        setComponentID (partIndex == 0 ? "play.lower.table_steps" : "play.upper.table_steps");
+        setWantsKeyboardFocus (true);
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+    void setText (const juce::String& figures)
+    {
+        if (figures == text && prepared)
+            return;
+        text = figures;
+        setTitle (juce::String ("Table steps: ") + text + ". Opens the Table page, " + (part == 0 ? "Lower" : "Upper") + " part");
+        layoutText();
+        repaint();
+        if (auto* h = getAccessibilityHandler())
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+    }
+    const juce::String& getText() const noexcept { return text; }
+    /** The width the caption and the figures need in their fonts, and the room left of the "Table page >" label (design pixels). */
+    void measure (float& needed, float& available) const
+    {
+        needed = vs::ui::PreparedText::widthOf (caption, fonts.text) + 2.0f + vs::ui::PreparedText::widthOf (text, fonts.textBold);
+        available = static_cast<float> (getWidth()) - 2.0f * kPadding - kLabelWidth;
+    }
+    void open()
+    {
+        if (onOpen)
+            onOpen();
+    }
+    void resized() override { layoutText(); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto box = getLocalBounds().toFloat();
+        g.setColour (colour (Tok::BgWindow));
+        g.fillRoundedRectangle (box, kRadiusControl);
+        g.setColour (colour (Tok::BgTrack));
+        g.drawRoundedRectangle (box.reduced (0.5f), kRadiusControl, 1.0f);
+        g.setColour (colour (Tok::TextSecondary));
+        captionText.draw (g);
+        g.setColour (colour (Tok::TextPrimary));
+        valueText.draw (g);
+        g.setColour (isMouseOver (true) ? colour (Tok::TextPrimary) : vs::ui::accentFor (part));
+        label.draw (g);
+        if (hasKeyboardFocus (false))
+            vs::ui::drawFocusRing (g, box.reduced (1.0f), kRadiusControl);
+    }
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition()))
+            open();
+    }
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k.getKeyCode() == juce::KeyPress::returnKey || k.getKeyCode() == juce::KeyPress::spaceKey)
+        {
+            open();
+            return true;
+        }
+        return false;
+    }
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        juce::AccessibilityActions actions;
+        juce::Component::SafePointer<TableLink> self (this);
+        actions.addAction (juce::AccessibilityActionType::press, [self] {
+            if (self != nullptr)
+                self->open();
+        });
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::hyperlink, std::move (actions));
+    }
+
+private:
+    void layoutText()
+    {
+        prepared = true;
+        const auto inner = getLocalBounds().toFloat().reduced (kPadding, 0.0f);
+        const float captionW = vs::ui::PreparedText::widthOf (caption, fonts.text) + 2.0f;
+        captionText.setLine (caption, fonts.text, inner, juce::Justification::centredLeft);
+        valueText.setLine (text, fonts.textBold, inner.withTrimmedLeft (captionW).withTrimmedRight (kLabelWidth), juce::Justification::centredLeft);
+        label.setLine (juce::String::fromUTF8 ("Table page >"), fonts.textBold, inner, juce::Justification::centredRight);
+    }
+
+    vs::ui::PaintFonts fonts;
+    int part;
+    std::function<void()> onOpen;
+    juce::String caption { "Table steps: " }, text;
+    bool prepared = false;
+    vs::ui::PreparedText captionText, valueText, label;
+};
+
+namespace
+{
+std::atomic<int> gIdleClients { 0 };
+}
+
+int PlayPartPanels::registeredIdleClients() noexcept { return gIdleClients.load(); }
+
 PlayPartPanels::PlayPartPanels (UiContext& c, int p, PageServices& s)
     : Panel (c.theme, p == 0 ? "Lower part" : "Upper part", p),
       ctx (c),
       services (s),
+      partIndex (p == 1 ? 1 : 0),
       voices (c, prefixOf (p) + "assign.mode", "Voices", p),
       unisonVoices (c, prefixOf (p) + "assign.unison_voices", "Unison voices", p),
       glideMode (c, prefixOf (p) + "porta.mode", "Glide", p, { "Always", "Legato only" }),
@@ -30,22 +148,86 @@ PlayPartPanels::PlayPartPanels (UiContext& c, int p, PageServices& s)
       vibratoRate (c, prefixOf (p) + "vibrato.rate", "Vibrato speed", p),
       velVolume (c, prefixOf (p) + "vel.volume", "Playing softer makes it quieter by", p),
       pan (c, prefixOf (p) + "mix.pan", juce::String::fromUTF8 ("Pan L \xe2\x86\x94 R"), p, Slider::Style::Horizontal, true),
-      level (c, prefixOf (p) + "mix.level", "Level", p)
+      level (c, prefixOf (p) + "mix.level", "Level", p),
+      reader (c.mirror, p),
+      link (std::make_unique<TableLink> (c.theme, p, [this] {
+          if (onOpenTable)
+              onOpenTable();
+      }))
 {
     for (auto* child : std::initializer_list<juce::Component*> { &voices, &unisonVoices, &glideMode, &detune, &glideTime, &bend, &wheelVibrato,
                                                                  &vibratoRate, &velVolume, &pan, &level })
         addAndMakeVisible (*child);
+    addAndMakeVisible (*link);
+    setHelp (*link, "ui.table_steps", "Table steps", c.help);
+    clockIndex = ctx.mirror.indexOf ("chip.clock");
+    arpTempoIndex = ctx.mirror.indexOf ("arp.tempo");
     assignIndex = ctx.mirror.indexOf (prefixOf (p) + "assign.mode");
     portaIndex = ctx.mirror.indexOf (prefixOf (p) + "porta.time");
     ctx.mirror.subscribe (assignIndex, this);
     ctx.mirror.subscribe (portaIndex, this);
     updateStates();
+    refreshLine();
+    ctx.mirror.addIdleClient (this);
+    ++gIdleClients;
 }
 
 PlayPartPanels::~PlayPartPanels()
 {
     cancelInteraction();
+    ctx.mirror.removeIdleClient (this);
+    --gIdleClients;
     ctx.mirror.unsubscribe (this);
+}
+
+juce::Component& PlayPartPanels::getStepsLine() noexcept { return *link; }
+void PlayPartPanels::measureStepsLine (float& needed, float& available) const { link->measure (needed, available); }
+juce::Component& PlayPartPanels::getTableLink() noexcept { return *link; }
+
+float PlayPartPanels::tempoInUse (bool& hostPlays) const noexcept
+{
+    // the same rule as the Table page: the host's tempo while it plays, else arp.tempo (UiFeed::hostBpm, 9.9.4.4)
+    hostPlays = services.feed.hostPlaying.load (std::memory_order_relaxed);
+    if (hostPlays || arpTempoIndex < 0)
+        return services.feed.hostBpm.load (std::memory_order_relaxed);
+    return ctx.mirror.parameter (arpTempoIndex).convertFrom0to1 (ctx.mirror.value (arpTempoIndex));
+}
+
+void PlayPartPanels::mirrorIdle (double)
+{
+    refreshLine();
+}
+
+void PlayPartPanels::refreshLine()
+{
+    // the inputs of the line; rebuilt only when one of them changed
+    const PartParams params = reader.read();
+    const int clockChoice = vs::ui::model::stepIndex (clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f, 2);
+    const std::uint32_t gen = services.presets.tableGeneration (partIndex);
+    bool playing = false;
+    const float bpm = tempoInUse (playing);
+    // the tempo and the host's playing state matter only under Follow tempo (a mode change rebuilds with the current ones)
+    const bool tempoSame = params.tickRate != 2 || (playing == speed.hostPlaying && std::memcmp (&bpm, &seenBpm, sizeof (float)) == 0);
+    if (lineBuilt && params.tickRate == speed.rate && params.tickMult == speed.mult && params.tickSync == speed.sync
+        && clockChoice == speed.clockChoice && gen == seenGeneration && tempoSame
+        && std::memcmp (&params.tickFreeHz, &seenFreeHz, sizeof (float)) == 0)
+        return;
+    if (! lineBuilt || gen != seenGeneration)
+        speed.hasTable = ! services.presets.currentTable (partIndex).empty();
+    speed.rate = params.tickRate;
+    speed.freeHz = static_cast<double> (params.tickFreeHz);
+    speed.mult = params.tickMult;
+    speed.sync = params.tickSync;
+    speed.clockChoice = clockChoice;
+    speed.bpm = static_cast<double> (bpm);
+    speed.hostPlaying = playing;
+    seenGeneration = gen;
+    seenFreeHz = params.tickFreeHz;
+    seenBpm = bpm;
+    lineBuilt = true;
+    ++rebuilds;
+    stepsLineText = juce::String::fromUTF8 (model::stepSpeedPlayLine (speed).c_str());
+    link->setText (stepsLineText);
 }
 
 void PlayPartPanels::cancelInteraction()
@@ -70,7 +252,8 @@ void PlayPartPanels::updateStates()
 
 void PlayPartPanels::resized()
 {
-    // Two columns of 270 px; the bottom of the panel is E7's (the Table steps line).
+    Panel::resized();
+    // Two columns of 270 px; the Table steps line runs under both (9.9.8).
     voices.setBounds (12, 36, 270, kLabelRow + kSegment);
     unisonVoices.setBounds (12, 90, 270, kLabelRow + kSegment);
     detune.setBounds (12, 144, 270, 40);
@@ -82,6 +265,7 @@ void PlayPartPanels::resized()
     velVolume.setBounds (312, 180, 270, 40);
     pan.setBounds (312, 228, 270, 40);
     level.setBounds (312, 276, 270, 40);
+    link->setBounds (12, 328, 582, 32);
 }
 
 BSidePlayPage::BSidePlayPage (UiContext& c, const vs::UiFeed& feed, vs::UiNotes* notes, PageServices& services)
