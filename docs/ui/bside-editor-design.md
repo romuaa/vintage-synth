@@ -1,8 +1,16 @@
 # Exitium B-Side editor: design for the owner's approval (round 1, 2026-11-29)
 
-This is a **design proposal, not a contract**. The contract (a new part of `docs/architecture.md`
-section 8 or 9) is written after the owner has approved it. Nothing here changes code, parameters,
-presets or the saved state.
+**Approved by the owner on 2026-11-30** (`docs/decisions.md`, "B-Side's first release", F15 to F22):
+pictures OK; seven pages; the step-speed switch on the Table page with a link on Play, no switch in the
+top bar; editor captions "Fixed rate / Free rate / Follow tempo" while the parameter keeps "Frame /
+Free / Tempo"; the cutoff in Hz in both host and editor, followed by the register number; the table
+editable as text (Apply, Revert, Clear, list of mistakes) with the read-only picture; "set by table"
+marks; the chip clock on the Table page. **The contract `docs/architecture.md` 9.9 now rules;** where
+this note and the contract differ, the contract wins. The text below is the design as approved and is
+not updated.
+
+This was a **design proposal, not a contract**. Nothing here changes code, parameters, presets or the
+saved state.
 
 | Deliverable | Where |
 |---|---|

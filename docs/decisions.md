@@ -107,6 +107,36 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-Side editor contract (2026-11-30, all review)
+
+The contract is `docs/architecture.md` 9.9, written after the owner approved the design (F15 to F22).
+The calls below are the contract author's; each is a judgement call the owner may want to change.
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The contract is a new subsection 9.9 of the editor section, not a part of section 8. (review) | It reuses 9.1 to 9.6 almost whole; read next to them it only has to list the differences. |
+| 2 | The table text component is `juce::CodeEditorComponent` (line numbers, undo, a tokeniser), in `source/bside/ui`. (review) | `juce_gui_extra` is already compiled and linked into both plugins (`juce_audio_utils` → `juce_audio_processors` → `juce_gui_extra`): no new module, licence or library. A `juce::TextEditor` would need its own gutter, marks and undo handling. |
+| 3 | Unapplied table text (a draft) is kept by the processor on the message thread, survives closing the editor window, and is never saved (session, program, tone). (review) | What is saved must be what plays; a draft dropped by a project reload costs typing, a draft saved could replace the sound unseen. The status chip always shows an unapplied draft. |
+| 4 | A new table arriving while a draft exists keeps the draft and shows a non-modal bar ("Show the new table / Keep my edits"). (review) | A host program change can arrive at any time; a modal question would block, a silent replace would lose typing. |
+| 5 | Cutoff text: a number in parentheses is a register value; a number with "Hz", "kHz" or "k" is a frequency; a bare number is a register value. (review) | The host's own text reads back exactly; a bare number keeps its old meaning, so typed values and old notes stay valid; a frequency needs its unit, so nothing is ambiguous ("2400" is register 2047 after the clamp, "2400 Hz" a frequency). |
+| 6 | The Hz in the cutoff text is the cutoff at resonance 0 for the part's own model and variation at the moment of the call; the same stored value can show another text after a model change. (review) | It is what the chip filter does at that setting (`Filter::cutoffCurveHz`); hosts store normalised values, never the text. |
+| 7 | Envelope handle labels show the parameter's text (the nominal times); the curve itself is the chip's envelope run on the message thread. (review) | One text per value (9.2.1); the shape and the sustain level are real. |
+| 8 | The oscillator scope reads the chip's oscillator-3 output register after rotating the three oscillators so the shown one is in slot 3. (review) | It uses only the chip's public functions and its own waveform tables; the sync and ring wiring is a cycle, so the rotation keeps every source. 8 bits are enough for a picture. |
+| 9 | The timeline window is 2 s of steps, at least 32 and at most 256, with the note-off at three quarters. (review) | Two seconds hold a typical arpeggio, drum or sweep; the bounds keep the picture readable and the run cheap. |
+| 10 | A control is marked "set by table" when its lane contains a command that writes its register; the caption is the first value the display run writes. A relative pitch marks nothing; an absolute pitch marks coarse and fine. (review) | It is 8.6.2's ownership rule; the static check never misses a lane, the run gives a value in the parameter's own units. |
+| 11 | Arp + Seq, Effects and Browser move to `source/common/ui/pages` unchanged, with optional hooks whose default leaves Vintage as it is; Play is split into a shared keyboard panel and each instrument's part panels. (review) | The two instruments may not include each other; Vintage's layout goldens prove the move changes nothing. |
+| 12 | `PresetManager` gains `tableGeneration (part)`, an atomic bumped whenever a part's table is replaced (0 for Vintage). (review) | The editor must notice a new table without listeners (9.1.2); comparing whole tables every tick would cost more. |
+| 13 | The at-rest parameter mapping of `Part::hostFor` moves into `source/bside/engine/HostMapping.h`, used by the part and the timeline. (review) | The picture then uses the sound's own mapping; the render dumps prove the move changes no sample. |
+| 14 | B-Side sessions gain the `UiState` child of 9.1.3; `stateVersion` stays 1. (review) | Before 1.0 the state format may change; sessions without the child open with the defaults. |
+| 15 | The draft is checked 150 ms after the last key, with the same checks `setTable` makes, and lists the reader's messages (at most 8, then "and N more"). (review) | Mistakes appear while typing without checking on every key; the messages are the reader's own. |
+| 16 | The step-speed figures use `UiFeed::hostBpm`. (review) | The shell publishes the host's tempo while it plays with a tempo and a position, else `arp.tempo`: the same rule the part's tick clock uses. |
+| 17 | `chip.clock` is never shown inactive. (review) | It sets both parts' fixed rate and the chip's own speed (envelope times), so it always has an effect. |
+| 18 | The mirror-tick budget for B-Side's 204 parameters is 60 µs. (review) | 9.5's 50 µs for 172, scaled. |
+| 19 | No marker of the step a table plays now in the first release. (review) | It would need a new `UiFeed` field written by the audio thread; the editor adds nothing there now. |
+| 20 | Tab inside the table text inserts four spaces; Esc leaves the text. (review) | Indentation is how tables are written; Esc gives keyboard users their way out (9.2.5). |
+| 21 | The Table page has the same layout in the three step-speed modes; only dimming, the sentence and the picture change. (review) | Controls never jump; it matches 9.3.9's rule that inactive controls stay visible and editable. |
+| 22 | Milestones: E1 serial (opus); E2 to E5 and E7 in parallel; E6 after E5; E8 closes. (review) | E1 is the only step that touches shared files; the two Table steps share one page. |
+
 ## B-Side's first release: owner decisions (2026-11-27)
 
 Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
