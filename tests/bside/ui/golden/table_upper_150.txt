@@ -41,4 +41,12 @@ Editor 0 0 1360 784
     What the table plays (a held note, then the key released) 424 12 812 324
       upper.table.timeline 12 36 788 276
     Table text 424 348 812 352
-      Table text 12 36 788 304
+      table.text.upper 12 36 788 304
+        table.text.code.upper 0 34 788 248
+          - 0 0 33 248
+        table.text.marks 0 34 788 248
+        table.text.status 0 0 508 28
+        table.text.apply 520 0 84 28
+        table.text.revert 612 0 84 28
+        table.text.clear 704 0 84 28
+        table.text.size 0 286 788 18

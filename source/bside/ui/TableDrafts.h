@@ -2,8 +2,8 @@
 
 // The table texts being edited (docs/architecture.md 9.9.6, "Where the text lives"). JUCE-free. Owned by the
 // processor, used on the message thread only; never saved, never read by the audio thread. A draft is the table
-// text of one part as lines, with the generation of the applied table it started from.
-// E1c declares the container; E6 (TableEditorTests) fills in what the editor needs of it.
+// text of one part as lines, with the generation of the applied table it started from and that table's lines (so that a
+// window opened again can tell a new table from the same table reselected). TableDraftModel is the only writer.
 
 #include <array>
 #include <cstdint>
@@ -15,8 +15,9 @@ namespace bs::ui
 struct TableDraft
 {
     bool edited = false;                 // the draft differs from the applied table's lines
-    std::vector<std::string> lines;      // the text, split into lines (no final empty line)
-    std::uint32_t generation = 0;        // PresetManager::tableGeneration the draft started from
+    std::vector<std::string> lines;      // the text, split into lines (no final empty line); only while edited
+    std::uint32_t generation = 0;        // PresetManager::tableGeneration the draft started from (or adopted, 9.9.6)
+    std::vector<std::string> base;       // the applied table's lines at that generation
 
     void clear() { *this = TableDraft(); }
 };
