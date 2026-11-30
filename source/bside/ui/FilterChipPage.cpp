@@ -31,6 +31,31 @@ bool sameFloat (float a, float b) noexcept
 {
     return ! (a < b) && ! (a > b);
 }
+
+/** One line of small grey text that is also static text for a screen reader (shown only while it applies). */
+class NoteLine final : public juce::Component
+{
+public:
+    NoteLine (const vs::ui::Theme& theme, const juce::String& textIn) : font (theme.font (kTextSmall)), text (textIn)
+    {
+        setInterceptsMouseClicks (false, false);
+        setTitle (text);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (vs::ui::colour (Tok::TextSecondary));
+        g.setFont (font);
+        g.drawText (text, getLocalBounds().toFloat(), juce::Justification::centredLeft, true);
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
+    }
+
+private:
+    juce::Font font;
+    juce::String text;
+};
 } // namespace
 
 FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
@@ -63,11 +88,14 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     for (auto* child : std::initializer_list<juce::Component*> { &toggles, &curveView, &cutoff, &resonance, &keyFollow, &softer, &topology })
         filterPanel.addAndMakeVisible (*child);
     routingPanel.addAndMakeVisible (*routing);
+    modelANote = std::make_unique<NoteLine> (c.theme, "On Model A the Hz can fall while the number rises.");
+    filterPanel.addChildComponent (*modelANote); // shown on Model A only
     for (auto* child : std::initializer_list<juce::Component*> { &chipModel, &variation, &volume, &volumeClick, &resolution })
         chipPanel.addAndMakeVisible (*child);
 
     cutoff.setValueSlotWidth (kCutoffValueSlot);
     curveView.setAccent (vs::ui::accentFor (p));
+    curveView.setTitle (vs::ui::partPrefix (p) + "Filter response");
 
     modeIndex = watch (prefixOf (p) + "filter.mode");
     modelIndex = watch (prefixOf (p) + "chip.model");
@@ -197,6 +225,12 @@ void FilterChipPage::recomputeCurve (bool live)
         response.update (params, reg);
         curveView.setCurves ([this] (double hz) { return response.mainDb (hz); }, [this] (double hz) { return response.otherDb (hz); });
         curveView.setNote (params.filterMode == 0 ? juce::String ("Nothing passes") : juce::String());
+        // what the picture shows now, for a screen reader: the passes, the cutoff in the parameter's own text, the resonance, the model
+        const auto modeText = ctx.mirror.parameter (modeIndex).getText (ctx.mirror.parameter (modeIndex).convertTo0to1 (static_cast<float> (params.filterMode)), 0);
+        auto& cutoffParam = ctx.mirror.parameter (cutoffIndex);
+        curveView.setDescription ((params.filterMode == 0 ? juce::String ("Nothing passes") : "Passes " + modeText) + ", cutoff "
+                                  + cutoffParam.getText (cutoffParam.convertTo0to1 (params.filterCutoff), 0) + ", resonance " + juce::String (params.filterResonance) + ", "
+                                  + (params.chipModel == 0 ? "Model A, variation " + juce::String (juce::roundToInt (params.chipVariation)) + " %" : juce::String ("Model B")));
         const bool a = params.chipModel == 0;
         mainLabel = a ? "Model A, variation " + juce::String (juce::roundToInt (params.chipVariation)) + " %" : juce::String ("Model B");
         otherLabel = (a ? juce::String ("Model B, ") : juce::String ("Model A, variation 50 %, ")) + otherWord;
@@ -254,6 +288,7 @@ void FilterChipPage::updateStates()
     // 9.9.3.2 (display only): the variation acts on Model A only; Osc 3 when direct matters while Osc 3 is direct. The
     // rule that reads the compiled table (no `route`) is applied below.
     variation.setInactive (stepOf (modelIndex, 2) != 0);
+    modelANote->setVisible (stepOf (modelIndex, 2) == 0);
     // 9.9.3.2, the part that needs no table: while all three oscillators go direct nothing reaches the filter, so everything
     // about it except "Filter for" has no effect. (The table's `route` command can send an oscillator through: it lifts the dimming.)
     const bool nothingFiltered = ! tableRoute && stepOf (osc1FilterIndex, 2) == 0 && stepOf (osc2FilterIndex, 2) == 0 && stepOf (osc3FilterIndex, 2) == 0;
@@ -280,8 +315,9 @@ void FilterChipPage::resized()
     curveView.setBounds (12, 72, 582, 296);
     cutoff.setBounds (12, 400, 282, 40);
     resonance.setBounds (312, 400, 282, 40);
-    keyFollow.setBounds (12, 450, 282, 40);
-    softer.setBounds (312, 450, 282, 40);
+    modelANote->setBounds (12, 442, 582, 16); // under the cutoff, Model A only
+    keyFollow.setBounds (12, 462, 282, 40);
+    softer.setBounds (312, 462, 282, 40);
     topology.setBounds (12, 540, 282, kLabelRow + kSegment);
 
     routing->setBounds (12, 36, 582, 252);

@@ -6,6 +6,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "BSideEditorRig.h"
+#include "bside/ui/FilterChipPage.h"
+#include "bside/ui/OscillatorsPage.h"
+#include "bside/ui/RoutingView.h"
 
 #include <set>
 
@@ -227,4 +230,87 @@ TEST_CASE ("Accessibility: every parameter's primary control has the parameter's
         ++checked;
     }
     CHECK (checked == 204);
+}
+
+TEST_CASE ("Accessibility: each picture says what it shows now, with its part and the values", "[bside-ui][accessibility][descriptions]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    rig.set ("lower.osc1.wave", 3.0f);
+    rig.set ("lower.osc1.pw", 30.0f);
+    rig.set ("lower.osc1.attack", 4.0f);
+    rig.set ("lower.osc1.release", 9.0f);
+    rig.set ("lower.filter.resonance", 6.0f);
+    rig.set ("lower.filter.mode", 1.0f);
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("upper.chip.model", 1.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+
+    // the scope: the wave and its width; the envelope: the four values
+    auto& osc = rig.editor->getOscillatorsPage (0);
+    CHECK (osc.getStrip (0).scope->getTitle() == "Lower Oscillator 1 wave");
+    CHECK (osc.getStrip (0).scope->getDescription().startsWith ("Pulse, width 30"));
+    const auto env = osc.getStrip (0).envelope->getDescription();
+    CHECK (env.contains ("Attack"));
+    CHECK (env.contains ("decay"));
+    CHECK (env.contains ("sustain"));
+    CHECK (env.contains ("release"));
+    CHECK (osc.getStrip (0).envelope->getTitle().startsWith ("Lower"));
+
+    // the filter curve: the passes, the cutoff in Hz, the resonance and the model, per part
+    auto& lower = rig.editor->getFilterChipPage (0).getCurveView();
+    CHECK (lower.getTitle() == "Lower Filter response");
+    const auto d = lower.getDescription();
+    CHECK (d.startsWith ("Passes Low, cutoff "));
+    CHECK (d.contains ("Hz"));
+    CHECK (d.contains ("resonance 6"));
+    CHECK (d.endsWith ("Model A, variation 50 %"));
+    CHECK (rig.editor->getFilterChipPage (1).getCurveView().getTitle() == "Upper Filter response");
+    CHECK (rig.editor->getFilterChipPage (1).getCurveView().getDescription().endsWith ("Model B"));
+    // it follows a change
+    rig.set ("lower.filter.resonance", 11.0f);
+    rig.set ("lower.filter.mode", 0.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    CHECK (lower.getDescription().startsWith ("Nothing passes, cutoff "));
+    CHECK (lower.getDescription().contains ("resonance 11"));
+
+    // the routing picture and the timeline
+    CHECK (rig.editor->getFilterChipPage (0).getRouting().getTitle().startsWith ("Lower"));
+    CHECK (rig.editor->getFilterChipPage (0).getRouting().summary().contains ("Filter passes"));
+}
+
+TEST_CASE ("Filter + Chip: the Model A note under the Cutoff is static text and shows on Model A only", "[bside-ui][accessibility][descriptions]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    const auto find = [&] (int part) -> juce::Component* {
+        juce::Component* hit = nullptr;
+        for (auto* c : rig.editor->getFilterChipPage (part).getChildren())
+            for (auto* d : c->getChildren())
+                if (d->getTitle() == "On Model A the Hz can fall while the number rises.")
+                    hit = d;
+        return hit;
+    };
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("upper.chip.model", 1.0f);
+    for (int i = 0; i < 3; ++i)
+        rig.tick();
+    auto* a = find (0);
+    auto* b = find (1);
+    REQUIRE (a != nullptr);
+    REQUIRE (b != nullptr);
+    CHECK (a->isVisible());
+    CHECK_FALSE (b->isVisible());
+    const auto handler = a->createAccessibilityHandler();
+    REQUIRE (handler != nullptr);
+    CHECK (handler->getRole() == juce::AccessibilityRole::staticText);
+    bool onThis = true, onKids = true;
+    a->getInterceptsMouseClicks (onThis, onKids);
+    CHECK_FALSE (onThis);
+    rig.set ("lower.chip.model", 1.0f);
+    rig.tick();
+    rig.tick();
+    CHECK_FALSE (a->isVisible());
 }

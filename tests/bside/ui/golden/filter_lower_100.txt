@@ -30,12 +30,12 @@ Editor 0 0 1360 784
         filter.mode.low 0 0 86 28
         filter.mode.band 92 0 86 28
         filter.mode.high 184 0 86 28
-      Filter response 12 72 582 296
+      Lower Filter response 12 72 582 296
         Filter cutoff 486 91 28 28
       lower.filter.cutoff 12 400 282 40
       lower.filter.resonance 312 400 282 40
-      lower.filter.key_follow 12 450 282 40
-      lower.vel.cutoff 312 450 282 40
+      lower.filter.key_follow 12 462 282 40
+      lower.vel.cutoff 312 462 282 40
       lower.filter.topology 12 540 282 46
     What goes through the filter 630 12 606 300
       Lower Signal path: which oscillators go through the filter 12 36 582 252
