@@ -208,6 +208,9 @@ public:
         in force, its glide, unison place and the test detune); for a voice at rest they equal
         vs::bside::engine::hostInputsAtRest (HostMapping.h, 9.9.4.0). */
     vs::bside::engine::HostInputs hostInputsForVoice (int i) const noexcept;
+    /** Test aid: the smoothed values in force (sFine1 ... sUnisonDetune); once settled they equal
+        vs::bside::engine::continuousAtTarget of the parameters in force. */
+    vs::bside::engine::ContinuousValues continuousValues() const noexcept;
 
 private:
     struct Structure
@@ -244,21 +247,27 @@ private:
         sVelVolume, sVelCutoff, sVibratoRate, sWheelDepth, sUnisonDetune, sBend, sWheel, kNumSmoothed
     };
     static constexpr std::size_t kNumSmoothedValues = kNumSmoothed;
-    // HostMapping.h's ContinuousValues are the first entries of this order (sFine1 ... sUnisonDetune), in the same order
-    static_assert (vs::bside::engine::kNumContinuous == static_cast<std::size_t> (sBend)
-                   && vs::bside::engine::cFine1 == static_cast<std::size_t> (sFine1)
-                   && vs::bside::engine::cPw1 == static_cast<std::size_t> (sPw1)
-                   && vs::bside::engine::cCutoff == static_cast<std::size_t> (sCutoff)
-                   && vs::bside::engine::cKeyFollow == static_cast<std::size_t> (sKeyFollow)
-                   && vs::bside::engine::cVariation == static_cast<std::size_t> (sVariation)
-                   && vs::bside::engine::cPwOffset == static_cast<std::size_t> (sPwOffset)
-                   && vs::bside::engine::cCutoffOffset == static_cast<std::size_t> (sCutoffOffset)
-                   && vs::bside::engine::cSweep == static_cast<std::size_t> (sSweep)
-                   && vs::bside::engine::cVelVolume == static_cast<std::size_t> (sVelVolume)
-                   && vs::bside::engine::cVelCutoff == static_cast<std::size_t> (sVelCutoff)
-                   && vs::bside::engine::cVibratoRate == static_cast<std::size_t> (sVibratoRate)
-                   && vs::bside::engine::cWheelDepth == static_cast<std::size_t> (sWheelDepth)
-                   && vs::bside::engine::cUnisonDetune == static_cast<std::size_t> (sUnisonDetune));
+    // HostMapping.h's ContinuousValues are the first entries of this order (sFine1 ... sUnisonDetune), every one in place
+    using CV = vs::bside::engine::ContinuousValues;
+    static_assert (true
+                   && CV::fine1 == static_cast<std::size_t> (sFine1)
+                   && CV::fine2 == static_cast<std::size_t> (sFine2)
+                   && CV::fine3 == static_cast<std::size_t> (sFine3)
+                   && CV::pw1 == static_cast<std::size_t> (sPw1)
+                   && CV::pw2 == static_cast<std::size_t> (sPw2)
+                   && CV::pw3 == static_cast<std::size_t> (sPw3)
+                   && CV::cutoff == static_cast<std::size_t> (sCutoff)
+                   && CV::keyFollow == static_cast<std::size_t> (sKeyFollow)
+                   && CV::variation == static_cast<std::size_t> (sVariation)
+                   && CV::pwOffset == static_cast<std::size_t> (sPwOffset)
+                   && CV::cutoffOffset == static_cast<std::size_t> (sCutoffOffset)
+                   && CV::sweep == static_cast<std::size_t> (sSweep)
+                   && CV::velVolume == static_cast<std::size_t> (sVelVolume)
+                   && CV::velCutoff == static_cast<std::size_t> (sVelCutoff)
+                   && CV::vibratoRate == static_cast<std::size_t> (sVibratoRate)
+                   && CV::wheelDepth == static_cast<std::size_t> (sWheelDepth)
+                   && CV::unisonDetune == static_cast<std::size_t> (sUnisonDetune)
+                   && CV::count == static_cast<std::size_t> (sBend));
     struct SharedWrite
     {
         std::int64_t at = 0; // part sample (bus sample) from which it applies

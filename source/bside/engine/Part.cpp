@@ -326,21 +326,21 @@ void Part::followParams (bool jump) noexcept
     // the continuous parameters' targets (smoothed over 5 ms at the control points; at their values at once when `jump`:
     // the end of a program apply's fade, when nothing sounds)
     // (HostMapping.h's continuousAtTarget builds the same values on its own: kept apart on purpose, so that the host
-    // mapping test, hostInputsAtRest against hostInputsForVoice, compares two paths and can fail)
-    const std::array<double, kNumSmoothed - 2> goals {
+    // mapping test, continuousAtTarget against the settled values and hostInputsAtRest against hostInputsForVoice,
+    // compares two paths and can fail)
+    const engine::ContinuousValues goals = engine::continuousValuesOf (
         static_cast<double> (p.osc1Fine), static_cast<double> (p.osc2Fine), static_cast<double> (p.osc3Fine),
         static_cast<double> (p.osc1Pw), static_cast<double> (p.osc2Pw), static_cast<double> (p.osc3Pw),
         static_cast<double> (p.filterCutoff), static_cast<double> (p.filterKeyFollow), static_cast<double> (p.chipVariation),
         static_cast<double> (p.macroPwOffset), static_cast<double> (p.macroCutoffOffset), static_cast<double> (p.macroSweepDepth),
         static_cast<double> (p.velVolume), static_cast<double> (p.velCutoff), static_cast<double> (p.vibratoRate),
-        static_cast<double> (p.modWheelVibrato), static_cast<double> (p.unisonDetune)
-    };
-    for (std::size_t k = 0; k < goals.size(); ++k)
+        static_cast<double> (p.modWheelVibrato), static_cast<double> (p.unisonDetune));
+    for (std::size_t k = 0; k < goals.v.size(); ++k)
     {
         if (jump)
-            sm[k].jump (finiteOr (goals[k], 0.0));
+            sm[k].jump (finiteOr (goals.v[k], 0.0));
         else
-            sm[k].setGoal (finiteOr (goals[k], 0.0), smoothSteps);
+            sm[k].setGoal (finiteOr (goals.v[k], 0.0), smoothSteps);
     }
 
     // the level: a new target starts a 5 ms ramp from where the gain is now
@@ -454,16 +454,9 @@ void Part::reset() noexcept
     applied = target;
     for (std::size_t k = 0; k < kNumSmoothed; ++k)
         sm[k].jump (0.0);
-    const std::array<double, kNumSmoothed - 2> now {
-        static_cast<double> (target.osc1Fine), static_cast<double> (target.osc2Fine), static_cast<double> (target.osc3Fine),
-        static_cast<double> (target.osc1Pw), static_cast<double> (target.osc2Pw), static_cast<double> (target.osc3Pw),
-        static_cast<double> (target.filterCutoff), static_cast<double> (target.filterKeyFollow), static_cast<double> (target.chipVariation),
-        static_cast<double> (target.macroPwOffset), static_cast<double> (target.macroCutoffOffset), static_cast<double> (target.macroSweepDepth),
-        static_cast<double> (target.velVolume), static_cast<double> (target.velCutoff), static_cast<double> (target.vibratoRate),
-        static_cast<double> (target.modWheelVibrato), static_cast<double> (target.unisonDetune)
-    };
-    for (std::size_t k = 0; k < now.size(); ++k)
-        sm[k].jump (finiteOr (now[k], 0.0));
+    const engine::ContinuousValues now = engine::continuousAtTarget (target); // non-finite values are 0 there
+    for (std::size_t k = 0; k < now.v.size(); ++k)
+        sm[k].jump (now.v[k]);
     levelGain = levelGoal = map::levelGain (static_cast<double> (target.mixLevel));
     levelLeft = 0;
     levelStep = 0.0;
@@ -499,16 +492,9 @@ void Part::resume() noexcept
     current = structureOf (target, clockTarget);
     wanted = current;
     applied = target;
-    const std::array<double, kNumSmoothed - 2> now {
-        static_cast<double> (target.osc1Fine), static_cast<double> (target.osc2Fine), static_cast<double> (target.osc3Fine),
-        static_cast<double> (target.osc1Pw), static_cast<double> (target.osc2Pw), static_cast<double> (target.osc3Pw),
-        static_cast<double> (target.filterCutoff), static_cast<double> (target.filterKeyFollow), static_cast<double> (target.chipVariation),
-        static_cast<double> (target.macroPwOffset), static_cast<double> (target.macroCutoffOffset), static_cast<double> (target.macroSweepDepth),
-        static_cast<double> (target.velVolume), static_cast<double> (target.velCutoff), static_cast<double> (target.vibratoRate),
-        static_cast<double> (target.modWheelVibrato), static_cast<double> (target.unisonDetune)
-    };
-    for (std::size_t k = 0; k < now.size(); ++k)
-        sm[k].jump (finiteOr (now[k], 0.0));
+    const engine::ContinuousValues now = engine::continuousAtTarget (target); // non-finite values are 0 there
+    for (std::size_t k = 0; k < now.v.size(); ++k)
+        sm[k].jump (now.v[k]);
     levelGain = levelGoal = map::levelGain (static_cast<double> (target.mixLevel));
     levelLeft = 0;
     levelStep = 0.0;
@@ -835,6 +821,14 @@ engine::HostInputs Part::hostFor (const NoteVoice& v, const CtlState& c) const n
 engine::HostInputs Part::hostInputsForVoice (int i) const noexcept
 {
     return hostFor ((*voices)[static_cast<std::size_t> (std::clamp (i, 0, kVoices - 1))], liveState());
+}
+
+engine::ContinuousValues Part::continuousValues() const noexcept
+{
+    engine::ContinuousValues cv;
+    for (std::size_t k = 0; k < cv.v.size(); ++k)
+        cv.v[k] = sm[k].value;
+    return cv;
 }
 
 // ---- rendering -------------------------------------------------------------------------------------------------
