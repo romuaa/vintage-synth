@@ -8,7 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorRig.h"
-#include "NullGraphicsContext.h"
+#include "../support/ui/NullGraphicsContext.h"
 #include "../preset_unit/PresetTestHelpers.h"
 
 #include "vintage/ui/EnvelopePicture.h"

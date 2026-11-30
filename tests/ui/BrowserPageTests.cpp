@@ -9,7 +9,7 @@
 
 #include "EditorRig.h"
 #include "EditorWalk.h"
-#include "NullGraphicsContext.h"
+#include "../support/ui/NullGraphicsContext.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "vintage/presets/VintagePresets.h"
 #include "common/ui/pages/BrowserPage.h"

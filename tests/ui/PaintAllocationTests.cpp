@@ -11,7 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorWalk.h"
-#include "NullGraphicsContext.h"
+#include "../support/ui/NullGraphicsContext.h"
 #include "common/shell/InstrumentEditor.h"
 #include "common/ui/controls/Slider.h"
 

@@ -7,7 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorRig.h"
-#include "NullGraphicsContext.h"
+#include "../support/ui/NullGraphicsContext.h"
 
 #include "common/engine/KeyRouter.h"
 #include "common/fx/Chorus.h"
