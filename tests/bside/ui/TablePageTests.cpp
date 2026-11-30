@@ -21,7 +21,10 @@
 #include "bside/ui/models/StepSpeedText.h"
 #include "bside/ui/models/TableTimelineModel.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdio>
+#include <functional>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -435,6 +438,7 @@ TEST_CASE ("Table timeline: the window rule", "[bside-ui][table][timeline]")
         { 256, 985248, 256, 192 },   // the fastest step: 7697, clamped down to 256
         { 7698, 985248, 256, 192 },  // 255.98
         { 15394, 985248, 128, 96 },  // 128.0
+        { 26628, 985248, 74, 55 },   // free rate 37 per second: 74.0 steps, 0.75 x 74 = 55.5 -> 55 (floor, not ceil)
     };
     for (const auto& c : cases)
     {
@@ -485,6 +489,17 @@ TEST_CASE ("Table page: the run uses the window rule, the host inputs at rest, i
         CHECK (std::memcmp (&got.filter.cutoff, &host.filter.cutoff, sizeof (float)) == 0);
         CHECK (std::memcmp (&got.macro.cutoffOffset, &host.macro.cutoffOffset, sizeof (float)) == 0);
         CHECK (page.lastRun().idleFirst);
+        for (const auto& [choice, policy] : { std::pair { 0, eng::RestartPolicy::clean }, std::pair { 1, eng::RestartPolicy::precondition },
+                                             std::pair { 2, eng::RestartPolicy::authentic } })
+        {
+            rig.set ("lower.restart.policy", static_cast<float> (choice));
+            rig.tick();
+            page.refreshNow();
+            CHECK (page.lastRun().policy == policy); // as Part::policy
+        }
+        rig.set ("lower.restart.policy", 0.0f);
+        rig.tick();
+        page.refreshNow();
         const std::uint32_t P = expectedPeriod (rate, 0, 2, static_cast<double> (params.tickFreeHz),
                                                 static_cast<double> (rig.proc.getUiFeed().hostBpm.load()), params.tickSync);
         CHECK (page.lastRun().period == P);
@@ -505,10 +520,22 @@ TEST_CASE ("Table timeline: the columns equal the registers of the processor's v
     // the page's run. A fresh voice has not been idle: its tick 0 writes the restart state the timeline's idle writes made, so the
     // registers agree from step 0 on.
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
-    for (const char* name : { "Major Steps", "Short Kick", "Slow Pulse Pad", "Band Sweep" })
+    // the fifth case: a table with a phase restart and firstwave, played under Authentic (no restart section: step 0's control and
+    // envelope differ from Clean's); Clean and Precondition write the same registers (Clean's clear is not a register: the golden
+    // replay checks its marker), so their mapping is checked on the page's run (the policy check above)
+    const std::string restartTable = "bside-table 1\n[restart]\nmode phase\nlead 3\nfirstwave noise\nad 11\nsr 22\n[wave1]\n"
+                                     "    adsr 1 2 c 4, wave pulse+gate =A4\n    wave tri+gate =40 ticks 6\n    wave saw+ring+gate -24\n    end\n";
+    for (const char* name : { "Major Steps", "Short Kick", "Slow Pulse Pad", "Band Sweep", "restart under Authentic" })
     {
         EditorRig rig;
-        loadProgram (rig, name);
+        if (juce::String (name) == "restart under Authentic")
+        {
+            REQUIRE (rig.proc.getPresets().setTable (0, linesOf (restartTable)).isEmpty());
+            rig.set ("lower.osc1.wave", 3.0f);
+            rig.set ("lower.restart.policy", 2.0f);
+        }
+        else
+            loadProgram (rig, name);
         rig.set ("lower.chip.resolution", 1.0f);  // Authentic: integer registers
         rig.set ("lower.macro.pw_offset", 5.0f);  // non-zero offsets: a run that forgets them disagrees
         rig.set ("lower.macro.cutoff_offset", -10.0f);
@@ -559,6 +586,292 @@ TEST_CASE ("Table timeline: the columns equal the registers of the processor's v
         CHECK (compared > static_cast<int> (off)); // several blocks per held step, every held step
         CHECK (releasedCompared > 0);              // and the steps after the release while the voice runs
     }
+}
+
+// ---- the long comparison (taken over from the step's review): 224 runs against the processor's voice -----------------------
+
+namespace
+{
+struct Config
+{
+    const char* name;
+    int rate, clock, mult;
+    float freeHz;
+    int sync;
+    int resolution; // 0 Smooth, 1 Authentic
+    int policy;
+    float pwOffset, cutoffOffset, sweepDepth, keyFollow, velCutoff;
+};
+
+/** Returns the number of mismatching register comparisons; prints the first few. */
+int compareWithVoiceAllRegisters (EditorRig& rig, const std::string& label, std::string& firstMismatch, int& compared)
+{
+    // let every smoothed value settle
+    for (int i = 0; i < 40; ++i)
+        renderBlock (rig.proc, 256, {});
+    rig.tick();
+    auto& page = tablePage (rig, 0);
+    if (! page.hasTable())
+    {
+        firstMismatch = "no table";
+        return 1;
+    }
+    const auto& m = page.timelineModel();
+    const int ticks = m.numTicksRun();
+    const auto off = static_cast<std::uint64_t> (m.noteOffTick());
+    const bool authentic = page.lastRun().authentic;
+    const double stepSamples = static_cast<double> (m.period()) / static_cast<double> (m.clockHz()) * 48000.0;
+    const int block = std::clamp (static_cast<int> (stepSamples / 3.0), 1, 64);
+
+    juce::MidiBuffer on;
+    on.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (127)), 0);
+    renderBlock (rig.proc, block, on);
+    const auto* v = heldVoice (rig.proc);
+    if (v == nullptr)
+    {
+        firstMismatch = "no voice";
+        return 1;
+    }
+    bool released = false;
+    std::uint64_t releasedAt = 0;
+    int bad = 0;
+    compared = 0;
+    for (int guard = 0; guard < 400000; ++guard)
+    {
+        if (! v->engine.isRunning())
+            break;
+        const std::uint64_t ran = v->engine.tickIndex();
+        if (ran >= static_cast<std::uint64_t> (ticks))
+            break;
+        if (! released && ran == off)
+        {
+            juce::MidiBuffer offMsg;
+            offMsg.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+            renderBlock (rig.proc, block, offMsg);
+            released = true;
+            releasedAt = ran;
+            continue;
+        }
+        if (! released && ran > off)
+        {
+            firstMismatch = "a block ran over the note-off step";
+            return bad + 1;
+        }
+        if (ran >= 1 && ! (released && ran == releasedAt))
+        {
+            const int k = static_cast<int> (ran - 1);
+            const auto& col = m.column (k);
+            const auto& chip = v->chain.chip();
+            char buf[256];
+            const auto note = [&] (const char* what, double got, double want) {
+                if (got < want || got > want)
+                {
+                    ++bad;
+                    if (firstMismatch.empty())
+                    {
+                        std::snprintf (buf, sizeof buf, "%s: step %d (off %d) %s voice %.4f picture %.4f", label.c_str(), k, static_cast<int> (off),
+                                       what, got, want);
+                        firstMismatch = buf;
+                    }
+                }
+            };
+            for (int n = 0; n < 3; ++n)
+            {
+                const auto r = [&] (int reg) { return static_cast<unsigned> (chip.registerValue (static_cast<std::uint8_t> (7 * n + reg))); };
+                if (authentic)
+                {
+                    note ("freq", static_cast<double> (r (0) | (r (1) << 8)), col.regs.freq[n]);
+                    note ("pw", static_cast<double> (r (2) | ((r (3) & 15u) << 8)), col.regs.pw[n]);
+                }
+                else
+                {
+                    note ("increment", static_cast<double> (chip.increment (n)), static_cast<double> (std::llround (col.regs.freq[n] * 4294967296.0)));
+                    note ("pwSmooth", static_cast<double> (chip.pulseWidthSmooth (n)), static_cast<double> (static_cast<float> (col.regs.pw[n])));
+                }
+                note ("ctrl", r (4), col.regs.ctrl[n]);
+                note ("ad", r (5), col.regs.ad[n]);
+                note ("sr", r (6), col.regs.sr[n]);
+            }
+            if (authentic)
+            {
+                note ("cutoff", static_cast<double> ((chip.registerValue (0x15) & 7u) | (static_cast<unsigned> (chip.registerValue (0x16)) << 3)), col.regs.cutoff);
+                note ("resRoute", chip.registerValue (0x17), col.regs.resRoute);
+                note ("modeVol", chip.registerValue (0x18), col.regs.modeVol);
+            }
+            ++compared;
+        }
+        renderBlock (rig.proc, block, {});
+    }
+    return bad;
+}
+
+void applyConfig (EditorRig& rig, const Config& c)
+{
+    rig.set ("key.mode", 0.0f);
+    rig.set ("lower.tick.rate", static_cast<float> (c.rate));
+    rig.set ("chip.clock", static_cast<float> (c.clock));
+    rig.set ("lower.tick.mult", static_cast<float> (c.mult));
+    rig.set ("lower.tick.free_hz", c.freeHz);
+    rig.set ("lower.tick.sync", static_cast<float> (c.sync));
+    rig.set ("lower.chip.resolution", static_cast<float> (c.resolution));
+    rig.set ("lower.restart.policy", static_cast<float> (c.policy));
+    rig.set ("lower.macro.pw_offset", c.pwOffset);
+    rig.set ("lower.macro.cutoff_offset", c.cutoffOffset);
+    rig.set ("lower.macro.sweep_depth", c.sweepDepth);
+    rig.set ("lower.filter.key_follow", c.keyFollow);
+    rig.set ("lower.vel.cutoff", c.velCutoff);
+    rig.set ("arp.tempo", 133.0f);
+}
+
+const Config kConfigs[] = {
+    { "fixed50 auth clean", 0, 0, 1, 50.0f, 2, 1, 0, 7.0f, -15.0f, 150.0f, 40.0f, 0.7f },
+    { "fixed60 x3 auth precond", 0, 1, 3, 50.0f, 2, 1, 1, -12.0f, 22.0f, 60.0f, 0.0f, 0.0f },
+    { "free10 auth authentic", 1, 0, 1, 10.0f, 2, 1, 2, 0.0f, 0.0f, 100.0f, 80.0f, 0.3f },
+    { "free400 x8 auth clean", 1, 1, 8, 400.0f, 2, 1, 0, 3.0f, 5.0f, 200.0f, 10.0f, 0.5f },
+    { "tempo48 x2 auth", 2, 0, 2, 50.0f, 3, 1, 0, -3.0f, -40.0f, 100.0f, 0.0f, 1.0f },
+    { "tempo6 smooth", 2, 1, 1, 50.0f, 0, 0, 1, 9.0f, 30.0f, 120.0f, 50.0f, 0.2f },
+    { "fixed50 smooth authentic", 0, 0, 1, 50.0f, 2, 0, 2, -20.0f, -5.0f, 0.0f, 0.0f, 0.0f },
+    { "free37 x5 smooth", 1, 0, 5, 37.0f, 2, 0, 0, 1.5f, 12.5f, 175.0f, 25.0f, 0.9f },
+};
+
+const char* kHandTables[][2] = {
+    { "nested repeats", R"(bside-table 1
+[wave1]
+    wave pulse+gate +0
+outer:
+    pitch +3
+inner:
+    pitch +7
+    repeat inner 2
+    pitch +12
+    repeat outer 3
+    pitch -5 ticks 3
+    jump outer
+release:
+    gate off ticks 2
+    pitch -12
+    end
+[pulse1]
+    set 1000
+    sweep +40 x20
+    pingpong 300 3000 77
+)" },
+    { "jump into release, burst", R"(bside-table 1
+[wave1]
+    wave saw+gate +0 ticks 0
+    pitch +1 ticks 0
+    pitch +2 ticks 0
+    pitch +3 ticks 0
+    pitch +4
+    jump release
+    pitch +9
+release:
+    pitch -7 ticks 4
+    wave tri =C5 ticks 2
+    gate on
+    gate off ticks 3
+    end
+[filter]
+    cutoff 300, res 3, mode bp, route 12, volume 11
+    sweep +37 x30
+    res 15, mode hp ticks 5
+release:
+    cutoff 2000
+    sweep -100 x10
+    end
+)" },
+    { "restart firstwave absolute", R"(bside-table 1
+[restart]
+mode phase
+lead 3
+gateoff 2
+firstwave noise
+ad 11
+sr 22
+[wave1]
+    adsr 1 2 c 4, wave pulse+gate =A4
+    wave tri+gate =40 ticks 6
+    wave tri+sync+gate +12
+    pitch ~ ticks 3
+    wave saw+ring+gate -24
+    end
+[wave2]
+    wave pulse+gate +7.25
+    end
+[wave3]
+[pulse2]
+    set 50%
+)" },
+    { "table that ends", R"(bside-table 1
+[wave1]
+    wave pulse+gate +0 ticks 3
+    wave pulse +0
+    end
+[pulse1]
+    set 4095
+    sweep -500 x20
+    end
+)" },
+    { "pulse only, osc2 off by host", R"(bside-table 1
+[pulse2]
+    set 100
+    pingpong 100 4000 300
+[pulse1]
+    set 200
+)" },
+    { "relative near the top", R"(bside-table 1
+[wave1]
+    wave noise+gate +50 ticks 2
+    wave pulse+gate +47 ticks 2
+    wave pulse+gate +60
+    end
+)" },
+};
+} // namespace
+
+TEST_CASE ("Table timeline: the columns equal the voice's registers for 22 factory and 6 hand-written tables in 8 step speed, resolution and policy settings", "[bside-ui][table][timeline][slow]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    const char* programs[] = { "Moving Pulse", "Synced Climb", "Glass Ring", "Closing Door", "Major Steps", "Short Kick", "Dry Snare", "Tick Hat",
+                               "Band Sweep", "Narrow Band Lead", "Scoop Pulse", "Filtered Chord", "Fifth Stab", "Swept Snare", "Shimmer Cymbal",
+                               "Slow Pulse Pad", "Mixed Wave Pad", "Wind Gust", "Data Chatter", "Low Blast", "Ring Sync Lead", "Rubber Bass" };
+    int totalBad = 0, runs = 0;
+    std::vector<std::string> mismatches;
+    const auto one = [&] (const std::string& label, const std::function<void (EditorRig&)>& load) {
+        for (const auto& c : kConfigs)
+        {
+            EditorRig rig;
+            load (rig);
+            applyConfig (rig, c);
+            rig.set ("lower.osc1.wave", static_cast<float> (bs::kOscWavePulse)); // keep Pulse so the host-driven osc sounds
+            std::string first;
+            int compared = 0;
+            const int bad = compareWithVoiceAllRegisters (rig, label + " / " + c.name, first, compared);
+            ++runs;
+            if (bad > 0)
+            {
+                totalBad += bad;
+                mismatches.push_back (first + " (" + std::to_string (bad) + " of " + std::to_string (compared) + ")");
+            }
+        }
+    };
+    for (const char* p : programs)
+        one (p, [p] (EditorRig& rig) {
+            const int slot = slotOf (rig.proc, p);
+            REQUIRE (slot >= 0);
+            REQUIRE (rig.proc.getPresets().selectProgram (slot));
+            rig.tick();
+        });
+    for (const auto& t : kHandTables)
+    {
+        compile (t[1]);
+        const std::string text = t[1];
+        one (t[0], [text] (EditorRig& rig) { REQUIRE (rig.proc.getPresets().setTable (0, linesOf (text)).isEmpty()); });
+    }
+    for (const auto& s : mismatches)
+        UNSCOPED_INFO (s);
+    WARN ("runs " << runs << ", mismatching comparisons " << totalBad << ", runs with a mismatch " << mismatches.size());
+    CHECK (totalBad == 0);
 }
 
 // ---- step speed ------------------------------------------------------------------------------------------------------------
@@ -627,12 +940,14 @@ TEST_CASE ("Step speed: the sentences, the Play line and the Browser line in wor
     tempo.sync = 1;
     tempo.bpm = 128.0;
     tempo.hostPlaying = true;
-    CHECK (model::stepSpeedSentence (tempo) == "Follow tempo: the steps follow your song's tempo. 12 per beat at 128 bpm (from the host) = 25.6 steps a second.");
+    CHECK (model::stepSpeedSentence (tempo) == "Follow tempo: the steps follow your song's tempo. 12 per beat at 128 bpm (from the host) = 25.6 steps a second. Each note starts "
+              "its own steps: play on the beat to line them up.");
     CHECK (model::stepSpeedPlayLine (tempo) == "Follow tempo, 12 per beat (25.6 per second at 128 bpm)");
     CHECK (model::stepSpeedBrowserLine (tempo) == "Follow tempo, 12 per beat");
     tempo.hostPlaying = false;
     tempo.bpm = 120.0;
-    CHECK (model::stepSpeedSentence (tempo) == "Follow tempo: the steps follow your song's tempo. 12 per beat at 120 bpm (Tempo when stopped) = 24.0 steps a second.");
+    CHECK (model::stepSpeedSentence (tempo) == "Follow tempo: the steps follow your song's tempo. 12 per beat at 120 bpm (Tempo when stopped) = 24.0 steps a second. Each note "
+              "starts its own steps: play on the beat to line them up.");
     tempo.bpm = 97.5;
     CHECK (contains (model::stepSpeedSentence (tempo), "at 97.5 bpm"));
 
@@ -774,13 +1089,17 @@ TEST_CASE ("Table page: dimming by mode and by table", "[bside-ui][table][dimmin
     {
         auto& page = tablePage (rig, 0);
         REQUIRE_FALSE (page.hasTable());
-        // 9.9.8 dims every tick.* while the part has no table; that rule waits for ControlContractTests (not this step's file),
-        // which asserts the mode-only rule on the default sound: TablePage.cpp, kTickDimmedWithoutTable. Until then the mode rule
-        // holds without a table too (Fixed rate here). When it is switched on, these four lines become CHECK (... isInactive()).
-        CHECK_FALSE (page.getRate().isInactive());
-        CHECK (page.getSync().isInactive());
-        CHECK (page.getFreeHz().isInactive());
-        CHECK_FALSE (page.getMult().isInactive());
+        // 9.9.3.3, 9.9.8: every tick.* is inactive while the part has no table, whatever the mode
+        for (int rate : { 0, 1, 2 })
+        {
+            rig.set ("lower.tick.rate", static_cast<float> (rate));
+            rig.tick();
+            INFO ("no table, rate " << rate);
+            CHECK (page.getRate().isInactive());
+            CHECK (page.getSync().isInactive());
+            CHECK (page.getFreeHz().isInactive());
+            CHECK (page.getMult().isInactive());
+        }
         CHECK_FALSE (page.getClock().isInactive());
         CHECK_FALSE (page.getPwOffset().isInactive());
         CHECK_FALSE (page.getCutoffOffset().isInactive());
@@ -931,6 +1250,54 @@ TEST_CASE ("Table page: the timeline and the sentences allocate nothing while pa
 #else
     SKIP ("allocation counting is not available in this build");
 #endif
+}
+
+TEST_CASE ("Table page: the tempo follows arp.tempo in the mirror while the host does not play", "[bside-ui][table][stepspeed]")
+{
+    // no audio runs here (no processBlock after the change): the feed still holds the old tempo, the page must not wait for it
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    loadProgram (rig, "Major Steps");
+    auto& page = tablePage (rig, 0);
+    rig.set ("arp.tempo", 90.0f);
+    rig.tick();
+    CHECK (contains (page.getSpeedSentence().getText().toStdString(), "at 90 bpm (Tempo when stopped)"));
+    CHECK (std::lround (page.stepSpeed().bpm) == 90);
+    // while the host plays with a tempo and a position, the host's tempo (the feed), as the part
+    auto& feed = rig.proc.getUiFeed();
+    feed.hostPlaying.store (true);
+    feed.hostBpm.store (140.0f);
+    rig.tick();
+    CHECK (contains (page.getSpeedSentence().getText().toStdString(), "at 140 bpm (from the host)"));
+}
+
+TEST_CASE ("Table timeline: a relative pitch clamped at the top is not an absolute pitch; the release line at the note-off's time", "[bside-ui][table][timeline]")
+{
+    model::TableTimelineModel m;
+    model::TimelineRun r;
+    r.period = 19656;
+    r.clockHz = 985248;
+    r.ticks = 32;
+    r.noteOffTick = 24;
+    for (bool authentic : { true, false })
+    {
+        r.authentic = authentic;
+        m.run (compile ("bside-table 1\n[wave1]\n    wave noise+gate +50 ticks 2\n    wave pulse+gate +70 ticks 2\n    wave pulse+gate =C3\n"
+                        "    pitch +12\n    end\n"),
+               defaultHost(), r);
+        INFO ("authentic " << authentic);
+        CHECK_FALSE (m.column (0).absolutePitch[0]); // +50 on note 60: clamped at the top in Authentic, still relative
+        CHECK_FALSE (m.column (2).absolutePitch[0]); // +70
+        CHECK (m.column (4).absolutePitch[0]);       // =C3
+        CHECK_FALSE (m.column (5).absolutePitch[0]); // +12
+    }
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    loadProgram (rig, "Major Steps");
+    auto& page = tablePage (rig, 0);
+    const auto& view = page.getTimeline();
+    const int off = static_cast<int> (page.timelineModel().noteOffTick());
+    CHECK (std::fabs (view.releaseX() - (view.columnX (off) - 0.5f * view.columnWidth())) < 0.01f);
 }
 
 TEST_CASE ("Table timeline: a display run at 256 steps, timed", "[.bench]")

@@ -12,9 +12,11 @@
 // the first released column shows the gate off). Every write is kept with the step it belongs to (`slot`; -1 for the idle
 // writes before the note-on), so the tests can compare the run with the engine's golden traces step by step.
 //
-// Two further runs give what the writes alone cannot tell, each through the same engine: the host-driven register values (the
-// same host with an empty program, one step) for the caption source of 9.9.7, and the same table with every oscillator's host
-// pitch one semitone higher, so that a step whose frequency does not move is an absolute pitch (drawn as a note name).
+// Further runs give what the writes alone cannot tell, each through the same engine: the host-driven register values (the same
+// host with an empty program, one step), and the same table twice more with every host value the table can own changed and the
+// host pitch 128 semitones lower and higher. A field that keeps its value in all three runs at a step is the table's there (the
+// caption source of 9.9.7), and a frequency that keeps its value is an absolute pitch (drawn as a note name). The table's flow
+// never depends on the host values, so the three runs execute the same rows at the same steps.
 
 #include "bside/engine/HostMapping.h"
 #include "bside/engine/ProgramEngine.h"
@@ -122,9 +124,14 @@ public:
     /** The host-driven registers (no table) at the first step: what the controls alone write. */
     const TimelineRegisters& hostRegisters() const noexcept { return hostRegs; }
 
-    /** The caption source of `field` (9.9.7): the first value the run writes that the controls alone would not write, before the
-        note-off; ", then moves" when it writes more than one distinct value before the note-off; "set later by the table" when it
-        writes none (rows reached only later, or never, or a table value equal to the control's own). */
+    /** The caption source of `field` (9.9.7), decided step by step over the held steps (a value written and overwritten within
+        one step never sounds): the field's value at the first step from which the table owns it (its value does not follow the
+        host in the perturbed runs; for pulse width and cutoff also any write from step 1 on), "then moves" when it holds another
+        value at a later held step, "set later by the table" when the table owns it at no held step. This counts table writes that
+        equal the control's own value. What remains: firstwave's step-0 control is not the table's (9.9.7); a sweep or ping-pong
+        that starts at step 0 from the control's own value and does not move it there (sweep depth 0, or the value already at a
+        limit) is the table's from step 1 on; and with an offset that clamps every value of a field to one limit (pulse width or
+        cutoff offset near its end) the table and the control write the same clamped value, which then counts as the table's. */
     CaptionSource captionSource (CaptionField field) const noexcept;
 
     /** The step's frequency register as a note number (fractional) for the run's clock. */
@@ -133,11 +140,11 @@ public:
 private:
     class Sink;
     void runOnce (const vs::bside::program::Program& program, const vs::bside::engine::HostInputs& host, const TimelineRun& r, Sink& sink,
-                  std::uint32_t ticks, bool intoColumns);
+                  std::uint32_t ticks, int target); // target -1: the columns; 0 or 1: the perturbed runs
 
     std::unique_ptr<TimelineWrite[]> writeBuffer;
     std::unique_ptr<std::array<TimelineColumn, kMaxTicks>> columns;
-    std::unique_ptr<std::array<std::array<double, 3>, kMaxTicks>> shiftedFreq; // run 2's frequencies per step
+    std::unique_ptr<std::array<std::array<TimelineRegisters, kMaxTicks>, 2>> perturbed; // the two perturbed runs' registers per step
     std::unique_ptr<Sink> sink;
     std::unique_ptr<vs::bside::engine::ProgramEngine> engine;
     TimelineRegisters hostRegs;

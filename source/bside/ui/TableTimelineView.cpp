@@ -1,5 +1,7 @@
 #include "bside/ui/TableTimelineView.h"
 
+#include "bside/chip/Filter.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -52,6 +54,18 @@ juce::String modeName (int bits)
     return parts.isEmpty() ? juce::String ("off") : parts.joinIntoString ("+");
 }
 
+/** A frequency as the cutoff's own text writes it (9.9.5): whole Hz below 1000, else kHz with two decimals below 10, else one. */
+juce::String hzText (double hz)
+{
+    const double whole = std::floor (hz + 0.5);
+    if (whole < 1000.0)
+        return juce::String (static_cast<int> (whole)) + " Hz";
+    const double k2 = std::floor (hz / 10.0 + 0.5) / 100.0;
+    if (k2 < 10.0)
+        return juce::String (k2, 2) + " kHz";
+    return juce::String (std::floor (hz / 100.0 + 0.5) / 10.0, 1) + " kHz";
+}
+
 bool hasWave (std::uint8_t ctrl) noexcept { return (ctrl & 0xf0) != 0; }
 
 /** The pitch a block shows: a note number for an absolute pitch, else the rounded semitones from note 60. */
@@ -102,7 +116,9 @@ void TableTimelineView::rebuild()
     texts.clear();
     textColours.clear();
     beatX.clear();
+    releaseLineX = -1.0f;
     placed.clear();
+    quiet.clear();
     columns = 0;
     const auto bounds = getLocalBounds().toFloat();
     plot = bounds.withTrimmedLeft (kGutter).withTrimmedTop (kTopRow).withTrimmedBottom (kBottomRow).withTrimmedRight (6.0f);
@@ -133,6 +149,13 @@ void TableTimelineView::rebuild()
     // the background of the plot
     rects.push_back ({ plot, colour (Tok::BgTrack) });
 
+    // the key release: the note-off comes half a step before the first released step (the run's own time); labels keep clear of it
+    const bool hasRelease = static_cast<int> (m->noteOffTick()) < columns;
+    const float rx = columnX (static_cast<int> (m->noteOffTick())) - 0.5f * colW;
+    releaseLineX = hasRelease ? rx : -1.0f;
+    if (hasRelease)
+        placed.push_back ({ rx - 3.0f, plot.getY(), 7.0f, plot.getHeight() });
+
     // lanes: Osc 1-3, Filter; unused ones are one line high
     bool used[4] {};
     int numUsed = 0;
@@ -160,6 +183,7 @@ void TableTimelineView::rebuild()
     const double beat = 60.0 / std::clamp (std::isfinite (picture.bpm) ? picture.bpm : 120.0, 1.0, 1000.0);
     const auto beatColour = grey.withAlpha (vs::ui::metrics::kAxisAlpha);
     float lastLabel = -1.0e9f;
+    const float noteW = picture.tempoNote.isEmpty() ? 0.0f : vs::ui::PreparedText::widthOf (picture.tempoNote, fonts.small) + 8.0f;
     for (int j = 0; j < 512; ++j)
     {
         const double t = static_cast<double> (j) * beat;
@@ -167,21 +191,24 @@ void TableTimelineView::rebuild()
             break;
         const float x = gridX + static_cast<float> (t / stepSeconds) * colW;
         beatX.push_back (x);
-        if (picture.followTempo)
-            rects.push_back ({ juce::Rectangle<float> (x, plot.getY(), 1.0f, plot.getHeight()), beatColour });
-        else
-            for (float yy = plot.getY(); yy < plot.getBottom(); yy += 6.0f)
-                rects.push_back ({ juce::Rectangle<float> (x, yy, 1.0f, std::min (3.0f, plot.getBottom() - yy)), beatColour });
-        if (x - lastLabel >= 44.0f && x + 50.0f <= bounds.getRight() - 200.0f)
+        // in pieces of 6 px (solid) or 3 of every 6 px (dashed), leaving out the pieces over a lane's "not used" text
+        for (float yy = plot.getY(); yy < plot.getBottom(); yy += 6.0f)
+        {
+            const juce::Rectangle<float> piece (x, yy, 1.0f, std::min (picture.followTempo ? 6.0f : 3.0f, plot.getBottom() - yy));
+            bool hidden = false;
+            for (const auto& q : quiet)
+                hidden = hidden || q.intersects (piece);
+            if (! hidden)
+                rects.push_back ({ piece, beatColour });
+        }
+        if (x - lastLabel >= 44.0f && x + 50.0f <= bounds.getRight() - noteW - 6.0f)
         {
             addText ("beat " + juce::String (j + 1), { x + 3.0f, 0.0f, 50.0f, kTopRow }, grey);
             lastLabel = x;
         }
     }
 
-    // the key release
-    const float rx = columnX (static_cast<int> (m->noteOffTick()));
-    if (static_cast<int> (m->noteOffTick()) < columns)
+    if (hasRelease)
     {
         rects.push_back ({ juce::Rectangle<float> (rx, plot.getY(), 1.5f, plot.getHeight()), colour (Tok::TextPrimary) });
         addText ("key released", { rx + 4.0f, plot.getBottom(), 90.0f, kBottomRow }, colour (Tok::TextPrimary));
@@ -189,7 +216,7 @@ void TableTimelineView::rebuild()
 
     // seconds along the bottom
     const double every = totalSeconds <= 2.6 ? 0.5 : (totalSeconds <= 6.0 ? 1.0 : 2.0);
-    addText ("steps", { 0.0f, plot.getBottom(), kGutter - 6.0f, kBottomRow }, grey);
+    addText ("seconds", { 0.0f, plot.getBottom(), kGutter - 6.0f, kBottomRow }, grey);
     for (int j = 1; static_cast<double> (j) * every <= totalSeconds + 1.0e-9; ++j)
     {
         const double t = static_cast<double> (j) * every;
@@ -201,7 +228,7 @@ void TableTimelineView::rebuild()
 
     // the tempo the beats use
     if (picture.tempoNote.isNotEmpty())
-        addText (picture.tempoNote, { bounds.getRight() - 200.0f, 0.0f, 194.0f, kTopRow }, grey, false, juce::Justification::centredRight);
+        addText (picture.tempoNote, { bounds.getRight() - noteW - 6.0f, 0.0f, noteW, kTopRow }, grey, false, juce::Justification::centredRight);
 
     summary = buildSummary();
     setDescription (summary);
@@ -220,7 +247,7 @@ void TableTimelineView::layoutOsc (int n, juce::Rectangle<float> lane)
     if (! waveUsed && ! pulseUsed)
     {
         addText (name, { 6.0f, lane.getY(), kGutter - 8.0f, lane.getHeight() }, grey, true);
-        addText ("not used by the table: follows the Oscillators page", lane.reduced (6.0f, 0.0f), dim);
+        addQuietText ("not used by the table: follows the Oscillators page", lane);
         return;
     }
     addText (name, { 6.0f, lane.getY() + 2.0f, kGutter - 8.0f, 14.0f }, colour (Tok::TextPrimary), true);
@@ -236,22 +263,28 @@ void TableTimelineView::layoutOsc (int n, juce::Rectangle<float> lane)
         rects.push_back ({ juce::Rectangle<float> (widthStrip.getX(), widthStrip.getY(), widthStrip.getWidth(), 1.0f), colour (Tok::BgPanel) });
         addText ("width", { 6.0f, widthStrip.getY() + 2.0f, kGutter - 8.0f, 14.0f }, grey);
     }
-    else if (pulseUsed)
+    else if (pulseUsed && waveUsed)
         widthStrip = area;
+    else if (pulseUsed)
+    {
+        // the wave lane is unused: the oscillator plays the Oscillators page's pitch and wave; the lane shows only the width
+        widthStrip = area.withTrimmedTop (14.0f);
+        area = {};
+        addText ("pitch and wave: the Oscillators page's", { lane.getX() + 4.0f, lane.getY() + 1.0f, 260.0f, 12.0f }, colour (Tok::TextDisabled));
+    }
 
     const auto inner = area.reduced (0.0f, 4.0f).withTrimmedTop (12.0f); // room for the wave names
-    // the pitch range of the blocks
+    // the pitch range of the blocks (the unrounded pitch: a vibrato table moves by fractions of a semitone)
     int lo = 1 << 20, hi = -(1 << 20);
     for (int k = 0; k < columns; ++k)
     {
         const auto& c = m->column (k);
         if (! hasWave (c.regs.ctrl[n]))
             continue;
-        const int p = static_cast<int> (std::floor (static_cast<double> (c.semitones[n]) + 0.5));
-        lo = std::min (lo, p);
-        hi = std::max (hi, p);
+        lo = std::min (lo, static_cast<int> (std::floor (static_cast<double> (c.semitones[n]))));
+        hi = std::max (hi, static_cast<int> (std::ceil (static_cast<double> (c.semitones[n]))));
     }
-    if (lo <= hi && (waveUsed || ! pulseUsed || ! widthStrip.isEmpty()))
+    if (lo <= hi && waveUsed && ! area.isEmpty())
     {
         if (hi - lo < 6)
         {
@@ -279,9 +312,10 @@ void TableTimelineView::layoutOsc (int n, juce::Rectangle<float> lane)
             const std::uint8_t ctrl = c.regs.ctrl[n];
             if (! hasWave (ctrl))
                 continue;
-            const double note = std::floor (static_cast<double> (c.semitones[n]) + 0.5);
+            const double exact = static_cast<double> (c.semitones[n]);
+            const double note = std::floor (exact + 0.5); // the labels are rounded, the blocks are not
             const float x = columnX (k);
-            const float by = yOf (note);
+            const float by = yOf (exact);
             const bool gate = (ctrl & prg::bitGate) != 0;
             rects.push_back ({ juce::Rectangle<float> (x + gap, by, std::max (1.0f, colW - gap), blockH), gate ? accent : dim });
             const int shown = shownPitch (c, n);
@@ -300,11 +334,11 @@ void TableTimelineView::layoutOsc (int n, juce::Rectangle<float> lane)
             const int wave = ctrl & 0xfe;
             if (wave != lastWave && waveLabels < kMaxWaveLabels)
             {
-                // a wave change is always named: next to the previous name when the change comes sooner than its width
+                // a wave change is named at its step (or a few pixels after it); a name that cannot sit there is left out
                 const auto label = waveName (ctrl);
                 const float w = vs::ui::PreparedText::widthOf (label, fonts.small) + 6.0f;
                 const float lx = std::max (x, lastWaveEnd);
-                if (lx + w <= static_cast<float> (getWidth()) - 4.0f)
+                if (lx <= x + 4.0f && lx + w <= static_cast<float> (getWidth()) - 4.0f)
                 {
                     addText (label, { lx, lane.getY() + 1.0f, w, 12.0f }, grey);
                     lastWaveEnd = lx + w;
@@ -333,6 +367,14 @@ void TableTimelineView::layoutOsc (int n, juce::Rectangle<float> lane)
     }
 }
 
+void TableTimelineView::addQuietText (const juce::String& text, juce::Rectangle<float> lane)
+{
+    const float w = vs::ui::PreparedText::widthOf (text, fonts.small) + 8.0f;
+    const juce::Rectangle<float> box (lane.getX() + 2.0f, lane.getY() + 1.0f, std::min (w, lane.getWidth() - 4.0f), lane.getHeight() - 2.0f);
+    quiet.push_back (box);
+    addText (text, box.withTrimmedLeft (4.0f), colour (Tok::TextDisabled));
+}
+
 bool TableTimelineView::placeIfFree (juce::Rectangle<float> r)
 {
     for (const auto& p : placed)
@@ -349,7 +391,7 @@ void TableTimelineView::layoutFilter (juce::Rectangle<float> lane)
     if (! picture.laneUsed[prg::Filter])
     {
         addText ("Filter", { 6.0f, lane.getY(), kGutter - 8.0f, lane.getHeight() }, grey, true);
-        addText ("not used by the table: follows the Filter + Chip page", lane.reduced (6.0f, 0.0f), colour (Tok::TextDisabled));
+        addQuietText ("not used by the table: follows the Filter + Chip page", lane);
         return;
     }
     addText ("Filter", { 6.0f, lane.getY() + 2.0f, kGutter - 8.0f, 14.0f }, colour (Tok::TextPrimary), true);
@@ -377,6 +419,29 @@ void TableTimelineView::layoutFilter (juce::Rectangle<float> lane)
         }
         lastRes = res;
         lastMode = mode;
+    }
+
+    // a scale in Hz (the cutoff at resonance 0 for the part's model and variation, as the cutoff's own text): the first value,
+    // the lowest and the highest, each at the first step that has it
+    int first = 0, lowest = 0, highest = 0;
+    for (int k = 1; k < columns; ++k)
+    {
+        const double v = m->column (k).regs.cutoff;
+        if (v < m->column (lowest).regs.cutoff)
+            lowest = k;
+        if (v > m->column (highest).regs.cutoff)
+            highest = k;
+    }
+    for (const int k : { first, highest, lowest })
+    {
+        const double fc = std::clamp (m->column (k).regs.cutoff, 0.0, 2047.0);
+        const auto label = hzText (vs::bside::chip::Filter::cutoffCurveHz (picture.chipModel == 0 ? vs::bside::chip::Model::A : vs::bside::chip::Model::B,
+                                                                          fc, std::clamp (picture.variation, 0.0, 1.0)));
+        const float cy = inner.getBottom() - 2.0f - static_cast<float> (fc / 2047.0) * (inner.getHeight() - 4.0f);
+        const float w = vs::ui::PreparedText::widthOf (label, fonts.small) + 4.0f;
+        const juce::Rectangle<float> r (std::min (columnX (k) + 2.0f, plot.getRight() - w), std::max (cy - 13.0f, inner.getY()), w, 12.0f);
+        if (placeIfFree (r))
+            addText (label, r, grey);
     }
 }
 
@@ -453,6 +518,8 @@ juce::String TableTimelineView::buildSummary() const
     juce::String out = parts.joinIntoString ("; ");
     if (static_cast<int> (m->noteOffTick()) < columns)
         out << "; released at step " << juce::String (static_cast<int> (m->noteOffTick()));
+    if (picture.followTempo) // 9.9.8: the steps follow the tempo but start with each note, not on the song's beat grid
+        out << "; the steps follow the tempo and start with the note, so a note played on the beat lines them up with the beats";
     return out;
 }
 

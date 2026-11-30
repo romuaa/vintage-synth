@@ -96,7 +96,8 @@ std::string stepSpeedSentence (const StepSpeed& s)
             const int m = multOf (s);
             return "Follow tempo: the steps follow your song's tempo. " + std::to_string (f.perBeat) + " per beat"
                    + (m > 1 ? ", x" + std::to_string (m) + "," : std::string()) + " at " + tempoText (s.bpm) + " bpm"
-                   + (s.hostPlaying ? " (from the host)" : " (Tempo when stopped)") + " = " + perSecond + " steps a second.";
+                   + (s.hostPlaying ? " (from the host)" : " (Tempo when stopped)") + " = " + perSecond
+                   + " steps a second. Each note starts its own steps: play on the beat to line them up.";
         }
         default:
             return "Fixed rate: the table steps " + perSecond + " times a second (" + ms + " ms each" + multiplierNote (s)

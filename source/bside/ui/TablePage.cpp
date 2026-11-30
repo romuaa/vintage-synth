@@ -37,11 +37,6 @@ const char* restartSentenceFor (int policy)
     }
 }
 
-/** 9.9.8 also dims every tick.* while the part has no table. NOT applied yet: ControlContractTests.cpp ("the inactive rules follow
-    their driving parameters", a file this step does not own) asserts the mode-only rule on the default sound, which has no
-    table. Once that test is changed (orchestrator or E8), this becomes true; TablePageTests' dimming case says what changes. */
-constexpr bool kTickDimmedWithoutTable = false;
-
 eng::RestartPolicy policyOf (int choice) noexcept
 {
     // as Part::policy
@@ -107,7 +102,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
       pwOffset (c, prefixOf (p) + "macro.pw_offset", "Pulse width offset", p, Slider::Style::Horizontal, true),
       cutoffOffset (c, prefixOf (p) + "macro.cutoff_offset", "Cutoff offset", p, Slider::Style::Horizontal, true),
       sweepDepth (c, prefixOf (p) + "macro.sweep_depth", "Sweep depth", p),
-      speedSentence (c.theme, prefixOf (p) + "table.speed_sentence", 3),
+      speedSentence (c.theme, prefixOf (p) + "table.speed_sentence", 4),
       restartSentence (c.theme, prefixOf (p) + "table.restart_sentence", 2),
       timeline (c, p, s),
       text (c, p, s),
@@ -116,7 +111,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
 {
     setTitle (juce::String ("Table, ") + (p == 0 ? "Lower" : "Upper") + " part");
     setComponentID (juce::String ("table.") + (p == 0 ? "lower" : "upper"));
-    rate.setLargeStyle (kTextLarge, 40);
+    rate.setLargeStyle (19.0f, 36); // smaller than kTextLarge: "Follow tempo" keeps clear margins in its segment at every size
 
     for (auto* panel : { &speedPanel, &shapePanel, &playsPanel, &textPanel })
         addAndMakeVisible (*panel);
@@ -131,6 +126,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
     rateIndex = watch (prefixOf (p) + "tick.rate");
     restartIndex = watch (prefixOf (p) + "restart.policy");
     clockIndex = ctx.mirror.indexOf ("chip.clock");
+    arpTempoIndex = ctx.mirror.indexOf ("arp.tempo");
     ctx.mirror.addIdleClient (this);
     updateStates();
     setSize (kPageWidth, kPageHeight);
@@ -148,12 +144,11 @@ void TablePage::updateStates()
 
 void TablePage::applyDimming()
 {
-    // 9.9.8: tick.sync unless Follow tempo, tick.free_hz unless Free rate, every tick.* while the part has no table (see
-    // kTickDimmedWithoutTable); chip.clock
+    // 9.9.8: tick.sync unless Follow tempo, tick.free_hz unless Free rate, every tick.* while the part has no table; chip.clock
     // never (both parts' fixed rate and the chip's own speed); tick.mult not by mode. 9.9.3.3: the sweep depth while there is no
     // table or the table has no sweep or ping-pong (TableMarks). The offsets and the note start stay active.
     const int mode = stepOf (rateIndex, 3);
-    const bool none = kTickDimmedWithoutTable && ! tableOk;
+    const bool none = ! tableOk;
     rate.setInactive (none);
     sync.setInactive (none || mode != 2);
     freeHz.setInactive (none || mode != 1);
@@ -163,13 +158,21 @@ void TablePage::applyDimming()
     repaint();
 }
 
+float TablePage::tempoInUse (bool& hostPlays) const noexcept
+{
+    hostPlays = services.feed.hostPlaying.load (std::memory_order_relaxed);
+    if (hostPlays || arpTempoIndex < 0)
+        return services.feed.hostBpm.load (std::memory_order_relaxed);
+    return ctx.mirror.parameter (arpTempoIndex).convertFrom0to1 (ctx.mirror.value (arpTempoIndex));
+}
+
 bool TablePage::inputsChanged()
 {
     const PartParams params = reader.read();
     const float clockValue = clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f;
     const std::uint32_t gen = services.presets.tableGeneration (part);
-    const float bpm = services.feed.hostBpm.load (std::memory_order_relaxed);
-    const bool playing = services.feed.hostPlaying.load (std::memory_order_relaxed);
+    bool playing = false;
+    const float bpm = tempoInUse (playing);
     const bool changed = ! everComputed || std::memcmp (&params, &seenParams, sizeof (PartParams)) != 0
                          || std::memcmp (&clockValue, &seenClock, sizeof (float)) != 0 || gen != seenGeneration
                          || std::memcmp (&bpm, &seenBpm, sizeof (float)) != 0 || playing != seenPlaying;
@@ -180,6 +183,10 @@ void TablePage::mirrorIdle (double)
 {
     if (! isVisible())
     {
+        // hidden: the dimming that reads the table follows at once (a new table is compiled only when its generation moved);
+        // the timeline and the sentence wait until the page is shown
+        if (refreshTable())
+            applyDimming();
         pending = pending || inputsChanged();
         return;
     }
@@ -199,42 +206,48 @@ void TablePage::refreshNow()
         recompute();
 }
 
+bool TablePage::refreshTable()
+{
+    // the applied table, compiled (9.9 terms: readTable of its lines joined with LF; none for an empty table), only when its
+    // generation moved
+    const std::uint32_t genNow = services.presets.tableGeneration (part);
+    if (tableCompiled && genNow == compiledGeneration)
+        return false;
+    std::uint32_t gen = 0;
+    const auto lines = services.presets.currentTable (part, gen);
+    std::string joined;
+    for (std::size_t i = 0; i < lines.size(); ++i)
+    {
+        if (i > 0)
+            joined += '\n';
+        joined += lines[i];
+    }
+    tableOk = false;
+    *program = prg::emptyProgram();
+    if (! lines.empty())
+    {
+        const auto result = std::make_unique<prg::ReadResult> (prg::readTable (joined));
+        if (result->ok)
+        {
+            *program = result->program;
+            tableOk = true;
+        }
+    }
+    marks = tableOk ? prg::tableMarks (*program) : prg::TableMarks {};
+    compiledGeneration = gen;
+    tableCompiled = true;
+    return true;
+}
+
 void TablePage::recompute()
 {
     pending = false;
     const PartParams params = reader.read();
     const float clockValue = clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f;
-    const float bpm = services.feed.hostBpm.load (std::memory_order_relaxed);
-    const bool playing = services.feed.hostPlaying.load (std::memory_order_relaxed);
+    bool playing = false;
+    const float bpm = tempoInUse (playing);
 
-    // the applied table, compiled (9.9 terms: readTable of its lines joined with LF; none for an empty table), only when its
-    // generation moved
-    const std::uint32_t genNow = services.presets.tableGeneration (part);
-    if (! everComputed || genNow != seenGeneration)
-    {
-        std::uint32_t gen = 0;
-        const auto lines = services.presets.currentTable (part, gen);
-        std::string joined;
-        for (std::size_t i = 0; i < lines.size(); ++i)
-        {
-            if (i > 0)
-                joined += '\n';
-            joined += lines[i];
-        }
-        tableOk = false;
-        *program = prg::emptyProgram();
-        if (! lines.empty())
-        {
-            const auto result = std::make_unique<prg::ReadResult> (prg::readTable (joined));
-            if (result->ok)
-            {
-                *program = result->program;
-                tableOk = true;
-            }
-        }
-        marks = tableOk ? prg::tableMarks (*program) : prg::TableMarks {};
-        seenGeneration = gen;
-    }
+    refreshTable();
 
     // the step speed with the tempo the part uses (the host's while it plays, else arp.tempo: UiFeed::hostBpm, 9.9.4.4)
     const int clockChoice = vs::ui::model::stepIndex (clockValue, 2);
@@ -253,8 +266,10 @@ void TablePage::recompute()
     picture.hasTable = tableOk;
     picture.bpm = static_cast<double> (bpm);
     picture.followTempo = params.tickRate == 2;
-    picture.tempoNote = juce::String ("song: ") + juce::String (static_cast<double> (bpm), bpm - std::floor (bpm) > 0.0f ? 1 : 0) + " bpm"
-                        + (playing ? " (host)" : " (Tempo when stopped)");
+    picture.tempoNote = juce::String ("beats: ") + juce::String (static_cast<double> (bpm), std::fabs (bpm - std::round (bpm)) >= 0.05f ? 1 : 0) + " bpm"
+                        + (playing ? " (host)" : " (Tempo when stopped)") + (params.tickRate == 2 ? ", steps start with the note" : "");
+    picture.chipModel = params.chipModel;
+    picture.variation = static_cast<double> (params.chipVariation) / 100.0;
     if (tableOk)
     {
         const auto figures = model::stepSpeedFigures (speed);
@@ -275,6 +290,7 @@ void TablePage::recompute()
     }
     timeline.setPicture (picture);
 
+    seenGeneration = compiledGeneration;
     seenParams = params;
     seenClock = clockValue;
     seenBpm = bpm;
@@ -286,17 +302,17 @@ void TablePage::recompute()
 void TablePage::resized()
 {
     // left column: step speed, then shape; right column: what the table plays, then the table text (E6)
-    speedPanel.setBounds (12, 12, 400, 372);
-    shapePanel.setBounds (12, 396, 400, 304);
+    speedPanel.setBounds (12, 12, 400, 380);
+    shapePanel.setBounds (12, 404, 400, 296);
     playsPanel.setBounds (424, 12, 812, 324);
     textPanel.setBounds (424, 348, 812, 352);
 
-    rate.setBounds (12, 36, 376, kLabelRow + 40);
-    speedSentence.setBounds (12, 98, 376, 52);
-    clock.setBounds (12, 156, 376, kLabelRow + kSegment);
-    sync.setBounds (12, 208, 376, kLabelRow + kSegment);
-    freeHz.setBounds (12, 260, 376, 40);
-    mult.setBounds (12, 312, 376, kLabelRow + kSegment);
+    rate.setBounds (12, 36, 376, kLabelRow + 36);
+    speedSentence.setBounds (12, 94, 376, 66); // four lines: Follow tempo says that each note starts its own steps
+    clock.setBounds (12, 166, 376, kLabelRow + kSegment);
+    sync.setBounds (12, 218, 376, kLabelRow + kSegment);
+    freeHz.setBounds (12, 270, 376, 40);
+    mult.setBounds (12, 320, 376, kLabelRow + kSegment);
 
     pwOffset.setBounds (12, 36, 376, 40);
     cutoffOffset.setBounds (12, 84, 376, 40);

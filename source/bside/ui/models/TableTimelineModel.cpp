@@ -116,7 +116,7 @@ private:
 TableTimelineModel::TableTimelineModel()
     : writeBuffer (std::make_unique<TimelineWrite[]> (static_cast<std::size_t> (kMaxWrites))),
       columns (std::make_unique<std::array<TimelineColumn, kMaxTicks>>()),
-      shiftedFreq (std::make_unique<std::array<std::array<double, 3>, kMaxTicks>>()),
+      perturbed (std::make_unique<std::array<std::array<TimelineRegisters, kMaxTicks>, 2>>()),
       sink (std::make_unique<Sink>()),
       engine (std::make_unique<eng::ProgramEngine>())
 {
@@ -125,7 +125,7 @@ TableTimelineModel::TableTimelineModel()
 TableTimelineModel::~TableTimelineModel() = default;
 
 void TableTimelineModel::runOnce (const prg::Program& program, const eng::HostInputs& host, const TimelineRun& r, Sink& s, std::uint32_t ticks,
-                                  bool intoColumns)
+                                  int target)
 {
     eng::ProgramEngine& e = *engine;
     e.prepare ({ r.clockHz, r.authentic });
@@ -139,11 +139,10 @@ void TableTimelineModel::runOnce (const prg::Program& program, const eng::HostIn
         noteOnCycle = e.tickPeriod();                   // the note-on one period later
     }
     const auto snapshot = [&] (std::uint32_t k) {
-        if (intoColumns)
+        if (target < 0)
             (*columns)[k].regs = s.regs;
         else
-            for (std::size_t n = 0; n < 3; ++n)
-                (*shiftedFreq)[k][n] = s.regs.freq[n];
+            (*perturbed)[static_cast<std::size_t> (target)][k] = s.regs;
     };
     s.slot = 0;
     e.noteOn (noteOnCycle, program, r.policy, false, s); // tick 0 runs now
@@ -177,22 +176,52 @@ void TableTimelineModel::run (const prg::Program& program, const eng::HostInputs
         TimelineRun plain = r;
         plain.idleFirst = false;
         sink->begin (nullptr, 0);
-        runOnce (prg::emptyProgram(), host, plain, *sink, 1, false);
+        runOnce (prg::emptyProgram(), host, plain, *sink, 1, 0);
         hostRegs = sink->regs;
     }
 
-    // 2. The same table with every host pitch a semitone higher: a frequency that does not move is an absolute pitch.
+    // 2. The same table twice more, with every host value the table can own changed (two different ways) and the host pitch
+    //    128 semitones lower and higher. The table's flow does not depend on the host values, so a register field that keeps its
+    //    value in all three runs at a step is the table's there (captionSource), and a frequency that keeps its value is an
+    //    absolute pitch. The shift is wide enough that a relative pitch cannot be fooled by a clamp: the run's pitch is at most
+    //    60 + 24 + 1 (coarse, fine) + 96 (the largest relative step) and at least 60 - 24 - 1 - 96, so 128 semitones down or up
+    //    always lands strictly inside the range the engine's frequencyRegister passes through unclamped (below the top of either
+    //    resolution, above the bottom), and a relative pitch then differs in at least one of the two runs. An absolute pitch
+    //    ignores the host pitch and never differs.
+    for (int variant = 0; variant < 2; ++variant)
     {
-        eng::HostInputs up = host;
-        for (auto& o : up.osc)
-            o.semitones += 1.0;
+        eng::HostInputs h = host;
+        const double shift = variant == 0 ? -128.0 : 128.0;
+        for (int n = 0; n < 3; ++n)
+        {
+            auto& o = h.osc[n];
+            o.semitones += shift;
+            if (program.lanes[n].numRows > 0)
+            {
+                // the waveform bits differ from the main run's (0 when the oscillator is off) and between the two runs; the
+                // oscillator is active either way (its lane has rows), so nothing else about the run changes
+                const std::uint8_t w = host.osc[n].enabled ? static_cast<std::uint8_t> (host.osc[n].waveBits & 0xf0) : std::uint8_t { 0 };
+                o.enabled = true;
+                o.waveBits = variant == 0 ? (w == 0x10 ? std::uint8_t { 0x20 } : std::uint8_t { 0x10 }) : (w == 0x40 ? std::uint8_t { 0x80 } : std::uint8_t { 0x40 });
+            }
+            const double pw = static_cast<double> (o.pulseWidth) + (variant == 0 ? 1365.0 : 2730.0);
+            o.pulseWidth = static_cast<float> (std::fmod (std::max (pw, 0.0), 4096.0));
+            o.attackDecay = static_cast<std::uint8_t> (o.attackDecay ^ (variant == 0 ? 0xff : 0x5a));
+            o.sustainRelease = static_cast<std::uint8_t> (o.sustainRelease ^ (variant == 0 ? 0xff : 0x5a));
+        }
+        const double fc = static_cast<double> (h.filter.cutoff) + (variant == 0 ? 683.0 : 1366.0);
+        h.filter.cutoff = static_cast<float> (std::fmod (std::max (fc, 0.0), 2048.0));
+        h.filter.resonance = static_cast<std::uint8_t> ((h.filter.resonance + (variant == 0 ? 5 : 10)) & 15);
+        h.filter.routing = static_cast<std::uint8_t> ((h.filter.routing ^ (variant == 0 ? 7 : 5)) & 7);
+        h.filter.mode = static_cast<std::uint8_t> ((h.filter.mode ^ (variant == 0 ? 7 : 3)) & 7);
+        h.filter.volume = static_cast<std::uint8_t> ((h.filter.volume + (variant == 0 ? 5 : 10)) & 15);
         sink->begin (nullptr, 0);
-        runOnce (program, up, r, *sink, ticks, false);
+        runOnce (program, h, r, *sink, ticks, variant);
     }
 
     // 3. The run itself, recorded.
     sink->begin (writeBuffer.get(), kMaxWrites);
-    runOnce (program, host, r, *sink, ticks, true);
+    runOnce (program, host, r, *sink, ticks, -1);
     writeCount = sink->count;
     overflow = sink->overflow;
 
@@ -203,7 +232,7 @@ void TableTimelineModel::run (const prg::Program& program, const eng::HostInputs
         {
             const double f = c.regs.freq[n];
             c.semitones[n] = static_cast<float> (noteNumberOf (f));
-            c.absolutePitch[n] = f > 0.0 && sameValue (f, (*shiftedFreq)[k][n]);
+            c.absolutePitch[n] = f > 0.0 && sameValue (f, (*perturbed)[0][k].freq[n]) && sameValue (f, (*perturbed)[1][k].freq[n]);
         }
     }
 }
@@ -218,13 +247,12 @@ double TableTimelineModel::noteNumberOf (double reg) const noexcept
 
 namespace
 {
-enum class Group : std::uint8_t { control, envelope, frequency, pulse, cutoff, resRoute, modeVol };
-
 bool wholeRegister (CaptionField f) noexcept
 {
-    // a write of these is the table's from step 1 on: the host values do not change during the run, so the engine writes the
-    // host's value only at step 0 (or when a table write moves the register away from it first)
-    return (f >= CaptionField::envelope1 && f <= CaptionField::pulse3) || f == CaptionField::cutoff;
+    // pulse width and cutoff: a sweep or ping-pong that starts from the control's own value writes values that depend on it, so
+    // the three runs disagree although the table writes; but the host values do not change during the run, so the engine writes
+    // these registers for the controls only at step 0 (or never): any write from step 1 on is the table's
+    return (f >= CaptionField::pulse1 && f <= CaptionField::pulse3) || f == CaptionField::cutoff;
 }
 } // namespace
 
@@ -233,17 +261,6 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
     CaptionSource out;
     const int fi = static_cast<int> (field);
     const int osc = fi < 12 ? fi % 3 : 0;
-    const auto groupOf = [] (CaptionField f) {
-        const int i = static_cast<int> (f);
-        if (i < 3) return Group::control;
-        if (i < 6) return Group::envelope;
-        if (i < 9) return Group::frequency;
-        if (i < 12) return Group::pulse;
-        if (f == CaptionField::cutoff) return Group::cutoff;
-        if (f == CaptionField::resonance || f == CaptionField::routing) return Group::resRoute;
-        return Group::modeVol;
-    };
-    const Group g = groupOf (field);
     const auto fieldOf = [&] (const TimelineRegisters& r) -> double {
         switch (field)
         {
@@ -268,59 +285,53 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
         }
         return 0.0;
     };
-    const auto touches = [&] (const TimelineWrite& w) {
-        switch (w.kind)
+    const int end = std::min (static_cast<int> (offTick), ticksRun); // the held steps
+    if (end <= 0)
+        return out;
+
+    // the steps at which the main run writes this field's register (for the whole-register rule)
+    std::array<bool, kMaxTicks> wrote {};
+    if (wholeRegister (field))
+        for (int i = 0; i < writeCount; ++i)
         {
-            case TimelineWrite::Kind::control: return g == Group::control && w.osc == osc;
-            case TimelineWrite::Kind::envelope: return g == Group::envelope && w.osc == osc;
-            case TimelineWrite::Kind::frequency: return g == Group::frequency && w.osc == osc;
-            case TimelineWrite::Kind::pulseWidth: return g == Group::pulse && w.osc == osc;
-            case TimelineWrite::Kind::cutoff: return g == Group::cutoff;
-            case TimelineWrite::Kind::resonanceRouting: return g == Group::resRoute;
-            case TimelineWrite::Kind::modeVolume: return g == Group::modeVol;
-            case TimelineWrite::Kind::clearEnvelopeTimers:
-            case TimelineWrite::Kind::resetChip: return false;
+            const TimelineWrite& w = writeBuffer[static_cast<std::size_t> (i)];
+            const bool mine = field == CaptionField::cutoff ? w.kind == TimelineWrite::Kind::cutoff
+                                                            : (w.kind == TimelineWrite::Kind::pulseWidth && w.osc == osc);
+            if (mine && w.slot >= 0 && w.slot < end)
+                wrote[static_cast<std::size_t> (w.slot)] = true;
         }
-        return false;
-    };
     const double host = fieldOf (hostRegs);
-    TimelineRegisters regs;
-    bool found = false;
-    for (int i = 0; i < writeCount; ++i)
+
+    // owned[k]: the field holds the table's value after step k
+    std::array<bool, kMaxTicks> owned {};
+    bool sticky = false;
+    for (int k = 0; k < end; ++k)
     {
-        const TimelineWrite& w = writeBuffer[static_cast<std::size_t> (i)];
-        switch (w.kind) // the registers as this write leaves them
-        {
-            case TimelineWrite::Kind::frequency: regs.freq[w.osc] = w.value; break;
-            case TimelineWrite::Kind::pulseWidth: regs.pw[w.osc] = w.value; break;
-            case TimelineWrite::Kind::control: regs.ctrl[w.osc] = w.a; break;
-            case TimelineWrite::Kind::envelope:
-                regs.ad[w.osc] = w.a;
-                regs.sr[w.osc] = w.b;
-                break;
-            case TimelineWrite::Kind::cutoff: regs.cutoff = w.value; break;
-            case TimelineWrite::Kind::resonanceRouting: regs.resRoute = w.a; break;
-            case TimelineWrite::Kind::modeVolume: regs.modeVol = w.a; break;
-            case TimelineWrite::Kind::resetChip: regs = TimelineRegisters {}; break;
-            case TimelineWrite::Kind::clearEnvelopeTimers: break;
-        }
-        if (w.slot < 0 || w.slot >= static_cast<std::int32_t> (offTick) || ! touches (w))
-            continue; // the idle writes, the note-off and after it, other registers
-        if (g == Group::control && w.slot == 0 && firstwaveSlot0)
-            continue; // the restart section's firstwave owns step 0's control (9.9.7: it marks nothing)
-        const double v = fieldOf (regs);
-        const bool tables = ! sameValue (v, host) || (w.slot >= 1 && wholeRegister (field));
-        if (! tables)
-            continue;
-        if (! found)
-        {
-            found = true;
-            out.state = CaptionSource::State::value;
-            out.value = v;
-        }
-        else if (! sameValue (v, out.value))
-            out.moves = true;
+        const auto ku = static_cast<std::size_t> (k);
+        const auto& main = (*columns)[ku].regs;
+        bool o = false;
+        if (field >= CaptionField::frequency1 && field <= CaptionField::frequency3)
+            o = (*columns)[ku].absolutePitch[osc];
+        else
+            o = sameValue (fieldOf (main), fieldOf ((*perturbed)[0][ku])) && sameValue (fieldOf (main), fieldOf ((*perturbed)[1][ku]));
+        if (field <= CaptionField::control3 && k == 0 && firstwaveSlot0)
+            o = false; // the restart section's firstwave writes step 0's control: not ownership (9.9.7)
+        if (wholeRegister (field) && wrote[ku] && (k >= 1 || ! sameValue (fieldOf (main), host)))
+            sticky = true;
+        owned[ku] = o || sticky;
     }
+    // the table owns the field from the first step after which it owns it at every held step (the engine never gives a field
+    // back within a note; the only exception, firstwave at step 0, is excluded above)
+    int k0 = end;
+    while (k0 > 0 && owned[static_cast<std::size_t> (k0 - 1)])
+        --k0;
+    if (k0 >= end)
+        return out; // set later by the table (or never)
+    out.state = CaptionSource::State::value;
+    out.value = fieldOf ((*columns)[static_cast<std::size_t> (k0)].regs);
+    for (int k = k0 + 1; k < end; ++k)
+        if (! sameValue (fieldOf ((*columns)[static_cast<std::size_t> (k)].regs), out.value))
+            out.moves = true;
     return out;
 }
 } // namespace bs::ui::model

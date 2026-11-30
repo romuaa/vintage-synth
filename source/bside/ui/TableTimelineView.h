@@ -39,6 +39,8 @@ public:
         double bpm = 120.0;
         bool followTempo = false;
         juce::String tempoNote;
+        int chipModel = 1;      // chip.model (0 Model A, 1 Model B): the cutoff scale's Hz
+        double variation = 0.5; // chip.variation as a fraction (Model A)
     };
     void setPicture (const Picture& p);
 
@@ -50,6 +52,8 @@ public:
     int numColumns() const noexcept { return columns; }
     float columnX (int k) const noexcept;
     float columnWidth() const noexcept { return colW; }
+    /** The x of the key-release line (the note-off's own time), or a negative value when the window ends first. */
+    float releaseX() const noexcept { return releaseLineX; }
     bool beatsSolid() const noexcept { return picture.followTempo; }
 
     void paint (juce::Graphics&) override;
@@ -70,6 +74,8 @@ private:
     juce::String buildSummary() const;
     /** Keeps `r` for a label when it overlaps no label placed before (rebuild). */
     bool placeIfFree (juce::Rectangle<float> r);
+    /** A lane's "not used by the table" line; the beat lines leave its box out. */
+    void addQuietText (const juce::String& text, juce::Rectangle<float> lane);
 
     int partIndex;
     PageServices& svc;
@@ -83,8 +89,9 @@ private:
     std::vector<juce::Colour> textColours;
     std::vector<float> beatX;
     std::vector<juce::Rectangle<float>> placed;
+    std::vector<juce::Rectangle<float>> quiet;
     int columns = 0;
-    float colW = 0.0f, gridX = 0.0f;
+    float colW = 0.0f, gridX = 0.0f, releaseLineX = -1.0f;
     juce::Rectangle<float> plot;
 };
 } // namespace bs::ui

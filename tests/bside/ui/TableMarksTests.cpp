@@ -264,3 +264,57 @@ TEST_CASE ("Table marks: the caption source is the first value the display run w
     m.run (compile ("[wave1]\n    adsr 1 2 3 4\n"), host, r);
     CHECK (std::lround (m.captionSource (model::CaptionField::envelope1).value) == 0x1234);
 }
+
+TEST_CASE ("Table marks: the caption source counts table writes equal to the control's own value, and sweeps from it", "[bside-ui][table][marks]")
+{
+    model::TableTimelineModel m;
+    model::TimelineRun r;
+    r.period = 19656;
+    r.clockHz = 985248;
+    r.authentic = true;
+    r.ticks = 32;
+    r.noteOffTick = 24;
+    eng::HostInputs h;
+    h.osc[0].enabled = true;
+    h.osc[0].waveBits = 0x40; // Pulse, the control's own value
+    h.osc[0].semitones = 60.0;
+    h.filter.resonance = 0;
+    h.filter.mode = 1;
+    h.filter.routing = 7;
+    h.filter.volume = 15;
+    // a table alternating between the controls' own values and others: first the own value, then moves
+    m.run (compile ("[wave1]\nl:\n    wave pulse+gate +0\n    wave saw+gate +0\n    jump l\n[filter]\nf:\n    res 0, mode lp, route 123, volume 15\n"
+                    "    res 8, mode hp, route 1, volume 3\n    jump f\n"),
+           h, r);
+    for (const auto field : { model::CaptionField::control1, model::CaptionField::resonance, model::CaptionField::mode, model::CaptionField::routing,
+                              model::CaptionField::volume })
+    {
+        INFO ("field " << static_cast<int> (field));
+        const auto c = m.captionSource (field);
+        CHECK (c.state == model::CaptionSource::State::value);
+        CHECK (c.moves);
+    }
+    CHECK (std::lround (m.captionSource (model::CaptionField::control1).value) == 0x40);
+    CHECK (std::lround (m.captionSource (model::CaptionField::resonance).value) == 0);
+    CHECK (std::lround (m.captionSource (model::CaptionField::volume).value) == 15);
+    // the same values once, at step 0 only: the table's, not "set later"
+    m.run (compile ("[filter]\n    res 0, volume 15\n    end\n"), h, r);
+    CHECK (m.captionSource (model::CaptionField::resonance).state == model::CaptionSource::State::value);
+    CHECK_FALSE (m.captionSource (model::CaptionField::resonance).moves);
+    CHECK (m.captionSource (model::CaptionField::volume).state == model::CaptionSource::State::value);
+
+    // a pulse width and a cutoff swept from the controls' own values: the values follow the host, but every write from step 1
+    // on is the table's (the whole-register rule). `sweep +0` writes the control's own value: at step 0 that is not told apart
+    // from the control (the documented remainder), from step 1 on it is the table's.
+    h.osc[0].pulseWidth = 1000.0f;
+    h.filter.cutoff = 1024.0f;
+    m.run (compile ("[pulse1]\n    sweep +0 x2\n    sweep +25 x4\n    end\n[filter]\n    sweep +0 x2\n    sweep -16 x4\n    end\n"), h, r);
+    const auto pw = m.captionSource (model::CaptionField::pulse1);
+    CHECK (pw.state == model::CaptionSource::State::value);
+    CHECK (std::lround (pw.value) == 1000); // step 1
+    CHECK (pw.moves);
+    const auto fc = m.captionSource (model::CaptionField::cutoff);
+    CHECK (fc.state == model::CaptionSource::State::value);
+    CHECK (std::lround (fc.value) == 1024);
+    CHECK (fc.moves);
+}
