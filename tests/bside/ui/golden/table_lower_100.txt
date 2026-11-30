@@ -1,0 +1,42 @@
+editor 0 0 1360 784 scale 1.0000
+Editor 0 0 1360 784
+  Pages 0 48 112 712
+    page.oscillators 12 12 88 82
+    page.filterchip 12 102 88 82
+    page.table 12 192 88 82
+    page.play 12 282 88 82
+    page.arpseq 12 372 88 82
+    page.effects 12 462 88 82
+    page.browser 12 552 88 82
+  ui.name 12 694 88 54
+  ui.part 12 8 200 32
+  - 396 8 510 32
+    < 4 3 28 26
+    > 34 3 28 26
+    Load... 396 3 52 26
+    Save... 454 3 52 26
+    - 96 3 56 26
+    - 68 3 28 26
+    - 154 3 236 26
+  ui.output 918 6 96 36
+  master.volume 1024 6 150 36
+  ui.limit 1184 10 70 28
+  Output settings 1258 10 26 28
+  Window size 1290 10 58 28
+  Help 0 760 1360 24
+  table.lower 112 48 1248 712
+    Step speed 12 12 606 330
+      lower.tick.rate 12 36 582 58
+      chip.clock 12 106 582 46
+      lower.tick.sync 12 164 582 46
+      lower.tick.free_hz 12 222 582 40
+      lower.tick.mult 12 270 582 46
+    Shape the table 630 12 606 330
+      lower.macro.pw_offset 12 36 582 40
+      lower.macro.cutoff_offset 12 84 582 40
+      lower.macro.sweep_depth 12 132 582 40
+      lower.restart.policy 12 190 582 46
+    What the table plays 12 354 1224 150
+      Table timeline 12 36 1200 102
+    Table text 12 516 1224 184
+      Table text 12 36 1200 136

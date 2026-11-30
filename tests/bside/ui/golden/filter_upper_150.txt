@@ -1,0 +1,47 @@
+editor 0 0 2040 1176 scale 1.5000
+Editor 0 0 1360 784
+  Pages 0 48 112 712
+    page.oscillators 12 12 88 82
+    page.filterchip 12 102 88 82
+    page.table 12 192 88 82
+    page.play 12 282 88 82
+    page.arpseq 12 372 88 82
+    page.effects 12 462 88 82
+    page.browser 12 552 88 82
+  ui.name 12 694 88 54
+  ui.part 12 8 200 32
+  - 396 8 510 32
+    < 4 3 28 26
+    > 34 3 28 26
+    Load... 396 3 52 26
+    Save... 454 3 52 26
+    - 96 3 56 26
+    - 68 3 28 26
+    - 154 3 236 26
+  ui.output 918 6 96 36
+  master.volume 1024 6 150 36
+  ui.limit 1184 10 70 28
+  Output settings 1258 10 26 28
+  Window size 1290 10 58 28
+  Help 0 760 1360 24
+  filter.upper 112 48 1248 712
+    Filter 12 12 606 688
+      upper.filter.mode 12 36 582 46
+      Filter response picture 12 96 582 270
+      upper.filter.cutoff 12 400 282 40
+      upper.filter.resonance 312 400 282 40
+      upper.filter.key_follow 12 450 282 40
+      upper.vel.cutoff 312 450 282 40
+      upper.filter.topology 12 540 282 46
+    What goes through the filter 630 12 606 300
+      Routing 12 36 582 150
+      upper.osc1.filter 150 40 240 28
+      upper.osc2.filter 150 86 240 28
+      upper.osc3.filter 150 132 240 28
+      upper.osc3.mute 12 230 260 46
+    Chip 630 324 606 376
+      upper.chip.model 12 36 582 46
+      upper.chip.variation 12 138 582 40
+      upper.chip.volume 12 186 582 40
+      upper.chip.volume_dc 12 236 282 46
+      upper.chip.resolution 312 236 282 46
