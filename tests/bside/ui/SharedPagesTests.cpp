@@ -624,7 +624,8 @@ TEST_CASE ("Browser: the step speed line of every stored program of the factory 
     showPage (rig, 6, 0);
     auto& browser = rig.editor->getBrowserPage();
     REQUIRE (browser.getExtraLine() != nullptr);
-    CHECK (browser.getExtraLine()->getTitle() == "Step speed (table)");
+    CHECK (browser.getExtraLine()->getTitle().startsWith ("Step speed (table)")); // the name carries the line and what it shows
+    CHECK (browser.getExtraLine()->getDescription().isNotEmpty());                 // the description stays the help text
     CHECK (browser.getExtraLine()->getProperties()["vsHelpId"].toString() == "ui.browser_steps");
     auto& pm = rig.proc.getPresets();
     REQUIRE (pm.bankStatus() == vs::presets::BankStatus::Factory);

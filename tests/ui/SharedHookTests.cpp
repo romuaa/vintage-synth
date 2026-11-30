@@ -150,11 +150,14 @@ TEST_CASE ("Shared hooks: the Browser's extra line is made only when set, follow
     auto* line = page.getExtraLine();
     REQUIRE (line != nullptr);
     CHECK (countChildren (page) == before + 1);
-    CHECK (line->getTitle() == "Caption");
+    const auto help = line->getDescription();
+    CHECK (help.isNotEmpty()); // the help text of "ui.program_cell", set by setHelp
+    CHECK (line->getTitle() == "Caption: Slot " + juce::String (page.selectedSlot()));
     CHECK (page.extraLineText() == "Slot " + juce::String (page.selectedSlot()));
     page.selectSlot (5);
     CHECK (page.extraLineText() == "Slot 5");
-    CHECK (line->getDescription() == "Slot 5");
+    CHECK (line->getTitle() == "Caption: Slot 5"); // the text is exposed in the name
+    CHECK (line->getDescription() == help);        // and the help survives a setText
 
     // Every control of the selected-program panel stays inside it, and none overlaps another.
     auto* panel = line->getParentComponent();

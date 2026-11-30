@@ -585,7 +585,8 @@ public:
         if (t == text)
             return;
         text = t;
-        setDescription (text);
+        // the name says what the line is and what it shows; the description stays the help text that setHelp stored
+        setTitle (text.isEmpty() ? caption : caption + ": " + text);
         layoutText();
         repaint();
         if (auto* h = getAccessibilityHandler())
