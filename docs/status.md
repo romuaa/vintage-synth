@@ -22,13 +22,24 @@ first when resuming.
   and ARM64, the sanitizers, both bundle jobs, the seven distro checks. The branch is
   deleted. The six programs that moved (B1, C2, C3, C6, C8, D7) were accepted by the owner
   after listening to before-and-after files (F14).
-- **In flight: step 3, the B-Side editor design**, branch `bside/editor-design` (local,
-  not pushed): round 1 of the wireframes (`docs/ui/wireframes/bside/`, 12 pictures with
-  their sources), the help texts (`docs/ui/bside-help-texts.md`) and the design note
-  (`docs/ui/bside-editor-design.md`, seven decisions for the owner at its top). No code
-  and no contract change. **Waiting for the owner:** the seven decisions and any changes
-  to the pictures. **Next after approval:** the editor's contract (its own commit), then
-  step 4, the build, page by page.
+- **Step 3, the B-Side editor design, is approved** (2026-11-30, F15 to F22): seven pages,
+  wireframes in `docs/ui/wireframes/bside/`, help texts in `docs/ui/bside-help-texts.md`,
+  the note `docs/ui/bside-editor-design.md`. Branch `bside/editor-design` (documents only).
+- **The editor's contract is `docs/architecture.md` 9.9**, written after the approval and
+  amended after an independent review (it found gates that could not work, a refactor that
+  would not have stayed bit-identical, files shared between parallel steps, and that Model
+  A's cutoff curve is not monotonic). Its judgement calls are in `docs/decisions.md`,
+  "B-Side editor contract" (review).
+- **Asked of the owner, not answered (the recommended option is built meanwhile):** F23
+  (typed Hz on Model A: the lowest matching register), F24 (hosts may show the old Hz
+  until they redraw after a model change), F25 (key follow and velocity-to-cutoff marked
+  when the table owns the cutoff).
+- **In flight: step 4, the editor build**, steps E1a to E8 of 9.9.12, each with one owner
+  per file. First E1a (shared pages and hooks; Vintage's editor provably unchanged) and
+  E1b (the part's host mapping extracted, renders bit-identical), side by side, based on
+  `bside/editor-design`; then E1c (the editor shell); then E2 to E7; E8 last. The
+  orchestrator writes the records at each merge. Owner review points: the end of E1c (the
+  first clickable build), the end of E2 to E7 (all pages), the end of E8.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it
