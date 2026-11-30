@@ -22,6 +22,7 @@
 #include "bside/ui/models/StepSpeedText.h"
 #include "bside/ui/models/TableTimelineModel.h"
 #include "common/ui/controls/SegmentedSwitch.h"
+#include "common/ui/graphs/GraphView.h"
 
 #include <array>
 #include <cmath>
@@ -215,6 +216,18 @@ public:
             if (e.paramIndex == paramIndex)
                 return &e;
         return nullptr;
+    }
+
+    /** Marks a picture's handle (a secondary binding of marked controls, 9.9.7) as the table's: drawn dimmed in the part's colour and
+        said in its accessibility description. Dragging it still works (the controls stay editable). */
+    static void markHandle (vs::ui::GraphHandle& h, int part, bool marked)
+    {
+        static const juce::String suffix (" (set by the table at each note; you can still drag it)");
+        auto d = h.getDescription();
+        if (d.endsWith (suffix))
+            d = d.dropLastCharacters (suffix.length());
+        h.setDescription (marked ? d + suffix : d);
+        h.setAccent (marked ? vs::ui::accentFor (part).withAlpha (0.45f) : vs::ui::accentFor (part));
     }
 
     /** Shows the caption of `c`'s entry on `line` (hidden when `c` is not marked). */

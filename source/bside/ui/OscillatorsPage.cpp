@@ -224,6 +224,10 @@ void OscillatorsPage::showMarks (const TableMarkSource::PartState& st)
         TableMarkSource::showCaption (st, *s.pulseWidth, *s.pwLine);
         TableMarkSource::showGroup (st, { { s.sync.get(), "sync" }, { s.ring.get(), "ring" } }, true, *s.syncRingLine);
         TableMarkSource::showCaption (st, *s.attack, *s.envelopeLine); // one caption for the whole envelope, under its picture
+        // the envelope's handles are secondary bindings of the four sliders: the table's while `adsr` marks them
+        const bool owned = TableMarkSource::find (st, s.attack->getParamIndex()) != nullptr;
+        for (int h = 0; h < s.envelope->numHandles(); ++h)
+            TableMarkSource::markHandle (s.envelope->getHandle (h), part, owned);
     }
 }
 

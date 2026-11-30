@@ -1245,3 +1245,37 @@ TEST_CASE ("Oscillators: Pulse width and Ring stay active while the table plays 
         CHECK (strip.pulseWidth->isInactive());
     }
 }
+
+TEST_CASE ("Table marks: the envelope dots and the filter dot say they are the table's and still move their controls", "[bside-ui][table][marks][handles]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    const juce::String said ("set by the table");
+    for (int part = 0; part < 2; ++part)
+    {
+        INFO ("part " << part);
+        const auto pre = bs::ui::prefixOf (part);
+        auto& env = *rig.editor->getOscillatorsPage (part).getStrip (1).envelope;
+        auto& dot = rig.editor->getFilterChipPage (part).getHandle();
+        for (int h = 0; h < env.numHandles(); ++h)
+            CHECK_FALSE (env.getHandle (h).getDescription().contains (said));
+        CHECK_FALSE (dot.getDescription().contains (said));
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[wave2]\n    adsr 1 2 3 4\n[filter]\n    cutoff 600\n")).isEmpty());
+        settle (rig);
+        for (int h = 0; h < env.numHandles(); ++h)
+            CHECK (env.getHandle (h).getDescription().contains (said));
+        CHECK (dot.getDescription().contains (said));
+        // still a working control: a key on the dot moves the cutoff parameter
+        const float before = rig.param (pre + "filter.cutoff").getValue();
+        dot.keyPressed (juce::KeyPress (juce::KeyPress::rightKey));
+        CHECK (rig.param (pre + "filter.cutoff").getValue() > before);
+        // a sweep alone: the dot is where it starts, not the table's
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[filter]\n    sweep -9 x9\n")).isEmpty());
+        settle (rig);
+        CHECK_FALSE (dot.getDescription().contains (said));
+        for (int h = 0; h < env.numHandles(); ++h)
+            CHECK_FALSE (env.getHandle (h).getDescription().contains (said));
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+        settle (rig);
+    }
+}

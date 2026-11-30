@@ -288,6 +288,12 @@ void FilterChipPage::showMarks (const TableMarkSource::PartState& st)
     TableMarkSource::showCaption (st, keyFollow, keyFollowLine);
     TableMarkSource::showCaption (st, softer, softerLine);
     TableMarkSource::showCaption (st, volume, volumeLine);
+    // the curve's dot is a secondary binding of the cutoff and the resonance: the table's while it sets either (not while it only
+    // sweeps from the cutoff: the dot is then where the sweep starts)
+    const auto* cut = TableMarkSource::find (st, cutoff.getParamIndex());
+    const bool owned = (cut != nullptr && cut->badge != "MOVED BY TABLE") || TableMarkSource::find (st, resonance.getParamIndex()) != nullptr;
+    if (handle != nullptr)
+        TableMarkSource::markHandle (*handle, part, owned);
     TableMarkSource::showGroup (st, { { &routing->getOscFilter (0), "Osc 1" }, { &routing->getOscFilter (1), "Osc 2" }, { &routing->getOscFilter (2), "Osc 3" } },
                                 false, routing->getMarkLine());
 }
