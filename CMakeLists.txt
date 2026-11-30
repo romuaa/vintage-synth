@@ -78,7 +78,11 @@ set(VS_COMMON_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/graphs/EnvelopeView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/graphs/LfoView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/frame/FrameParts.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/frame/EditorFrame.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/frame/EditorFrame.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/KeyboardPanel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/EffectsPage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/ArpSeqPage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/BrowserPage.cpp)
 set(VS_VINTAGE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/PluginProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/presets/VintagePresets.cpp
@@ -89,11 +93,8 @@ set(VS_VINTAGE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/VintageEditor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/SoundPage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/PlayPage.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/EffectsPage.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/ArpSeqPage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/EnvelopesPage.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/LfoPage.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/BrowserPage.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/ui/LfoPage.cpp)
 set(VS_PLUGIN_SOURCES ${VS_COMMON_SOURCES} ${VS_VINTAGE_SOURCES})
 
 target_sources(VintageSynth PRIVATE ${VS_PLUGIN_SOURCES})

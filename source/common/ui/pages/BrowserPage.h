@@ -186,6 +186,17 @@ public:
     juce::TextEditor& getSearchBox() noexcept { return search; }
     presets::PresetActions& getActions() noexcept { return actions; }
     int bankRefreshes() const noexcept { return bankRefreshCount; }
+
+    /** An instrument's extra line in the selected-program panel, under the program's name (docs/architecture.md
+        9.9.1, 9.9.3.5): a small caption and the text `textForSlot (slot)` for the selected slot (at most two
+        lines), refreshed whenever the selection, the bank or the program state changes. Display only; `helpId`:
+        its help text. Unset (the default): no component is made and the page is exactly as without the hook.
+        Message thread; once, after construction. `textForSlot` runs on the message thread. */
+    void setExtraLine (const juce::String& caption, std::function<juce::String (int slot)> textForSlot, const juce::String& helpId = {});
+    /** The extra line's component, or nullptr while unset (tests). */
+    juce::Component* getExtraLine() const noexcept;
+    /** The extra line's text as shown now ("" while unset). */
+    juce::String extraLineText() const;
     void cancelInteraction() override {}
 
     void resized() override;
@@ -194,6 +205,7 @@ public:
 private:
     class ToneSourceSwitch;
     class SelectedInfo;
+    class ExtraLine;
 
     void mirrorIdle (double nowMs) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override { dirty.store (true, std::memory_order_relaxed); }
@@ -216,6 +228,8 @@ private:
     Panel panel;
     std::unique_ptr<SelectedInfo> info;
     std::unique_ptr<ToneSourceSwitch> toneSwitch;
+    std::unique_ptr<ExtraLine> extraLine;              // null unless setExtraLine (instrument hook)
+    std::function<juce::String (int)> extraTextFor;
     juce::Label takeLabel, programsLabel, toneFilesLabel, banksLabel, upperNote, readOnlyNote;
     juce::TextButton loadProgram { "Load program" }, toLower { "Load tone > Lower" }, toUpper { "Load tone > Upper" }, saveButton { "Save" },
         saveAs { "Save as..." }, initButton { "Init (blank)" }, saveTone { "Save tone..." }, loadToneFile { "Load tone file..." },

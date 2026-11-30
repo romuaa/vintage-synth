@@ -57,12 +57,25 @@ public:
     const juce::String& previewSource() const noexcept { return sourceText; }
     const juce::String& hostCaption() const noexcept { return hostText; }
 
+    /** An instrument's note line under the mode switch, on the right of the top panel (docs/architecture.md
+        9.9.1, 9.9.3.5): `text` as a link; a click (or Enter, or the accessibility press) shows page
+        `targetPage` for the part the arpeggiator plays through (Lower for Both) by writing EditorState, as
+        the rail does. `helpId`: its help text. Unset (the default): no component is made and the page is
+        exactly as without the hook. Message thread; once, after construction. */
+    void setNoteLine (const juce::String& text, int targetPage, const juce::String& helpId = {});
+    /** The note line's component, or nullptr while unset (tests). */
+    juce::Component* getNoteLine() const noexcept;
+    /** What a click on the note line does (tests): the page and part it writes into EditorState. */
+    void openNoteTarget();
+
     void cancelInteraction() override;
     void resized() override;
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
 
 private:
+    class NoteLine;
+
     void mirrorChanged (int index, bool valueChanged) override;
     void mirrorIdle (double nowMs) override;
     void updateState (double nowMs);
@@ -84,6 +97,8 @@ private:
     StepGrid grid;
     PianoRollView roll;
     std::vector<BoundComponent*> controls; // everything but the mode switch (inactive while Off)
+    std::unique_ptr<NoteLine> noteLine;     // null unless setNoteLine (instrument hook)
+    int noteTargetPage = -1;
 
     // Inputs of the preview and the feed readers.
     int modeIdx = -1, targetIdx = -1, keyModeIdx = -1, splitIdx = -1;

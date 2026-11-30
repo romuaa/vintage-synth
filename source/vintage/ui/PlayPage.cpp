@@ -11,40 +11,21 @@ using namespace metrics;
 juce::String prefix (int part) { return part == 0 ? kLowerPrefix : kUpperPrefix; }
 } // namespace
 
-juce::String PlayPage::sentenceFor (int keyMode)
-{
-    switch (keyMode)
-    {
-        case 1: return "Dual: both sounds play together on every key.";
-        case 2: return "Split: Lower plays below the split key, Upper plays from it upwards.";
-        default: return "Whole: one sound, the Lower part, on every key.";
-    }
-}
-
 PlayPage::PlayPage (UiContext& c, const UiFeed& feed, UiNotes* notes)
     : ctx (c),
-      layoutPanel (c.theme, "Keyboard layout", -1),
+      layoutPanel (c, feed, notes),
       characterPanel (c.theme, "Character", -1),
       partPanel { Panel (c.theme, "Lower part", 0), Panel (c.theme, "Upper part", 1) },
-      mode (c, "key.mode", {}, -1, { "Whole", "Dual", "Split" }),
-      strip (c, feed, notes),
-      balance (c, "mix.balance", juce::String::fromUTF8 ("Balance Lower \xe2\x86\x94 Upper"), -1, Slider::Style::Horizontal, true),
       vintage (c, "global.vintage", "Vintage (analog drift and part-to-part looseness)", -1),
-      stripCaption ("Press the keys to play. Drag the Split pill to choose the split key. Keys you hold are tinted in the part's colour; a small bar at the foot of a key shows a note sounding."),
       vintageCaption ("0 is clean. More adds slow pitch drift and small differences between voices."),
       glideCaption ("Glide between notes (portamento)"),
       fonts (c.theme)
 {
     setTitle ("Play");
     setComponentID ("play");
-    mode.setTitle ("Key mode");
-    mode.getProperties().set (helpLabelProperty(), "Key mode");
 
-    for (auto* panel : { &layoutPanel, &characterPanel, &partPanel[0], &partPanel[1] })
+    for (auto* panel : std::initializer_list<juce::Component*> { &layoutPanel, &characterPanel, &partPanel[0], &partPanel[1] })
         addAndMakeVisible (*panel);
-    layoutPanel.addAndMakeVisible (mode);
-    layoutPanel.addAndMakeVisible (strip);
-    layoutPanel.addAndMakeVisible (balance);
     characterPanel.addAndMakeVisible (vintage);
 
     for (int p = 0; p < 2; ++p)
@@ -85,9 +66,8 @@ PlayPage::~PlayPage()
 
 void PlayPage::cancelInteraction()
 {
-    strip.cancelInteraction();
-    for (auto* b : std::initializer_list<BoundComponent*> { &mode, &balance, &vintage })
-        b->cancelInteraction();
+    layoutPanel.cancelInteraction();
+    vintage.cancelInteraction();
     for (auto& pc : parts)
         for (auto* b : std::initializer_list<BoundComponent*> { pc.voices.get(), pc.unisonVoices.get(), pc.detune.get(), pc.glideTime.get(),
                                                                  pc.glideMode.get(), pc.bend.get(), pc.vibrato.get(), pc.pan.get() })
@@ -104,8 +84,8 @@ void PlayPage::mirrorChanged (int, bool valueChanged)
 void PlayPage::updateStates()
 {
     // 9.3.9 (display only: the controls stay editable).
+    // The balance and the mode sentence: KeyboardPanel.
     const int keyMode = model::stepIndex (ctx.mirror.value (modeIndex), 3);
-    balance.setInactive (keyMode == 0);
     for (int p = 0; p < 2; ++p)
     {
         auto& pc = parts[p];
@@ -115,12 +95,6 @@ void PlayPage::updateStates()
         pc.glideMode->setInactive (std::fpclassify (ctx.mirror.value (portaIndex[p])) == FP_ZERO);
     }
     partPanel[1].setText (keyMode == 0 ? "Upper part (not played in Whole mode)" : "Upper part");
-    const auto next = sentenceFor (keyMode);
-    if (next != sentence)
-    {
-        sentence = next;
-        repaint (layoutPanel.getBounds());
-    }
 }
 
 void PlayPage::resized()
@@ -131,10 +105,7 @@ void PlayPage::resized()
     partPanel[0].setBounds (12, 418, 606, 282);
     partPanel[1].setBounds (630, 418, 606, 282);
 
-    mode.setBounds (12, 38, 330, kSegment + 4);
-    balance.setBounds (880, 34, 332, 40);
-    strip.setBounds (12, 86, 1200, 186);
-
+    // The keyboard layout panel places its own controls (KeyboardPanel::resized).
     vintage.setBounds (12, 34, 760, 36);
 
     for (auto& pc : parts)
@@ -157,15 +128,9 @@ void PlayPage::paint (juce::Graphics& g)
 
 void PlayPage::paintOverChildren (juce::Graphics& g)
 {
-    g.setColour (colour (Tok::TextPrimary));
-    g.setFont (fonts.text);
-    const auto layout = layoutPanel.getBounds().toFloat();
-    drawFittedText (g, sentence, juce::Rectangle<float> (layout.getX() + 360.0f, layout.getY() + 38.0f, 500.0f, 32.0f), juce::Justification::centredLeft);
+    // The mode sentence and the strip caption: KeyboardPanel::paintOverChildren.
     g.setColour (colour (Tok::TextSecondary));
     g.setFont (fonts.small);
-    drawFittedText (g, stripCaption,
-                    juce::Rectangle<float> (layout.getX() + 12.0f, layout.getBottom() - 22.0f, 1200.0f, 16.0f), juce::Justification::centredLeft);
-
     const auto character = characterPanel.getBounds().toFloat();
     drawFittedText (g, vintageCaption,
                     juce::Rectangle<float> (character.getX() + 792.0f, character.getY() + 34.0f, 420.0f, 36.0f), juce::Justification::centredLeft);

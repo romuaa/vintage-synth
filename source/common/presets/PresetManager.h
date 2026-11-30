@@ -36,6 +36,7 @@
 #include "common/presets/PresetModel.h"
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -210,6 +211,18 @@ public:
     bool hasTables() const noexcept { return schema.instrument().hasTables(); }
     /** The table of tone `part`: validated lines exactly as given (empty = no table). */
     std::vector<std::string> currentTable (int part) const;
+    /** The table of tone `part` and its generation (see tableGeneration), read together under the manager's
+        lock, so the two always belong to each other even while a host restores state on another thread.
+        Any thread except the audio thread (it takes a lock and copies). Out of range: empty and 0. */
+    std::vector<std::string> currentTable (int part, std::uint32_t& tableGen) const;
+    /** Changes whenever tone `part`'s table is replaced: by a program, a tone, setTable, Init or a session
+        restore, also when the new lines equal the old ones. Always 0 for an instrument without tables or a
+        part out of range. One atomic load: any thread (docs/architecture.md 9.9.1). */
+    std::uint32_t tableGeneration (int part) const noexcept;
+    /** Whether the stored program in `slot` of the bank that is shown has a table for tone `tone` (as
+        slotValue: the stored program, also for the current slot). False out of range or for an instrument
+        without tables. Any thread except the audio thread (under the manager's lock). */
+    bool slotHasTable (int slot, int tone) const;
     /** Why the part has no table although the session saved one ("" = nothing wrong). Set by a state
         restore, cleared by the next apply or setTable that replaces that part's table. */
     juce::String tableError (int part) const;
@@ -286,6 +299,10 @@ private:
     std::unique_ptr<TableSink> sink;
     std::vector<std::vector<std::string>> tables; // by tone (lock); empty vectors for an instrument without tables
     std::vector<juce::String> tableErrors;        // by tone (lock)
+    // By tone; bumped under `lock` by commitTables, so currentTable (part, gen) reads lines and generation as one.
+    // Sized numTones() for every instrument (stays 0 without tables). Made in the constructor, never resized.
+    std::unique_ptr<std::atomic<std::uint32_t>[]> tableGenerations;
+    int numTableGenerations = 0;
 
     juce::ChangeBroadcaster broadcaster;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetManager)

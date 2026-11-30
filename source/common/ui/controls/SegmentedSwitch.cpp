@@ -1,5 +1,7 @@
 #include "common/ui/controls/SegmentedSwitch.h"
 
+#include <algorithm>
+
 namespace vs::ui
 {
 namespace
@@ -105,7 +107,17 @@ void SegmentedSwitch::resized()
 {
     auto r = getLocalBounds().toFloat();
     labelArea = label.isNotEmpty() ? r.removeFromTop (static_cast<float> (metrics::kLabelRow)) : juce::Rectangle<float>();
-    row = cardLayout ? r : r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), static_cast<float> (rowHeightPx)));
+    if (! rowCounts.empty())
+    {
+        // Rows from the top of the area below the label; `row` is their union (focus ring, hit area).
+        rowAreas.clear();
+        const float h = static_cast<float> (rowHeightPx);
+        for (size_t k = 0; k < rowCounts.size(); ++k)
+            rowAreas.push_back ({ r.getX(), r.getY() + static_cast<float> (k) * (h + static_cast<float> (rowGap)), r.getWidth(), h });
+        row = rowAreas.front().getUnion (rowAreas.back());
+    }
+    else
+        row = cardLayout ? r : r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), static_cast<float> (rowHeightPx)));
     prepareText();
 }
 
@@ -136,23 +148,151 @@ void SegmentedSwitch::setLargeStyle (float px, int rowHeight)
     repaint();
 }
 
+void SegmentedSwitch::setRowLayout (std::vector<int> segmentsPerRow, int rowGapPx)
+{
+    int sum = 0;
+    for (const int n : segmentsPerRow)
+        sum += n > 0 ? n : 0;
+    const bool valid = ! segmentsPerRow.empty() && sum == model.numSegments()
+                       && std::all_of (segmentsPerRow.begin(), segmentsPerRow.end(), [] (int n) { return n > 0; });
+    jassert (segmentsPerRow.empty() || valid); // the rows must hold every segment
+    jassert (! cardLayout);                    // card segments are one row
+    rowCounts = valid && ! cardLayout ? std::move (segmentsPerRow) : std::vector<int>();
+    rowAreas.clear();
+    rowGap = juce::jmax (0, rowGapPx);
+    resized();
+    repaint();
+}
+
+void SegmentedSwitch::rowOf (int index, int& rowIndex, int& inRow) const noexcept
+{
+    rowIndex = 0;
+    inRow = index;
+    while (rowIndex + 1 < static_cast<int> (rowCounts.size()) && inRow >= rowCounts[static_cast<size_t> (rowIndex)])
+        inRow -= rowCounts[static_cast<size_t> (rowIndex++)];
+}
+
+int SegmentedSwitch::segmentAtInRows (juce::Point<float> pos) const
+{
+    // The same tolerance as one row: 4 px above the first row and below the last; the gap between two rows is
+    // split at its middle. Then the segment by x within that row.
+    if (rowAreas.size() != rowCounts.size() || rowAreas.empty())
+        return -1;
+    const auto last = rowAreas.size() - 1;
+    int first = 0;
+    for (size_t k = 0; k < rowAreas.size(); ++k)
+    {
+        const auto& area = rowAreas[k];
+        const float top = k == 0 ? area.getY() - 4.0f : (rowAreas[k - 1].getBottom() + area.getY()) * 0.5f;
+        const float bottom = k == last ? area.getBottom() + 4.0f : (area.getBottom() + rowAreas[k + 1].getY()) * 0.5f;
+        const int n = rowCounts[k];
+        if (pos.y >= top && pos.y < bottom)
+        {
+            const float x = pos.x - area.getX();
+            if (! (x >= 0.0f) || ! (x < area.getWidth()))
+                return -1;
+            const int j = juce::jmin (n - 1, static_cast<int> (x / area.getWidth() * static_cast<float> (n)));
+            return first + j;
+        }
+        first += n;
+    }
+    return -1;
+}
+
+int SegmentedSwitch::segmentAbove (int index, int rowStep) const
+{
+    // The segment of the next row up (rowStep -1) or down (+1) under the centre of `index`; -1 at the edge.
+    int k = 0, j = 0;
+    rowOf (index, k, j);
+    const int target = k + rowStep;
+    if (target < 0 || target >= static_cast<int> (rowCounts.size()) || rowAreas.size() != rowCounts.size())
+        return -1;
+    const auto centre = segmentBounds (index).getCentreX();
+    const auto& area = rowAreas[static_cast<size_t> (target)];
+    const int n = rowCounts[static_cast<size_t> (target)];
+    const int jt = juce::jlimit (0, n - 1, static_cast<int> ((centre - area.getX()) / area.getWidth() * static_cast<float> (n)));
+    int first = 0;
+    for (int r = 0; r < target; ++r)
+        first += rowCounts[static_cast<size_t> (r)];
+    return first + jt;
+}
+
 void SegmentedSwitch::setSegmentPainter (SegmentPainter p, bool cards)
 {
+    jassert (! (cards && ! rowCounts.empty())); // card segments are one row (as setRowLayout refuses cards)
     painter = std::move (p);
-    cardLayout = cards;
+    cardLayout = cards && rowCounts.empty();
     resized();
     repaint();
 }
 
 juce::Rectangle<float> SegmentedSwitch::segmentBounds (int index) const
 {
+    if (! rowCounts.empty() && rowAreas.size() == rowCounts.size())
+    {
+        int k = 0, j = 0;
+        rowOf (index, k, j);
+        const auto& area = rowAreas[static_cast<size_t> (k)];
+        const float rw = area.getWidth() / static_cast<float> (rowCounts[static_cast<size_t> (k)]);
+        return { area.getX() + rw * static_cast<float> (j), area.getY(), rw, area.getHeight() };
+    }
     const float w = row.getWidth() / static_cast<float> (model.numSegments());
     return { row.getX() + w * static_cast<float> (index), row.getY(), w, row.getHeight() };
+}
+
+void SegmentedSwitch::paintRows (juce::Graphics& g)
+{
+    // As paint(), per row: each row its own rounded box, dividers only between neighbours in a row.
+    if (! labelArea.isEmpty())
+    {
+        g.setColour (inactive ? colour (Tok::TextDisabled) : colour (Tok::TextSecondary));
+        labelPrepared.draw (g);
+    }
+    for (const auto& area : rowAreas)
+    {
+        g.setColour (colour (Tok::BgWindow));
+        g.fillRoundedRectangle (area, metrics::kRadiusControl);
+    }
+    const int lit = litSegment();
+    const auto acc = inactive ? accent().withAlpha (metrics::kInactiveAlpha) : accent();
+    for (int i = 0; i < model.numSegments(); ++i)
+    {
+        const auto seg = segmentBounds (i).reduced (1.0f);
+        const bool on = i == lit;
+        if (on)
+        {
+            g.setColour (acc);
+            g.fillRoundedRectangle (seg, metrics::kRadiusSmall);
+        }
+        if (painter)
+            painter (g, seg, i, on);
+        g.setColour (on ? colour (Tok::TextOnAccent) : textColour());
+        (on ? captionBoldPrepared : captionPrepared)[static_cast<size_t> (i)].draw (g);
+        int k = 0, j = 0;
+        rowOf (i, k, j);
+        if (j > 0 && ! on && i - 1 != lit)
+        {
+            g.setColour (colour (Tok::BgTrack));
+            g.drawVerticalLine (static_cast<int> (seg.getX() - 1.0f), seg.getY() + 6.0f, seg.getBottom() - 6.0f);
+        }
+    }
+    g.setColour (colour (Tok::BgTrack));
+    for (const auto& area : rowAreas)
+        g.drawRoundedRectangle (area.reduced (0.5f), metrics::kRadiusControl, 1.0f);
+    if (markerAlpha > 0.0f)
+        drawExternalMarker (g, segmentBounds (lit).reduced (2.0f), {}, markerAlpha, ctx.theme, false);
+    if (hasKeyboardFocus (false))
+        drawFocusRing (g, row, 4.0f);
 }
 
 void SegmentedSwitch::paint (juce::Graphics& g)
 {
     using namespace metrics;
+    if (! rowCounts.empty())
+    {
+        paintRows (g);
+        return;
+    }
     if (! labelArea.isEmpty())
     {
         g.setColour (inactive ? colour (Tok::TextDisabled) : colour (Tok::TextSecondary));
@@ -196,7 +336,7 @@ void SegmentedSwitch::mouseDown (const juce::MouseEvent& e)
         showContextMenu();
         return;
     }
-    const int i = model.indexAt (e.position.x - row.getX(), row.getWidth());
+    const int i = ! rowCounts.empty() ? segmentAtInRows (e.position) : model.indexAt (e.position.x - row.getX(), row.getWidth());
     if (i >= 0 && row.expanded (0.0f, 4.0f).contains (e.position))
     {
         model.press (i);
@@ -226,6 +366,20 @@ void SegmentedSwitch::mouseWheelMove (const juce::MouseEvent&, const juce::Mouse
 
 bool SegmentedSwitch::keyPressed (const juce::KeyPress& k)
 {
+    // In rows, Up and Down move to the row above or below at the same column (what a grid of segments suggests);
+    // at the top or bottom row they do nothing. Left and Right keep the linear order across the rows.
+    const int code = k.getKeyCode();
+    if (! rowCounts.empty() && (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey))
+    {
+        const int target = segmentAbove (litSegment(), code == juce::KeyPress::upKey ? -1 : 1);
+        if (target >= 0 && target != litSegment())
+        {
+            model.press (target);
+            model.release();
+            refresh();
+        }
+        return true;
+    }
     bool known = false;
     const auto key = keyFor (k.getKeyCode(), known);
     if (! known)

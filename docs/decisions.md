@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-Side editor step E1a: judgement calls (2026-11-30, all review)
+
+- `Panel` lost `final` so that `KeyboardPanel` can derive from it (the contract's file list was extended).
+- The override mark is a Warn-coloured badge ("SET BY TABLE" by default, the text is an argument) with a caption over the value text.
+- `ArpSeqPage::setNoteLine` and `BrowserPage::setExtraLine` take a help id; the Browser's line also takes a caption, sits in a 46 px box and closes the gaps below it by 38 px.
+- In a switch with rows, Up and Down move to the row above or below at the same column; Left and Right keep the linear order.
+- `tableGeneration` also counts a replacement by identical lines and a session restore that ends in an error; a refused `setTable` does not count.
+- `currentTable`'s output argument is named `tableGen` (a `generation` argument would shadow a member).
+- Tests of the `PresetManager` additions live in `tests/preset_unit/PresetTableGenerationTests.cpp`, outside the step's literal file list.
+
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
 `docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator
@@ -190,9 +200,9 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F20 | The table in the first release. | **Edit:** a text editor with Apply, Revert and Clear and a list of mistakes, plus a read-only picture of what the table plays. |
 | F21 | Controls whose value the table writes at every note. | **Marked** "set by table", with the table's value as a caption. |
 | F22 | Where the chip clock is shown. | **On the Table page**, next to the Fixed rate it sets. |
-| F23 | Typed Hz and the filter handle on Model A, where one frequency has several cutoff numbers (`docs/architecture.md` 9.9.5). | **Pending;** the recommended option is built until answered: the lowest cutoff number that reaches the frequency (the handle never jumps back; a few numbers are reachable only with the slider). The other option: the number whose frequency is closest (exact, but the handle can jump between distant numbers). |
-| F24 | What hosts show after a change of chip model or variation (9.9.5). | **Pending;** the recommended option is built until answered: hosts may show the previous Hz until they redraw, and automation lanes show every point with the current model's Hz; documented in the help and the README. The other option: tell the host after every change (some hosts then rescan every parameter). |
-| F25 | Marks when the table sets the cutoff (9.9.7). | **Pending;** the recommended option is built until answered: "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. |
+| F23 | Typed Hz and the filter handle on Model A, where one frequency has several cutoff numbers (`docs/architecture.md` 9.9.5). | **Decided 2026-11-30, as recommended:** the lowest cutoff number that reaches the frequency (the handle never jumps back; a few numbers are reachable only with the slider). The other option: the number whose frequency is closest (exact, but the handle can jump between distant numbers). |
+| F24 | What hosts show after a change of chip model or variation (9.9.5). | **Decided 2026-11-30, as recommended:** hosts may show the previous Hz until they redraw, and automation lanes show every point with the current model's Hz; documented in the help and the README. The other option: tell the host after every change (some hosts then rescan every parameter). |
+| F25 | Marks when the table sets the cutoff (9.9.7). | **Decided 2026-11-30, as recommended:** "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. |
 
 Orchestrator's calls, all **(review)**:
 

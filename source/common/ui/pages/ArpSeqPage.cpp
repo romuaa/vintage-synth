@@ -1,4 +1,4 @@
-#include "vintage/ui/ArpSeqPage.h"
+#include "common/ui/pages/ArpSeqPage.h"
 
 #include "common/engine/KeyRouter.h"
 #include "common/params/GlobalParams.h"
@@ -62,6 +62,77 @@ const char* sentenceFor (int mode)
     }
 }
 } // namespace
+
+// The instrument's note line (setNoteLine): one line of text that is a link to another page.
+class ArpSeqPage::NoteLine final : public juce::Component
+{
+public:
+    NoteLine (const Theme& t, const juce::String& textIn, std::function<void()> onOpenIn)
+        : font (t.font (kTextSmall + 1.0f)), text (textIn), onOpen (std::move (onOpenIn))
+    {
+        setTitle (text);
+        setWantsKeyboardFocus (true);
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+    const juce::String& getText() const noexcept { return text; }
+    void open()
+    {
+        if (onOpen)
+            onOpen();
+    }
+    void resized() override
+    {
+        const auto r = getLocalBounds().toFloat();
+        box = r.reduced (1.0f);
+        prepared.setLine (text, font, box.reduced (10.0f, 0.0f), juce::Justification::centredLeft);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (colour (Tok::BgWindow));
+        g.fillRoundedRectangle (box, kRadiusControl);
+        g.setColour (colour (Tok::BgTrack));
+        g.drawRoundedRectangle (box.reduced (0.5f), kRadiusControl, 1.0f);
+        g.setColour (isMouseOver (true) ? colour (Tok::TextPrimary) : colour (Tok::TextSecondary));
+        prepared.draw (g);
+        if (hasKeyboardFocus (false))
+            drawFocusRing (g, box, kRadiusControl);
+    }
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition()))
+            open();
+    }
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k.getKeyCode() == juce::KeyPress::returnKey || k.getKeyCode() == juce::KeyPress::spaceKey)
+        {
+            open();
+            return true;
+        }
+        return false;
+    }
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        juce::AccessibilityActions actions;
+        juce::Component::SafePointer<NoteLine> self (this);
+        actions.addAction (juce::AccessibilityActionType::press, [self] {
+            if (self != nullptr)
+                self->open();
+        });
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::hyperlink, std::move (actions));
+    }
+
+private:
+    juce::Font font;
+    juce::String text;
+    std::function<void()> onOpen;
+    juce::Rectangle<float> box;
+    PreparedText prepared;
+};
 
 ArpSeqPage::ArpSeqPage (UiContext& c, UiFeed& f, juce::AudioProcessorValueTreeState& state, shell::EditorState& es)
     : ctx (c),
@@ -191,6 +262,35 @@ void ArpSeqPage::cancelInteraction()
     hold.cancelInteraction();
 }
 
+void ArpSeqPage::setNoteLine (const juce::String& text, int targetPage, const juce::String& helpId)
+{
+    jassert (noteLine == nullptr); // set once
+    if (noteLine != nullptr)
+        return;
+    noteTargetPage = targetPage;
+    noteLine = std::make_unique<NoteLine> (ctx.theme, text, [this] { openNoteTarget(); });
+    if (helpId.isNotEmpty())
+        setHelp (*noteLine, helpId, text, ctx.help);
+    addAndMakeVisible (*noteLine);
+    layoutAll();
+    repaint();
+}
+
+juce::Component* ArpSeqPage::getNoteLine() const noexcept
+{
+    return noteLine.get();
+}
+
+void ArpSeqPage::openNoteTarget()
+{
+    if (noteTargetPage < 0)
+        return;
+    // The arpeggiator's part: Lower, Upper, or Both (shown as Lower).
+    const int part = targetIdx >= 0 && model::stepIndex (ctx.mirror.value (targetIdx), 3) == 1 ? 1 : 0;
+    editorState.part.store (part, std::memory_order_relaxed);
+    editorState.page.store (noteTargetPage, std::memory_order_relaxed); // the editor shows it at its next tick
+}
+
 ArpSettings ArpSeqPage::engineSettings() const
 {
     ArpSettings s;
@@ -219,6 +319,8 @@ void ArpSeqPage::layoutAll()
 {
     modeSwitch.setBounds (12, 14, 780, 74);
     target.setBounds (816, 30, 420, 44);
+    if (noteLine != nullptr)
+        noteLine->setBounds (816, 80, 420, 26); // the right of the sentence row, under "Plays through"
     patternPanel.setBounds (panelBounds (1));
     previewPanel.setBounds (panelBounds (3));
     stepsPanel.setBounds (panelBounds (4));
@@ -405,7 +507,9 @@ void ArpSeqPage::paint (juce::Graphics& g)
     g.setColour (colour (Tok::TextSecondary));
     drawFittedText (g, playsThrough, { 816.0f, 8.0f, 300.0f, 20.0f }, juce::Justification::centredLeft);
     g.setColour (colour (Tok::TextPrimary));
-    drawFittedText (g, sentence, { 12.0f, 80.0f, static_cast<float> (kW - 24), 26.0f }, juce::Justification::centredLeft);
+    // With a note line the sentence leaves the right of its row to it.
+    const float sentenceW = noteLine != nullptr ? 816.0f - 12.0f - 12.0f : static_cast<float> (kW - 24);
+    drawFittedText (g, sentence, { 12.0f, 80.0f, sentenceW, 26.0f }, juce::Justification::centredLeft);
 }
 
 void ArpSeqPage::paintOverChildren (juce::Graphics& g)

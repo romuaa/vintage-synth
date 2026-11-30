@@ -7,14 +7,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorRig.h"
-#include "NullGraphicsContext.h"
+#include "../support/ui/NullGraphicsContext.h"
 
 #include "common/engine/KeyRouter.h"
 #include "common/fx/Chorus.h"
 #include "common/fx/Delay.h"
 #include "common/ui/models/FxPictureModels.h"
 #include "common/ui/models/KeyboardModel.h"
-#include "vintage/ui/EffectsPage.h"
+#include "common/ui/pages/EffectsPage.h"
 #include "vintage/ui/PlayPage.h"
 
 #include <cmath>

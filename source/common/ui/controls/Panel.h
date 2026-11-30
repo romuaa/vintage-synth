@@ -7,7 +7,7 @@
 
 namespace vs::ui
 {
-class Panel final : public juce::Component
+class Panel : public juce::Component
 {
 public:
     Panel (const Theme& t, const juce::String& titleText, int partIndex)
