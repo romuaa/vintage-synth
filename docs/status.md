@@ -49,8 +49,11 @@ first when resuming.
     (holds E1a's branch too): built (opus), reviewed independently (no defect in the code;
     a hole in the dump and weak spots in the equality test: fixed). 166 raw render files
     byte-identical before and after on arm64. The orchestrator's full gate passed on the same tree
-    (`158dc91`), with its own before-and-after dump comparison. **Next:** pull request,
-    one CI run, merge when green (the owner's word). **Not verified
+    (`158dc91`), with its own before-and-after dump comparison. Pull request 56. CI run 46435712546 on `bea0413`:
+    everything green except `linux-sanitizers`, where the wall-clock check of the
+    table-tail work test (from the tail fix, untouched by E1b) failed twice (965 and
+    607 ms against 500 ms). Fixed here: that check is asserted in builds without a
+    sanitizer only. **Next:** a second CI run, merge when green (the owner's word). **Not verified
     until that run:** Windows and Linux x86_64.
   - **Then E1c** (the editor shell; needs E1a and E1b merged), E2 to E7, E8.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the

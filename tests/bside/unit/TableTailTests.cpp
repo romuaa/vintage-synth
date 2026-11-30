@@ -183,6 +183,20 @@ TEST_CASE ("table tail: firstwave's first burst can come after the note-off and 
     CHECK (tailOf (kHead + rows).wave[0].adsrAfterNoteOff == 0);
 }
 
+// A build instrumented by AddressSanitizer (GCC defines the macro; Clang answers __has_feature). The sanitizer builds of
+// this project always turn it on together with UBSan (scripts/preflight.sh, build.yml).
+#if defined(__SANITIZE_ADDRESS__)
+constexpr bool kSanitizerBuild = true;
+#elif defined(__has_feature)
+ #if __has_feature(address_sanitizer)
+constexpr bool kSanitizerBuild = true;
+ #else
+constexpr bool kSanitizerBuild = false;
+ #endif
+#else
+constexpr bool kSanitizerBuild = false;
+#endif
+
 TEST_CASE ("table tail: the worst cases of the work with a release label stay bounded", "[bside][table][tail]")
 {
     // (a) a held run of 65 280 ticks through more counter states than are kept, each tick a burst of 40 rows; (b) 63 carried
@@ -212,7 +226,11 @@ TEST_CASE ("table tail: the worst cases of the work with a release label stay bo
         }
         std::printf ("table tail work: %.2f ms\n", worst);
         CHECK (tail.wave[0].ratesRecur);
-        CHECK (worst < 500.0);
+        // The time bound is measured in builds without a sanitizer only (as the allocation bound of FuzzTests.cpp):
+        // an instrumented build on a shared CI runner took 600 to 970 ms for work that takes 20 to 30 ms here, so
+        // there the clock measures the runner. The work itself is bounded by tableTail's own budget in every build.
+        if (! kSanitizerBuild)
+            CHECK (worst < 500.0);
     }
 }
 
