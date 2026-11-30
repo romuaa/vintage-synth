@@ -232,6 +232,11 @@ public:
         double a11, a12, a21, a22, a1x, a2x, ox, o1, o2;
     };
     Linear linearPart() const noexcept;
+    /** The small-signal linear part at an operating point (the editor's picture, tests; off the audio path): linearPart
+        with Model A's static functions counted with their slope at the low-pass value `lowPass` instead of at 0 (0
+        outside [lpMin, lpMax], where they are limited). A constant input settles the low-pass state on that input, so
+        `lowPass` is the filter input's static level. linearPartAt (0) is linearPart (); Model B: linearPart (). */
+    Linear linearPartAt (double lowPass) const noexcept;
     /** The same for processWithCutoff at a register value (builds its table if needed). */
     Linear linearPartWithCutoff (float registerValue) noexcept;
     /** The frequency response of a linear part at `hz` for a rate. */

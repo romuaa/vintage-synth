@@ -670,6 +670,22 @@ Filter::Linear Filter::linearPart() const noexcept
     return l;
 }
 
+Filter::Linear Filter::linearPartAt (double lowPass) const noexcept
+{
+    Linear l { a11, a12, a21, a22, a1x, a2x, ox, o1, o2 };
+    // the static functions' slope at the operating point (shape's derivative; 0 where shape is limited); at 0 it is p1
+    double slope = 0.0;
+    if (mdl == Model::A && lowPass >= lpMin && lowPass <= lpMax) // NaN: 0
+    {
+        const double v = lowPass;
+        slope = (((5.0 * p5 * v + 4.0 * p4) * v + 3.0 * p3) * v + 2.0 * p2) * v + p1;
+    }
+    l.ox += slope * lx;
+    l.o1 += slope * l1;
+    l.o2 += slope * l2;
+    return l;
+}
+
 Filter::Linear Filter::linearPartWithCutoff (float registerValue) noexcept
 {
     if (! cutValid)
