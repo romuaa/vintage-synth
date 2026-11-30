@@ -39,14 +39,22 @@ first when resuming.
 - **In flight: step 4, the editor build**, steps E1a to E8 of 9.9.12, each with one owner
   per file; the orchestrator writes the records at each merge. Owner review points: the end
   of E1c (the first clickable build), the end of E2 to E7 (all pages), the end of E8.
-  - **E1a (shared pages and hooks), branch `bside/e1a-shared`:** built (opus), reviewed
-    independently (one defect in a new hook, three test gaps: fixed). Vintage's
-    screenshots, raw renders and saved state byte-identical before and after. **Next:** the
-    orchestrator's full gate, pull request, one CI run, the owner's merge word. **Not
-    verified until that run:** Windows and Linux x86_64.
-  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`:**
-    built (opus); 160 raw render files byte-identical before and after on arm64; in
-    independent review.
+  - **E1a (shared pages and hooks) is merged** (pull request 55, merge commit `ff6a75e`,
+    2026-11-30, the owner's "merge when green"). Vintage's screenshots, raw renders and
+    saved state byte-identical before and after. CI run 46422484708 on `bb368da`
+    (`targets=no-macos`): every job green after two reruns of jobs that had failed on
+    downloads from the Ubuntu package servers (the sanitizer job once, the two Ubuntu
+    distro checks twice); no job failed in our code.
+  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`**
+    (holds E1a's branch too): built (opus), reviewed independently (no defect in the code;
+    a hole in the dump and weak spots in the equality test: fixed). 166 raw render files
+    byte-identical before and after on arm64. The orchestrator's full gate passed on the same tree
+    (`158dc91`), with its own before-and-after dump comparison. Pull request 56. CI run 46435712546 on `bea0413`:
+    everything green except `linux-sanitizers`, where the wall-clock check of the
+    table-tail work test (from the tail fix, untouched by E1b) failed twice (965 and
+    607 ms against 500 ms). Fixed here: that check is asserted in builds without a
+    sanitizer only. **Next:** a second CI run, merge when green (the owner's word). **Not verified
+    until that run:** Windows and Linux x86_64.
   - **Then E1c** (the editor shell; needs E1a and E1b merged), E2 to E7, E8.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.

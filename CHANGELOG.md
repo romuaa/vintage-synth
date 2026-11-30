@@ -17,6 +17,12 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   (lines with their generation) and `slotHasTable`.
 - **Vintage is unchanged:** its 58 editor screenshots, 32 raw render dumps and saved state are byte-identical before
   and after (checked by the author and again by an independent reviewer). No parameter or state change.
+- **Step E1b, the part's host mapping as a pure function.** What a part's parameters mean for a voice (pitch, pulse
+  width, cutoff, envelope and the rest) is now computed by `source/bside/engine/HostMapping.h`, JUCE-free, so the
+  editor can later draw its pictures through the sound's own path. **The sound is unchanged:** 166 raw render files
+  (all 64 factory programs, the render scripts and seven stress scripts, two block sizes) are byte-identical before
+  and after on arm64, and the old and new code have the same floating-point operations in the same order. New
+  hidden case `[.bside-bitdump]` in `bside_render`. Speed within 1 % (`part_bench`).
 
 ### B-Side: the reported tail covers what sounds (2026-11-28)
 - **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release

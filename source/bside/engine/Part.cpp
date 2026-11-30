@@ -18,11 +18,6 @@ namespace program = vs::bside::program;
 
 namespace
 {
-/** oscN.wave (kOscWaveLabels' order) -> control bits 4 to 7 (8.21.1). */
-constexpr std::array<std::uint8_t, 9> kWaveBits { 0x00, 0x10, 0x20, 0x40, 0x80, 0x30, 0x50, 0x60, 0x70 };
-/** filter.mode (kFilterModeLabels' order) -> the mode bits (1 low, 2 band, 4 high; register 0x18 bits 4 to 6). */
-constexpr std::array<std::uint8_t, 8> kModeBits { 0, 1, 2, 4, 3, 6, 5, 7 };
-
 chip::Model modelOf (int index) noexcept { return index == 0 ? chip::Model::A : chip::Model::B; }
 
 /** The board filters' delay in internal samples (OutputStage::board: the 15.4 kHz low-pass's; the 1.2 Hz high-pass's
@@ -330,20 +325,22 @@ void Part::followParams (bool jump) noexcept
 
     // the continuous parameters' targets (smoothed over 5 ms at the control points; at their values at once when `jump`:
     // the end of a program apply's fade, when nothing sounds)
-    const std::array<double, kNumSmoothed - 2> goals {
+    // (HostMapping.h's continuousAtTarget builds the same values on its own: kept apart on purpose, so that the host
+    // mapping test, continuousAtTarget against the settled values and hostInputsAtRest against hostInputsForVoice,
+    // compares two paths and can fail)
+    const engine::ContinuousValues goals = engine::continuousValuesOf (
         static_cast<double> (p.osc1Fine), static_cast<double> (p.osc2Fine), static_cast<double> (p.osc3Fine),
         static_cast<double> (p.osc1Pw), static_cast<double> (p.osc2Pw), static_cast<double> (p.osc3Pw),
         static_cast<double> (p.filterCutoff), static_cast<double> (p.filterKeyFollow), static_cast<double> (p.chipVariation),
         static_cast<double> (p.macroPwOffset), static_cast<double> (p.macroCutoffOffset), static_cast<double> (p.macroSweepDepth),
         static_cast<double> (p.velVolume), static_cast<double> (p.velCutoff), static_cast<double> (p.vibratoRate),
-        static_cast<double> (p.modWheelVibrato), static_cast<double> (p.unisonDetune)
-    };
-    for (std::size_t k = 0; k < goals.size(); ++k)
+        static_cast<double> (p.modWheelVibrato), static_cast<double> (p.unisonDetune));
+    for (std::size_t k = 0; k < goals.v.size(); ++k)
     {
         if (jump)
-            sm[k].jump (finiteOr (goals[k], 0.0));
+            sm[k].jump (finiteOr (goals.v[k], 0.0));
         else
-            sm[k].setGoal (finiteOr (goals[k], 0.0), smoothSteps);
+            sm[k].setGoal (finiteOr (goals.v[k], 0.0), smoothSteps);
     }
 
     // the level: a new target starts a 5 ms ramp from where the gain is now
@@ -457,16 +454,9 @@ void Part::reset() noexcept
     applied = target;
     for (std::size_t k = 0; k < kNumSmoothed; ++k)
         sm[k].jump (0.0);
-    const std::array<double, kNumSmoothed - 2> now {
-        static_cast<double> (target.osc1Fine), static_cast<double> (target.osc2Fine), static_cast<double> (target.osc3Fine),
-        static_cast<double> (target.osc1Pw), static_cast<double> (target.osc2Pw), static_cast<double> (target.osc3Pw),
-        static_cast<double> (target.filterCutoff), static_cast<double> (target.filterKeyFollow), static_cast<double> (target.chipVariation),
-        static_cast<double> (target.macroPwOffset), static_cast<double> (target.macroCutoffOffset), static_cast<double> (target.macroSweepDepth),
-        static_cast<double> (target.velVolume), static_cast<double> (target.velCutoff), static_cast<double> (target.vibratoRate),
-        static_cast<double> (target.modWheelVibrato), static_cast<double> (target.unisonDetune)
-    };
-    for (std::size_t k = 0; k < now.size(); ++k)
-        sm[k].jump (finiteOr (now[k], 0.0));
+    const engine::ContinuousValues now = engine::continuousAtTarget (target); // non-finite values are 0 there
+    for (std::size_t k = 0; k < now.v.size(); ++k)
+        sm[k].jump (now.v[k]);
     levelGain = levelGoal = map::levelGain (static_cast<double> (target.mixLevel));
     levelLeft = 0;
     levelStep = 0.0;
@@ -502,16 +492,9 @@ void Part::resume() noexcept
     current = structureOf (target, clockTarget);
     wanted = current;
     applied = target;
-    const std::array<double, kNumSmoothed - 2> now {
-        static_cast<double> (target.osc1Fine), static_cast<double> (target.osc2Fine), static_cast<double> (target.osc3Fine),
-        static_cast<double> (target.osc1Pw), static_cast<double> (target.osc2Pw), static_cast<double> (target.osc3Pw),
-        static_cast<double> (target.filterCutoff), static_cast<double> (target.filterKeyFollow), static_cast<double> (target.chipVariation),
-        static_cast<double> (target.macroPwOffset), static_cast<double> (target.macroCutoffOffset), static_cast<double> (target.macroSweepDepth),
-        static_cast<double> (target.velVolume), static_cast<double> (target.velCutoff), static_cast<double> (target.vibratoRate),
-        static_cast<double> (target.modWheelVibrato), static_cast<double> (target.unisonDetune)
-    };
-    for (std::size_t k = 0; k < now.size(); ++k)
-        sm[k].jump (finiteOr (now[k], 0.0));
+    const engine::ContinuousValues now = engine::continuousAtTarget (target); // non-finite values are 0 there
+    for (std::size_t k = 0; k < now.v.size(); ++k)
+        sm[k].jump (now.v[k]);
     levelGain = levelGoal = map::levelGain (static_cast<double> (target.mixLevel));
     levelLeft = 0;
     levelStep = 0.0;
@@ -822,54 +805,30 @@ void Part::leaveSum (NoteVoice& v) noexcept
 
 engine::HostInputs Part::hostFor (const NoteVoice& v, const CtlState& c) const noexcept
 {
+    // the pitch base (everything added to the note before coarse and fine) here; the mapping of the parameters and the
+    // smoothed values in HostMapping.h, in the same order of operations as before it moved there (9.9.4.0)
     const PartParams& p = applied;
-    engine::HostInputs h;
     const double bend = c.v[static_cast<std::size_t> (sBend)] * static_cast<double> (clampIndex (p.bendRange, 0, 12));
     const double depthCents = c.v[static_cast<std::size_t> (sWheel)] * static_cast<double> (map::wheelVibratoCents (static_cast<float> (c.v[static_cast<std::size_t> (sWheelDepth)])));
     const double vibrato = depthCents * 0.01 * std::sin (6.283185307179586 * c.vibratoPhase);
     const double detune = v.unisonPos * static_cast<double> (map::unisonDetuneCents (static_cast<float> (c.v[static_cast<std::size_t> (sUnisonDetune)]))) * 0.01;
     const double base = static_cast<double> (v.note) + v.glide + bend + vibrato + detune + testDetune;
+    engine::ContinuousValues cv;
+    std::copy_n (c.v.begin(), cv.v.size(), cv.v.begin());
+    return engine::hostInputs (p, cv, base, v.note, static_cast<double> (v.velocity));
+}
 
-    const std::array<int, 3> wave { p.osc1Wave, p.osc2Wave, p.osc3Wave };
-    const std::array<int, 3> coarse { p.osc1Coarse, p.osc2Coarse, p.osc3Coarse };
-    const std::array<int, 3> sync { p.osc1Sync, p.osc2Sync, p.osc3Sync };
-    const std::array<int, 3> ring { p.osc1Ring, p.osc2Ring, p.osc3Ring };
-    const std::array<int, 3> attack { p.osc1Attack, p.osc2Attack, p.osc3Attack };
-    const std::array<int, 3> decay { p.osc1Decay, p.osc2Decay, p.osc3Decay };
-    const std::array<int, 3> sustain { p.osc1Sustain, p.osc2Sustain, p.osc3Sustain };
-    const std::array<int, 3> release { p.osc1Release, p.osc2Release, p.osc3Release };
-    const std::array<int, 3> filt { p.osc1Filter, p.osc2Filter, p.osc3Filter };
-    std::uint8_t routing = 0;
-    for (std::size_t n = 0; n < 3; ++n)
-    {
-        auto& o = h.osc[n];
-        const int w = clampIndex (wave[n], 0, 8);
-        o.enabled = w != 0;
-        o.waveBits = kWaveBits[static_cast<std::size_t> (w)];
-        o.sync = sync[n] == 1;
-        o.ring = ring[n] == 1;
-        o.semitones = base + static_cast<double> (clampIndex (coarse[n], -24, 24)) + map::fineSemitones (static_cast<float> (c.v[static_cast<std::size_t> (sFine1 + n)]));
-        o.pulseWidth = map::pulseWidthRegister (static_cast<float> (c.v[static_cast<std::size_t> (sPw1 + n)]));
-        o.attackDecay = static_cast<std::uint8_t> ((clampIndex (attack[n], 0, 15) << 4) | clampIndex (decay[n], 0, 15));
-        o.sustainRelease = static_cast<std::uint8_t> ((clampIndex (sustain[n], 0, 15) << 4) | clampIndex (release[n], 0, 15));
-        if (filt[n] == 1)
-            routing = static_cast<std::uint8_t> (routing | (1u << n));
-    }
-    // cutoff + key follow (16 register units per semitone at 100 %, around note 60; review) - velocity, then the
-    // macro offset (the engine adds it after the lane value) and the clamp
-    const double velocity = std::clamp (finiteOr (static_cast<double> (v.velocity), 1.0), 0.0, 1.0);
-    const double cutoff = c.v[static_cast<std::size_t> (sCutoff)] + static_cast<double> (map::percentToFraction (static_cast<float> (c.v[static_cast<std::size_t> (sKeyFollow)]))) * 16.0 * (static_cast<double> (v.note) - 60.0)
-                          - c.v[static_cast<std::size_t> (sVelCutoff)] * (1.0 - velocity) * 1024.0;
-    h.filter.cutoff = static_cast<float> (std::clamp (cutoff, 0.0, 2047.0));
-    h.filter.resonance = static_cast<std::uint8_t> (clampIndex (p.filterResonance, 0, 15));
-    h.filter.routing = routing;
-    h.filter.mode = kModeBits[static_cast<std::size_t> (clampIndex (p.filterMode, 0, 7))];
-    h.filter.osc3Off = p.osc3Mute == 1;
-    h.filter.volume = static_cast<std::uint8_t> (clampIndex (p.chipVolume, 0, 15));
-    h.macro.pulseWidthOffset = map::pwOffsetRegister (static_cast<float> (c.v[static_cast<std::size_t> (sPwOffset)]));
-    h.macro.cutoffOffset = map::cutoffOffsetRegister (static_cast<float> (c.v[static_cast<std::size_t> (sCutoffOffset)]));
-    h.macro.sweepDepth = map::sweepDepthFactor (static_cast<float> (c.v[static_cast<std::size_t> (sSweep)]));
-    return h;
+engine::HostInputs Part::hostInputsForVoice (int i) const noexcept
+{
+    return hostFor ((*voices)[static_cast<std::size_t> (std::clamp (i, 0, kVoices - 1))], liveState());
+}
+
+engine::ContinuousValues Part::continuousValues() const noexcept
+{
+    engine::ContinuousValues cv;
+    for (std::size_t k = 0; k < cv.v.size(); ++k)
+        cv.v[k] = sm[k].value;
+    return cv;
 }
 
 // ---- rendering -------------------------------------------------------------------------------------------------

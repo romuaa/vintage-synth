@@ -117,6 +117,15 @@ dated log below has the reasons.
 - `currentTable`'s output argument is named `tableGen` (a `generation` argument would shadow a member).
 - Tests of the `PresetManager` additions live in `tests/preset_unit/PresetTableGenerationTests.cpp`, outside the step's literal file list.
 
+## B-Side editor step E1b: judgement calls (2026-11-30, all review)
+
+- `continuousAtTarget` applies the same "finite, else 0" rule as `followParams` does to its goals; without it the function would not equal the voice for a non-finite value.
+- `reset` and `resume` start the smoothing from `continuousAtTarget`; `followParams` keeps its own list of the 17 values, so that the equality test compares two independent paths.
+- The index of the 17 values is `ContinuousValues::Index` (scoped), and a list with a missing or extra value does not compile.
+- The bit dump covers more than the contract asked: the 64 factory programs and seven stress scripts besides the render scripts.
+- Bit identity is shown on arm64 by render and for arm64 and x86_64 by comparing the compiled floating-point operations; no x86_64, Windows or Linux render comparison was made (the engine's goldens on those targets are compared with tolerances in CI).
+- The wall-clock bound of the table-tail work test (500 ms) is asserted in builds without a sanitizer only. It failed twice on a CI sanitizer runner (965 and 607 ms) for work that takes 20 to 30 ms in a normal build; the bound is unchanged where it is measured.
+
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
 `docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator
