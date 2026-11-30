@@ -8,6 +8,8 @@
 // register units, an integer step); nothing is normalised 0..1 except where the contract says
 // "0 ... 1" (velocity amounts, mod wheel vibrato, unison detune, portamento time).
 
+#include "bside/chip/Filter.h"
+
 #include <array>
 #include <cmath>
 
@@ -142,4 +144,38 @@ inline double levelGain (double db) noexcept
 
 inline constexpr float kVibratoMinHz = 0.5f;
 inline constexpr float kVibratoMaxHz = 12.0f;
+
+// ---- Cutoff in Hz (docs/architecture.md 9.9.5) --------------------------------------------------------------------
+/** The register value whose cutoff (at resonance 0) is the frequency `hz`: the LOWEST value v in 0 ... 2047 with
+    `Filter::cutoffCurveHz (model, v, variation) >= hz`, so the filter handle never jumps between distant registers where a
+    curve is not monotonic (Model A falls back at code multiples of 32 from 480 on and at 383 -> 384; Model B is clamped
+    at its bottom). Scans the 2048 integer codes for the first at or above the target, then bisects between that code and
+    the one before it, where the curve is linear in the converter value. Below the curve's value at 0 (and for a NaN)
+    the answer is 0; above every code it is 2047 (owner decision F23). `variation` is 0 ... 1 (as cutoffCurveHz takes it,
+    the parameter's percent / 100). Message thread (the editor), never the audio thread: it makes up to 2048 evaluations. */
+inline double cutoffRegisterForHz (vs::bside::chip::Model model, double variation, double hz) noexcept
+{
+    using vs::bside::chip::Filter;
+    if (! (hz > Filter::cutoffCurveHz (model, 0.0, variation)))
+        return 0.0;
+    int first = -1;
+    for (int v = 1; v <= kCutoffMax; ++v)
+        if (Filter::cutoffCurveHz (model, static_cast<double> (v), variation) >= hz)
+        {
+            first = v;
+            break;
+        }
+    if (first < 0)
+        return static_cast<double> (kCutoffMax);
+    double lo = static_cast<double> (first - 1), hi = static_cast<double> (first);
+    for (int i = 0; i < 60; ++i)
+    {
+        const double mid = 0.5 * (lo + hi);
+        if (Filter::cutoffCurveHz (model, mid, variation) >= hz)
+            hi = mid;
+        else
+            lo = mid;
+    }
+    return hi;
+}
 } // namespace bs::map

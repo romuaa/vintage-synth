@@ -1,5 +1,7 @@
 #include "bside/params/ParameterLayout.h"
 
+#include "bside/params/CutoffText.h"
+
 #include <cmath>
 
 #include "common/params/FxArpParams.h"
@@ -183,6 +185,10 @@ std::unique_ptr<juce::AudioParameterFloat> makeFloat (const juce::String& id, co
         range = juce::NormalisableRange<float> (
             mn, mx, [] (float, float, float n) { return map::tickFreeHz (n); }, [] (float, float, float hz) { return map::tickFreeNorm (hz); });
 
+    // The two cutoff parameters are CutoffParameters (9.9.5): the same range, default and text as any float here until E2
+    // gives them their own text; the processor binds each to its part's chip.model and chip.variation.
+    if (id.endsWith (".filter.cutoff"))
+        return std::make_unique<CutoffParameter> (juce::ParameterID { id, vs::kParamVersionHint }, name, range, def, std::move (attrs));
     return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, vs::kParamVersionHint }, name, range, def, std::move (attrs));
 }
 
