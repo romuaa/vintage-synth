@@ -230,6 +230,22 @@ public:
         h.setAccent (marked ? vs::ui::accentFor (part).withAlpha (0.45f) : vs::ui::accentFor (part));
     }
 
+    /** The note under a picture that keeps drawing the controls' own values while the table sets some of them (9.9.4: pictures
+        draw the controls' values; 9.9.7). */
+    static const juce::String& pictureNote()
+    {
+        static const juce::String note ("The table changes this while a note plays.");
+        return note;
+    }
+    /** Shows pictureNote() on `line` when any of `controls` is marked, else hides it. */
+    static void showPictureNote (const PartState& st, std::initializer_list<const vs::ui::BoundComponent*> controls, MarkLine& line)
+    {
+        bool any = false;
+        for (const auto* c : controls)
+            any = any || find (st, c->getParamIndex()) != nullptr;
+        line.set (any ? pictureNote() : juce::String());
+    }
+
     /** Shows the caption of `c`'s entry on `line` (hidden when `c` is not marked). */
     static void showCaption (const PartState& st, const vs::ui::BoundComponent& c, MarkLine& line)
     {

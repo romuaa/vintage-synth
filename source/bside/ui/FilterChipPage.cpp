@@ -286,6 +286,7 @@ void FilterChipPage::showMarks (const TableMarkSource::PartState& st)
         modeLine.set (e->caption, e->shortCaption, e->badge);
     else
         modeLine.set ({});
+    TableMarkSource::showPictureNote (st, { &cutoff, &resonance, &toggles }, curveLine); // the curve draws the controls' values
     TableMarkSource::showCaption (st, cutoff, cutoffLine);
     TableMarkSource::showCaption (st, resonance, resonanceLine);
     TableMarkSource::showCaption (st, keyFollow, keyFollowLine);

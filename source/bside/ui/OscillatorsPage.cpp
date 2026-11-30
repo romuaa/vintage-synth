@@ -217,6 +217,7 @@ void OscillatorsPage::showMarks (const TableMarkSource::PartState& st)
 {
     for (auto& s : strips)
     {
+        TableMarkSource::showPictureNote (st, { s.wave.get(), s.pulseWidth.get() }, *s.scopeLine); // the scope draws the controls' values
         TableMarkSource::showCaption (st, *s.wave, *s.waveLine);
         TableMarkSource::showCaption (st, *s.coarse, *s.tuneLine); // coarse and fine have the same caption (the note name)
         if (! s.tuneLine->isVisible())

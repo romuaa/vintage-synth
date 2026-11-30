@@ -1283,3 +1283,46 @@ TEST_CASE ("Table marks: the envelope dots and the filter dot say they are the t
         settle (rig);
     }
 }
+
+TEST_CASE ("Table marks: a picture whose controls the table sets says so on one line under it", "[bside-ui][table][marks][picture-note]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    const juce::String note ("The table changes this while a note plays.");
+    for (int part = 0; part < 2; ++part)
+    {
+        INFO ("part " << part);
+        auto& osc = rig.editor->getOscillatorsPage (part);
+        auto& filter = rig.editor->getFilterChipPage (part);
+        const auto scopeNote = [&] (int n) { return osc.getStrip (n).scopeLine->isVisible() ? osc.getStrip (n).scopeLine->getText() : juce::String(); };
+        const auto curveNote = [&] {
+            for (auto* c : filter.getChildren())
+                for (auto* d : c->getChildren())
+                    if (d->getComponentID() == bs::ui::prefixOf (part) + "filter.curve.mark")
+                        return d->isVisible() ? static_cast<bs::ui::MarkLine*> (d)->getText() : juce::String();
+            return juce::String ("<none>");
+        };
+        CHECK (scopeNote (0).isEmpty());
+        CHECK (curveNote().isEmpty());
+        const struct { const char* body; bool s1, s2, curve; } rows[] = {
+            { "[wave1]\n    wave saw+gate\n", true, false, false },
+            { "[pulse2]\n    set 100\n", false, true, false },
+            { "[wave1]\n    adsr 1 2 3 4\n", false, false, false }, // the envelope's caption is its own
+            { "[filter]\n    res 3\n", false, false, true },
+            { "[filter]\n    mode hp\n", false, false, true },
+            { "[filter]\n    sweep -3 x9\n", false, false, true },
+            { "[filter]\n    volume 3\n", false, false, false },
+        };
+        for (const auto& r : rows)
+        {
+            INFO (r.body);
+            REQUIRE (rig.proc.getPresets().setTable (part, linesOfText (std::string ("bside-table 1\n") + r.body)).isEmpty());
+            settle (rig);
+            CHECK (scopeNote (0) == (r.s1 ? note : juce::String()));
+            CHECK (scopeNote (1) == (r.s2 ? note : juce::String()));
+            CHECK (curveNote() == (r.curve ? note : juce::String()));
+        }
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+        settle (rig);
+    }
+}
