@@ -21,6 +21,8 @@ public:
     PlayPartPanels (vs::ui::UiContext& ctx, int part, PageServices& services);
     ~PlayPartPanels() override;
 
+    PageServices& getServices() const noexcept { return services; }
+
     /** Called when the "Table page >" link is used (E7): the page of this part's table. Set by BSideEditor.cpp. */
     std::function<void()> onOpenTable;
 
@@ -32,7 +34,7 @@ private:
     void updateStates();
 
     vs::ui::UiContext& ctx;
-    [[maybe_unused]] PageServices& services;
+    PageServices& services;
     vs::ui::SegmentedSwitch voices, unisonVoices, glideMode;
     vs::ui::Slider detune, glideTime, bend, wheelVibrato, vibratoRate, velVolume, pan, level;
     int assignIndex = -1, portaIndex = -1;

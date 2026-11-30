@@ -31,13 +31,15 @@ public:
     };
     Strip& getStrip (int osc) noexcept { return strips[static_cast<size_t> (osc)]; }
 
+    PageServices& getServices() const noexcept { return services; }
+
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
 
 private:
     void updateStates() override;
 
-    [[maybe_unused]] PageServices& services;
+    PageServices& services;
     vs::ui::PaintFonts fonts;
     std::array<Strip, 3> strips;
     // Captions made once (a literal converted to a juce::String in paint() allocates, 9.5).

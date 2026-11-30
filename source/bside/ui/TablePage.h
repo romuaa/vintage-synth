@@ -20,13 +20,15 @@ public:
     TablePage (vs::ui::UiContext& ctx, int part, PageServices& services);
     ~TablePage() override;
 
+    PageServices& getServices() const noexcept { return services; }
+
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
 
 private:
     void updateStates() override;
 
-    [[maybe_unused]] PageServices& services;
+    PageServices& services;
     vs::ui::PaintFonts fonts;
     vs::ui::Panel speedPanel, shapePanel, playsPanel, textPanel;
     vs::ui::SegmentedSwitch rate, clock, sync, mult, restart;

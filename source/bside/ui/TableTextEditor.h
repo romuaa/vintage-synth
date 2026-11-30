@@ -16,9 +16,10 @@ public:
     {
     }
     int getPart() const noexcept { return partIndex; }
+    PageServices& getServices() const noexcept { return svc; }
 
 private:
     int partIndex;
-    [[maybe_unused]] PageServices& svc;
+    PageServices& svc;
 };
 } // namespace bs::ui
