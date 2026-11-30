@@ -7,22 +7,58 @@ the M7 one. Each line is one check with its expected result.
 
 The host has no CPU meter: use Activity Monitor, and `voice_bench` for budgeting.
 
-## B-Side (chip synth, placeholder editor)
-Open it with `scripts/dev-host.sh --plugin bside` (the "Exitium B-Side" node). It has no editor of its
-own yet; the general sections below apply too.
-- The editor shows the preset bar above the generic parameter list (master volume, key mode, split point,
-  balance, effects, arpeggiator/sequencer, limiter, then the chip parameters of both parts). The program
-  menu lists the 64 factory programs, A1 (Init) to H8.
+## B-Side (chip synth)
+Open it with `scripts/dev-host.sh --plugin bside` (the "Exitium B-Side" node); the general sections below apply too.
+Lines marked **(host)** can only be checked by a person in a host; the rest are also covered by tests.
+
+**Sound and programs**
 - Play keys on Init: a pulse tone per note, up to 16 notes at once, no clicks. Pitch bend moves it.
-- Load one program of each kind (a lead, a bass, a table arpeggio, a drum, a pad, the Dual program B7
-  and the Split program B8): each sounds like its name, and changing program while holding keys fades
-  the part without a click and leaves no hanging note.
+- Load one program of each kind (a lead, a bass, a table arpeggio, a drum, a pad, the Dual program B7 and the Split program B8):
+  each sounds like its name; changing program while holding keys fades the part without a click and leaves no hanging note.
 - Set Key Mode to Split or Dual: each part plays its own sound; the split point and balance act.
-- Switch the arpeggiator on and hold a chord: it arpeggiates the chip sound; reverb, delay and chorus act.
-- Save a program and a bank from the preset bar: files end in `.bsprog` and `.bsbank`, in `Documents/Exitium/B-Side/`.
-  A Vintage Synth program file refuses to load into it, and the other way round.
-- Bypass the plugin while holding a chord: it fades out and stays silent; un-bypass: nothing hangs.
-- Save the session, reload it: all values come back. Both plugins in one project: independent.
+- Save a program and a bank: files end in `.bsprog` and `.bsbank`, in `Documents/Exitium/B-Side/`. A Vintage Synth file
+  refuses to load, and the other way round.
+- Bypass while holding a chord: it fades out and stays silent; un-bypass: nothing hangs. Save the session and reload it: all
+  values come back, both plugins in one project are independent.
+
+**Oscillators** (Lower and Upper: use the part switch)
+- Change a waveform: the picture follows; Pulse width is dimmed unless the wave has Pulse, Ring unless it has Triangle.
+- Load "Major Steps": Oscillator 1 shows "set by table" on Waveform and the Sync and Ring toggles (short badge "TABLE"); the
+  caption names the value. The control stays editable. Load an Init program: the marks go.
+- Drag the envelope dots and use the arrow keys on a focused dot: the four sliders follow.
+- While this page is open, automate Pulse width or Coarse tune from the host **(host)**: the control and the picture follow smoothly.
+
+**Filter + Chip**
+- Drag the dot on the curve: cutoff left and right, resonance up and down. Arrow keys: Left and Right move the cutoff, Up and Down
+  move the resonance by one step.
+- Switch Model: the Hz text of the cutoff changes. A host may show the old Hz until it redraws **(host)**.
+- Set all three oscillators to Direct: Passes, Cutoff, Resonance, Key follow and Playing softer are dimmed. Load a program
+  whose table uses `route` (or type one): they are active again, and the routing picture says the table can change the routing.
+- A table with a `cutoff` command: Cutoff is marked with the written value, Key follow and Playing softer say "no effect".
+
+**Table**
+- The three step speeds (Fixed rate, Free rate, Follow tempo): the sentence and the figures follow. Under Follow tempo, change the
+  host tempo while it plays **(host)**: the steps per second change; stopped, the tempo of the Arp + Seq page is used.
+- A sound with no table: the step-speed controls are dimmed; the offsets and "How each note starts" stay active.
+- Table text, typing **(host)**: letters, digits, space, Return, arrows, Backspace, Tab (puts in spaces), Esc (leaves the text, the
+  next Tab moves on), Cmd/Ctrl+Z (undo), Cmd/Ctrl+Return (Apply), Cmd/Ctrl+3 (keeps working inside the text). Check that the host's
+  transport key (usually Space) still works after you click in the plugin outside the text, and does not start playback while you type.
+- Type a mistake: the status chip says "Not applied", the list names line and column, a click or Return on a message jumps there,
+  Apply is off. Fix it: Apply works and the sound changes.
+- Change program while the text has unapplied edits **(host)**: the edits are kept and a bar tells you; Revert brings back the table.
+- Close and reopen the window: unapplied text is still there; save the session and reload: it is not saved.
+
+**Play**
+- The line "Table steps: ..." of each part and "Table page >" (a click or Enter opens the Table page of that part).
+- Sizes: use the Size menu from 75 % to 200 %: nothing overlaps or is cut off on any page; the layout keeps its proportions.
+
+**Arp + Seq, Effects, Browser**
+- The Arp + Seq note about arpeggios inside a sound opens the Table page. In the Browser, select a program: "Step speed (table)"
+  shows Fixed rate, Free rate, or Follow tempo without figures.
+
+**Screen reader** **(host)**
+- With a screen reader, walk each page by Tab: every control says what it is, which part, and its value; the pictures say what
+  they show now; the mistake list reads each message and "press" jumps to the place.
 
 ## Editor window
 - Open and close the editor 50 times quickly: no crash, no memory growth, it reopens at the same size.
