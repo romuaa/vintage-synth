@@ -1,11 +1,11 @@
 #include "vintage/ui/VintageEditor.h"
 
 #include "UiData.h"
-#include "vintage/ui/ArpSeqPage.h"
-#include "vintage/ui/EffectsPage.h"
+#include "common/ui/pages/ArpSeqPage.h"
+#include "common/ui/pages/BrowserPage.h"
+#include "common/ui/pages/EffectsPage.h"
 #include "vintage/ui/EnvelopesPage.h"
 #include "vintage/ui/LfoPage.h"
-#include "vintage/ui/BrowserPage.h"
 #include "vintage/ui/PlayPage.h"
 #include "vintage/ui/SoundPage.h"
 

@@ -12,7 +12,7 @@
 #include "NullGraphicsContext.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "vintage/presets/VintagePresets.h"
-#include "vintage/ui/BrowserPage.h"
+#include "common/ui/pages/BrowserPage.h"
 
 #include <thread>
 

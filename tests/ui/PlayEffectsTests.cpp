@@ -14,7 +14,7 @@
 #include "common/fx/Delay.h"
 #include "common/ui/models/FxPictureModels.h"
 #include "common/ui/models/KeyboardModel.h"
-#include "vintage/ui/EffectsPage.h"
+#include "common/ui/pages/EffectsPage.h"
 #include "vintage/ui/PlayPage.h"
 
 #include <cmath>

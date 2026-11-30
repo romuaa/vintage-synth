@@ -1,4 +1,4 @@
-#include "vintage/ui/BrowserPage.h"
+#include "common/ui/pages/BrowserPage.h"
 
 #include <algorithm>
 #include <cmath>

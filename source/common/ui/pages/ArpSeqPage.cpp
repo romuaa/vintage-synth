@@ -1,4 +1,4 @@
-#include "vintage/ui/ArpSeqPage.h"
+#include "common/ui/pages/ArpSeqPage.h"
 
 #include "common/engine/KeyRouter.h"
 #include "common/params/GlobalParams.h"
