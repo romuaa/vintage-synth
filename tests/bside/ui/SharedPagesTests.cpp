@@ -817,6 +817,10 @@ TEST_CASE ("Arp + Seq: the note line is drawn as a link (the accent colour), not
         for (int x = 0; x < image.getWidth(); ++x)
             if (image.getPixelAt (x, y).getBrightness() > brightest.getBrightness())
                 brightest = image.getPixelAt (x, y);
-    const auto accent = vs::ui::colour (vs::ui::Tok::AccentGlobal);
-    CHECK (std::abs (brightest.getRed() - accent.getRed()) + std::abs (brightest.getGreen() - accent.getGreen()) + std::abs (brightest.getBlue() - accent.getBlue()) <= 6);
+    const auto accent = vs::ui::colour (vs::ui::Tok::AccentGlobal), grey = vs::ui::colour (vs::ui::Tok::TextSecondary);
+    const auto distance = [] (juce::Colour a, juce::Colour b) {
+        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue());
+    };
+    // thin glyphs (Linux) may not reach their full colour: the brightest pixel is nearer to the accent than to the caption grey
+    CHECK (distance (brightest, accent) < distance (brightest, grey));
 }
