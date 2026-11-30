@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-Side editor step E1a: judgement calls (2026-11-30, all review)
+
+- `Panel` lost `final` so that `KeyboardPanel` can derive from it (the contract's file list was extended).
+- The override mark is a Warn-coloured badge ("SET BY TABLE" by default, the text is an argument) with a caption over the value text.
+- `ArpSeqPage::setNoteLine` and `BrowserPage::setExtraLine` take a help id; the Browser's line also takes a caption, sits in a 46 px box and closes the gaps below it by 38 px.
+- In a switch with rows, Up and Down move to the row above or below at the same column; Left and Right keep the linear order.
+- `tableGeneration` also counts a replacement by identical lines and a session restore that ends in an error; a refused `setTable` does not count.
+- `currentTable`'s output argument is named `tableGen` (a `generation` argument would shadow a member).
+- Tests of the `PresetManager` additions live in `tests/preset_unit/PresetTableGenerationTests.cpp`, outside the step's literal file list.
+
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
 `docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator
