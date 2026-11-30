@@ -9,6 +9,7 @@
 #include "common/ui/models/SegmentModel.h"
 
 #include <functional>
+#include <vector>
 
 namespace vs::ui
 {
@@ -37,6 +38,11 @@ public:
     void setSegmentPainter (SegmentPainter painter, bool cards = false);
     /** A larger switch (the Arp + Seq mode switch): caption size and row height in logical px. */
     void setLargeStyle (float captionPx, int rowHeightPx);
+    /** Lays the segments out in rows (docs/architecture.md 9.9.1): `segmentsPerRow` from the top, summing to
+        numSegments() (e.g. { 5, 4 }), each row the regular row height, `rowGapPx` apart; segments keep their
+        order (left to right, then the next row). Empty (the default): one row. Not with card segments. */
+    void setRowLayout (std::vector<int> segmentsPerRow, int rowGapPx = 4);
+    int numRows() const noexcept { return rowCounts.empty() ? 1 : static_cast<int> (rowCounts.size()); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -55,6 +61,9 @@ private:
     float shownValue() const override;
     /** Lays the label and the captions out (regular and bold) after a size or style change; paint() only draws. */
     void prepareText();
+    /** Rows only: the row of segment `index` and its place in that row. */
+    void rowOf (int index, int& rowIndex, int& inRow) const noexcept;
+    void paintRows (juce::Graphics&);
 
     juce::StringArray captions;
     model::SegmentModel model;
@@ -66,6 +75,9 @@ private:
     juce::Font captionFont, captionBoldFont;
     PreparedText labelPrepared;
     std::vector<PreparedText> captionPrepared, captionBoldPrepared;
+    std::vector<int> rowCounts;                 // setRowLayout; empty: one row
+    std::vector<juce::Rectangle<float>> rowAreas; // per row (rows only), made by resized()
+    int rowGap = 4;
 };
 
 class Toggle final : public BoundComponent
