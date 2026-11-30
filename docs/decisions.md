@@ -124,6 +124,7 @@ dated log below has the reasons.
 - The index of the 17 values is `ContinuousValues::Index` (scoped), and a list with a missing or extra value does not compile.
 - The bit dump covers more than the contract asked: the 64 factory programs and seven stress scripts besides the render scripts.
 - Bit identity is shown on arm64 by render and for arm64 and x86_64 by comparing the compiled floating-point operations; no x86_64, Windows or Linux render comparison was made (the engine's goldens on those targets are compared with tolerances in CI).
+- The wall-clock bound of the table-tail work test (500 ms) is asserted in builds without a sanitizer only. It failed twice on a CI sanitizer runner (965 and 607 ms) for work that takes 20 to 30 ms in a normal build; the bound is unchanged where it is measured.
 
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
