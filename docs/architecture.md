@@ -4189,18 +4189,30 @@ chip's known spread of `map::envNominalMs` (catches a wrong clock or wrong bytes
 `prepareToPlay`; the response does not depend on the rate within 0.5 dB, `Filter.h` "RATE") when the page
 is built and when the rate changes, never per tick. Per update: `setVariation (variation / 100)`,
 `setCutoff (cutoff)`, `setResonance (resonance)`, `setMode (bits << 4)` (bits 1 low, 2 band, 4 high, as
-`kModeBits`); then `Filter::linearPart()` once and `|Filter::response (linear, hz, rate)|` in dB at each
-of `ResponseCurveView`'s 321 points.
+`kModeBits`); then the linear part once (Model B: `Filter::linearPart()`; Model A, main or dashed:
+`Filter::linearPartAt (op)`, below) and `|Filter::response (linear, hz, rate)|` in dB at each of
+`ResponseCurveView`'s 321 points.
 - **cutoff = the engine's `effCutoff` at rest:** `hostInputsAtRest (params, 60, 1.0).filter.cutoff` plus
   the cutoff offset (`macro.cutoff_offset` through `map::cutoffOffsetRegister`), clamped 0 … 2047, rounded
   half up in Authentic (`ProgramEngine::effCutoff`); the handle shows the parameter's own position. The
   table's filter lane is not drawn (it changes over time: the timeline shows it).
 - Dashed: the other model's filter at the same cutoff, resonance and mode (variation 50 % for Model A).
+- **Model A's operating point** (after the review of E4: the slope at 0 was 2.5 to 6 dB off the sound in
+  the band, high and combined modes) `op` = the filter input's static level of one note held at rest: from
+  `hostInputsAtRest (params, 60, 1.0)`, `OutputStage::voiceDc (A)` per routed oscillator plus
+  `OutputStage::envelopeDc (A)` × `render::tablesFor (A, …).envelope[sustain × 0x11]` for each routed
+  oscillator whose wave is not Off. `linearPartAt` (read-only, off the audio path) counts Model A's static
+  output functions with their slope at `op`. Inputs of the picture therefore also: `osc1..3.filter`, `.wave`,
+  `.sustain`; it recomputes only when `op` or another input changes.
+- Not drawn, because one curve cannot show them: the signal's own level (a resonant low-pass at full
+  level, several loud oscillators), several notes in Shared, the table's lanes.
 - Model A's distortion is not drawn (small-signal, as 9.4). Mode Off: the curve at the bottom of the
   axis and the note "Nothing passes".
 - Tests (E4): magnitude against `Filter::process` driven by a sine at −60 dBFS (a path the picture does
   not use), 30 Hz … rate / 4, 3 cutoffs × 3 resonances × both models × Low, Band, High, within 0.2 dB
-  (Model A: within its stated tolerance, to confirm in E4); the curve's cutoff input equals the cutoff the
+  for the filter alone; **against the processor's sound** (harmonics of a saw, the frequency-flat offset
+  removed): Model B within 0.6 dB (measured worst 0.49), Model A within 0.8 dB where the curve is above
+  −20 dB (measured worst 0.73; the slope at 0 fails this in every mode but Low); the curve's cutoff input equals the cutoff the
   processor's voice filter gets at rest (`Part::getVoice`) with a non-zero cutoff offset (catches a
   missing offset).
 
