@@ -33,20 +33,21 @@ Editor 0 0 1360 784
           - 0 0 216 30
     Selected program 888 88 348 578
       - 12 36 324 74
-      Take its tone 12 190 324 30
-      - 12 170 324 18
-      - 12 290 324 18
-      - 12 398 324 18
-      - 12 466 324 18
-      - 12 222 324 16
-      - 12 530 324 32
-      Load program 12 118 324 40
-      Load tone > Lower 12 242 156 32
-      Load tone > Upper 180 242 156 32
-      Save 12 310 156 32
-      Save as... 180 310 156 32
-      Init (blank) 12 350 156 32
-      Save tone... 12 418 156 32
-      Load tone file... 180 418 156 32
-      Import... 12 486 156 32
-      Export bank... 180 486 156 32
+      Take its tone 12 228 324 30
+      - 12 208 324 18
+      - 12 320 324 18
+      - 12 420 324 18
+      - 12 480 324 18
+      - 12 260 324 16
+      - 12 538 324 32
+      Load program 12 164 324 40
+      Load tone > Lower 12 280 156 32
+      Load tone > Upper 180 280 156 32
+      Save 12 340 156 32
+      Save as... 180 340 156 32
+      Init (blank) 12 380 156 32
+      Save tone... 12 440 156 32
+      Load tone file... 180 440 156 32
+      Import... 12 500 156 32
+      Export bank... 180 500 156 32
+      Step speed (table) 12 114 324 46
