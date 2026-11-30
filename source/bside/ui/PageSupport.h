@@ -14,12 +14,16 @@
 #include "common/ui/PaintFonts.h"
 
 #include <array>
+#include <cstdint>
+#include <cstring>
 #include <functional>
 #include <initializer_list>
 #include <vector>
 
 namespace bs::ui
 {
+class TableMarkSource;
+
 /** "lower." or "upper.". */
 inline juce::String prefixOf (int part) { return part == 0 ? "lower." : "upper."; }
 
@@ -33,6 +37,8 @@ struct PageServices
     /** Shows a page for a part as the rail and the part switch do (page index as BSidePage, part 0 or 1; writes UI state).
         Set by BSideEditor. The table text editor (E6) uses it for Cmd/Ctrl + 1 ... 7, which it must handle itself. */
     std::function<void (int page, int part)> selectPage;
+    /** The "set by table" marks, computed once per part (TableMarkSource.h). Owned by the editor. */
+    TableMarkSource* marks = nullptr;
 };
 
 /** One part's parameters as the editor's mirror holds them, converted as the engine reads them (PartParamBinding::read:
@@ -71,6 +77,51 @@ public:
 private:
     vs::ui::ParamMirror& mirror;
     std::array<int, kPartParamCount> index {};
+};
+
+/** The tempo a part's Follow tempo rate uses (BSideProcessor::hostOrArpTempo's rule): the host's while it plays with a tempo and a
+    position (UiFeed::hostPlaying and hostBpm, which the shell writes under that same condition), else `arp.tempo` from the
+    mirror, so a page follows a tempo change while no audio runs (9.9.4.4). `arpTempoIndex` < 0: the feed's tempo. Message thread. */
+inline float tempoInUse (const vs::UiFeed& feed, vs::ui::ParamMirror& mirror, int arpTempoIndex, bool& hostPlays) noexcept
+{
+    hostPlays = feed.hostPlaying.load (std::memory_order_relaxed);
+    if (hostPlays || arpTempoIndex < 0)
+        return feed.hostBpm.load (std::memory_order_relaxed);
+    return mirror.parameter (arpTempoIndex).convertFrom0to1 (mirror.value (arpTempoIndex));
+}
+
+/** The inputs of a part's step-speed figures, and the one place that decides whether they changed (the Table page's sentence and
+    picture, the Play page's line). Bitwise float comparison, so a NaN or -0 never loops. */
+struct StepSpeedInputs
+{
+    int rate = 0, mult = 0, sync = 0, clockChoice = 0;
+    float freeHz = 0.0f, bpm = 0.0f;
+    bool playing = false;
+    std::uint32_t generation = 0;
+
+    static StepSpeedInputs read (const PartParams& params, float clockValue, std::uint32_t generation, float bpm, bool playing) noexcept
+    {
+        StepSpeedInputs in;
+        in.rate = params.tickRate;
+        in.mult = params.tickMult;
+        in.sync = params.tickSync;
+        in.clockChoice = vs::ui::model::stepIndex (clockValue, 2);
+        in.freeHz = params.tickFreeHz;
+        in.bpm = bpm;
+        in.playing = playing;
+        in.generation = generation;
+        return in;
+    }
+    static bool sameFloat (float a, float b) noexcept { return std::memcmp (&a, &b, sizeof (float)) == 0; }
+    /** Same figures: the tempo and the host's playing state count only under Follow tempo (rate 2). */
+    bool sameSpeed (const StepSpeedInputs& o) const noexcept
+    {
+        const bool tempoSame = rate != 2 || (playing == o.playing && sameFloat (bpm, o.bpm));
+        return rate == o.rate && mult == o.mult && sync == o.sync && clockChoice == o.clockChoice && generation == o.generation && tempoSame
+               && sameFloat (freeHz, o.freeHz);
+    }
+    /** Same figures and the same tempo whatever the mode (the Table page's beat lines follow the tempo in every mode). */
+    bool sameSpeedAndTempo (const StepSpeedInputs& o) const noexcept { return sameSpeed (o) && playing == o.playing && sameFloat (bpm, o.bpm); }
 };
 
 /** The page content area: 1360 x 784 less the rail, the top bar and the help line. */

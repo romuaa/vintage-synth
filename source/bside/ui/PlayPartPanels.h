@@ -55,7 +55,6 @@ private:
     void mirrorChanged (int index, bool valueChanged) override;
     void mirrorIdle (double nowMs) override;
     void updateStates();
-    float tempoInUse (bool& hostPlays) const noexcept;
 
     vs::ui::UiContext& ctx;
     PageServices& services;
@@ -70,8 +69,7 @@ private:
     model::StepSpeed speed;
     juce::String stepsLineText;
     // what the line was built from
-    std::uint32_t seenGeneration = 0;
-    float seenFreeHz = 0.0f, seenBpm = 0.0f;
+    StepSpeedInputs seen;
     bool lineBuilt = false;
     int rebuilds = 0;
 };

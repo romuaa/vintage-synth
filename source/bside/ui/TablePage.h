@@ -91,10 +91,6 @@ private:
     void mirrorIdle (double nowMs) override;
     /** True when an input of the derived state changed since the last recompute (reads the inputs; cheap). */
     bool inputsChanged();
-    /** The tempo the part's Tempo rate uses (BSideProcessor::hostOrArpTempo's rule): the host's while it plays with a tempo and a
-        position (UiFeed::hostPlaying and hostBpm, which the shell writes under that same condition), else arp.tempo from the mirror
-        (so the page follows a tempo change while no audio runs). */
-    float tempoInUse (bool& hostPlays) const noexcept;
     void recompute();
     /** Compiles the applied table and its TableMarks when its generation moved; true when it did. */
     bool refreshTable();
@@ -113,10 +109,8 @@ private:
 
     // inputs seen by the last recompute
     PartParams seenParams {};
-    float seenClock = -1.0f;
-    std::uint32_t seenGeneration = 0;
-    float seenBpm = -1.0f;
-    bool seenPlaying = false, everComputed = false, pending = true;
+    StepSpeedInputs seen;
+    bool everComputed = false, pending = true;
 
     // derived
     std::unique_ptr<vs::bside::program::Program> program; // the compiled table (empty program: none)

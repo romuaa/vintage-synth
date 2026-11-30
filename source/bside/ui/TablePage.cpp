@@ -158,25 +158,13 @@ void TablePage::applyDimming()
     repaint();
 }
 
-float TablePage::tempoInUse (bool& hostPlays) const noexcept
-{
-    hostPlays = services.feed.hostPlaying.load (std::memory_order_relaxed);
-    if (hostPlays || arpTempoIndex < 0)
-        return services.feed.hostBpm.load (std::memory_order_relaxed);
-    return ctx.mirror.parameter (arpTempoIndex).convertFrom0to1 (ctx.mirror.value (arpTempoIndex));
-}
-
 bool TablePage::inputsChanged()
 {
     const PartParams params = reader.read();
-    const float clockValue = clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f;
-    const std::uint32_t gen = services.presets.tableGeneration (part);
     bool playing = false;
-    const float bpm = tempoInUse (playing);
-    const bool changed = ! everComputed || std::memcmp (&params, &seenParams, sizeof (PartParams)) != 0
-                         || std::memcmp (&clockValue, &seenClock, sizeof (float)) != 0 || gen != seenGeneration
-                         || std::memcmp (&bpm, &seenBpm, sizeof (float)) != 0 || playing != seenPlaying;
-    return changed;
+    const float bpm = tempoInUse (services.feed, ctx.mirror, arpTempoIndex, playing);
+    const auto now = StepSpeedInputs::read (params, clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f, services.presets.tableGeneration (part), bpm, playing);
+    return ! everComputed || std::memcmp (&params, &seenParams, sizeof (PartParams)) != 0 || ! now.sameSpeedAndTempo (seen);
 }
 
 void TablePage::mirrorIdle (double)
@@ -245,7 +233,7 @@ void TablePage::recompute()
     const PartParams params = reader.read();
     const float clockValue = clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f;
     bool playing = false;
-    const float bpm = tempoInUse (playing);
+    const float bpm = tempoInUse (services.feed, ctx.mirror, arpTempoIndex, playing);
 
     refreshTable();
 
@@ -290,11 +278,8 @@ void TablePage::recompute()
     }
     timeline.setPicture (picture);
 
-    seenGeneration = compiledGeneration;
     seenParams = params;
-    seenClock = clockValue;
-    seenBpm = bpm;
-    seenPlaying = playing;
+    seen = StepSpeedInputs::read (params, clockValue, compiledGeneration, bpm, playing);
     everComputed = true;
     applyDimming();
 }

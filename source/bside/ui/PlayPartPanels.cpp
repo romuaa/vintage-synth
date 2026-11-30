@@ -184,15 +184,6 @@ juce::Component& PlayPartPanels::getStepsLine() noexcept { return *link; }
 void PlayPartPanels::measureStepsLine (float& needed, float& available) const { link->measure (needed, available); }
 juce::Component& PlayPartPanels::getTableLink() noexcept { return *link; }
 
-float PlayPartPanels::tempoInUse (bool& hostPlays) const noexcept
-{
-    // the same rule as the Table page: the host's tempo while it plays, else arp.tempo (UiFeed::hostBpm, 9.9.4.4)
-    hostPlays = services.feed.hostPlaying.load (std::memory_order_relaxed);
-    if (hostPlays || arpTempoIndex < 0)
-        return services.feed.hostBpm.load (std::memory_order_relaxed);
-    return ctx.mirror.parameter (arpTempoIndex).convertFrom0to1 (ctx.mirror.value (arpTempoIndex));
-}
-
 void PlayPartPanels::mirrorIdle (double)
 {
     refreshLine();
@@ -200,30 +191,23 @@ void PlayPartPanels::mirrorIdle (double)
 
 void PlayPartPanels::refreshLine()
 {
-    // the inputs of the line; rebuilt only when one of them changed
+    // the inputs of the line; rebuilt only when one of them changed (PageSupport.h's one rule)
     const PartParams params = reader.read();
-    const int clockChoice = vs::ui::model::stepIndex (clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f, 2);
-    const std::uint32_t gen = services.presets.tableGeneration (partIndex);
     bool playing = false;
-    const float bpm = tempoInUse (playing);
-    // the tempo and the host's playing state matter only under Follow tempo (a mode change rebuilds with the current ones)
-    const bool tempoSame = params.tickRate != 2 || (playing == speed.hostPlaying && std::memcmp (&bpm, &seenBpm, sizeof (float)) == 0);
-    if (lineBuilt && params.tickRate == speed.rate && params.tickMult == speed.mult && params.tickSync == speed.sync
-        && clockChoice == speed.clockChoice && gen == seenGeneration && tempoSame
-        && std::memcmp (&params.tickFreeHz, &seenFreeHz, sizeof (float)) == 0)
+    const float bpm = tempoInUse (services.feed, ctx.mirror, arpTempoIndex, playing);
+    const auto now = StepSpeedInputs::read (params, clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f, services.presets.tableGeneration (partIndex), bpm, playing);
+    if (lineBuilt && now.sameSpeed (seen))
         return;
-    if (! lineBuilt || gen != seenGeneration)
+    if (! lineBuilt || now.generation != seen.generation)
         speed.hasTable = ! services.presets.currentTable (partIndex).empty();
     speed.rate = params.tickRate;
     speed.freeHz = static_cast<double> (params.tickFreeHz);
     speed.mult = params.tickMult;
     speed.sync = params.tickSync;
-    speed.clockChoice = clockChoice;
+    speed.clockChoice = now.clockChoice;
     speed.bpm = static_cast<double> (bpm);
     speed.hostPlaying = playing;
-    seenGeneration = gen;
-    seenFreeHz = params.tickFreeHz;
-    seenBpm = bpm;
+    seen = now;
     lineBuilt = true;
     ++rebuilds;
     stepsLineText = juce::String::fromUTF8 (model::stepSpeedPlayLine (speed).c_str());
