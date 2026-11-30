@@ -4491,6 +4491,15 @@ orchestrator at each merge from the step's report; agents do not touch them.
 | **E7** shared pages with B-Side contents | Play part panels and Table steps line; Arp + Seq note and Browser line through the hooks | `PlayPartPanels.*`, `SharedPageHooks.*`, `tests/bside/ui/SharedPagesTests.cpp`, `golden/play_*`, `golden/arpseq_*`, `golden/effects_*`, `golden/browser_*` | Play and Browser lines, registry, layout, follow | implementer **sonnet**; reviewer **sonnet** | E1c (the Step speed text of E5: E7 calls `StepSpeedText`, whose stub E1c declares; final figures when E5 merges) |
 | **E8** polish | marks wired on every page, every inactive rule, accessibility, budgets measured, stubs and placeholders gone, `[.uishots]`, checklist, README, screenshots | any `source/bside/ui/**` and `tests/bside/ui/**` file (alone), `docs/ui-test-checklist.md`, `README.md`, `docs/images/*`, `docs/screenshots.md` | all of 9.9.10; budgets; manual checklist where possible | implementer **sonnet**; independent reviewer **opus** | E2–E7 |
 
+**As built (2026-11-30).** E1c to E7 were merged as one branch (`bside/pages`, owner decision F26). Files changed
+beyond a step's own column, each granted by the orchestrator and gated by the Vintage-unchanged comparison:
+`tests/bside/ui/ControlContractTests.cpp` and `RegistryTests.cpp` (the filter's passes may be the three toggles; a
+graph handle's secondary binding is not a component; the no-table dimming of `tick.*`), `tests/bside/ui/AccessibilityTests.cpp`
+(one allow-list entry for the Browser's extra line), `tests/bside/integration/ParamTests.cpp` (the cutoff's generic
+text case uses whole registers), `source/bside/chip/Filter.*` (`linearPartAt`, read-only, 9.9.4.3),
+`source/bside/params/ParameterLayout.cpp` (a comment). The judgement calls are in `docs/decisions.md`, "B-Side editor
+steps E2 to E7".
+
 **Owner review points:** (1) end of E1c: the clickable frame with stub pages and B-Side's name; (2) end of
 E2–E7: every page, the cutoff in Hz in a host; (3) end of E8: hands-on in hosts before 0.10.0 (F2).
 
