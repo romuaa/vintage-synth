@@ -6,28 +6,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "../ui/BSideEditorRig.h" // VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN
 #include "bside/PluginProcessor.h"
 #include "bside/presets/BSidePresets.h"
 #include "common/params/GlobalParams.h"
 #include "common/shell/InstrumentEditor.h"
 
 #include <string>
-
-// The same rule as VS_SKIP_EDITOR_UNDER_MAC_ASAN in tests/ui/EditorRig.h: constructing a component makes macOS's
-// graphics libraries parse system files, where AddressSanitizer reports inside Apple's CoreGraphics (not our code).
-#if defined(__has_feature)
- #if __has_feature(address_sanitizer)
-  #define VS_BS_ASAN 1
- #endif
-#endif
-#if defined(__SANITIZE_ADDRESS__)
- #define VS_BS_ASAN 1
-#endif
-#if defined(VS_BS_ASAN) && defined(__APPLE__)
- #define VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN() SKIP ("not run under macOS AddressSanitizer: system graphics library reports")
-#else
- #define VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN() ((void) 0)
-#endif
 
 namespace
 {
@@ -109,40 +94,43 @@ TEST_CASE ("Skeleton: the plugin name comes from the instrument, not from the bu
     CHECK (juce::String (bs::BSideProcessor::kName) == JucePlugin_Name);
 }
 
-TEST_CASE ("Product name: B-Side's placeholder editor shows getName() and the project version on one line above the preset bar", "[shell][identity][editor]")
+TEST_CASE ("Product name: B-Side's own editor (not the placeholder) shows getName() split into company and product, and the project version in the frame (9.3.8)", "[shell][identity][editor]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     JuceEnv env;
     bs::BSideProcessor bside;
     std::unique_ptr<juce::AudioProcessorEditor> made (bside.createEditor());
-    auto* editor = dynamic_cast<vs::shell::InstrumentEditor*> (made.get());
+    auto* editor = dynamic_cast<bs::ui::BSideEditor*> (made.get());
     REQUIRE (editor != nullptr);
+    CHECK (dynamic_cast<vs::shell::InstrumentEditor*> (made.get()) == nullptr);
 
-    const auto& name = editor->getProductName();
-    CHECK (name.fullName() == bside.getName());
-    CHECK (name.company == "Exitium");
-    CHECK (name.product == "B-Side");
-    CHECK (name.version == JucePlugin_VersionString);
-    CHECK (editor->getNameLine().getText() == bside.getName() + "  " + JucePlugin_VersionString);
-    CHECK (editor->getNameLine().getTitle() == bside.getName() + ", version " + JucePlugin_VersionString);
-    const auto handler = editor->getNameLine().createAccessibilityHandler();
+    // 9.3.8: the block at the foot of the rail: "EXITIUM", "B-Side", the build's version, all from getName().
+    auto& block = editor->getFrame().getProductBlock();
+    CHECK (block.getProductName().fullName() == bside.getName());
+    CHECK (block.getProductName().company == "Exitium");
+    CHECK (block.getProductName().product == "B-Side");
+    CHECK (block.getProductName().version == JucePlugin_VersionString);
+    CHECK (block.getLines()[0] == "EXITIUM");
+    CHECK (block.getLines()[1] == "B-Side");
+    CHECK (block.getLines()[2] == JucePlugin_VersionString);
+    CHECK (block.getTitle() == bside.getName() + ", version " + JucePlugin_VersionString);
+    const auto handler = block.createAccessibilityHandler();
     REQUIRE (handler != nullptr);
     CHECK (handler->getRole() == juce::AccessibilityRole::staticText);
 
     // Not a control: no mouse, no focus.
     bool onThis = true, onChildren = true;
-    editor->getNameLine().getInterceptsMouseClicks (onThis, onChildren);
+    block.getInterceptsMouseClicks (onThis, onChildren);
     CHECK (! onThis);
-    CHECK (! editor->getNameLine().getWantsKeyboardFocus());
+    CHECK (! block.getWantsKeyboardFocus());
 
-    // One line, above the preset bar (not over it), inside the window.
-    const auto line = editor->getNameLine().getBounds();
-    CHECK (line.getY() == 0);
-    CHECK (line.getBottom() <= editor->getBar().getY());
-    CHECK (line.getWidth() == editor->getWidth());
-    CHECK (line.getHeight() == vs::shell::InstrumentEditor::kNameLineHeight);
+    // The block lies inside the rail, above the help line, inside the window.
+    const auto b = editor->getLocalArea (&block, block.getLocalBounds());
+    CHECK (editor->getLocalBounds().contains (b));
+    CHECK (editor->getLocalArea (&editor->getFrame().getRail(), editor->getFrame().getRail().getLocalBounds()).contains (b));
 
-    // The name is the processor's own, never a literal of the shared editor: a second instrument shows its own.
+    // The name is the processor's own, never a literal of the shared frame: the skeleton's default editor of a second
+    // instrument still shows its own name.
     MiniProcessor mini (bs::createParameterLayout(), true);
     std::unique_ptr<juce::AudioProcessorEditor> other (mini.createEditor());
     auto* otherEditor = dynamic_cast<vs::shell::InstrumentEditor*> (other.get());

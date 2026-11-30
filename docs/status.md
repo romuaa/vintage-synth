@@ -45,17 +45,40 @@ first when resuming.
     (`targets=no-macos`): every job green after two reruns of jobs that had failed on
     downloads from the Ubuntu package servers (the sanitizer job once, the two Ubuntu
     distro checks twice); no job failed in our code.
-  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`**
-    (holds E1a's branch too): built (opus), reviewed independently (no defect in the code;
-    a hole in the dump and weak spots in the equality test: fixed). 166 raw render files
-    byte-identical before and after on arm64. The orchestrator's full gate passed on the same tree
-    (`158dc91`), with its own before-and-after dump comparison. Pull request 56. CI run 46435712546 on `bea0413`:
-    everything green except `linux-sanitizers`, where the wall-clock check of the
-    table-tail work test (from the tail fix, untouched by E1b) failed twice (965 and
-    607 ms against 500 ms). Fixed here: that check is asserted in builds without a
-    sanitizer only. **Next:** a second CI run, merge when green (the owner's word). **Not verified
-    until that run:** Windows and Linux x86_64.
-  - **Then E1c** (the editor shell; needs E1a and E1b merged), E2 to E7, E8.
+  - **E1b (the part's host mapping as a pure function) is merged** (pull request 56,
+    merge commit `7a183b8`, 2026-11-30, the owner's "merge when green"). 166 raw render
+    files byte-identical before and after on arm64 (author, reviewer's 160, the
+    orchestrator's own rebuild). The first CI run failed only in the sanitizer job, on the
+    wall-clock check of the table-tail work test (untouched by E1b; 965 and 607 ms
+    against 500 ms): that check is now asserted in builds without a sanitizer only. The
+    second run (46451767585 on `7214545`, `targets=no-macos`) passed in every job.
+  - **E1c to E7 are one branch, `bside/pages`, and one pull request** (the owner's F26:
+    "one"; "dispatch when ready, merge when green"). Each step was built by its own agent
+    on its own files, reviewed independently, fixed, and merged into the branch:
+    E1c the shell (sonnet), E2 cutoff text in Hz (sonnet), E3 Oscillators (opus), E4
+    Filter + Chip (sonnet, the Model A curve by opus), E5 Table: speed, picture, marks
+    (opus), E6 table text editor (opus), E7 shared pages (sonnet). Every review found
+    real defects; the largest: Model A's filter curve up to 6 dB off the sound (E4), the
+    cutoff text showing the Hz of the rounded register (E2), a drag of the filter dot
+    rewriting the cutoff (E4), wrong "set by table" captions (E5), a keyboard trap after
+    Esc (E6), and tests that could not fail (E3, E6).
+  - **Vintage's screenshots, renders and state and B-Side's 166 raw render files are
+    byte-identical before and after every step.**
+  - Pull request 58. The orchestrator's full gate passed on `afb93c3`. **First CI run
+    (46495675734) failed on Windows only:** two MSVC-only warnings in four places (a local
+    named like an outer class's member; a `return` straight after `FAIL` in three test
+    helpers). Every other job passed (Linux x86_64 and ARM64, the sanitizers, the seven
+    distro checks). Fixed. **Next:** a second CI run, merge when green (the owner's word).
+    **Not verified until that run:** Windows.
+  - **For the owner after the merge:** try typing in the table text in a macOS host
+    (F27: the build setting is the same as Vintage's, where typing works; "on" only if it
+    fails), and look at the pages.
+  - **Then E8 (polish):** the "set by table" marks on the other pages (from E5's
+    summary), the table's `route` part of the filter's inactive rule, one shared helper
+    for the tempo rule, the Browser line's screen-reader text (a shared file), arrow keys
+    on a stepped graph handle (shared), per-row accessibility of the mistake list, "about"
+    in the fixed-rate captions, the help texts for F24 and Tab in the table text, the
+    checklist, README and pictures.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

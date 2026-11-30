@@ -126,6 +126,65 @@ dated log below has the reasons.
 - Bit identity is shown on arm64 by render and for arm64 and x86_64 by comparing the compiled floating-point operations; no x86_64, Windows or Linux render comparison was made (the engine's goldens on those targets are compared with tolerances in CI).
 - The wall-clock bound of the table-tail work test (500 ms) is asserted in builds without a sanitizer only. It failed twice on a CI sanitizer runner (965 and 607 ms) for work that takes 20 to 30 ms in a normal build; the bound is unchanged where it is measured.
 
+## B-Side editor step E1c: judgement calls (2026-11-30, all review)
+
+- B-Side's Play page class is `BSidePlayPage`; the page constructors all take `(UiContext&, int part, PageServices&)`, and `PageServices` carries the preset manager, the drafts, the feed and `selectPage`, so later steps change no signature in `BSideEditor.cpp`.
+- `chip.clock` has a switch on each part's Table page: Lower's is the primary control, Upper's a secondary binding; neither carries a part in its name or tint.
+- `cutoffRegisterForHz` returns a continuous register value (the lowest that reaches the frequency, F23), in `PartMappings.h`, which now includes the chip's filter header.
+- `CutoffParameter` has a test-only text override, so that the text dependency on model and variation can be tested before step E2 gives it the Hz text.
+- Three page icons (oscillators, filter + chip, table) are appended to the shared `PageIcon` after Vintage's (the contract's file list was extended).
+- The label is "Pulse width" (the contract), not the wireframe's "Pulse width (Pulse waves only)"; the dimming shows when it has no effect.
+- The accessibility inventory's allow-list names the later steps' view classes now, each with what is still required of it, so that those steps need not edit the test.
+- Stub signatures fixed beyond the contract's wording: `stepSpeedSentence`, `stepSpeedPlayLine`, `stepSpeedBrowserLine`; `ChipFilterResponse` as prepare, update once, then read 321 points; `PartParamReader` (a part's parameters from the mirror, equal to the processor's own read).
+- The editor-destroyed-during-a-gesture test checks that no gesture stays open; it cannot tell the editor's own cancel calls from the controls' (both end the gesture).
+
+## B-Side editor steps E2 to E7: judgement calls (2026-11-30, all review)
+
+**Orchestrator**
+- The filter's passes: the three toggles are the one control (the contract and the wireframe), not the shell's eight-way switch; the shell's tests were corrected.
+- Model A's filter curve is taken at the operating point of one note held at rest, envelope term included (measured: the static level alone left 1.8 dB in Band at the default sustain). A read-only function was added to the chip's filter for it.
+- Step-speed controls are dimmed while a part has no table (the contract); the shell's test that asserted the opposite was corrected.
+- Typed cutoff: a decimal comma is accepted and a comma is never a thousands separator; space-grouped thousands before a unit are; the words "hertz" and "kilohertz" are units; a bare number is always a register.
+- The Browser's step-speed line is exempt from keyboard focus as display-only text.
+- A secondary binding that is not a component (a graph handle's) is skipped by the "laid out" test; primaries are not.
+- Page agents run their own build, all tests and the Linux build; the full gate is the orchestrator's, one at a time (four full gates at once took hours).
+- Each agent keeps its scripts in its own scratch folder under unique names (one agent ran another's mutation script against the wrong worktree; nothing was lost).
+
+**E2 (cutoff text)**
+- The Hz shown is that of the parameter's real value; only the number in parentheses is rounded (half up, as the engine). So text to value to text is stable for whole registers only.
+- Text with "nan" or "inf" gives the default; negative values clamp to 0; input longer than 256 characters gives the default.
+- A number whose unit does not follow it directly is a bare register; "12k5" is 12 kHz; "5 MHz" is the register 5.
+
+**E3 (Oscillators)**
+- The envelope picture runs with the oscillators' frequencies at 0, treats an Off oscillator as Triangle, and uses one chip clock (the other clock's times differ by 2.6 %).
+- The gate is held for at most 24 s counted from the end of the attack; the release is followed for at most 36 s.
+- The scope's caption sits above the picture; an Off oscillator's line is dimmed; "Off here: the table sets this oscillator's wave at each note" when the table's lane has rows.
+
+**E4 (Filter + Chip)**
+- The dot sits on the curve at the parameter's own frequency, so it is not at the peak when a cutoff offset is set.
+- A drag that does not move sideways leaves the cutoff untouched (the lowest-register rule would otherwise rewrite it on Model A).
+- The four routing switches live inside the routing picture; a crossing line hops over the other.
+- Test tolerances against the sound: Model B 0.6 dB (measured worst 0.49), Model A 0.8 dB where the curve is above −20 dB (measured worst 0.73).
+
+**E5 (Table: speed, picture, marks)**
+- The picture's note-off is drawn at its real time, half a step after the last held step.
+- A pitch is "absolute" only if it stays unchanged when every host pitch is shifted by −128 and by +128 semitones.
+- A field is the table's at a step when its value is the same whatever the controls say; "first value" and "then moves" are decided step by step.
+- Under Follow tempo the sentence ends "Each note starts its own steps: play on the beat to line them up."
+- When the host is not playing, the tempo is the arpeggiator's tempo parameter.
+
+**E6 (table text)**
+- One document per part; text over a limit still becomes lines and the check reports the limit.
+- Apply is enabled only while the text is edited and the last check found nothing; Cmd/Ctrl+Return runs a waiting check first.
+- "Keep my edits" rebases the draft on the new table; a new table equal to the draft's base closes the bar.
+- Only the first 512 characters of a line are coloured.
+- Esc moves the focus to the component after the text; Shift+Tab in the text moves backwards; Tab inserts spaces.
+
+**E7 (shared pages)**
+- The whole "Table steps" bar on Play is one link; without a table it reads "Table steps: No table".
+- The Play line shows no "(Tempo when stopped)" marker; the Table page's sentence does.
+- The Browser shows "Lower: … / Upper: …" when the stored program's key mode is not Whole.
+
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
 `docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator
@@ -212,6 +271,8 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F23 | Typed Hz and the filter handle on Model A, where one frequency has several cutoff numbers (`docs/architecture.md` 9.9.5). | **Decided 2026-11-30, as recommended:** the lowest cutoff number that reaches the frequency (the handle never jumps back; a few numbers are reachable only with the slider). The other option: the number whose frequency is closest (exact, but the handle can jump between distant numbers). |
 | F24 | What hosts show after a change of chip model or variation (9.9.5). | **Decided 2026-11-30, as recommended:** hosts may show the previous Hz until they redraw, and automation lanes show every point with the current model's Hz; documented in the help and the README. The other option: tell the host after every change (some hosts then rescan every parameter). |
 | F25 | Marks when the table sets the cutoff (9.9.7). | **Decided 2026-11-30, as recommended:** "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. |
+| F26 | How the editor steps come in. | **One pull request** for E1c to E7 (branch `bside/pages`), one CI run; "dispatch when ready, merge when green" (2026-11-30). |
+| F27 | Typing into text fields inside the plugin window on macOS. A reading of the framework's source said a VST3 host does not deliver plain keys while the editor is built with "does not want keyboard focus" (both plugins are). | **Fact from the owner (2026-11-30): in Vintage 0.9.0, typing a slider's value and searching in the Browser work properly on macOS.** So the source reading does not hold in the owner's host. The owner's answers were "on" for B-Side and "leave" for Vintage, given before this fact was weighed. Orchestrator (review): B-Side keeps the same setting as Vintage (off) until the owner has tried the table text in the host; "on" (with its cost: the space bar and single-key host shortcuts can stop reacting after a click in the plugin) is switched in only if typing fails there. |
 
 Orchestrator's calls, all **(review)**:
 

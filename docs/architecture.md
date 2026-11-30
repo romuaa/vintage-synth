@@ -4189,18 +4189,30 @@ chip's known spread of `map::envNominalMs` (catches a wrong clock or wrong bytes
 `prepareToPlay`; the response does not depend on the rate within 0.5 dB, `Filter.h` "RATE") when the page
 is built and when the rate changes, never per tick. Per update: `setVariation (variation / 100)`,
 `setCutoff (cutoff)`, `setResonance (resonance)`, `setMode (bits << 4)` (bits 1 low, 2 band, 4 high, as
-`kModeBits`); then `Filter::linearPart()` once and `|Filter::response (linear, hz, rate)|` in dB at each
-of `ResponseCurveView`'s 321 points.
+`kModeBits`); then the linear part once (Model B: `Filter::linearPart()`; Model A, main or dashed:
+`Filter::linearPartAt (op)`, below) and `|Filter::response (linear, hz, rate)|` in dB at each of
+`ResponseCurveView`'s 321 points.
 - **cutoff = the engine's `effCutoff` at rest:** `hostInputsAtRest (params, 60, 1.0).filter.cutoff` plus
   the cutoff offset (`macro.cutoff_offset` through `map::cutoffOffsetRegister`), clamped 0 … 2047, rounded
   half up in Authentic (`ProgramEngine::effCutoff`); the handle shows the parameter's own position. The
   table's filter lane is not drawn (it changes over time: the timeline shows it).
 - Dashed: the other model's filter at the same cutoff, resonance and mode (variation 50 % for Model A).
+- **Model A's operating point** (after the review of E4: the slope at 0 was 2.5 to 6 dB off the sound in
+  the band, high and combined modes) `op` = the filter input's static level of one note held at rest: from
+  `hostInputsAtRest (params, 60, 1.0)`, `OutputStage::voiceDc (A)` per routed oscillator plus
+  `OutputStage::envelopeDc (A)` × `render::tablesFor (A, …).envelope[sustain × 0x11]` for each routed
+  oscillator whose wave is not Off. `linearPartAt` (read-only, off the audio path) counts Model A's static
+  output functions with their slope at `op`. Inputs of the picture therefore also: `osc1..3.filter`, `.wave`,
+  `.sustain`; it recomputes only when `op` or another input changes.
+- Not drawn, because one curve cannot show them: the signal's own level (a resonant low-pass at full
+  level, several loud oscillators), several notes in Shared, the table's lanes.
 - Model A's distortion is not drawn (small-signal, as 9.4). Mode Off: the curve at the bottom of the
   axis and the note "Nothing passes".
 - Tests (E4): magnitude against `Filter::process` driven by a sine at −60 dBFS (a path the picture does
   not use), 30 Hz … rate / 4, 3 cutoffs × 3 resonances × both models × Low, Band, High, within 0.2 dB
-  (Model A: within its stated tolerance, to confirm in E4); the curve's cutoff input equals the cutoff the
+  for the filter alone; **against the processor's sound** (harmonics of a saw, the frequency-flat offset
+  removed): Model B within 0.6 dB (measured worst 0.49), Model A within 0.8 dB where the curve is above
+  −20 dB (measured worst 0.73; the slope at 0 fails this in every mode but Low); the curve's cutoff input equals the cutoff the
   processor's voice filter gets at rest (`Part::getVoice`) with a non-zero cutoff offset (catches a
   missing offset).
 
@@ -4470,7 +4482,7 @@ orchestrator at each merge from the step's report; agents do not touch them.
 |---|---|---|---|---|---|
 | **E1a** shared | 9.9.1's shared changes: page moves, `KeyboardPanel`, hooks, row layout, override mark, text dependency, the three `PresetManager` additions; test helpers to `tests/support/ui` | `source/common/ui/pages/*`, `source/common/ui/controls/Panel.h` (only: `Panel` loses `final`, so `KeyboardPanel` can derive from it), `source/common/ui/controls/BoundComponent.*`, `SegmentedSwitch.*`, `source/common/presets/PresetManager.*`, `source/vintage/ui/*` (includes, `PlayPage` split, `VintageEditor.cpp`), `CMakeLists.txt` (`VS_*` lists only), `tests/support/ui/*`, `tests/ui/*` (includes), `tests/CMakeLists.txt` | 9.9.1 points 1–4; preset tests unchanged plus tests of the three `PresetManager` additions | implementer **opus**; reviewer **opus** | owner approval (F15–F22) |
 | **E1b** host mapping | 9.9.4.0; the `[.bside-bitdump]` case | `source/bside/engine/HostMapping.h`, `Part.cpp`, `Part.h`, `tests/bside/render/*` (the dump case), one new test file in `tests/bside/integration/` and its line in `tests/bside/CMakeLists.txt` | 9.9.4.0's gates; dump identical | implementer **opus**; reviewer **opus** (audio thread) | owner approval; beside E1a |
-| **E1c** editor shell | `BSideUiData`, `BSideEditor` with the frame and the final page classes as stubs (every parameter reachable through plain controls, as M7a), page names, `UiState`, `TableDrafts` member, `CutoffParameter` with its binding (text still in register units), `cutoffRegisterForHz` and tests, stubs of every later file and test, the B-Side UI rig, help texts embedded, docs-check paths, the identity-test rewrite, `docs/layout.md` | `source/bside/ui/**`, `source/bside/PluginProcessor.*`, `PluginEditor.h` (removed), `source/bside/params/ParameterLayout.cpp`, `CutoffText.*`, `PartMappings.h`, `source/bside/program/TableMarks.*` (stub), `CMakeLists.txt` (`BS_SOURCES`, `BSideUiData`), `tests/bside/CMakeLists.txt`, `tests/bside/ui/**`, `tests/bside/integration/ShellContractTests.cpp`, `scripts/preflight/docs-check.sh`, `docs/ui/bside-help-texts.md`, `docs/layout.md` | help texts, registry, UI state, open/resize/close, paint, `cutoffRegisterForHz`, Vintage and B-Side gates, pluginval 10 | implementer **sonnet**; test agent **sonnet**; reviewer **opus** | E1a, E1b |
+| **E1c** editor shell | `BSideUiData`, `BSideEditor` with the frame and the final page classes as stubs (every parameter reachable through plain controls, as M7a), page names, `UiState`, `TableDrafts` member, `CutoffParameter` with its binding (text still in register units), `cutoffRegisterForHz` and tests, stubs of every later file and test, the B-Side UI rig, help texts embedded, docs-check paths, the identity-test rewrite, `docs/layout.md` | `source/bside/ui/**`, `source/bside/PluginProcessor.*`, `PluginEditor.h` (removed), `source/bside/params/ParameterLayout.cpp`, `CutoffText.*`, `PartMappings.h`, `source/bside/program/TableMarks.*` (stub), `CMakeLists.txt` (`BS_SOURCES`, `BSideUiData`), `tests/bside/CMakeLists.txt`, `tests/bside/ui/**`, `tests/bside/integration/ShellContractTests.cpp`, `scripts/preflight/docs-check.sh`, `docs/ui/bside-help-texts.md`, `docs/layout.md`, `source/common/ui/frame/FrameParts.*` (only: three page icons appended to `PageIcon` after Vintage's) | help texts, registry, UI state, open/resize/close, paint, `cutoffRegisterForHz`, Vintage and B-Side gates, pluginval 10 | implementer **sonnet**; test agent **sonnet**; reviewer **opus** | E1a, E1b |
 | **E2** cutoff text | 9.9.5 | `source/bside/params/CutoffText.*`, `tests/bside/ui/CutoffTextTests.cpp`, `tests/bside/integration/ParamTests.cpp` (the listed lines) | 9.9.5 | implementer **sonnet**; reviewer **opus** | E1c |
 | **E3** Oscillators | page, scope, envelope | `source/bside/ui/OscillatorsPage.*`, `models/ChipScopeModel.*`, `models/ChipEnvelopeModel.*`, `tests/bside/ui/OscillatorsTests.cpp`, `tests/bside/ui/golden/oscillators_*` | 9.9.4.1, 9.9.4.2, layout, follow | implementer **opus**; test agent **sonnet**; reviewer **opus** | E1c |
 | **E4** Filter + Chip | page, response, routing, toggles | `FilterChipPage.*`, `models/ChipFilterResponse.*`, `models/FilterModeBits.h`, `RoutingView.*`, `FilterModeToggles.*`, `tests/bside/ui/FilterChipTests.cpp`, `golden/filter_*` | 9.9.4.3, 9.9.4.6, layout, follow | implementer **sonnet**; reviewer **opus** | E1c |
@@ -4478,6 +4490,15 @@ orchestrator at each merge from the step's report; agents do not touch them.
 | **E6** Table: text editor | 9.9.6 | `TableTextEditor.*`, `TableTokeniser.*`, `models/TableDraftModel.*`, `TableDrafts.h`, `TablePage.*` and `golden/table_*` (after E5 has merged), `tests/bside/ui/TableEditorTests.cpp` | 9.9.6's tests, layout | implementer **opus** (state); test agent **sonnet**; reviewer **opus** | E5 |
 | **E7** shared pages with B-Side contents | Play part panels and Table steps line; Arp + Seq note and Browser line through the hooks | `PlayPartPanels.*`, `SharedPageHooks.*`, `tests/bside/ui/SharedPagesTests.cpp`, `golden/play_*`, `golden/arpseq_*`, `golden/effects_*`, `golden/browser_*` | Play and Browser lines, registry, layout, follow | implementer **sonnet**; reviewer **sonnet** | E1c (the Step speed text of E5: E7 calls `StepSpeedText`, whose stub E1c declares; final figures when E5 merges) |
 | **E8** polish | marks wired on every page, every inactive rule, accessibility, budgets measured, stubs and placeholders gone, `[.uishots]`, checklist, README, screenshots | any `source/bside/ui/**` and `tests/bside/ui/**` file (alone), `docs/ui-test-checklist.md`, `README.md`, `docs/images/*`, `docs/screenshots.md` | all of 9.9.10; budgets; manual checklist where possible | implementer **sonnet**; independent reviewer **opus** | E2–E7 |
+
+**As built (2026-11-30).** E1c to E7 were merged as one branch (`bside/pages`, owner decision F26). Files changed
+beyond a step's own column, each granted by the orchestrator and gated by the Vintage-unchanged comparison:
+`tests/bside/ui/ControlContractTests.cpp` and `RegistryTests.cpp` (the filter's passes may be the three toggles; a
+graph handle's secondary binding is not a component; the no-table dimming of `tick.*`), `tests/bside/ui/AccessibilityTests.cpp`
+(one allow-list entry for the Browser's extra line), `tests/bside/integration/ParamTests.cpp` (the cutoff's generic
+text case uses whole registers), `source/bside/chip/Filter.*` (`linearPartAt`, read-only, 9.9.4.3),
+`source/bside/params/ParameterLayout.cpp` (a comment). The judgement calls are in `docs/decisions.md`, "B-Side editor
+steps E2 to E7".
 
 **Owner review points:** (1) end of E1c: the clickable frame with stub pages and B-Side's name; (2) end of
 E2–E7: every page, the cutoff in Hz in a host; (3) end of E8: hands-on in hosts before 0.10.0 (F2).

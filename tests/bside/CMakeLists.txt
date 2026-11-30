@@ -153,6 +153,7 @@ if(VS_BUILD_BSIDE)
         PRIVATE
             vs_juce_modules # the compiled JUCE modules, shared with vs_test_core (tests/CMakeLists.txt)
             BSideFactoryData
+            BSideUiData
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
@@ -183,8 +184,35 @@ if(VS_BUILD_BSIDE)
         review/S4bReviewTests.cpp
         review/Bank64ReviewTests.cpp
         review/TailReviewTests.cpp)
+    # B-Side's editor (docs/architecture.md 9.9.10): the rig (ui/BSideEditorRig.h) and the UI tests. The files marked STUB are
+    # filled by the later steps of 9.9.12 (E2 to E7), each its own: no step edits this list.
+    target_sources(BSideTests PRIVATE
+        ui/HelpTextTests.cpp
+        ui/RegistryTests.cpp
+        ui/FollowTests.cpp
+        ui/EditorLifetimeTests.cpp
+        ui/FrameTests.cpp
+        ui/AccessibilityTests.cpp
+        ui/PaintAllocationTests.cpp
+        ui/LayoutGoldenTests.cpp
+        ui/CutoffRegisterTests.cpp
+        ui/ControlContractTests.cpp
+        ui/StateAndGestureTests.cpp
+        ui/PartParamReaderTests.cpp
+        ui/UiShots.cpp
+        ui/CutoffTextTests.cpp # STUB: E2
+        ui/OscillatorsTests.cpp # STUB: E3
+        ui/FilterChipTests.cpp # STUB: E4
+        ui/TablePageTests.cpp # STUB: E5
+        ui/TableMarksTests.cpp # STUB: E5 / E8
+        ui/SharedPagesTests.cpp # STUB: E7
+        ui/TableEditorTests.cpp) # STUB: E6
+    target_compile_definitions(BSideTests PRIVATE
+        BS_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden"
+        BS_HELP_TEXTS_FILE="${PROJECT_SOURCE_DIR}/docs/ui/bside-help-texts.md")
     target_link_libraries(BSideTests PRIVATE
         bs_test_core
+        BSideUiData
         Catch2::Catch2WithMain)
     set_target_properties(BSideTests PROPERTIES COMPILE_WARNING_AS_ERROR ON)
     # The factory program files, for the test that pins A1 to B8 by content hash (integration/BankTests.cpp).

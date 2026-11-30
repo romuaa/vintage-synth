@@ -211,10 +211,24 @@ juce::Path pageIconPath (PageIcon icon, juce::Rectangle<float> a)
             p.lineTo (x + w * 0.75f, y + h * 0.5f);
             p.lineTo (x + w, y + h * 0.5f);
             break;
+        case PageIcon::Oscillators: // a saw with two teeth
+            p.startNewSubPath (x, y + h);
+            p.lineTo (x + w * 0.5f, y);
+            p.lineTo (x + w * 0.5f, y + h);
+            p.lineTo (x + w, y);
+            p.lineTo (x + w, y + h);
+            break;
+        case PageIcon::FilterChip: // a low-pass curve: flat, a bump, then down
+            p.startNewSubPath (x, y + h * 0.3f);
+            p.lineTo (x + w * 0.5f, y + h * 0.3f);
+            p.cubicTo (x + w * 0.6f, y + h * 0.3f, x + w * 0.62f, y + h * 0.05f, x + w * 0.72f, y + h * 0.35f);
+            p.lineTo (x + w, y + h);
+            break;
         case PageIcon::Play:
         case PageIcon::ArpSeq:
         case PageIcon::Effects:
         case PageIcon::Browser:
+        case PageIcon::Table:
             break; // drawn from shapes
     }
     return p;
@@ -245,9 +259,18 @@ void drawPageIcon (juce::Graphics& g, PageIcon icon, juce::Rectangle<float> a, j
                     g.fillRoundedRectangle (x + w * 0.2f + static_cast<float> (col) * w * 0.22f, y + static_cast<float> (r) * h * 0.34f,
                                             w * 0.18f, h * 0.28f, 1.5f);
             return;
+        case PageIcon::Table: // three rows of steps
+            for (int r = 0; r < 3; ++r)
+                for (int col = 0; col < 3; ++col)
+                    if (col != r)
+                        g.fillRoundedRectangle (x + w * 0.1f + static_cast<float> (col) * w * 0.3f, y + static_cast<float> (r) * h * 0.36f, w * 0.26f,
+                                                h * 0.22f, 1.5f);
+            return;
         case PageIcon::Sound:
         case PageIcon::Envelopes:
         case PageIcon::Lfo:
+        case PageIcon::Oscillators:
+        case PageIcon::FilterChip:
             break;
     }
     g.strokePath (stroke, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));

@@ -1,0 +1,78 @@
+editor 0 0 1360 784 scale 1.0000
+Editor 0 0 1360 784
+  Pages 0 48 112 712
+    page.oscillators 12 12 88 82
+    page.filterchip 12 102 88 82
+    page.table 12 192 88 82
+    page.play 12 282 88 82
+    page.arpseq 12 372 88 82
+    page.effects 12 462 88 82
+    page.browser 12 552 88 82
+  ui.name 12 694 88 54
+  ui.part 12 8 200 32
+  - 396 8 510 32
+    < 4 3 28 26
+    > 34 3 28 26
+    Load... 396 3 52 26
+    Save... 454 3 52 26
+    - 96 3 56 26
+    - 68 3 28 26
+    - 154 3 236 26
+  ui.output 918 6 96 36
+  master.volume 1024 6 150 36
+  ui.limit 1184 10 70 28
+  Output settings 1258 10 26 28
+  Window size 1290 10 58 28
+  Help 0 760 1360 24
+  oscillators.upper 112 48 1248 712
+    Oscillator 1 12 12 400 688
+      Upper Oscillator 1 wave 12 52 376 84
+      upper.osc1.wave 12 144 376 78
+      upper.osc1.coarse 12 232 376 40
+      upper.osc1.fine 12 278 376 40
+      upper.osc1.pw 12 324 376 40
+      upper.osc1.sync 12 374 182 32
+      upper.osc1.ring 206 374 182 32
+      Upper Oscillator 1 envelope shape 12 448 376 130
+        Oscillator 1 envelope attack 9 0 28 28
+        Oscillator 1 envelope decay and sustain 19 0 28 28
+        Oscillator 1 envelope sustain level 88 0 28 28
+        Oscillator 1 envelope release 131 70 28 28
+      upper.osc1.attack 12 590 182 40
+      upper.osc1.decay 206 590 182 40
+      upper.osc1.sustain 12 636 182 40
+      upper.osc1.release 206 636 182 40
+    Oscillator 2 424 12 400 688
+      Upper Oscillator 2 wave 12 52 376 84
+      upper.osc2.wave 12 144 376 78
+      upper.osc2.coarse 12 232 376 40
+      upper.osc2.fine 12 278 376 40
+      upper.osc2.pw 12 324 376 40
+      upper.osc2.sync 12 374 182 32
+      upper.osc2.ring 206 374 182 32
+      Upper Oscillator 2 envelope shape 12 448 376 130
+        Oscillator 2 envelope attack 9 0 28 28
+        Oscillator 2 envelope decay and sustain 19 0 28 28
+        Oscillator 2 envelope sustain level 88 0 28 28
+        Oscillator 2 envelope release 131 70 28 28
+      upper.osc2.attack 12 590 182 40
+      upper.osc2.decay 206 590 182 40
+      upper.osc2.sustain 12 636 182 40
+      upper.osc2.release 206 636 182 40
+    Oscillator 3 836 12 400 688
+      Upper Oscillator 3 wave 12 52 376 84
+      upper.osc3.wave 12 144 376 78
+      upper.osc3.coarse 12 232 376 40
+      upper.osc3.fine 12 278 376 40
+      upper.osc3.pw 12 324 376 40
+      upper.osc3.sync 12 374 182 32
+      upper.osc3.ring 206 374 182 32
+      Upper Oscillator 3 envelope shape 12 448 376 130
+        Oscillator 3 envelope attack 9 0 28 28
+        Oscillator 3 envelope decay and sustain 19 0 28 28
+        Oscillator 3 envelope sustain level 88 0 28 28
+        Oscillator 3 envelope release 131 70 28 28
+      upper.osc3.attack 12 590 182 40
+      upper.osc3.decay 206 590 182 40
+      upper.osc3.sustain 12 636 182 40
+      upper.osc3.release 206 636 182 40

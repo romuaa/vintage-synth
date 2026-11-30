@@ -48,7 +48,11 @@ enum class PageIcon
     Play,
     ArpSeq,
     Effects,
-    Browser
+    Browser,
+    // Appended after Vintage's (9.9.1, G1): B-Side's part pages. Vintage's values and drawing are unchanged.
+    Oscillators,
+    FilterChip,
+    Table
 };
 
 /** The page rail: icon + text buttons, the current page lit. */

@@ -249,11 +249,12 @@ bad=$(git grep -n --untracked -iE '#[[:space:]]*include[[:space:]]*[<"]juce' -- 
         'source/common/dsp/*' 'source/common/fx/*' 'source/common/seq/*' 'source/vintage/dsp/*' \
         'source/common/engine/*' ':!source/common/engine/Oversampler.h' \
         'source/common/ui/models/*' 'source/common/shell/EditorState.h' \
-        'source/bside/chip/*' 'source/bside/text/*' 'source/bside/program/*' 'source/bside/trace/*' || true)
+        'source/bside/chip/*' 'source/bside/text/*' 'source/bside/program/*' 'source/bside/trace/*' \
+        'source/bside/ui/models/*' 'source/bside/ui/TableDrafts.h' 'source/bside/engine/HostMapping.h' || true)
 if [[ -n $bad ]]; then
   fail "JUCE include in a directory that is JUCE-free by design:"; echo "$bad" >&2
 else
-  ok "the JUCE-free directories (common dsp/fx/seq/engine incl. UiFeed.h, ui/models, shell/EditorState.h, vintage dsp, bside chip/text/program/trace) include no JUCE header"
+  ok "the JUCE-free directories (common dsp/fx/seq/engine incl. UiFeed.h, ui/models, shell/EditorState.h, vintage dsp, bside chip/text/program/trace, bside ui/models + ui/TableDrafts.h + engine/HostMapping.h) include no JUCE header"
 fi
 # MSVC deprecates std::getenv and std::fopen (C4996) and our warnings are errors there; macOS and Linux
 # never show it, so this Mac must (docs/engineering-notes.md). The one allowed use is tests/support/Env.h.
