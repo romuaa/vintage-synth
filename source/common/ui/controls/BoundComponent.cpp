@@ -195,12 +195,15 @@ bool BoundComponent::showsMirroredValue (juce::String& why) const
     return true;
 }
 
-void BoundComponent::mirrorChanged (int index, bool)
+void BoundComponent::mirrorChanged (int index, bool valueChanged)
 {
-    // A text dependency (addTextDependency) changed: the same value, maybe another text. The marker stays this parameter's.
+    // A text dependency (addTextDependency): refreshed when its value changed, not on the ticks in which the mirror
+    // only fades that parameter's external-change marker (ParamMirror::tick notifies those with valueChanged false).
+    // The marker drawn here stays this control's own parameter's.
     if (index != handle.getIndex() && std::find (textDependencies.begin(), textDependencies.end(), index) != textDependencies.end())
     {
-        refresh();
+        if (valueChanged)
+            refresh();
         return;
     }
     markerAlpha = ctx.mirror.markerAlpha (handle.getIndex(), ctx.mirror.lastTickTime());
