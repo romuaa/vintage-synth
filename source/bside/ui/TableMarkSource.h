@@ -398,6 +398,23 @@ private:
         st = std::move (next);
     }
 
+    /** The waveform of control register value `v` in the wave switch's words: the switch's choice when the bits are one of its
+        nine, else the name built from the bits in the switch's order and spelling (Tri, Saw, Pulse, Noise: "Pulse+Noise"), which a
+        table can write (noise with another wave) though no choice has it. */
+    juce::String waveName (int index, int v) const
+    {
+        const int bits = v & 0xf0;
+        for (int k = 0; k < 9; ++k)
+            if (vs::bside::engine::hostmap_detail::kWaveBits[static_cast<std::size_t> (k)] == bits)
+                return textOf (index, k);
+        static const char* const names[4] = { "Tri", "Saw", "Pulse", "Noise" };
+        juce::String out;
+        for (int b = 0; b < 4; ++b)
+            if ((bits & (0x10 << b)) != 0)
+                out << (out.isEmpty() ? "" : "+") << names[b];
+        return out;
+    }
+
     /** The step from which `src`'s value is the table's (the caption source's first owned step), for the tests' voice comparison. */
     static int stepOf (const model::CaptionSource& src) noexcept { return src.state == model::CaptionSource::State::value ? src.step : -1; }
 
@@ -477,11 +494,7 @@ private:
                 return written (src, textOf (index, (v >> 1) & 1));
             if (what == "ring")
                 return written (src, textOf (index, (v >> 2) & 1));
-            int w = 0;
-            for (int k = 0; k < 9; ++k)
-                if (vs::bside::engine::hostmap_detail::kWaveBits[static_cast<std::size_t> (k)] == (v & 0xf0))
-                    w = k;
-            return written (src, textOf (index, w));
+            return written (src, waveName (index, v));
         }
         if (what == "pw")
         {

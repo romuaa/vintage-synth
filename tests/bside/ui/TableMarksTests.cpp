@@ -662,3 +662,30 @@ TEST_CASE ("Table marks on the pages: a badge never covers the value, every capt
         settle (rig);
     }
 }
+
+TEST_CASE ("Table marks on the pages: a combined wave with Noise is named from its bits, not shown as Off", "[bside-ui][table][marks][pages][wavename]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    const struct { const char* wave; const char* name; } cases[] = {
+        { "noise+pulse", "Pulse+Noise" }, // control 0xC1
+        { "tri+noise", "Tri+Noise" },     // 0x91
+        { "saw+pulse+noise", "Saw+Pulse+Noise" },
+        { "tri+saw+pulse+noise", "Tri+Saw+Pulse+Noise" },
+        { "noise", "Noise" },             // a choice: the switch's own word
+        { "saw+pulse", "Saw+Pulse" },
+    };
+    for (int part = 0; part < 2; ++part)
+        for (const auto& c : cases)
+        {
+            INFO ("part " << part << ": " << c.wave);
+            REQUIRE (rig.proc.getPresets().setTable (part, linesOfText (std::string ("bside-table 1\n[wave2]\n    wave ") + c.wave + "+gate\n")).isEmpty());
+            settle (rig);
+            juce::String wave;
+            for (const auto& m : shownMarks (rig, part))
+                if (m.suffix == "osc2.wave")
+                    wave = m.caption;
+            CHECK (wave == juce::String ("table: ") + c.name);
+            CHECK (rig.editor->getOscillatorsPage (part).getStrip (1).waveLine->getText() == juce::String ("table: ") + c.name);
+        }
+}
