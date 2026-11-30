@@ -999,3 +999,43 @@ TEST_CASE ("Table marks against the voice: key follow and velocity are marked no
     CHECK (marks.count ("filter.key_follow") == 0);
     CHECK (marks.count ("vel.cutoff") == 0);
 }
+
+TEST_CASE ("Table marks: hovering a badge or a caption line shows the help ui.table_owned; the control's description has it", "[bside-ui][table][marks][help]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[pulse1]\n    set 100\n[filter]\n    route 1\n")).isEmpty());
+    settle (rig);
+    rig.editor->selectPage (0, 0);
+    settle (rig);
+    const auto* text = rig.editor->getHelpTexts().find ("ui.table_owned");
+    REQUIRE (text != nullptr);
+    const auto helpText = juce::String::fromUTF8 (text->c_str());
+    auto& strip = rig.editor->getOscillatorsPage (0).getStrip (0);
+    auto& pw = *strip.pulseWidth;
+    REQUIRE (pw.hasOverrideMark());
+    CHECK (pw.getDescription().contains (helpText));
+    CHECK (pw.getDescription().contains ("(set by the table: "));
+    // the hover area over the badge
+    juce::Component* hover = nullptr;
+    for (auto* child : pw.getChildren())
+        if (child->isVisible() && child->getProperties()[vs::ui::helpIdProperty()].toString() == "ui.table_owned")
+            hover = child;
+    REQUIRE (hover != nullptr);
+    CHECK (hover->getBounds().toFloat() == pw.getOverrideBadgeArea().getSmallestIntegerContainer().toFloat());
+    auto& frame = rig.editor->getFrame();
+    frame.hoverHelp (hover);
+    CHECK (frame.getHelpLine().getText().contains (helpText));
+    frame.hoverHelp (nullptr);
+    // the caption line under it
+    REQUIRE (strip.pwLine->isVisible());
+    frame.hoverHelp (strip.pwLine.get());
+    CHECK (frame.getHelpLine().getText().contains (helpText));
+    // a group's line (the routing) on the other page
+    rig.editor->selectPage (1, 0);
+    settle (rig);
+    auto& routeLine = rig.editor->getFilterChipPage (0).getRouting().getMarkLine();
+    REQUIRE (routeLine.isVisible());
+    frame.hoverHelp (&routeLine);
+    CHECK (frame.getHelpLine().getText().contains (helpText));
+}

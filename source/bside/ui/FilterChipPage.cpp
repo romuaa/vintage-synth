@@ -92,6 +92,7 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     setTitle (juce::String ("Filter + Chip, ") + (p == 0 ? "Lower" : "Upper") + " part");
     setComponentID (juce::String ("filter.") + (p == 0 ? "lower" : "upper"));
     routing = std::make_unique<RoutingView> (c, p, s);
+    vs::ui::setHelp (*routing, "ui.routing", "What goes through the filter", c.help);
 
     for (auto* panel : { &filterPanel, &routingPanel, &chipPanel })
         addAndMakeVisible (*panel);
@@ -109,6 +110,7 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     cutoff.setValueSlotWidth (kCutoffValueSlot);
     curveView.setAccent (vs::ui::accentFor (p));
     curveView.setTitle (vs::ui::partPrefix (p) + "Filter response");
+    vs::ui::setHelp (curveView, "ui.filter_curve", "Filter curve", c.help);
 
     modeIndex = watch (prefixOf (p) + "filter.mode");
     modelIndex = watch (prefixOf (p) + "chip.model");

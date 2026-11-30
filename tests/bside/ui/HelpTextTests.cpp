@@ -9,6 +9,7 @@
 #include "common/ui/HelpTexts.h"
 
 #include <algorithm>
+#include <functional>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -106,6 +107,31 @@ TEST_CASE ("Help texts: every help id the editor uses exists, on every page and 
         });
     }
     CHECK (controls > 250);
+    // and every ui.* id of the file is used by some component: the ones shown only in some states (the marks' lines and badges with a
+    // table that marks every lane, hidden lines, the output settings) are counted too, visible or not
+    for (int part = 0; part < 2; ++part)
+        REQUIRE (rig.proc.getPresets()
+                     .setTable (part, { "bside-table 1", "[wave1]", "    adsr 0 9 a 9, wave pulse+gate =C5", "[pulse1]", "    set 100", "[filter]",
+                                        "    cutoff 600, res 12, mode lp, route 1, volume 9" })
+                     .isEmpty());
+    std::function<void (juce::Component&)> walkAll = [&] (juce::Component& c) {
+        if (c.getProperties().contains (vs::ui::helpIdProperty()))
+            used.insert (c.getProperties()[vs::ui::helpIdProperty()].toString().toStdString());
+        for (auto* child : c.getChildren())
+            walkAll (*child);
+    };
+    for (const auto& [page, part] : allPages())
+    {
+        showPage (rig, page, part);
+        rig.tick();
+        walkAll (*rig.editor);
+    }
+    for (const auto& e : help.entries())
+        if (e.id.rfind ("ui.", 0) == 0)
+        {
+            INFO ("help id " << e.id << " (line " << e.line << ") is in the file but no component uses it");
+            CHECK (used.count (e.id) == 1);
+        }
     // Every parameter's control carries its parameter's own text; the ui.* ids the shared pages and the frame use are among them.
     CHECK (used.count ("lower.osc1.wave") == 1);
     CHECK (used.count ("chip.clock") == 1);
