@@ -95,6 +95,7 @@ target_sources(VintageSynthTests PRIVATE
     preset_unit/PresetDump.cpp
     preset_unit/PresetTableFormatTests.cpp
     preset_unit/PresetTableManagerTests.cpp
+    preset_unit/PresetTableGenerationTests.cpp
     preset_unit/PresetBrowserApiTests.cpp)
 target_compile_definitions(VintageSynthTests PRIVATE VS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 

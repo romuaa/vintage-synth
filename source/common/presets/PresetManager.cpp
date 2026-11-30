@@ -49,6 +49,10 @@ PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, Schema 
         tables.assign (static_cast<size_t> (schema.numTones()), {});
         tableErrors.assign (static_cast<size_t> (schema.numTones()), {});
     }
+    numTableGenerations = std::max (0, schema.numTones());
+    tableGenerations = std::make_unique<std::atomic<std::uint32_t>[]> (static_cast<size_t> (numTableGenerations));
+    for (int t = 0; t < numTableGenerations; ++t)
+        tableGenerations[static_cast<size_t> (t)].store (0, std::memory_order_relaxed);
     jassert (schema.isValid());
     jassert (static_cast<int> (factory.programs.size()) == schema.bankSize());
 
@@ -301,6 +305,8 @@ void PresetManager::commitTables (std::vector<TableUpdate>& updates) noexcept
             const juce::ScopedLock sl (lock);
             tables[static_cast<size_t> (u.tone)].swap (u.lines); // no allocation: the old text ends up in `u`
             std::swap (tableErrors[static_cast<size_t> (u.tone)], u.error);
+            if (u.tone < numTableGenerations) // replaced (also by the same lines): the editor's draft logic, 9.9.6
+                tableGenerations[static_cast<size_t> (u.tone)].fetch_add (1, std::memory_order_acq_rel);
         }
         if (sink != nullptr) // the table was prepared before the hold; publishing copies into a free buffer
             sink->publishTable (u.tone, u.prepared != nullptr ? *u.prepared : sink->emptyTable (u.tone));
@@ -311,6 +317,27 @@ std::vector<std::string> PresetManager::currentTable (int part) const
 {
     const juce::ScopedLock sl (lock);
     return part >= 0 && part < static_cast<int> (tables.size()) ? tables[static_cast<size_t> (part)] : std::vector<std::string>();
+}
+
+std::vector<std::string> PresetManager::currentTable (int part, std::uint32_t& tableGen) const
+{
+    const juce::ScopedLock sl (lock); // commitTables bumps the generation under this lock: lines and number match
+    tableGen = tableGeneration (part);
+    return part >= 0 && part < static_cast<int> (tables.size()) ? tables[static_cast<size_t> (part)] : std::vector<std::string>();
+}
+
+std::uint32_t PresetManager::tableGeneration (int part) const noexcept
+{
+    return part >= 0 && part < numTableGenerations ? tableGenerations[static_cast<size_t> (part)].load (std::memory_order_acquire) : 0u;
+}
+
+bool PresetManager::slotHasTable (int slot, int tone) const
+{
+    if (! hasTables() || slot < 0 || slot >= bankSize() || tone < 0 || tone >= schema.numTones())
+        return false;
+    const juce::ScopedLock sl (lock);
+    const auto& data = bank.programs[static_cast<size_t> (slot)].data;
+    return static_cast<size_t> (tone) < data.size() && ! data[static_cast<size_t> (tone)].empty();
 }
 
 juce::String PresetManager::tableError (int part) const
