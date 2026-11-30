@@ -89,7 +89,7 @@ private:
     std::vector<vs::ui::BoundComponent*> markTargets; // every bound control of the page: where the table's marks go (9.9.7)
     std::array<int, 3> laneRows {};
     // Captions made once (a literal converted to a juce::String in paint() allocates, 9.5).
-    const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only" },
+    const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only." },
         envelopeHeader { "LOUDNESS ENVELOPE" };
     std::array<juce::String, 3> syncNames, ringNames;
 };

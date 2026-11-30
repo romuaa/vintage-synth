@@ -25,22 +25,22 @@ Editor 0 0 1360 784
   Window size 1290 10 58 28
   Help 0 760 1360 24
   table.lower 112 48 1248 712
-    Step speed: how fast the table runs 12 12 400 380
+    Step speed 12 12 400 380
       lower.tick.rate 12 36 376 54
       lower.table.speed_sentence 12 94 376 66
       chip.clock 12 166 376 46
       lower.tick.sync 12 218 376 46
       lower.tick.free_hz 12 270 376 40
       lower.tick.mult 12 320 376 46
-    Shape the table (live, automatable) 12 404 400 296
+    Shape the table 12 404 400 296
       lower.macro.pw_offset 12 36 376 40
       lower.macro.cutoff_offset 12 84 376 40
       lower.macro.sweep_depth 12 132 376 40
       lower.restart.policy 12 186 376 46
       lower.table.restart_sentence 12 238 376 40
-    What the table plays (a held note, then the key released) 424 12 812 324
+    What the table plays 424 12 812 324
       lower.table.timeline 12 36 788 276
-    Table text (Lower part) 424 348 812 352
+    Lower table text 424 348 812 352
       table.text.lower 12 36 788 304
         table.text.code.lower 0 72 788 160
           - 778 0 10 150

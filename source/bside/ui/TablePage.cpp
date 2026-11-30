@@ -88,10 +88,10 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
       services (s),
       fonts (c.theme),
       reader (c.mirror, p),
-      speedPanel (c.theme, "Step speed: how fast the table runs", p),
-      shapePanel (c.theme, "Shape the table (live, automatable)", p),
-      playsPanel (c.theme, "What the table plays (a held note, then the key released)", p),
-      textPanel (c.theme, juce::String ("Table text (") + (p == 0 ? "Lower" : "Upper") + " part)", p),
+      speedPanel (c.theme, "Step speed", p),
+      shapePanel (c.theme, "Shape the table", p),
+      playsPanel (c.theme, "What the table plays", p),
+      textPanel (c.theme, "Table text", p),
       rate (c, prefixOf (p) + "tick.rate", "Step speed", p, { "Fixed rate", "Free rate", "Follow tempo" }),
       clock (c, "chip.clock", "Fixed rate (chip clock, both parts)", -1, { "50 per second", "60 per second" },
              p == 0 ? Placement::Primary : Placement::Secondary), // one parameter, a switch on each part's page: Lower's is its primary
@@ -122,6 +122,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
         shapePanel.addAndMakeVisible (*child);
     playsPanel.addAndMakeVisible (timeline);
     textPanel.addAndMakeVisible (text);
+    textPanel.setTitle (vs::ui::partPrefix (p) + "table text"); // the part is named in the accessible name; the top bar shows it on screen
 
     rateIndex = watch (prefixOf (p) + "tick.rate");
     restartIndex = watch (prefixOf (p) + "restart.policy");
