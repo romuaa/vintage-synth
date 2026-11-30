@@ -18,6 +18,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "../../support/ui/NullGraphicsContext.h"
 #include "../integration/PartTestSupport.h"
 #include "BSideEditorRig.h"
 #include "bside/chip/CombinedWaveforms.h"
@@ -32,7 +33,9 @@
 #include <cstring>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <optional>
+#include <random>
 
 namespace
 {
@@ -63,11 +66,24 @@ Osc oscOf (bs::PartParams& p, int n)
     silence, the note, 10 ms: the smoothing has settled, no glide, bend or wheel). */
 struct VoiceRig
 {
-    bs_part_test::Rig rig;
+    std::unique_ptr<bs_part_test::Rig> owned;
+    bs_part_test::Rig& rig;
     int voice = -1;
     std::uint64_t noteOnCycle = 0;
 
-    VoiceRig (const bs::PartParams& p, int clock) : rig ({ 48000.0, 2 }, p, 512, clock)
+    VoiceRig (const bs::PartParams& p, int clock) : owned (std::make_unique<bs_part_test::Rig> (bs_part_test::HostConfig { 48000.0, 2 }, p, 512, clock)), rig (*owned)
+    {
+        start();
+    }
+    /** The same on a part prepared once (its chip clock fixed): the new parameters, then Part::reset (structure,
+        smoothing at the values, every voice idle and reset into the structure), as HostMappingTests.cpp does. */
+    VoiceRig (bs_part_test::Rig& shared, const bs::PartParams& p) : rig (shared)
+    {
+        rig.set (p);
+        rig.part->reset();
+        start();
+    }
+    void start()
     {
         rig.run (4800);
         rig.run (1, { bs_part_test::on (0, 60, 1.0f) }, 1);
@@ -382,6 +398,152 @@ TEST_CASE ("Oscillator scope: noise is the same picture every time; Off reads a 
     CHECK (synced.outputs() != free.outputs());
 }
 
+namespace
+{
+/** The scope against the processor's own voice: the voice's chip (rendered by the part up to the note-on), stepped one
+    cycle at a time with the normative stepCycle (the scope uses the advanceCycles fast path), read at the scope's own
+    times after the voice's note-on. Then the part's real render is carried on to the last read, and its chip, stepped to
+    the same cycle, must be in the same state (nothing wrote to it meanwhile: at rest a tick writes nothing). */
+struct ScopeVsVoice
+{
+    int mismatches = 0, firstBad = -1, maxDiff = 0;
+    bool comparable = true, sameStateAfterRender = true;
+};
+
+ScopeVsVoice scopeAgainstVoice (bs_part_test::Rig& part, const bs::PartParams& p, int n)
+{
+    ScopeVsVoice r;
+    ChipScopeModel scope;
+    scope.update (p, kClocks[part.clock], n);
+    VoiceRig voice (part, p);
+    chip::Chip c = voice.chip();
+    const std::uint64_t first = voice.noteOnCycle + scope.settleCycles();
+    if (c.cycle() > first)
+    {
+        r.comparable = false; // rendered past the first read (a settling time shorter than one host sample)
+        return r;
+    }
+    while (c.cycle() < first)
+        c.stepCycle();
+    std::uint64_t at = first;
+    for (int k = 0; k < ChipScopeModel::kPoints; ++k)
+    {
+        const std::uint64_t target = first + scope.readOffset (k);
+        for (; at < target; ++at)
+            c.stepCycle();
+        const int got = c.output (n), want = scope.outputs()[static_cast<size_t> (k)];
+        if (got != want)
+        {
+            if (r.firstBad < 0)
+                r.firstBad = k;
+            ++r.mismatches;
+            r.maxDiff = std::max (r.maxDiff, std::abs (got - want));
+        }
+    }
+    while (voice.chip().cycle() + 64 < at)
+        voice.rig.run (static_cast<int> (std::clamp<std::uint64_t> ((at - voice.chip().cycle()) / 32, 1, 512)), {}, 512);
+    chip::Chip v = voice.chip();
+    if (v.cycle() <= c.cycle())
+    {
+        while (v.cycle() < c.cycle())
+            v.stepCycle();
+        r.sameStateAfterRender = v.state() == c.state();
+    }
+    return r;
+}
+
+/** Random parameters (seeded): every wave, sync and ring at random, widths at 0, 100 or anywhere, the offset at random. */
+bs::PartParams randomScopeParams (std::mt19937& rng, int n, int w, int model, int resolution)
+{
+    auto pick = [&rng] (int lo, int hi) { return std::uniform_int_distribution<int> (lo, hi) (rng); };
+    auto pickf = [&rng] (float lo, float hi) { return std::uniform_real_distribution<float> (lo, hi) (rng); };
+    bs::PartParams p;
+    p.chipModel = model;
+    p.chipResolution = resolution;
+    p.macroPwOffset = pick (0, 3) == 0 ? 0.0f : pickf (-50.0f, 50.0f);
+    for (int k = 0; k < 3; ++k)
+    {
+        auto o = oscOf (p, k);
+        *o.wave = pick (0, 8);
+        *o.coarse = pick (-24, 24);
+        *o.fine = pick (0, 2) == 0 ? 0.0f : pickf (-100.0f, 100.0f);
+        const int pwKind = pick (0, 4);
+        *o.pw = pwKind == 0 ? 0.0f : (pwKind == 1 ? 100.0f : pickf (0.0f, 100.0f));
+        *o.sync = pick (0, 1);
+        *o.ring = pick (0, 1);
+    }
+    *oscOf (p, n).wave = w;
+    return p;
+}
+} // namespace
+
+TEST_CASE ("Oscillator scope: the samples equal the processor voice's chip stepped cycle by cycle (sync, ring, both models), random sets", "[bside][ui][oscillators][scope][slow]")
+{
+    std::mt19937 rng (12345);
+    bs_part_test::Rig parts[2] { { { 48000.0, 2 }, bs::PartParams {}, 512, 0 }, { { 48000.0, 2 }, bs::PartParams {}, 512, 1 } };
+    int cases = 0, bad = 0, notComparable = 0, stateDiffs = 0, withSync = 0, withRing = 0;
+    for (int clock = 0; clock < 2; ++clock)
+        for (int resolution = 0; resolution < 2; ++resolution)
+            for (int model = 0; model < 2; ++model)
+                for (int n = 0; n < 3; ++n)
+                    for (int w = 0; w < 9; ++w)
+                        for (int variant = 0; variant < 2; ++variant)
+                        {
+                            auto p = randomScopeParams (rng, n, w, model, resolution);
+                            auto o = oscOf (p, n);
+                            withSync += *o.sync;
+                            withRing += *o.ring;
+                            const auto r = scopeAgainstVoice (parts[clock], p, n);
+                            ++cases;
+                            if (! r.comparable)
+                            {
+                                ++notComparable;
+                                continue;
+                            }
+                            stateDiffs += r.sameStateAfterRender ? 0 : 1;
+                            if (r.mismatches > 0 && ++bad <= 6)
+                                FAIL_CHECK ("clock " << clock << ", resolution " << resolution << ", model " << model << ", oscillator " << n + 1 << ", wave " << w
+                                                     << ": " << r.mismatches << " reads differ, the first " << r.firstBad << ", by up to " << r.maxDiff << " | waves "
+                                                     << p.osc1Wave << p.osc2Wave << p.osc3Wave << " sync " << p.osc1Sync << p.osc2Sync << p.osc3Sync << " ring "
+                                                     << p.osc1Ring << p.osc2Ring << p.osc3Ring);
+                        }
+    std::printf ("scope against the voice: %d sets, %d differ, %d not comparable, %d state differences after the render\n", cases, bad, notComparable, stateDiffs);
+    CHECK (bad == 0);
+    CHECK (stateDiffs == 0);
+    CHECK (notComparable < cases / 20);
+    CHECK (withSync > 50); // the sweep covers sync and ring on the drawn oscillator
+    CHECK (withRing > 50);
+}
+
+TEST_CASE ("Oscillator scope: edge sets against the voice (widths at the ends, sync to a faster and a slower source, ring by every wave, every restart policy)", "[bside][ui][oscillators][scope]")
+{
+    int bad = 0, total = 0;
+    bs_part_test::Rig parts[2] { { { 48000.0, 2 }, bs::PartParams {}, 512, 0 }, { { 48000.0, 2 }, bs::PartParams {}, 512, 1 } };
+    for (int policy = 0; policy < 3; ++policy)
+        for (int model = 0; model < 2; ++model)
+            for (int srcWave = 0; srcWave < 9; ++srcWave)
+                for (int edge = 0; edge < 4; ++edge)
+                {
+                    bs::PartParams p;
+                    p.restartPolicy = policy;
+                    p.chipModel = model;
+                    p.osc1Wave = edge < 2 ? 3 : 1; // Pulse, or Triangle (ring)
+                    p.osc1Pw = edge == 0 ? 0.0f : 100.0f;
+                    p.macroPwOffset = edge == 0 ? -50.0f : 50.0f;
+                    p.osc1Sync = edge % 2;
+                    p.osc1Ring = edge >= 2 ? 1 : 0;
+                    p.osc3Wave = srcWave;
+                    p.osc3Coarse = edge == 1 ? 7 : -5;
+                    const auto r = scopeAgainstVoice (parts[model], p, 0);
+                    ++total;
+                    if ((! r.comparable || r.mismatches != 0 || ! r.sameStateAfterRender) && ++bad <= 6)
+                        FAIL_CHECK ("policy " << policy << ", model " << model << ", source wave " << srcWave << ", edge " << edge << ": " << r.mismatches
+                                              << " reads differ" << (r.comparable ? "" : " (not comparable)"));
+                }
+    CHECK (bad == 0);
+    CHECK (total == 216);
+}
+
 // =================================================================================================
 // Loudness envelope (9.9.4.2)
 // =================================================================================================
@@ -604,6 +766,9 @@ TEST_CASE ("Oscillators page: the pictures show the engine's results for the pro
     CHECK (page.getStrip (1).scopeCaption == "Off: silent (its pitch can still drive sync or ring)");
     CHECK (page.getStrip (2).scopeCaption == "Triangle");
     CHECK (bs::ui::OscillatorsPage::captionFor (3, 2047.5f) == "Pulse, width 50.0 %");
+    // The engine's full scale is 4095 (map::kPulseWidthMax): 3999.7 is 97.67 % of it (97.65 % of 4096 would say "97.6").
+    CHECK (bs::ui::OscillatorsPage::captionFor (3, 3999.7f) == "Pulse, width 97.7 %");
+    CHECK (bs::ui::OscillatorsPage::captionFor (0, 0.0f, 2) == "Off here: the table sets this oscillator's wave at each note");
 }
 
 TEST_CASE ("Oscillators page: a host write of a scope input recomputes the pictures, an unrelated write does not", "[ui][editor][follow][bside-ui][oscillators]")
@@ -687,6 +852,11 @@ TEST_CASE ("Oscillators page: the envelope picture is the chip's curve and its l
     CHECK (sameFloats (view.shownShape().attack, m.shape().attack));
     CHECK (sameFloats (view.shownShape().decay, m.shape().decay));
     CHECK (sameFloats (view.shownShape().release, m.shape().release));
+    // The shape is drawn per segment (each normalised to its slot), so the segment lengths are what tells the settings apart.
+    const auto& shown = rig.editor->getOscillatorsPage (1).getStrip (2).envelopeModel.segments();
+    CHECK (shown.attackEnd == m.segments().attackEnd);
+    CHECK (shown.decayEnd == m.segments().decayEnd);
+    CHECK (shown.releaseEnd == m.segments().releaseEnd);
     CHECK (view.timeLabel (0) == rig.param ("upper.osc3.attack").getCurrentValueAsText());
     CHECK (view.timeLabel (1) == rig.param ("upper.osc3.decay").getCurrentValueAsText());
     CHECK (view.timeLabel (2) == rig.param ("upper.osc3.release").getCurrentValueAsText());
@@ -813,6 +983,7 @@ TEST_CASE ("Oscillators page: inactive rules, the envelope with the table's wave
     REQUIRE (rig.proc.getPresets().setTable (0, { "bside-table 1", "[wave3]", "    wave pulse+gate +0" }).isEmpty());
     rig.tick();
     CHECK (page.tableLaneRows (2) == 1);
+    CHECK (page.getStrip (2).scopeCaption.startsWith ("Off here: the table sets"));
     CHECK_FALSE (page.getStrip (2).release->isInactive());
     CHECK (page.getStrip (2).envelope->getAlpha() > 0.99f);
     REQUIRE (rig.proc.getPresets().setTable (0, {}).isEmpty());
@@ -953,3 +1124,153 @@ TEST_CASE ("Oscillators page shots: a pulse with sync and a combined wave on Mod
         }
     }
 }
+
+TEST_CASE ("Loudness envelope: cost over every attack, decay and release at sustain 0, 7 and 15 (UI bench)", "[.uibench][bside-ui][oscillators]")
+{
+    // 9.9.9: envelope <= 2 ms. Every one of 16 x 16 x 16 settings at sustain 0, 7, 15 once; the 8 slowest again, best of 5.
+    using clk = std::chrono::steady_clock;
+    struct Run
+    {
+        double ms;
+        int a, d, s, r;
+    };
+    std::vector<Run> runs;
+    ChipEnvelopeModel env;
+    const auto time = [&env] (int a, int d, int s, int r) {
+        bs::PartParams p;
+        p.osc1Wave = 1;
+        p.osc1Attack = a;
+        p.osc1Decay = d;
+        p.osc1Sustain = s;
+        p.osc1Release = r;
+        const auto t0 = clk::now();
+        env.update (p, 0);
+        return std::chrono::duration<double, std::milli> (clk::now() - t0).count();
+    };
+    double total = 0.0;
+    for (int s : { 0, 7, 15 })
+        for (int a = 0; a < 16; ++a)
+            for (int d = 0; d < 16; ++d)
+                for (int r = 0; r < 16; ++r)
+                {
+                    const double ms = time (a, d, s, r);
+                    total += ms;
+                    runs.push_back ({ ms, a, d, s, r });
+                }
+    std::sort (runs.begin(), runs.end(), [] (const Run& x, const Run& y) { return x.ms > y.ms; });
+    double worst = 0.0;
+    Run at {};
+    for (size_t i = 0; i < 8; ++i)
+    {
+        double b = 1.0e9;
+        for (int k = 0; k < 5; ++k)
+            b = std::min (b, time (runs[i].a, runs[i].d, runs[i].s, runs[i].r));
+        if (b > worst)
+        {
+            worst = b;
+            at = runs[i];
+        }
+    }
+    std::printf ("UI bench (envelope sweep): %zu settings, mean %.3f ms, worst (best of 5) %.3f ms at A%d D%d S%d R%d\n", runs.size(),
+                 total / static_cast<double> (runs.size()), worst, at.a, at.d, at.s, at.r);
+    CHECK (worst <= 2.0);
+}
+
+TEST_CASE ("Oscillators page: a page switch in the middle of an envelope drag ends the handle's gesture", "[ui][editor][gestures][bside-ui][oscillators]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    GestureCounter host (rig.proc);
+    rig.tick();
+    showPage (rig, 0, 0);
+    auto& h = rig.editor->getOscillatorsPage (0).getStrip (0).envelope->getHandle (vs::ui::EnvelopeView::Peak);
+    HandleMouse m { h };
+    const auto c = h.getCentre();
+    m.down (c);
+    m.drag ({ c.x + 30.0f, c.y });
+    REQUIRE (host.openCount() == 1);
+    rig.editor->selectPage (1, 0); // Ctrl/Cmd+2 while the mouse still holds the handle
+    rig.tick();
+    CHECK (host.openCount() == 0);
+    m.up ({ c.x + 30.0f, c.y }); // the late mouse-up writes and opens nothing
+    CHECK (host.openCount() == 0);
+    CHECK (host.begins == host.ends);
+}
+
+TEST_CASE ("Loudness envelope: every decay reaches its sustain level (the gate cap counts from the end of the attack)", "[bside][ui][oscillators][envelope]")
+{
+    int checked = 0;
+    for (int a : { 0, 3, 9, 15 })
+        for (int d = 12; d < 16; ++d)
+            for (int s : { 0, 1, 7, 14 })
+            {
+                bs::PartParams p;
+                p.osc1Wave = 1;
+                p.osc1Attack = a;
+                p.osc1Decay = d;
+                p.osc1Sustain = s;
+                p.osc1Release = 0;
+                ChipEnvelopeModel m;
+                m.update (p, 0);
+                INFO ("attack " << a << ", decay " << d << ", sustain " << s);
+                CHECK (m.segments().decayReached);
+                CHECK (counterOf (m.shape().sustain) == s * 17);
+                ++checked;
+            }
+    CHECK (checked == 64);
+}
+
+#if VS_SEQ_COUNT_ALLOCATIONS
+TEST_CASE ("Oscillators page: painting allocates nothing of ours in several states and sizes", "[ui][editor][bside-ui][oscillators][paint]")
+{
+    // The page's own components (the walk of PaintAllocationTests.cpp, here over the Oscillators page in states that
+    // change its pictures: combined waves, noise, Off, sync, the longest envelope, Model A, a table playing an Off oscillator).
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    rig.editor->setVisible (true);
+    REQUIRE (rig.proc.getPresets().setTable (0, { "bside-table 1", "[wave3]", "    wave pulse+gate +0" }).isEmpty());
+    const std::pair<const char*, float> states[] { { "lower.osc1.wave", 8.0f }, { "lower.osc2.wave", 4.0f }, { "lower.osc3.wave", 0.0f }, { "lower.osc1.sync", 1.0f },
+                                                   { "lower.osc1.attack", 15.0f }, { "lower.osc1.decay", 15.0f }, { "lower.osc1.sustain", 0.0f },
+                                                   { "lower.osc1.release", 15.0f }, { "upper.chip.model", 0.0f }, { "upper.osc1.wave", 7.0f } };
+    int measured = 0;
+    for (int scale : { 75, 200 })
+    {
+        rig.editor->setSizePercent (scale);
+        for (const auto& [id, value] : states)
+        {
+            rig.set (id, value);
+            for (int part = 0; part < 2; ++part)
+            {
+                showPage (rig, 0, part);
+                rig.tick (2200.0); // the external-change markers fade first (their outline is built in paint, 9.1.5)
+                rig.tick (100.0);
+                vs::itest::NullGraphicsContext context;
+                vs::itest::forEachVisible (rig.editor->getOscillatorsPage (part), [&] (juce::Component& c) {
+                    if (vs::itest::typeNameOf (c).contains ("juce"))
+                        return;
+                    juce::Graphics g (context);
+                    const auto paintIt = [&] {
+                        c.paint (g);
+                        c.paintOverChildren (g);
+                    };
+                    paintIt();
+                    int counts[3];
+                    for (int& k : counts)
+                    {
+                        vs::seq::test::AllocationCounter counter;
+                        paintIt();
+                        k = counter.count();
+                    }
+                    INFO (vs::itest::typeNameOf (c) << " " << c.getTitle() << ", " << id << " at " << scale << " %, part " << part);
+                    CHECK (counts[0] == counts[1]);
+                    CHECK (counts[1] == counts[2]);
+                    if (dynamic_cast<vs::ui::ScopeView*> (&c) != nullptr || dynamic_cast<vs::ui::GraphHandle*> (&c) != nullptr)
+                        CHECK (counts[0] == 0); // no text laid out: nothing at all
+                    ++measured;
+                });
+            }
+        }
+    }
+    CHECK (measured > 500);
+}
+#endif
