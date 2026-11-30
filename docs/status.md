@@ -64,8 +64,12 @@ first when resuming.
     Esc (E6), and tests that could not fail (E3, E6).
   - **Vintage's screenshots, renders and state and B-Side's 166 raw render files are
     byte-identical before and after every step.**
-  - **Next:** the orchestrator's full gate on the branch, the pull request, one CI run,
-    merge when green. **Not verified until that run:** Windows and Linux x86_64.
+  - Pull request 58. The orchestrator's full gate passed on `afb93c3`. **First CI run
+    (46495675734) failed on Windows only:** two MSVC-only warnings in four places (a local
+    named like an outer class's member; a `return` straight after `FAIL` in three test
+    helpers). Every other job passed (Linux x86_64 and ARM64, the sanitizers, the seven
+    distro checks). Fixed. **Next:** a second CI run, merge when green (the owner's word).
+    **Not verified until that run:** Windows.
   - **For the owner after the merge:** try typing in the table text in a macOS host
     (F27: the build setting is the same as Vintage's, where typing works; "on" only if it
     fails), and look at the pages.

@@ -99,12 +99,15 @@ struct ModelRig
 
 int slotOf (bs::BSideProcessor& proc, const juce::String& name)
 {
+    // one return after the search: a `return` straight after FAIL is unreachable code for MSVC (C4702, an error here)
     auto& pm = proc.getPresets();
-    for (int i = 0; i < pm.bankSize(); ++i)
+    int slot = -1;
+    for (int i = 0; i < pm.bankSize() && slot < 0; ++i)
         if (pm.programName (i) == name)
-            return i;
-    FAIL ("no factory program named " << name);
-    return -1;
+            slot = i;
+    if (slot < 0)
+        FAIL ("no factory program named " << name);
+    return slot;
 }
 
 bs::ui::TableTextEditor& textEditor (EditorRig& rig, int part)

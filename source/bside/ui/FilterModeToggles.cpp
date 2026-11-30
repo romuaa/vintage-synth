@@ -53,8 +53,8 @@ public:
         using namespace vs::ui;
         const auto r = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = owner.isOn (bit);
-        const bool inactive = owner.isInactive();
-        g.setColour (on ? (inactive ? owner.accent().withAlpha (metrics::kInactiveAlpha) : owner.accent()) : colour (Tok::BgWindow));
+        const bool dimmed = owner.isInactive(); // not "inactive": that name hides the outer class's member for MSVC (C4458)
+        g.setColour (on ? (dimmed ? owner.accent().withAlpha (metrics::kInactiveAlpha) : owner.accent()) : colour (Tok::BgWindow));
         g.fillRoundedRectangle (r, metrics::kRadiusControl);
         g.setColour (colour (Tok::BgTrack));
         g.drawRoundedRectangle (r.reduced (0.5f), metrics::kRadiusControl, 1.0f);
