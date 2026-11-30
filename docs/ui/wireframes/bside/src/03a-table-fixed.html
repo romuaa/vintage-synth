@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 03a Table, fixed rate</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program E4 "Open Major Steps": a table arpeggio +0 +5 +9 on a sawtooth, at the fixed (frame) rate, 50 steps a second.
+page({
+  title: 'B-Side round 1: Table, step speed "Fixed rate" (LOWER part)', part: 'lower', rail: 2,
+  program: { slot: 'E4', name: 'Open Major Steps' },
+  help: ['Step speed', 'How fast this sound\'s table steps: Fixed rate (about 50 or 60 a second, as on the chip), Follow tempo (with the song), or Free rate (you choose).'],
+  notes: [
+    '- Top left: the step speed of this sound\'s table, in three plain choices. This is the switch for table arpeggios (owner decision F8).',
+    '- The sentence under it says what the choice means, with the real numbers.',
+    '- Top right: what the table plays, step by step. The dashed lines are the song\'s beats: at a fixed rate they drift against the steps.',
+    '- Bottom right: the table as text. Edit it and press Apply; errors are listed by line.',
+    '- Bottom left: three live offsets for the table, and how notes start.'
+  ],
+  count: '9 controls: step speed 5 (mode, fixed rate, steps per beat, free rate, multiplier), offsets 3, note start 1. Plus the table text (not a parameter).'
+});
+const lines = ['bside-table 1', '[wave1]', '    wave saw+gate +0 ticks 0', 'loop:', '    pitch +0', '    pitch +5', '    pitch +9', '    jump loop', 'release:', '    gate off', '    end'];
+const bytes = lines.reduce((n, l) => n + l.length + 1, 0);
+tablePage({
+  mode: 'frame', clock: 0, sync: 2, mult: 1, freeHz: 50,
+  sentence: 'Fixed rate: the table steps 50 times a second (20 ms each), as on the original machines. It does not follow your song\'s tempo.',
+  macros: [0, 0, 100], restart: 0,
+  timeRight: 'song: 128 bpm (host)',
+  timeline: {
+    steps: 50, release: 36, beats: [0, 23.4375, 46.875], beatsAligned: false, beatLabel: '',
+    timeLabels: [[10, '0.2 s'], [20, '0.4 s'], [30, '0.6 s'], [40, '0.8 s'], [50, '1.0 s']],
+    lanes: [
+      { name: 'Osc 1', sub: 'pitch', h: 96, kind: 'pitch', values: [0, 5, 9], labels: true, labelSteps: 4, wave: 'Saw' },
+      { name: 'Osc 2', h: 28, kind: 'none' },
+      { name: 'Osc 3', h: 28, kind: 'none' },
+      { name: 'Filter', h: 28, kind: 'none', note: 'not used by the table: follows the Filter + Chip page' }
+    ]
+  },
+  status: { text: 'Applied: this is what you hear', color: '#8FD18A', w: 214 }, canApply: false, edited: false,
+  lines, footer: `${lines.length} lines, ${bytes} bytes (at most 1024 lines and 32 768 bytes). Saved with the program and in tone files.`
+});
+dashed(132, 96, 128, 48);
+bubble(640, 288, 380, 'How fast this sound\'s table steps: Fixed rate (about 50 or 60 a second, as on the chip), Follow tempo (with the song), or Free rate (you choose).');
+</script></body></html>

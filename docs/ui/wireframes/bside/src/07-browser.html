@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 07 Browser</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// The shared Browser page with B-Side's factory bank of 64 (names and categories from presets/bside/factory/*.json).
+page({
+  title: 'B-Side round 1: Browser (shared page, B-Side factory bank)', part: null, rail: 6,
+  program: { slot: 'E4', name: 'Open Major Steps' },
+  help: ['Step speed', 'How fast the table of the selected program steps: Fixed rate, Free rate or Follow tempo. You can change it on the Table page after loading.'],
+  notes: [
+    '- The same page as in Vintage Synth: pick a program from the 8 x 8 grid, load it or only one of its sounds, and save your own.',
+    '- The category chips are B-Side\'s nine categories, in the bank\'s order.',
+    '- New for B-Side: the selected program shows its step speed, so you see before loading whether it follows the song\'s tempo (owner decision F8).',
+    '- A sound\'s table travels with it: loading a tone or a tone file brings its table along.'
+  ],
+  count: 'No parameters on this page (buttons and the grid only).'
+});
+const P64 = [["A1","Init","Init"],["A2","Moving Pulse","Lead"],["A3","Synced Climb","Lead"],["A4","Glass Ring","Lead"],["A5","Closing Door","Bass"],["A6","Blip Bass","Bass"],["A7","Major Steps","Arpeggio"],["A8","Minor Steps","Arpeggio"],["B1","Short Kick","Percussion"],["B2","Dry Snare","Percussion"],["B3","Tick Hat","Percussion"],["B4","Slow Saw Pad","Pad"],["B5","Shared Chord Pad","Pad"],["B6","Band Sweep","Sound FX"],["B7","Pulse Over Pad","Dual"],["B8","Bass And Lead","Split"],["C1","Noise Edge Lead","Lead"],["C2","Warm Saw Lead","Lead"],["C3","Hollow Triangle","Lead"],["C4","Short Pluck","Lead"],["C5","Bright Filter Lead","Lead"],["C6","Mixed Wave Lead","Lead"],["C7","Ring Sync Lead","Lead"],["C8","Flicker Octave","Lead"],["D1","Ring Square Lead","Lead"],["D2","Narrow Band Lead","Lead"],["D3","Scoop Pulse","Lead"],["D4","Thump Bass","Bass"],["D5","Sweep Pulse Bass","Bass"],["D6","Rubber Bass","Bass"],["D7","Octave Hop Bass","Bass"],["D8","Round Saw Bass","Bass"],["E1","Sync Growl Bass","Bass"],["E2","Ring Bass","Bass"],["E3","Sub Triangle Bass","Bass"],["E4","Open Major Steps","Arpeggio"],["E5","Minor Seventh Steps","Arpeggio"],["E6","Filtered Chord","Arpeggio"],["E7","Fifth Stab","Arpeggio"],["E8","Shifting Chord","Arpeggio"],["F1","Suspended Steps","Arpeggio"],["F2","Major Seventh Steps","Arpeggio"],["F3","Square Kick","Percussion"],["F4","Falling Noise Snare","Percussion"],["F5","Body Snare","Percussion"],["F6","Key Tom","Percussion"],["F7","Open Hat","Percussion"],["F8","Rattle Snare","Percussion"],["G1","Swept Snare","Percussion"],["G2","Shimmer Cymbal","Percussion"],["G3","Rim Click","Percussion"],["G4","Slow Pulse Pad","Pad"],["G5","Filter Swell Pad","Pad"],["G6","Soft Triangle Pad","Pad"],["G7","Mixed Wave Pad","Pad"],["G8","Zap Down","Sound FX"],["H1","Siren Loop","Sound FX"],["H2","Wind Gust","Sound FX"],["H3","Data Chatter","Sound FX"],["H4","Low Blast","Sound FX"],["H5","Octave Stack","Dual"],["H6","Chord Shimmer","Dual"],["H7","Kick And Snare","Split"],["H8","Bass And Chords","Split"]];
+const CATS = ['Init', 'Lead', 'Bass', 'Arpeggio', 'Percussion', 'Pad', 'Sound FX', 'Dual', 'Split'];
+const CAT_COL = ['#E8615A', '#5B7CE6', '#F2A23A', '#C9C94A', '#D45BC9', '#5BC96B', '#E65B8C', '#E6855B', '#4BC0D9'];
+// top row
+panel(124, 60, 1224, 92, '', {});
+document.querySelectorAll('.panel .hd')[0].remove();
+btn(136, 72, 216, 34, 'Factory (read-only)');
+add(`<div class="abs" style="left:364px;top:72px;width:246px;height:34px;border:1px solid #3A3F48;border-radius:4px;background:#1B1D22;color:${C.sec};padding:8px 10px">Search name...</div>`);
+const chips = ['All'].concat(CATS);
+let cx = 628, cy = 72;
+chips.forEach((c, i) => {
+  const w = 30 + c.length * 7.6;
+  if (cx + w > 1340) { cx = 628; cy += 38; }
+  const on = i === 0;
+  add(`<div class="abs" style="left:${cx}px;top:${cy}px;width:${w}px;height:30px;border-radius:15px;border:1px solid #3A3F48;background:${on ? C.global : '#1B1D22'};color:${on ? C.onAccent : C.text};font-size:12.5px;font-weight:${on ? 700 : 400};display:flex;align-items:center;justify-content:center;gap:6px">${i ? `<span style="width:8px;height:8px;border-radius:4px;background:${CAT_COL[i - 1]}"></span>` : ''}${c}</div>`);
+  cx += w + 8;
+});
+// grid
+const gx = 160, gy = 186, cw = 118, ch = 64, rh = 70;
+for (let c = 0; c < 8; ++c) txt(gx + c * cw, 166, String(c + 1), { size: 12, w: cw - 6, align: 'center', color: C.sec });
+for (let r = 0; r < 8; ++r) {
+  txt(136, gy + r * rh + 24, 'ABCDEFGH'[r], { size: 12, color: C.sec });
+  for (let c = 0; c < 8; ++c) {
+    const [slot, name, cat] = P64[r * 8 + c];
+    const sel = slot === 'E4';
+    add(`<div class="abs" style="left:${gx + c * cw}px;top:${gy + r * rh}px;width:${cw - 6}px;height:${ch}px;background:#23262C;border-radius:4px;border:${sel ? `2px solid ${C.text}` : '1px solid #2C3038'};border-left:4px solid ${CAT_COL[CATS.indexOf(cat)]};padding:6px 8px;font-size:12px;line-height:1.25">${name}<div style="position:absolute;right:6px;bottom:4px;font-size:10.5px;color:${C.sec}">${slot}</div></div>`);
+  }
+}
+// selected program
+panel(1122, 164, 226, 584, 'Selected program');
+txt(1134, 204, 'Open Major Steps', { size: 17, bold: true });
+txt(1134, 230, 'E4  by Exitium', { size: 12, color: C.sec });
+add(`<div class="abs" style="left:1134px;top:250px;font-size:12.5px;display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:5px;background:${CAT_COL[3]}"></span>Arpeggio</div>`);
+add(`<div class="abs" style="left:1134px;top:274px;width:202px;height:38px;border:1px solid #3A3F48;border-radius:4px;background:#1B1D22;padding:4px 8px;font-size:11.5px;line-height:1.3"><span style="color:${C.sec}">Step speed (table)</span><br><b>Fixed rate, 50 per second</b></div>`);
+btn(1134, 322, 202, 32, 'Load program', { bold: true });
+txt(1134, 366, 'Take only the sound of one part:', { size: 11.5, color: C.sec });
+seg(1134, 384, 202, 28, ['Lower tone', 'Upper tone'], 0, { size: 12 });
+txt(1134, 416, 'Upper tone: not heard (Whole).', { size: 10.5, color: C.sec });
+btn(1134, 434, 98, 28, 'Tone &gt; Lower', { size: 11.5 });
+btn(1238, 434, 98, 28, 'Tone &gt; Upper', { size: 11.5 });
+txt(1134, 478, 'Your programs', { size: 11.5, color: C.sec });
+btn(1134, 496, 98, 28, 'Save', { size: 12 });
+btn(1238, 496, 98, 28, 'Save as...', { size: 12 });
+btn(1134, 530, 98, 28, 'Init (blank)', { size: 12 });
+txt(1134, 572, 'Tone files (edited part)', { size: 11.5, color: C.sec });
+btn(1134, 590, 98, 28, 'Save tone...', { size: 12 });
+btn(1238, 590, 98, 28, 'Load tone...', { size: 12 });
+txt(1134, 632, 'Banks', { size: 11.5, color: C.sec });
+btn(1134, 650, 98, 28, 'Import...', { size: 12 });
+btn(1238, 650, 98, 28, 'Export bank...', { size: 11.5 });
+txt(1134, 690, 'Factory programs are read-only:', { size: 10.5, color: C.sec });
+txt(1134, 704, 'Save as... stores a copy.', { size: 10.5, color: C.sec });
+dashed(1130, 270, 210, 46);
+bubble(800, 280, 320, 'How fast the table of the selected program steps: Fixed rate, Free rate or Follow tempo. You can change it on the Table page after loading.');
+</script></body></html>

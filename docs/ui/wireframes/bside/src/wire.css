@@ -1,0 +1,47 @@
+/* Shared look of the B-Side wireframes (docs/ui/bside-editor-design.md, "Regenerating the pictures").
+   Colours are the editor's theme tokens (docs/architecture.md 9.2.3). Picture size 1600 x 884, like
+   Vintage's wireframes: a title row, the editor at 100 % (1360 x 784) and a notes column. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  width: 1600px; height: 884px; overflow: hidden; position: relative;
+  background: #121316; color: #E8EAED;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+.abs { position: absolute; }
+.title { position: absolute; left: 20px; top: 12px; font-size: 20px; font-weight: 700; }
+.size { position: absolute; right: 20px; top: 18px; font-size: 13px; font-weight: 700; }
+#ed { position: absolute; left: 20px; top: 60px; width: 1360px; height: 784px; background: #16181C;
+      border: 2px solid #3A3F48; overflow: hidden; }
+.side { position: absolute; left: 1400px; top: 60px; width: 186px; height: 784px; border: 1px solid #30343B;
+        border-radius: 6px; padding: 12px; font-size: 11.5px; line-height: 1.36; color: #E8EAED; }
+.side h4 { margin: 4px 0 8px 0; font-size: 11px; letter-spacing: .04em; }
+.side p { margin: 0 0 9px 0; }
+.side .bottom { position: absolute; left: 12px; right: 12px; bottom: 14px; border-top: 1px solid #30343B; padding-top: 8px; }
+.panel { position: absolute; background: #23262C; border-radius: 6px; overflow: hidden; }
+.panel .hd { position: absolute; left: 0; top: 0; right: 0; height: 30px; padding: 0 12px; line-height: 30px;
+             font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.lbl { position: absolute; white-space: nowrap; color: #A9AFB8; font-size: 13px; }
+.val { position: absolute; white-space: nowrap; font-weight: 700; font-size: 13px; text-align: right; color: #E8EAED; }
+.track { position: absolute; height: 6px; border-radius: 3px; background: #3A3F48; }
+.fill { position: absolute; height: 6px; border-radius: 3px; }
+.thumb { position: absolute; width: 14px; height: 20px; border-radius: 3px; background: #D9DCE1; }
+.segrow { position: absolute; display: flex; border: 1px solid #3A3F48; background: #1B1D22; border-radius: 4px; overflow: hidden; }
+.seg { flex: 1 1 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;
+       border-left: 1px solid #3A3F48; color: #E8EAED; font-size: 13px; }
+.seg:first-child { border-left: none; }
+.btn { position: absolute; display: flex; align-items: center; justify-content: center; border: 1px solid #3A3F48;
+       background: #2A2E35; border-radius: 4px; font-size: 13px; white-space: nowrap; color: #E8EAED; }
+.txt { position: absolute; }
+.gbox { position: absolute; background: #1A1C21; border: 1px solid #30343B; border-radius: 4px; overflow: hidden; }
+.gbox svg { position: absolute; left: 0; top: 0; }
+.bubble { position: absolute; background: #F2F3F5; color: #16181C; border-radius: 6px; padding: 8px 10px;
+          font-size: 12.5px; line-height: 1.35; box-shadow: 0 2px 8px rgba(0,0,0,.5); z-index: 20; }
+.dashed { position: absolute; border: 2px dashed #E8EAED; border-radius: 6px; z-index: 19; pointer-events: none; }
+.badge { position: absolute; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 1px 6px;
+         border-radius: 8px; border: 1px solid; white-space: nowrap; line-height: 14px; }
+.mono { font-family: Menlo, Monaco, "Courier New", monospace; }
+.rail-btn { position: absolute; left: 8px; width: 96px; height: 70px; border-radius: 6px; background: #23262C;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.rail-btn svg { margin-bottom: 6px; }

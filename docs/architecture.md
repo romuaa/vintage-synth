@@ -1357,7 +1357,7 @@ Global, appended last: `chip.clock` (Chip Clock: 50 Hz system, 60 Hz system; def
 - **Patch data, not automatable:** the table (lanes and restart section). Saved in the state and
   in presets (8.8).
 - Envelope displays: attack 2, 8, 16, 24, 38, 56, 68, 80, 100, 250, 500, 800 ms, 1, 3, 5, 8 s;
-  decay and release 3 × those. Cutoff is displayed in register units until S6 shows Hz.
+  decay and release 3 × those. Cutoff is displayed in register units until S6 shows Hz (superseded: Hz followed by the register value, 9.9.5).
 - Before v1.0 `stateVersion` stays 1; follow the `add-parameter` skill.
 
 ### 8.8 Presets and state
@@ -1471,7 +1471,7 @@ same traces are replay inputs, which proves the program engine and the chip toge
 | Step | Scope |
 |---|---|
 | S5 | Shared Chip layout (one chip per part, up to three notes, one per oscillator, shared filter; an allocator voice limit ≤ 16); chord-into-one-voice (`key1`–`key3`); Look-ahead restart (latency = `gateoff` ticks, changed only at prepare); kit mode (key ranges → sub-tables); optional global tick phase |
-| S6 | Table editor UI, Hz display of the cutoff, presets and factory bank, release together with Exitium Vintage Synth's M7–M8 |
+| S6 | Table editor UI, Hz display of the cutoff, presets and factory bank, release together with Exitium Vintage Synth's M7–M8 (**superseded for the editor and the Hz display by 9.9**, 2026-11-30; the graphical table editor stays later, 9.9.11) |
 
 **Owner decisions of 2026-11-27 (`docs/decisions.md`, "B-Side's first release", F1 to F5; these win
 over the table above):** B-Side's first release comes **before S5**. It contains B-Side's own editor
@@ -3889,6 +3889,598 @@ M7 code starts only after **S1a has merged** (both touch the editor and the proc
 | U5 | Delay and reverb on/off | (a) power switch that sets the level to 0 and back (no new parameters, 9.3.6); (b) new parameters `fx.delay.on`, `fx.reverb.on` (174 parameters; programs without them load as On) | **(a)**: the engine already treats level 0 as off; no state or program change |
 | U6 | Value display of 0–10 panel parameters | (a) as the host shows them today, 0.0–10.0; (b) percent (changes the parameters' text in hosts too) | **(a)**: one text everywhere |
 | U7 | Help bubbles | (a) on, after 600 ms hover, plus the help line; (b) help line only; (c) a switch | **(a)** for now; add a switch if it gets in the way |
+
+### 9.9 B-Side editor (contract, 2026-11-30, amended after the independent review; owner decisions F15 to F22)
+
+The custom editor of Exitium B-Side, built on the component library of 9.2 and the frame of 9.3.8.
+Approved design: `docs/ui/bside-editor-design.md` and the wireframes `docs/ui/wireframes/bside/*.png`
+(round 1, "pictures OK", F15): **the direction, not a pixel specification.** Help texts: the single
+source `docs/ui/bside-help-texts.md`. Judgement calls: `docs/decisions.md`, "B-Side editor contract"
+and "B-Side editor contract after the independent review", marked (review). Items marked "(owner:
+pending, Fnn)" are open owner questions; until they are answered the option written here is built.
+
+**This subsection wins over:** the S6 row of 8.11 (the table editor and the Hz display are here; S6's
+graphical table editor stays later, 9.9.11); "Cutoff is displayed in register units until S6 shows Hz"
+in 8.7 (9.9.5); "`shell::InstrumentEditor` stays as the fallback B-Side uses until S6" in 9.1.1 (B-Side
+gets its own editor in E1c); 9.6's `host_smoke` row (9.9.10); 9.1.1's "`source/common/ui` …
+`juce_gui_basics` only", which was never exact (`ParamMirror.h` includes `juce_audio_processors`) and
+reads from now on "`source/common/ui` uses JUCE's GUI modules and the processor's parameter classes,
+nothing from an instrument". 9.1 to 9.6 hold for B-Side wherever this subsection is silent: the
+editor-processor boundary (9.1.2), `EditorState` (9.1.3), `UiFeed` (9.1.4), the live-automation rule
+and gestures (9.1.5), threading (9.1.6), interaction rules, components, theme, size and accessibility
+(9.2), inactive display (9.3.9), derived pictures (9.4), budgets (9.5), tests (9.6). Read "172" there as
+"204" for B-Side.
+
+| Term | Meaning |
+|---|---|
+| edited part, part page, global page, primary control, secondary binding, tick | as 9 (part pages here: Oscillators, Filter + Chip, Table) |
+| applied table | the part's table the sound uses: `PresetManager::currentTable (part)` |
+| draft | the table text in the editor, split into lines; **edited** means the draft differs from the applied table's lines (9.9.6) |
+| compiled table | `program::readTable` of the applied table's lines joined with LF (`ok` true); none for an empty table |
+| at rest | a held note 60 at velocity 1 with no bend, wheel 0, no glide, no unison detune and every smoothed value at its target |
+| display run | a `ProgramEngine` run on the message thread for a picture (9.9.4) |
+
+#### 9.9.1 Files, source lists, shared changes, the Vintage-unchanged rule
+
+```
+source/bside/ui/                    bs::ui, JUCE: BSideEditor (createEditor), PageList.h, OscillatorsPage, FilterChipPage,
+                                    TablePage, PlayPartPanels, SharedPageHooks (the Arp + Seq note, the Browser line),
+                                    TableTextEditor, TableTokeniser, RoutingView, FilterModeToggles, TableTimelineView
+source/bside/ui/models/             JUCE-free: ChipScopeModel, ChipEnvelopeModel, ChipFilterResponse, TableTimelineModel,
+                                    TableDraftModel, StepSpeedText, FilterModeBits.h
+source/bside/ui/TableDrafts.h       JUCE-free, owned by the processor, message thread only (9.9.6)
+source/bside/program/TableMarks.*   JUCE-free: what a compiled table writes (9.9.7)
+source/bside/engine/HostMapping.h   JUCE-free: the parameter-to-engine mapping of Part::hostFor (9.9.4.0)
+source/bside/params/CutoffText.*    the cutoff parameter class and its text functions (9.9.5)
+source/common/ui/pages/             moved from source/vintage/ui: ArpSeqPage, EffectsPage, BrowserPage, and
+                                    KeyboardPanel (the "Keyboard layout" panel of PlayPage)
+tests/support/ui/                   moved from tests/ui: NullGraphicsContext.h and the instrument-free walk logic of EditorWalk.h
+tests/bside/ui/                     B-Side's editor rig and UI tests; golden/ its layout goldens
+```
+- New `.cpp` files: `source/bside/**` → `BS_SOURCES`; `source/common/ui/pages` → `VS_COMMON_SOURCES`
+  (and out of `VS_VINTAGE_SOURCES`). B-Side's UI tests join `BSideTests`; a new test executable, if any,
+  joins `scripts/sanitize-targets.sh`. The docs check adds `source/bside/ui/models`,
+  `source/bside/ui/TableDrafts.h` and `source/bside/engine/HostMapping.h` to its JUCE-free paths
+  (`source/bside/program/*` is JUCE-free already).
+- Binary data target `BSideUiData` (namespace `bs_ui`): `docs/ui/bside-help-texts.md` and the two Inter
+  font files (as `VintageUiData`); linked to `BSide` and `bs_test_core`.
+- `BSideProcessor` overrides `createEditor()` with `bs::ui::BSideEditor`, owns `TableDrafts` (accessor
+  `getTableDrafts()`, message thread only), binds the cutoff text (9.9.5) and calls `setUiPageNames
+  (kBSidePageNames)`, so B-Side sessions gain the `UiState` child of 9.1.3; before 1.0 `stateVersion`
+  stays 1 and a session without the child opens with the defaults. `source/bside/PluginEditor.h` is
+  removed; `shell::InstrumentEditor` stays in `source/common/shell` (the skeleton's default).
+- **Text component:** `juce::CodeEditorComponent` on `juce::CodeDocument` (9.9.6), used as JUCE's own
+  widget, never subclassed. `juce_gui_extra` is already compiled and linked into both plugins:
+  `vs_configure_plugin` links `juce::juce_audio_utils` (`CMakeLists.txt`), which depends on
+  `juce_audio_processors`, which depends on `juce_gui_extra` (`external/JUCE/modules/.../juce_audio_processors.h`,
+  "dependencies"). No new module, licence or library.
+
+**Shared changes** (E1a makes them all; no later step changes a shared file). Each default leaves Vintage
+exactly as it is, and **no component is created while a hook is unset** (Vintage's goldens list every
+component).
+| Shared change | Default for Vintage |
+|---|---|
+| `ArpSeqPage`, `EffectsPage`, `BrowserPage` move to `source/common/ui/pages` unchanged | identical |
+| `KeyboardPanel` is the "Keyboard layout" `Panel` itself (a subclass of `Panel`, not a wrapper), moved out of `PlayPage`, with the mode sentence and the strip caption that `PlayPage::paintOverChildren` draws today; an optional caption text hook | Vintage's caption; `PlayPage` keeps `getStrip`, `getModeSwitch`, `getBalance`, `modeSentence`, `sentenceFor` and stays in `source/vintage/ui` |
+| `ArpSeqPage`: an optional note line under the top panel (text, target page) | unset: no component |
+| `BrowserPage`: an optional extra line in the selected-program panel (a function of the slot giving the text) | unset: no component |
+| `BoundComponent::setOverrideMark (caption)`: a display-only mark with a caption | never set: nothing painted |
+| `BoundComponent::addTextDependency (int paramIndex)`: also refresh the value text when that parameter changes | none |
+| `SegmentedSwitch`: an optional layout in rows (segments per row) | one row |
+| `PresetManager::tableGeneration (int part) const` (an atomic, any thread), bumped whenever that part's table is replaced (program, tone, `setTable`, Init, session restore) | always 0 (no tables) |
+| `PresetManager::currentTable (int part, std::uint32_t& generation) const`: the table and its generation read together under the manager's lock (a host may restore state on another thread) | unused |
+| `PresetManager::slotHasTable (int slot, int tone) const` (any thread, under the lock): whether the stored program in the shown bank has a table for that tone | unused (false) |
+
+**Vintage-unchanged rule.** No step of 9.9 may change what Vintage's editor shows, does or sounds like.
+Gate of every E step (the step's preflight report shows each):
+1. `git diff --exit-code origin/main -- tests/ui/golden` (Vintage's layout goldens byte-identical) and
+   every Vintage test passing.
+2. **Edits to existing tests are limited to `#include` lines** of `tests/ui/ArpSeqPageTests.cpp`,
+   `BrowserPageTests.cpp`, `PlayEffectsTests.cpp` (the effects page) and the tests that use
+   `NullGraphicsContext.h` or `EditorWalk.h`, plus the rewrite of the B-Side identity test
+   `tests/bside/integration/ShellContractTests.cpp` "Product name: B-Side's placeholder editor …"
+   (it asserts `shell::InstrumentEditor`; it becomes the 9.3.8 test of B-Side's own frame), and the E2
+   lines of 9.9.5. Each edit is listed in the PR (as 8.2.4 item 4); no test is removed or weakened.
+3. **Vintage's pictures:** `VintageSynthTests "[.uishots]"` before and after, same machine and build
+   type: every PNG byte-identical (`cmp`). (9.6's objection to image snapshots is variance between
+   machines; one machine has none.)
+4. **Vintage's sound:** `render_regression "[.bitdump]"` before and after (8.2.4 item 1): identical bytes;
+   Vintage's parameter dump and state bytes identical (8.2.4 items 2 and 3).
+5. **B-Side's sound:** `bside_render "[.bside-bitdump]"` before and after: identical bytes. E1b adds
+   this hidden case (the raw float output of every `tests/bside/render/scripts` script at block sizes
+   512 and 61, written to `$VS_DUMP_DIR`, as Vintage's `BitDump.cpp`); from E1b on every step runs it.
+
+A step that would change a Vintage golden, picture or dump stops and asks the orchestrator.
+
+#### 9.9.2 Frame
+| Item | Rule |
+|---|---|
+| Pages, rail order | 0 Oscillators, 1 Filter + Chip, 2 Table (part pages); 3 Play, 4 Arp + Seq, 5 Effects, 6 Browser (global pages). `kBSidePageNames` = `oscillators`, `filter`, `table`, `play`, `arpseq`, `effects`, `browser` (saved by name, 9.1.3). Ctrl/Cmd+1 … 7 select them |
+| Part pages | part switch, "Editing: LOWER/UPPER", frame line, panel headers and accents in the part's tint (9.2.3); Upper while `key.mode` is Whole shows the banner of 9.3.8 |
+| Global pages | neutral tint, "Showing: whole instrument" and both part chips |
+| Top bar, output popover, help line and bubbles, Size menu | as Vintage as built (9.3.8): `<` `>`, slot, bank, program name menu, Load..., Save..., meter, Master (`master.volume`), LIMIT chip and popover (`master.limiter`, `master.limiter.ceiling`), Size |
+| Product name | 9.3.8's block at the foot of the rail ("EXITIUM", "B-Side", the build's version, from `getName()`) |
+| Size | 1360 × 784 at 100 %, 75–200 %, fixed aspect (9.2.4) |
+| Page hints | the "Page hints" list of `docs/ui/bside-help-texts.md`, kept in the page list |
+
+#### 9.9.3 Pages
+Columns as 9.3. `<p>` = edited part; N = 1, 2, 3; M = the source of N (3 for 1, 1 for 2, 2 for 3:
+`chip::detail::syncSource`). Value text is the parameter's own (9.2.1).
+
+**9.9.3.1 Oscillators (part page; 30 per part).** Three identical strips.
+| Panel | Label | ID | Control | Captions / graph / inactive |
+|---|---|---|---|---|
+| Oscillator N | (header note) | | text | "goes through the filter" / "goes direct (not filtered)" from `<p>.oscN.filter` (display) |
+| | (picture) | | `ScopeView` fed by `ChipScopeModel` (9.9.4.1) | caption: wave name and, for waves with Pulse, the effective width; Off: "Off: silent (its pitch can still drive sync or ring)" |
+| | Waveform | `<p>.oscN.wave` | segmented, rows 5 + 4 | the choice labels |
+| | Coarse tune (semitones) | `<p>.oscN.coarse` | bipolar slider, stepped | |
+| | Fine tune | `<p>.oscN.fine` | bipolar slider | |
+| | Pulse width | `<p>.oscN.pw` | slider | inactive unless the wave contains Pulse (Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse) |
+| | Sync to Osc M | `<p>.oscN.sync` | toggle | |
+| | Ring by Osc M | `<p>.oscN.ring` | toggle | inactive unless the wave contains Triangle (Triangle, Tri+Saw, Tri+Pulse, Tri+Saw+Pulse) |
+| Loudness envelope | Attack, Decay, Sustain, Release | `<p>.oscN.attack` `.decay` `.sustain` `.release` | 4 stepped sliders | `EnvelopeView` with `ChipEnvelopeModel` (9.9.4.2); all inactive while the wave is Off and the compiled table's `lanes[N-1].numRows` is 0 |
+
+Envelope handles (secondary bindings, 9.3.2's geometry): Peak x = attack; Sustain start x = decay, y =
+sustain; Sustain end y = sustain; Release end x = release. `EnvelopeView` moves its handles smoothly;
+the stepped parameter takes the nearest setting and the next tick redraws the handle there (no
+change to the shared view).
+
+**9.9.3.2 Filter + Chip (part page; 15 per part).**
+| Panel | Label | ID | Control | Captions / graph / inactive |
+|---|---|---|---|---|
+| Filter | Passes: Low, Band, High | `<p>.filter.mode` | `FilterModeToggles` (9.9.4.6) | three toggles = the three bits |
+| | (picture) | | `ResponseCurveView` with `ChipFilterResponse` (9.9.4.3) | dashed: the other model; handle below |
+| | Cutoff | `<p>.filter.cutoff` | slider | text 9.9.5; `addTextDependency` on `<p>.chip.model` and `<p>.chip.variation` |
+| | Resonance | `<p>.filter.resonance` | slider, stepped | |
+| | Key follow | `<p>.filter.key_follow` | slider | |
+| | Playing softer closes the filter by | `<p>.vel.cutoff` | slider | |
+| | Filter for | `<p>.filter.topology` | segmented | "Per note", "Shared" |
+| What goes through the filter | Osc 1, Osc 2, Osc 3 | `<p>.osc1.filter` `.osc2.filter` `.osc3.filter` | segmented each, in `RoutingView` | "Direct", "Filter" |
+| | Osc 3 when direct | `<p>.osc3.mute` | segmented | "Heard", "Silent"; inactive while `<p>.osc3.filter` is On |
+| Chip | Model | `<p>.chip.model` | segmented | sentence per model |
+| | Chip variation (Model A only) | `<p>.chip.variation` | slider | inactive on Model B |
+| | Chip volume | `<p>.chip.volume` | slider, stepped | |
+| | Volume click | `<p>.chip.volume_dc` | segmented | |
+| | Resolution | `<p>.chip.resolution` | segmented | |
+
+Inactive: Passes, Cutoff, Resonance, Key follow and Playing softer while no oscillator goes through the
+filter (all three `oscN.filter` Off and the compiled table has no `route` command, `TableMarks`).
+**Filter handle** (secondary bindings): x → cutoff = `cutoffRegisterForHz (model, variation, hz at the
+pointer)` (9.9.5: the lowest register reaching that frequency, so the handle never jumps between
+distant registers on Model A), the handle drawn at the parameter's own frequency and clamped to the
+plot (the axis ends at 20 kHz, `ResponseCurveView::kAxisHighHz`; Model A reaches about 21 kHz at 2047);
+y → resonance, up = more, 200 px = full range; fine modifier on both. A note under the Chip panel:
+Model, Filter for, Resolution and Volume click fade the part's notes for 3 ms (8.21.1).
+
+**9.9.3.3 Table (part page; 8 per part + `chip.clock`).**
+| Panel | Label | ID | Control | Captions / graph / inactive |
+|---|---|---|---|---|
+| Step speed | (mode) | `<p>.tick.rate` | segmented, 22 px text | **"Fixed rate", "Free rate", "Follow tempo"** (aliases of Frame, Free, Tempo: F18); sentence 9.9.8 |
+| | Fixed rate (chip clock, both parts) | `chip.clock` | segmented | "50 per second", "60 per second"; never inactive |
+| | Steps per beat | `<p>.tick.sync` | segmented | "6", "12", "24", "48"; inactive unless Tempo |
+| | Free rate (steps per second) | `<p>.tick.free_hz` | slider | inactive unless Free |
+| | Speed multiplier (all three modes) | `<p>.tick.mult` | segmented | "x1" … "x8" |
+| Shape the table | Pulse width offset | `<p>.macro.pw_offset` | bipolar slider | |
+| | Cutoff offset | `<p>.macro.cutoff_offset` | bipolar slider | |
+| | Sweep depth | `<p>.macro.sweep_depth` | slider | inactive while the part has no table or the table has no `sweep` or `pingpong` (`TableMarks`) |
+| | How each note starts | `<p>.restart.policy` | segmented | sentence per policy |
+| What the table plays | (picture) | | `TableTimelineView` (9.9.4.4) | |
+| Table text | (text) | | `TableTextEditor` (9.9.6) | |
+
+`tick.*` are inactive while the part has no table; the offsets and the note start stay active (they act
+on the controls' own values and on every note, `ProgramEngine::effPulse`, `effCutoff`). The layout is
+the same in the three modes. Step speed is the page's first control in reading order (F17).
+
+**9.9.3.4 Play (global page; 3 + 11 per part).** `KeyboardPanel` (9.3.4: `key.mode`, `key.split_point`,
+`mix.balance`; the keys play notes) with B-Side's caption "Whole = one sound on all keys (Lower). Dual =
+both sounds on every key."; no Character panel. `PlayPartPanels`, once per part:
+| Label | ID | Control | Notes |
+|---|---|---|---|
+| Voices | `<p>.assign.mode` | segmented | |
+| Unison voices | `<p>.assign.unison_voices` | segmented | inactive unless Unison |
+| Unison detune | `<p>.unison.detune` | slider | inactive unless Unison |
+| Glide time | `<p>.porta.time` | slider | |
+| Glide | `<p>.porta.mode` | segmented | "Always", "Legato only"; inactive while Glide time is 0 |
+| Pitch bend range | `<p>.bend.range` | slider (stepped) | |
+| Mod wheel vibrato | `<p>.mod.wheel_vibrato` | slider | |
+| Vibrato speed | `<p>.vibrato.rate` | slider | |
+| Playing softer makes it quieter by | `<p>.vel.volume` | slider | |
+| Pan L ↔ R | `<p>.mix.pan` | bipolar slider | |
+| Level | `<p>.mix.level` | slider | |
+| Table steps | | display line + link (F17) | 9.9.8 |
+
+**9.9.3.5 Arp + Seq, Effects, Browser (global pages).** 9.3.5, 9.3.6 and 9.3.7 unchanged, plus two
+hooks set by `SharedPageHooks`: the Arp + Seq note "Arpeggios inside a sound (its table) are timed on
+the Table page >" (help `ui.table_arp_note`; a click opens the Table page for the arpeggiator's target
+part, Lower for Both); the Browser's line "Step speed (table)" for the selected stored program (help
+`ui.browser_steps`), per tone shown (Lower; Upper too when its `key.mode` is not Whole):
+"No table" when `slotHasTable` is false; else from `slotValue` of `tick.rate`, `tick.free_hz`,
+`tick.mult`, `tick.sync` and `chip.clock`: "Fixed rate, 50.1 per second", "Free rate, 30.0 per second"
+or "Follow tempo, 12 per beat" — **no figures for Follow tempo** (the tempo of a stored program is not
+defined).
+
+**9.9.3.6 Completeness (204 of 204).**
+| Where | Primary controls | Count |
+|---|---|---|
+| Oscillators | `oscN.wave`, `.coarse`, `.fine`, `.pw`, `.sync`, `.ring`, `.attack`, `.decay`, `.sustain`, `.release` | 30 × 2 = 60 |
+| Filter + Chip | `filter.mode`, `.cutoff`, `.resonance`, `.key_follow`, `.topology`, `vel.cutoff`, `oscN.filter` (3), `osc3.mute`, `chip.model`, `.variation`, `.volume`, `.volume_dc`, `.resolution` | 15 × 2 = 30 |
+| Table | `tick.rate`, `.sync`, `.free_hz`, `.mult`, `macro.pw_offset`, `.cutoff_offset`, `.sweep_depth`, `restart.policy`; `chip.clock` | 8 × 2 + 1 = 17 |
+| Play | `key.mode`, `key.split_point`, `mix.balance`; `assign.mode`, `.unison_voices`, `unison.detune`, `porta.time`, `.mode`, `bend.range`, `mod.wheel_vibrato`, `vibrato.rate`, `vel.volume`, `mix.pan`, `mix.level` | 3 + 11 × 2 = 25 |
+| Arp + Seq | 9.3.5 | 58 |
+| Effects | 9.3.6 | 11 |
+| Top bar, output popover | `master.volume`; `master.limiter`, `master.limiter.ceiling` | 3 |
+| **Total** | per part 64 × 2 = 128, global 76 | **204** |
+Every per-part suffix has its primary control on exactly one of Oscillators, Filter + Chip, Table,
+Play (30 + 15 + 8 + 11 = 64).
+
+#### 9.9.4 New components and derived pictures
+
+Every component splits as 9.2.1: a JUCE-free model (values, geometry, interaction logic; tested
+without a display) and a component that forwards events and paints. Every picture follows 9.4:
+computed on the message thread, only when an input changed (mirror tick, `tableGeneration`,
+`UiFeed::internalRate`, `UiFeed::hostBpm`), through **the sound's own path**; nothing is read from or
+added to the audio thread; `paint()` allocates nothing. **Every "picture equals the sound" test must be
+able to fail:** it compares against a path the picture does not use (the processor's own voice, or an
+independent formula) and names the mutation it catches; E8's reviewer checks each by breaking the
+model once.
+
+**9.9.4.0 Host mapping (`HostMapping.h`, E1b).** The mapping `Part::hostFor` applies, as a pure
+function that keeps `hostFor`'s exact order of operations, so the voice's values stay bit-identical:
+```cpp
+namespace vs::bside::engine
+{
+struct ContinuousValues { std::array<double, 17> v; };   // Part's smoothed values, in Part::Smoothed order sFine1 … sUnisonDetune
+HostInputs hostInputs (const PartParams& p, const ContinuousValues& c, double pitchBase, int note, double velocity) noexcept;
+ContinuousValues continuousAtTarget (const PartParams& p) noexcept;  // float -> double exactly as Part::followParams builds its goals
+HostInputs hostInputsAtRest (const PartParams& p, int note, double velocity) noexcept
+    { return hostInputs (p, continuousAtTarget (p), static_cast<double> (note), note, velocity); }
+}
+```
+- `pitchBase` is everything added to the note before coarse and fine; `Part::hostFor` passes
+  `note + glide + bend + vibrato + detune + testDetune` computed as today, then `hostInputs` adds
+  coarse and fine in today's order (`base + coarse + fine`). The integer and choice fields come from
+  `p` (today `applied`), the continuous ones from `c` (today `c.v[...]`). `kWaveBits` and `kModeBits` move
+  with it.
+- Test seam: `Part::hostInputsForVoice (int i) const` next to the existing test aids of `Part.h`.
+- Gates (E1b): `bside_render "[.bside-bitdump]"` identical before and after; `hostInputsAtRest` equals
+  `hostInputsForVoice` bitwise in every field for a voice at rest over 1000 random parameter sets;
+  skill `realtime-review`; `part_bench` best of 3 within ±1 % of before.
+
+**9.9.4.1 Oscillator scope (`ChipScopeModel` → `ScopeView`).** Two cycles of oscillator N's digital
+output, 512 points, through the engine path:
+- A `chip::Chip` (`prepare (Config { model = <p>.chip.model, clockHz = Part::kClockHz[chip.clock],
+  authentic = Authentic })`, again only when one of these changes; message thread, because the first
+  `prepare` builds the process-wide tables), a `ChipProgramSink` on it, and a `ProgramEngine`
+  (`prepare ({clockHz, authentic})`, `setHost (hostInputsAtRest (params, 60, 1.0))`, `noteOn (cycle,
+  emptyProgram(), Clean, false, sink)`). The registers are then the engine's own (frequency register
+  with its rounding and limits, pulse width with the PW offset, control, envelope).
+- After a settling time of 4 periods of the slowest active oscillator, 512 reads of
+  `chip.output (N - 1)` (the 12-bit output the chip computed for that oscillator, 8.15.2 (c): combined
+  waves from the model's tables, pulse, noise, ring, sync and Model A's pull-down in the chip's own
+  order), one every `2 × period / 512` cycles with `advanceCycles` between, `period = 2^24 /
+  increment` of oscillator N. No rotation; nothing read from `0x1B`.
+- Noise: its output from the register's state after reset (the same picture every time).
+- Inputs: the 6 wave and pitch parameters of all three oscillators (sources), `macro.pw_offset`,
+  `chip.model`, `chip.clock`, `chip.resolution`. Cost ≤ 1 ms per strip.
+- Tests (E3): (a) the scope chip's registers after the note-on (frequency, pulse width, control,
+  envelope bytes) equal those of the processor's voice at rest for the same parameters
+  (`Part::getVoice (i)` → its `ChipVoice::chip()`), for every wave and both resolutions — catches a
+  wrong mapping, a missing offset or wrong rounding; (b) for Triangle, Saw and Pulse without sync or
+  ring, the samples equal `wave::triangle`, `wave::saw` and the pulse rule applied to an accumulator
+  computed in closed form from the register (`acc = (acc0 + F × t) mod 2^24`) — catches wrong sampling
+  or period; (c) combined waves equal `wave::shape (combined::fittedTables (model), bits, index)` at
+  the same accumulators.
+
+**9.9.4.2 Loudness envelope (`ChipEnvelopeModel` → `EnvelopeView`).** `EnvelopeView` (9.2.2) with a
+`ShapeFn` from this model; geometry as 9.3.2 with `v = setting / 15`. The curve is the chip's envelope:
+the scope's engine path (envelope bytes from the engine, so the table-free host values, or the
+values the voice really gets), gate on at the note-on, `advanceCycles` in steps, `chip.envelope (N -
+1)` read 256 times per segment; the gate cleared when the decay has reached the sustain level or after
+24 s of chip time. The shape as a fraction of each segment does not depend on `chip.clock` (it scales
+time only, and the view's x axis is the sliders' scale), so the clock is not an input. Handle labels
+are the parameters' text (the nominal times of 8.7). Cost ≤ 2 ms per envelope at the longest settings
+(to confirm in E3 with the UI bench).
+Tests (E3): the drawn level at each segment end equals `envelope (n)` of the processor's voice at the
+same time after the note-on (via `Part::getVoice`), and each segment's chip duration lies within the
+chip's known spread of `map::envNominalMs` (catches a wrong clock or wrong bytes).
+
+**9.9.4.3 Filter curve (`ChipFilterResponse` → `ResponseCurveView`).** One `chip::Filter` per model:
+`prepare (model, rate, variation)` with `rate = UiFeed::internalRate` (the shell writes it in
+`prepareToPlay`; the response does not depend on the rate within 0.5 dB, `Filter.h` "RATE") when the page
+is built and when the rate changes, never per tick. Per update: `setVariation (variation / 100)`,
+`setCutoff (cutoff)`, `setResonance (resonance)`, `setMode (bits << 4)` (bits 1 low, 2 band, 4 high, as
+`kModeBits`); then `Filter::linearPart()` once and `|Filter::response (linear, hz, rate)|` in dB at each
+of `ResponseCurveView`'s 321 points.
+- **cutoff = the engine's `effCutoff` at rest:** `hostInputsAtRest (params, 60, 1.0).filter.cutoff` plus
+  the cutoff offset (`macro.cutoff_offset` through `map::cutoffOffsetRegister`), clamped 0 … 2047, rounded
+  half up in Authentic (`ProgramEngine::effCutoff`); the handle shows the parameter's own position. The
+  table's filter lane is not drawn (it changes over time: the timeline shows it).
+- Dashed: the other model's filter at the same cutoff, resonance and mode (variation 50 % for Model A).
+- Model A's distortion is not drawn (small-signal, as 9.4). Mode Off: the curve at the bottom of the
+  axis and the note "Nothing passes".
+- Tests (E4): magnitude against `Filter::process` driven by a sine at −60 dBFS (a path the picture does
+  not use), 30 Hz … rate / 4, 3 cutoffs × 3 resonances × both models × Low, Band, High, within 0.2 dB
+  (Model A: within its stated tolerance, to confirm in E4); the curve's cutoff input equals the cutoff the
+  processor's voice filter gets at rest (`Part::getVoice`) with a non-zero cutoff offset (catches a
+  missing offset).
+
+**9.9.4.4 Table timeline (`TableTimelineModel` → `TableTimelineView`).** What the applied table plays
+for one held note and after its release, one column per step.
+- **Run seam:** `TableTimelineModel::run (const Program&, const HostInputs&, const TimelineRun&)` with
+  `TimelineRun { std::uint32_t period; std::uint32_t noteOffTick; RestartPolicy policy; std::uint32_t clockHz;
+  bool authentic; bool idleFirst; std::uint32_t ticks; }`, writing into a fixed-capacity `ProgramSink` of the
+  model (no allocation per run). The page passes `hostInputsAtRest (params, 60, 1.0)`, `period =
+  engine::tickPeriodCycles (…)`, `idleFirst = true`.
+- **Order:** `prepare`, `setTickPeriod (period)`, `setHost`; when `idleFirst`, `enterIdle (0, restart,
+  policy, sink)` (a voice that has been idle, as every voice under Clean and Precondition) and the note-on
+  one period later; `noteOn`, `runTick` until `noteOffTick`, `noteOff`, `runTick` until `ticks`.
+- **Window:** `ticks = clamp (round (2 s / step), 32, 256)`, `noteOffTick = floor (0.75 × ticks)`.
+- **Drawn per lane:** Osc 1–3: a block per step at the relative pitch (semitones from note 60, from the
+  frequency register and the clock; an absolute pitch shows its note name), filled while the gate is on,
+  grey after; the wave name where it changes; the pulse width as a line when the pulse lane writes.
+  Filter: the cutoff line, resonance and mode where they change. A lane the table does not use (its
+  `numRows` is 0) says "not used by the table: follows the Oscillators page" (or Filter + Chip).
+- **Beats:** lines at multiples of `60 / bpm` s with `bpm = UiFeed::hostBpm` (the shell publishes the
+  host tempo while it plays with a tempo and a position, else `arp.tempo`; the part's tick clock uses the
+  same rule, `BSideProcessor::hostOrArpTempo`). Solid for Follow tempo, dashed otherwise; the note starts
+  on beat 1.
+- Without a table: "This sound has no table: every note follows the Oscillators and Filter + Chip
+  pages." Display only (role image, accessibility text "Osc 1: +0 +5 +9 repeating; released at step
+  36"). Cost ≤ 5 ms at 256 ticks.
+- Tests (E5): every scenario of `tests/bside/unit/ProgramEngineGoldenTests.cpp` replayed through `run`
+  with that scenario's host inputs, note-off tick, policy and idle event: the recorded writes equal the
+  golden write traces (`tests/bside/golden/`) tick by tick (catches a wrong order, a missing
+  `enterIdle` or a wrong period); the window rules; the page's run uses `hostInputsAtRest`.
+
+**9.9.4.5 Routing view (`RoutingView`).** Three oscillator boxes with their `oscN.filter` switches,
+lines into the Filter box or around it, the Volume box, `osc3.mute` below. A line is grey when its
+oscillator's wave is Off and its lane has no rows. The table's `route`, if any, gives the mark of 9.9.7.
+
+**9.9.4.6 Filter mode toggles (`FilterModeToggles`, model `FilterModeBits.h`).** Three latching
+toggles bound to `<p>.filter.mode`: toggle k flips bit k of the choice's bits (Off 0, Low 1, Band 2,
+High 4, Low+Band 3, Band+High 6, Low+High 5, All 7, 8.21.1) and writes the resulting choice in one
+gesture. Tested over all 8 × 3 flips. Accessibility: three toggle buttons ("Lower filter passes low",
+…) with the parameter's text as value.
+
+#### 9.9.5 Cutoff in Hz (F19): the parameter's text functions
+
+The text of `lower.filter.cutoff` and `upper.filter.cutoff` changes for the host and the editor alike.
+**Unchanged:** the ID, the name, the range 0 … 2047, the default 1024, the linear normalised mapping,
+continuous steps, the value the engine reads, every stored value (sessions, programs, tones, banks,
+automation: hosts store normalised values, not this text), `stateVersion`, the count and the order.
+Skill `add-parameter`: step 3 (text functions) and step 8 (`validate-plugin`) apply, step 7 in part
+(the editor's control, 9.9.3.2); steps 1, 2 and 4 to 6 do not (nothing is added, renamed, stored or
+read differently).
+
+| Item | Rule |
+|---|---|
+| Class | `CutoffParameter final : juce::AudioParameterFloat` (`source/bside/params/CutoffText.*`) overriding `getText` and `getValueForText`. It holds `std::atomic<const std::atomic<float>*>` for its own part's `chip.model` and `chip.variation` raw values; `BSideProcessor`'s constructor binds them (E1c). **Per instance, never static.** Unbound (tests, a processor before binding): Model B, 50 % |
+| Model and variation | relaxed loads at the moment of the call, any thread |
+| Value → text | `hz = Filter::cutoffCurveHz (model, v, variation / 100)` (the cutoff at resonance 0). **The unit is chosen after rounding:** round to whole Hz; below 1000 → "460 Hz"; else round to kHz with two decimals; below 10.00 → "2.41 kHz"; else one decimal "14.6 kHz" (999.6 Hz → "1.00 kHz", 9.996 kHz → "10.0 kHz"). Then a space and the register value rounded to an integer in parentheses: "2.41 kHz (1100)" |
+| Text → value, in order | (1) a number inside parentheses: that register value (the host's own text reads back to the register); (2) a number followed by "khz" or "k" (any case, spaces allowed): kHz; by "hz": Hz; then `cutoffRegisterForHz`; (3) a bare number: a register value; (4) no number: the default; then the existing limits (`finiteOr`, clamped 0 … 2047; NaN and infinities give the default, `docs/decisions.md` "M8 release hardening: typed parameter text") |
+| `cutoffRegisterForHz (model, variation, hz)` | JUCE-free, `PartMappings.h` (E1c, with its tests). **The curve is not monotonic** (Model A falls back at code multiples of 32 from 480 on and at 383 → 384, `Filter.h` "MODEL A"; Model B is clamped at its bottom; Model A plateaus where its converter value clamps). Rule: **the lowest register value v in 0 … 2047 with `cutoffCurveHz (v) >= hz`**: scan the 2048 integer codes for the first at or above the target, then bisect between it and the code before (where the curve is linear in the converter value); below the curve's value at 0 → 0; above every code → 2047 (owner: pending, F23) |
+
+- "2400" is a register value (clamped to 2047); "2400 Hz" and "2.4 kHz" are frequencies: a frequency
+  needs its unit. A bare number keeps its old meaning.
+- The same stored value shows another text after a change of model or variation. The editor refreshes
+  (`addTextDependency`, 9.9.3.2). **Hosts** may show the previous Hz until they redraw, and an automation
+  lane shows every point with the current model's Hz; the plugin does not notify hosts of a text change
+  (owner: pending, F24). The help text and the README say so, and that on Model A the Hz can fall while
+  the number rises (the chip's steps).
+- **Tests (E2):** value → text against `cutoffCurveHz` for both models and variations 0, 50, 100 % at 9
+  register values, plus the unit boundaries 999.5 Hz and 9.995 kHz; text → value → text returns the same
+  text for every integer register value, both models, 3 variations; "2.4 kHz", "2400 Hz", "2.4k", "2400",
+  "(1100)", "1100", "", "abc", "nan", "1e999" give the documented values; `cutoffRegisterForHz`: non-decreasing
+  in hz, `cutoffCurveHz (cutoffRegisterForHz (hz))` within 0.1 % of hz wherever hz is reached,
+  `cutoffRegisterForHz (cutoffCurveHz (v)) <= v` for every integer v (E1c); two processors with different
+  models give different texts for the same value (no static state); reading the text from another thread
+  while the model changes stays finite; the parameter dump differs from `main` only in this parameter's
+  text column; state and preset bytes identical; pluginval 10 and the validator on B-Side. **Changed
+  existing tests:** `tests/bside/integration/ParamTests.cpp` lines checking `"1024"` and `"2047"` for
+  `lower.filter.cutoff`, and its header comment; its typed-text round trip (`"5000"` → 2047) stays.
+
+#### 9.9.6 The table text editor (F20)
+
+**Component.** `TableTextEditor` (our `juce::Component`) **contains** a plain `juce::CodeEditorComponent`
+(JUCE's widget, exempt from our paint-allocation rule as 9.5's test exempts JUCE classes by type name;
+never subclassed) and our overlay component that draws the mistake marks (an underline from the
+mistake's character to the end of its token, a red line number), allocating nothing in `paint()`. The
+two `juce::CodeDocument`s (one per part) are members of `TableTextEditor` declared before the code
+component (it keeps a reference); `setNewLineCharacters ("\n")`; `TableTokeniser` colours section headers,
+labels, comments, the `bside-table 1` header and numbers. Font: the platform's monospaced face
+(`juce::Font::getDefaultMonospacedFontName`; Inter has no monospaced cut). Toolbar: status chip, Apply,
+Revert, Clear; under the text the mistakes and "L lines, B bytes (at most 1024 lines and 32 768
+bytes)", B counting **UTF-8 bytes**: the sum of the line lengths plus one per line, as
+`presets::checkTableShape`.
+
+**Text to lines.** The document's text is normalised (CR LF and a lone CR become LF: pasted text keeps
+whatever the clipboard had) and split with `presets::splitTableText` (one empty line after the final
+LF is not a line); lines go back into a document with `presets::joinTableLines`. **An empty text means
+no table:** valid, and the reader is not run.
+
+**Where the text lives.** The applied table lives in `PresetManager` (saved, verbatim, 8.14). The
+draft's lines are written to `TableDrafts` (owned by the processor, message thread only) on every
+change, with the generation they started from. **A draft is never saved** (not in the session, a
+program, a tone or the host's undo) and never reaches the audio thread. The documents and their undo
+histories belong to the editor: **closing the window loses the undo history, not the draft.** The
+model `TableDraftModel` is JUCE-free; the check is injected: `std::function<std::string (const
+std::vector<std::string>&)>` (the editor passes `presets::validateTableLines` for the shape and the
+instrument's validator) plus `program::readTable` (JUCE-free) for the structured messages.
+
+| Event | Not edited | Edited |
+|---|---|---|
+| Editor opens, or the part switch shows a part | text = `currentTable (part, gen)` | text = the draft; status "Edited, not applied"; if `gen` moved on since the draft started: the new-table bar |
+| Window closes and reopens | — | the draft is kept; undo history lost |
+| A new generation arrives (program, tone, Init, session restore, a host program change) with **different** lines | text replaced at once | the draft is kept; bar "This part got a new table. Show the new table / Keep my edits": Show replaces the draft, Keep closes the bar (Apply then applies the draft over the new table) |
+| A new generation with **the same** lines (the same program reselected) | nothing visible | the generation is adopted; no bar |
+| **Our own Apply** succeeded | the editor adopts the new generation without replacing the text (caret, scroll and undo stay) | — |
+| Revert or Clear while the bar shows | — | the bar closes once the text equals the applied table (Revert) or after Apply (Clear) |
+| Session error (`tableError (part)` not empty) | text empty; red bar "The table saved in this session could not be read: <message>. This part plays without a table." until the next apply or `setTable` | the red bar wins over the new-table bar; the draft is kept |
+| The plugin instance is destroyed, the project reloaded | — | the draft is lost |
+Each part keeps its own document, bar, check and status.
+
+**Checking.** 150 ms after the last change, on the message thread: the injected check, then
+`program::readTable` for the structured messages (`text::Error`: line, column, what, expected; at most 8
+stored, then "and N more", 8.6.5). Reader columns are 1-based **byte** offsets (`TextScanner.h`); the
+editor converts them to character indices for the mark and the jump. A click on a message moves the
+caret there. Cost ≤ 2 ms for 32 768 bytes.
+
+| Action | Rule |
+|---|---|
+| Apply (button, Cmd+Enter / Ctrl+Enter) | only when the last check found nothing (the empty text included): `PresetManager::setTable (part, lines)` on the message thread. "" → the draft is cleared, status "Applied: this is what you hear", the own-Apply row above, the program counts as modified unless the canonical form is the same (8.14; the top bar's dot follows through `changes()`). A message → listed, the draft stays, nothing changed |
+| Revert | the text becomes `currentTable (part)`, as one undoable edit |
+| Clear | the text becomes empty, as one undoable edit; Apply then removes the table |
+| Undo, Redo | `CodeDocument`'s undo, per part (Cmd+Z / Ctrl+Z; Shift+Cmd+Z / Ctrl+Y); cleared when a new table replaces the text |
+| Status chip | "Applied: this is what you hear" (green `#8FD18A`), "Edited, not applied" (accent), "Not applied: N mistakes" (`warn`) |
+
+**A failed Apply never changes the sound:** Apply is unavailable while the draft has mistakes, and
+`setTable` checks again and changes nothing on failure (8.14). Test: `tableGeneration`, the state bytes,
+the modified flag and the rendered output are the same before and after a refused Apply.
+
+**Keyboard inside the plugin window.** Clicking the text gives it the focus. `TableTextEditor` is a
+`juce::KeyListener` of the code component (key listeners are asked before the component,
+`ComponentPeer::handleKeyPress`) and takes: **Esc** (focus to the panel, so Tab moves the focus again,
+9.2.5; JUCE's own Esc would only start an undo transaction), **Cmd+Return / Ctrl+Return** (Apply) and
+**Cmd/Ctrl+1 … 7** (the page rail's action; otherwise they could be typed as text). Every other key goes
+to the code component, which uses letters, digits, space, Return, Delete, arrows, Home, End, Page Up/Down
+and the editing shortcuts. **Tab** is JUCE's: spaces up to the next multiple of four (after first moving
+over white space to a word break, `CodeEditorComponent::insertTabAtCaret`). Both plugins build with
+`EDITOR_WANTS_KEYBOARD_FOCUS FALSE` and Vintage's text fields receive keys today; whether every host of
+`docs/ui-test-checklist.md` passes the space bar, Return and the arrows to a focused plugin text field is
+to confirm in E6 (manual; if a host keeps a key, the checklist notes it and the orchestrator decides on
+the flag).
+
+#### 9.9.7 "Set by table" marks (F21)
+
+**Summary per table (`program::TableMarks tableMarks (const Program&)`, JUCE-free, allocation-free, one
+pass over each lane's commands, the pattern of `TableTail`).** Per lane, which command kinds it contains,
+and whether a `wave` or `pitch` command has an absolute pitch. Computed on the message thread from the
+compiled table whenever `tableGeneration (part)` changes; editor only.
+
+| The lane contains | Marked controls (primary and their secondary bindings) | Caption |
+|---|---|---|
+| wave lane N: `wave` | `<p>.oscN.wave`, `.sync`, `.ring` | the written waveform, sync, ring |
+| wave lane N: `adsr` | `<p>.oscN.attack`, `.decay`, `.sustain`, `.release` | "Table at each note: A …, D …, S …, R …" |
+| wave lane N: `wave` or `pitch` with an absolute pitch (`=note`) | `<p>.oscN.coarse`, `.fine` | the note name ("table: C5, fixed pitch": bend, glide, vibrato and unison detune do not apply to it, `ProgramEngine::effFrequency`); a relative pitch adds to them: no mark |
+| pulse lane N: `set`, `sweep` or `pingpong` | `<p>.oscN.pw` | the written width, which includes the PW offset |
+| filter lane: `cutoff` or `sweep` | `<p>.filter.cutoff` | the written cutoff (with the cutoff offset) |
+| filter lane: `cutoff` or `sweep` | `<p>.filter.key_follow`, `<p>.vel.cutoff` | "no effect: the table sets the cutoff" (`effCutoff` replaces the host cutoff into which `hostFor` folds them) (owner: pending, F25) |
+| filter lane: `res` / `mode` / `route` / `volume` | `<p>.filter.resonance` / `<p>.filter.mode` / `<p>.osc1.filter` `.osc2.filter` `.osc3.filter` / `<p>.chip.volume` | the written value |
+
+- `gate on`, `gate off` and flow commands mark nothing. **The restart section's `firstwave` marks
+  nothing:** it writes the control of every active oscillator only until tick 1 or the lane's first
+  control write (`ProgramEngine.cpp`, `firstWave[n]`), which is not ownership (8.6.2).
+- **Caption value:** the first value the display run (9.9.4.4, the page's run) writes to that register
+  after the note-on, in the parameter's own text (the note name for absolute pitches), followed by ",
+  then moves" when the run writes more than one distinct value before the note-off; "set later by the
+  table" when the lane has the command but the run does not reach it (rows reached only later, or never:
+  a static scan cannot tell, and the caption says so).
+- Shown as `BoundComponent::setOverrideMark`; help `ui.table_owned`. Display only: the control stays
+  editable.
+
+#### 9.9.8 Step speed (F8, F17, F18, F22)
+- **Captions:** "Fixed rate", "Free rate", "Follow tempo" in the editor; the parameter keeps "Frame",
+  "Free", "Tempo" (aliases, count tested).
+- **Figures:** `P = engine::tickPeriodCycles (TickParams { rate, clockHz = Part::kClockHz[chip.clock],
+  mult, freeHz, bpm, sync })`, steps per second `clockHz / P`, ms per step `1000 P / clockHz`, `bpm` as
+  9.9.4.4. `StepSpeedText` (JUCE-free) gives the sentence:
+  | Mode | Sentence (one decimal) |
+  |---|---|
+  | Fixed rate | "Fixed rate: the table steps 50.1 times a second (20.0 ms each), as on the original machines. It does not follow your song's tempo." |
+  | Free rate | "Free rate: you choose the steps per second. Now 30.0 a second (33.3 ms each). It does not follow your song's tempo." |
+  | Follow tempo | "Follow tempo: the steps follow your song's tempo. 12 per beat at 128 bpm (from the host) = 25.6 steps a second." ("(Tempo when stopped)" while `UiFeed::hostPlaying` is false) |
+  With a multiplier above x1 the figures include it; with no table: "This sound has no table."
+- **Follow tempo does:** the step length is a fixed part of a beat at the engine's tempo; a tempo change
+  applies from each voice's next tick (8.6.1, 8.16). **It does not:** place steps on the song's beat grid
+  (each note starts its own steps at its note-on; a global tick phase is S5), or change the Arp + Seq
+  page's arpeggiator.
+- **Dimming:** `tick.sync` unless Tempo; `tick.free_hz` unless Free; `tick.*` while the part has no table;
+  `chip.clock` never (it sets both parts' fixed rate and the chip's own speed); `tick.mult` not by mode.
+- **Play line (per part):** "Table steps: " + "Fixed rate, 50.1 per second (20.0 ms)" / "Free rate, 30.0
+  per second (33.3 ms)" / "Follow tempo, 12 per beat (25.6 per second at 128 bpm)" / "No table"; and "Table
+  page >". A click (or Enter) sets `EditorState::part` and `EditorState::page` = `table`. Role link; writes
+  UI state only.
+
+#### 9.9.9 Real time, threads, budgets
+- **Nothing new on the audio thread.** The editor uses the existing `UiFeed` and `UiNotes` as 9.1.4 and
+  9.3.4. The first release has **no** marker of the step a table plays now; if it comes later it is one
+  relaxed `std::atomic<std::int32_t>` per part in `UiFeed`, with its own contract and 9.1.4's gates.
+- The one change reachable from `processBlock` is E1b's (9.9.4.0), with its gates there. `chip_bench` is
+  not the gate (it measures `Chip::render` only); `part_bench` is.
+- Threads: everything of 9.9 runs on the message thread, except the cutoff text functions (any thread,
+  atomics only), `tableGeneration` (an atomic) and the two new `PresetManager` reads (under its lock,
+  any thread). The editor starts no threads.
+| Budget | Limit |
+|---|---|
+| Mirror tick, all 204 changed | ≤ 60 µs |
+| Page paint at 100 % / 200 % | ≤ 4 ms / ≤ 10 ms |
+| Scope (one strip) / envelope (one) / filter curves / timeline run / draft check (32 KB) | ≤ 1 / 2 / 1 / 5 / 2 ms (UI bench; to confirm when first measured) |
+| Editor open | ≤ 250 ms to first paint |
+| Idle, automated, memory, open/close, two instances, paint allocations | as 9.5 |
+
+#### 9.9.10 Tests and gates
+| Test | What it proves | Step |
+|---|---|---|
+| Vintage unchanged | 9.9.1's five-point gate | every step |
+| B-Side bit dump | `[.bside-bitdump]` identical before and after | E1b on, every step |
+| Host mapping | 9.9.4.0 | E1b |
+| Help texts | `docs/ui/bside-help-texts.md`: each of the 204 IDs exactly once; no unknown IDs except `ui.*`; every `ui.*` the editor uses exists; ≤ 2 sentences, ≤ 170 characters; the page hints exist | E1c |
+| Registry completeness | primary placements equal B-Side's list, each once; secondary bindings on the same page or frame; alias counts (`tick.rate` 3, `oscN.filter` 2, `osc3.mute` 2, `chip.clock` 2, …) | E1c (stubs list every parameter), each page step |
+| UI state | `UiState` round trip; a session without it opens with defaults | E1c |
+| Open, resize, close | the editor made by `createEditor()` opens, resizes to 75 % and 200 % and closes, 200 times, in process (B-Side's rig); pluginval 10's GUI tests on macOS | E1c, E8 |
+| Automation follow | 9.6's test over all 204, incl. the cutoff text after a model or variation change, marks and pictures after `setTable`, `selectProgram`, tone loads, `setStateInformation` | each page step |
+| Layout snapshot | per page × part × 100 / 150 %; Table also with the mistake list, the new-table bar and the red bar: `tests/bside/ui/golden/*.txt` exactly | each page step |
+| Pictures | 9.9.4.1, 9.9.4.2, 9.9.4.3, 9.9.4.4 (each able to fail) | E3, E4, E5 |
+| Filter mode toggles | 9.9.4.6 | E4 |
+| Step speed | the figures equal `tickPeriodCycles` for every mode, clock, multiplier, sync and 3 tempos; one processor check at a known tempo: a table that writes a new pulse width every tick, the cycles between writes on the voice's chip equal P (to confirm in E5 how the writes are observed); dimming; Play and Browser lines | E5, E7 |
+| Marks | each row of 9.9.7 marks exactly its controls with its caption; `firstwave` marks nothing; no table, no marks | E5 (summary), E8 (wired) |
+| Table editor | every row of 9.9.6's tables through `TableDraftModel` (injected check) and through the real `PresetManager`: Apply with and without mistakes (the refused case changes nothing), our own Apply keeps caret and undo, Revert, Clear + Apply (empty = no table), undo, new table with different and with the same lines, part switch, reopen after a change, session error with and without a draft, drafts never in `getStateInformation`, limits, CR LF and lone CR, byte-to-character columns on a line with non-ASCII text, keys (Esc, Cmd/Ctrl+Return, Cmd/Ctrl+1 … 7, Tab) | E6 |
+| Cutoff text | 9.9.5 | E2 (and `cutoffRegisterForHz` in E1c) |
+| Paint allocations, two instances | 9.5, with `TableTextEditor`'s overlay measured and the contained `CodeEditorComponent` exempt as a JUCE class | E1c, E8 |
+| `host_smoke_bside`, VST3 validator | as today (no editor: `host_smoke` links the headless processors module and never opened an editor; 9.6's editor clause for it is dropped) | every step |
+B-Side's UI tests use `VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN` (`ShellContractTests.cpp`). A hidden
+`BSideTests "[.uishots]"` writes every page × part at 100 % and 200 % for human review. Manual:
+`docs/ui-test-checklist.md` gets a B-Side section (E8).
+
+#### 9.9.11 Not in the first release
+| Item | Where it would go |
+|---|---|
+| Graphical table editor (S6: draw pitch steps, pick waves per step, drag loops and labels, insert and delete rows, lane views, copy and paste, templates) | Table page: a switch "Text / Steps" above the text; the timeline model is its read side |
+| `.bstable` files of their own | the Table text toolbar (tone files carry tables already) |
+| Marker of the step that plays now | `UiFeed` (9.9.9), drawn on the timeline |
+| Keeping the text of a session table that could not be read | `PresetManager` (it keeps only the error); the red bar offers it |
+| Undo that survives closing the window | `TableDrafts` would hold the history (it is JUCE-free today) |
+| S5: Shared Chip layout | Filter + Chip: "Filter for" becomes a layout row; the voice limit joins Voices on Play |
+| S5: chord into one voice (`key1` … `key3`) | the table text; the timeline draws the three keys |
+| S5: Look-ahead restart | a fourth segment of "How each note starts" |
+| S5: kit mode | Table page: a key-range chooser; Play's keyboard strip shows the ranges |
+| S5: global tick phase | Step speed: "Steps start: with each note / on the song's beat" |
+
+#### 9.9.12 Milestones
+E1a and E1b may run side by side (disjoint files); E1c follows both. After E1c, **E2 to E5 and E7 run in
+parallel and each edits only the files of its "Owns" column**; E6 follows E5 (it edits `TablePage.*`);
+E8 runs alone at the end. E1c creates every file a later step fills (pages, models, `CutoffText.*`,
+`TableMarks.*`, `SharedPageHooks.*`, test files, golden names) as compiling stubs, lists all of them in
+`CMakeLists.txt` (`BS_SOURCES`) and `tests/bside/CMakeLists.txt`, and constructs the final page classes in
+`BSideEditor.cpp`: no later step edits `BSideEditor.cpp`, a CMake list or a shared file. A step that
+needs a file it does not own asks the orchestrator, who makes the change in one serial step. **Records**
+(`CHANGELOG.md`, `docs/status.md`, `docs/decisions.md`, `docs/engineering-notes.md`) are written by the
+orchestrator at each merge from the step's report; agents do not touch them.
+| Step | Scope | Owns (only these files change) | Gates | Agents (model) | Depends on |
+|---|---|---|---|---|---|
+| **E1a** shared | 9.9.1's shared changes: page moves, `KeyboardPanel`, hooks, row layout, override mark, text dependency, the three `PresetManager` additions; test helpers to `tests/support/ui` | `source/common/ui/pages/*`, `source/common/ui/controls/Panel.h` (only: `Panel` loses `final`, so `KeyboardPanel` can derive from it), `source/common/ui/controls/BoundComponent.*`, `SegmentedSwitch.*`, `source/common/presets/PresetManager.*`, `source/vintage/ui/*` (includes, `PlayPage` split, `VintageEditor.cpp`), `CMakeLists.txt` (`VS_*` lists only), `tests/support/ui/*`, `tests/ui/*` (includes), `tests/CMakeLists.txt` | 9.9.1 points 1–4; preset tests unchanged plus tests of the three `PresetManager` additions | implementer **opus**; reviewer **opus** | owner approval (F15–F22) |
+| **E1b** host mapping | 9.9.4.0; the `[.bside-bitdump]` case | `source/bside/engine/HostMapping.h`, `Part.cpp`, `Part.h`, `tests/bside/render/*` (the dump case), one new test file in `tests/bside/integration/` and its line in `tests/bside/CMakeLists.txt` | 9.9.4.0's gates; dump identical | implementer **opus**; reviewer **opus** (audio thread) | owner approval; beside E1a |
+| **E1c** editor shell | `BSideUiData`, `BSideEditor` with the frame and the final page classes as stubs (every parameter reachable through plain controls, as M7a), page names, `UiState`, `TableDrafts` member, `CutoffParameter` with its binding (text still in register units), `cutoffRegisterForHz` and tests, stubs of every later file and test, the B-Side UI rig, help texts embedded, docs-check paths, the identity-test rewrite, `docs/layout.md` | `source/bside/ui/**`, `source/bside/PluginProcessor.*`, `PluginEditor.h` (removed), `source/bside/params/ParameterLayout.cpp`, `CutoffText.*`, `PartMappings.h`, `source/bside/program/TableMarks.*` (stub), `CMakeLists.txt` (`BS_SOURCES`, `BSideUiData`), `tests/bside/CMakeLists.txt`, `tests/bside/ui/**`, `tests/bside/integration/ShellContractTests.cpp`, `scripts/preflight/docs-check.sh`, `docs/ui/bside-help-texts.md`, `docs/layout.md` | help texts, registry, UI state, open/resize/close, paint, `cutoffRegisterForHz`, Vintage and B-Side gates, pluginval 10 | implementer **sonnet**; test agent **sonnet**; reviewer **opus** | E1a, E1b |
+| **E2** cutoff text | 9.9.5 | `source/bside/params/CutoffText.*`, `tests/bside/ui/CutoffTextTests.cpp`, `tests/bside/integration/ParamTests.cpp` (the listed lines) | 9.9.5 | implementer **sonnet**; reviewer **opus** | E1c |
+| **E3** Oscillators | page, scope, envelope | `source/bside/ui/OscillatorsPage.*`, `models/ChipScopeModel.*`, `models/ChipEnvelopeModel.*`, `tests/bside/ui/OscillatorsTests.cpp`, `tests/bside/ui/golden/oscillators_*` | 9.9.4.1, 9.9.4.2, layout, follow | implementer **opus**; test agent **sonnet**; reviewer **opus** | E1c |
+| **E4** Filter + Chip | page, response, routing, toggles | `FilterChipPage.*`, `models/ChipFilterResponse.*`, `models/FilterModeBits.h`, `RoutingView.*`, `FilterModeToggles.*`, `tests/bside/ui/FilterChipTests.cpp`, `golden/filter_*` | 9.9.4.3, 9.9.4.6, layout, follow | implementer **sonnet**; reviewer **opus** | E1c |
+| **E5** Table: speed, picture, marks summary | page (step speed, offsets, note start, timeline; the text panel's place), `StepSpeedText`, timeline, `TableMarks` | `TablePage.*`, `models/TableTimelineModel.*`, `TableTimelineView.*`, `models/StepSpeedText.*`, `source/bside/program/TableMarks.*`, `tests/bside/ui/TablePageTests.cpp`, `tests/bside/ui/TableMarksTests.cpp`, `golden/table_*` | 9.9.4.4, step speed, marks summary, layout | implementer **opus**; test agent **sonnet**; reviewer **opus** | E1c |
+| **E6** Table: text editor | 9.9.6 | `TableTextEditor.*`, `TableTokeniser.*`, `models/TableDraftModel.*`, `TableDrafts.h`, `TablePage.*` and `golden/table_*` (after E5 has merged), `tests/bside/ui/TableEditorTests.cpp` | 9.9.6's tests, layout | implementer **opus** (state); test agent **sonnet**; reviewer **opus** | E5 |
+| **E7** shared pages with B-Side contents | Play part panels and Table steps line; Arp + Seq note and Browser line through the hooks | `PlayPartPanels.*`, `SharedPageHooks.*`, `tests/bside/ui/SharedPagesTests.cpp`, `golden/play_*`, `golden/arpseq_*`, `golden/effects_*`, `golden/browser_*` | Play and Browser lines, registry, layout, follow | implementer **sonnet**; reviewer **sonnet** | E1c (the Step speed text of E5: E7 calls `StepSpeedText`, whose stub E1c declares; final figures when E5 merges) |
+| **E8** polish | marks wired on every page, every inactive rule, accessibility, budgets measured, stubs and placeholders gone, `[.uishots]`, checklist, README, screenshots | any `source/bside/ui/**` and `tests/bside/ui/**` file (alone), `docs/ui-test-checklist.md`, `README.md`, `docs/images/*`, `docs/screenshots.md` | all of 9.9.10; budgets; manual checklist where possible | implementer **sonnet**; independent reviewer **opus** | E2–E7 |
+
+**Owner review points:** (1) end of E1c: the clickable frame with stub pages and B-Side's name; (2) end of
+E2–E7: every page, the cutoff in Hz in a host; (3) end of E8: hands-on in hosts before 0.10.0 (F2).
 
 ## 10. M8 — first release of Exitium Vintage Synth: packaging (owner decisions, 2026-11-19)
 

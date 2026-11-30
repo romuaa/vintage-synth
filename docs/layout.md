@@ -49,7 +49,9 @@ scripts/sanitize-targets.sh  the one list of sanitizer test targets (preflight, 
 scripts/check-tiers.sh  checks that the [slow] and [serial] tags of the tests arrive in ctest as the two tiers (a preflight step)
 scripts/test-jobs.sh  the one place that says how many tests ctest runs side by side (preflight, Linux container, CI)
 resources/fonts/inter/  the embedded UI font with its licence (OFL.txt) and source record
-docs/ui/         wireframes and help-texts.md (the single source of the editor's help texts)
+docs/ui/         wireframes and help-texts.md (the single source of the editor's help texts);
+                  B-Side's editor design (round 1, for approval): bside-editor-design.md, bside-help-texts.md,
+                  wireframes/bside/ (PNGs; src/ holds their HTML sources and render.sh)
 tests/ui/        editor tests (part of VintageSynthTests); hidden "[.uishots]" and "[.uibench]"
 tests/dsp_unit/  Catch2 tests; RenderDemo.cpp is a hidden "[.render]" audition render
 tests/benchmarks/ voice_bench (CPU cost per voice)

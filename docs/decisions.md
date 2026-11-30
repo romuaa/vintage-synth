@@ -107,6 +107,61 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-Side editor contract after the independent review (2026-11-30, all review)
+
+`docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator
+decided the split of E1, `host_smoke`, the offsets in the pictures and the three owner questions F23 to
+F25 (pending; the recommended option is built). Calls 8, 13 and 22 of the list below this one are
+replaced by rows 1, 2 and 9 here.
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The scope drives a `ProgramEngine` into a `ChipProgramSink` and reads `Chip::output (N - 1)`; no rotation, no `read (0x1B)`. (review) | The review showed the rotation is not exact (Model A's saw pull-down happens in output order 1, 2, 3) and that `0x1B` is a delayed latch on Model B; `output` is public and the engine path gives the registers the voice gets, offsets and rounding included. |
+| 2 | `HostMapping.h` takes the smoothed values and a pitch base and keeps `Part::hostFor`'s order of operations; the pictures call it at rest. A test seam `Part::hostInputsForVoice` and a new hidden `[.bside-bitdump]` gate it. (review) | Smoothed values replace parameters in `hostFor`, and a different order of additions rounds differently; only an identical byte dump proves the move. |
+| 3 | The filter curve includes the cutoff offset (the engine's `effCutoff` at rest). (review) | The offset applies to every note (`ProgramEngine::effCutoff`); without it the picture disagrees with the sound. |
+| 4 | Every "picture equals sound" test compares with a path the picture does not use (the processor's voice, a closed-form formula, the golden write traces) and names the mutation it catches. (review) | A test that repeats the picture's own path cannot fail. |
+| 5 | The text editor contains a plain `CodeEditorComponent` (never subclassed) and listens to its keys for Esc, Cmd/Ctrl+Return and Cmd/Ctrl+1 … 7; line endings are normalised when the text becomes lines; Tab is JUCE's. (review) | Containing keeps the paint-allocation rule (JUCE classes are exempt by type name); key listeners are asked before the component, so no subclass is needed. |
+| 6 | Undo history is lost when the window closes; the draft is not. (review) | The documents live in the editor (`TableDrafts` is JUCE-free); keeping undo across a close would need the history in the processor (listed as later). |
+| 7 | "Edited" is "the draft's lines differ from the applied table's", not a flag; a new generation with the same lines is adopted silently; our own Apply adopts its generation without replacing the text. (review) | Undo back to the applied text then clears the state, and neither a reselected program nor our own Apply moves the caret or clears undo. |
+| 8 | The three `PresetManager` additions (`tableGeneration`, the table read with its generation, `slotHasTable`), a text dependency on `BoundComponent`, and "no component while a hook is unset". (review) | The later steps need them and may not change shared files; Vintage's goldens list every component. |
+| 9 | E1 is split into E1a (shared, Vintage gate), E1b (host mapping, audio thread) and E1c (editor shell and stubs of every later file); each step owns a list of files, and the records are written by the orchestrator at merge. (orchestrator) (review) | Parallel steps then never edit the same file; the audio-thread change gets its own review. |
+| 10 | The Vintage gate adds a same-machine byte comparison of Vintage's `[.uishots]` PNGs and Vintage's `[.bitdump]`, and limits test edits to listed `#include` lines and the B-Side identity test. (review) | Layout goldens cannot see paint; the shared preset manager runs inside the apply hold. |
+| 11 | `host_smoke` does not open an editor; in-process open, resize and close tests and pluginval's GUI tests cover it. (orchestrator) (review) | `host_smoke` links the headless processors module and never had editor code; 9.6's clause was never built. |
+| 12 | The cutoff text's model and variation are per-instance atomics bound by the processor; the unit is chosen after rounding. (review) | Two instances with different models must show different text; "999.6 Hz" must read "1.00 kHz". |
+| 13 | The Browser's step-speed line shows no figures for Follow tempo and "No table" from `slotHasTable`. (orchestrator) (review) | A stored program has no tempo; a slot's table is not visible through `slotValue`. |
+| 14 | An absolute pitch's caption is the note name with "fixed pitch"; the Play page is not marked. (review) | Bend, glide, vibrato and unison detune do not apply to it, but they are part-wide controls that still act on the other oscillators. |
+| 15 | "Set later by the table" covers both rows reached after the run's window and rows never reached. (review) | A static scan cannot tell them apart; the caption says only what is known. |
+
+## B-Side editor contract (2026-11-30, all review)
+
+The contract is `docs/architecture.md` 9.9, written after the owner approved the design (F15 to F22).
+The calls below are the contract author's; each is a judgement call the owner may want to change.
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The contract is a new subsection 9.9 of the editor section, not a part of section 8. (review) | It reuses 9.1 to 9.6 almost whole; read next to them it only has to list the differences. |
+| 2 | The table text component is `juce::CodeEditorComponent` (line numbers, undo, a tokeniser), in `source/bside/ui`. (review) | `juce_gui_extra` is already compiled and linked into both plugins (`juce_audio_utils` → `juce_audio_processors` → `juce_gui_extra`): no new module, licence or library. A `juce::TextEditor` would need its own gutter, marks and undo handling. |
+| 3 | Unapplied table text (a draft) is kept by the processor on the message thread, survives closing the editor window, and is never saved (session, program, tone). (review) | What is saved must be what plays; a draft dropped by a project reload costs typing, a draft saved could replace the sound unseen. The status chip always shows an unapplied draft. |
+| 4 | A new table arriving while a draft exists keeps the draft and shows a non-modal bar ("Show the new table / Keep my edits"). (review) | A host program change can arrive at any time; a modal question would block, a silent replace would lose typing. |
+| 5 | Cutoff text: a number in parentheses is a register value; a number with "Hz", "kHz" or "k" is a frequency; a bare number is a register value. (review) | The host's own text reads back exactly; a bare number keeps its old meaning, so typed values and old notes stay valid; a frequency needs its unit, so nothing is ambiguous ("2400" is register 2047 after the clamp, "2400 Hz" a frequency). |
+| 6 | The Hz in the cutoff text is the cutoff at resonance 0 for the part's own model and variation at the moment of the call; the same stored value can show another text after a model change. (review) | It is what the chip filter does at that setting (`Filter::cutoffCurveHz`); hosts store normalised values, never the text. |
+| 7 | Envelope handle labels show the parameter's text (the nominal times); the curve itself is the chip's envelope run on the message thread. (review) | One text per value (9.2.1); the shape and the sustain level are real. |
+| 8 | The oscillator scope reads the chip's oscillator-3 output register after rotating the three oscillators so the shown one is in slot 3. (review) | It uses only the chip's public functions and its own waveform tables; the sync and ring wiring is a cycle, so the rotation keeps every source. 8 bits are enough for a picture. |
+| 9 | The timeline window is 2 s of steps, at least 32 and at most 256, with the note-off at three quarters. (review) | Two seconds hold a typical arpeggio, drum or sweep; the bounds keep the picture readable and the run cheap. |
+| 10 | A control is marked "set by table" when its lane contains a command that writes its register; the caption is the first value the display run writes. A relative pitch marks nothing; an absolute pitch marks coarse and fine. (review) | It is 8.6.2's ownership rule; the static check never misses a lane, the run gives a value in the parameter's own units. |
+| 11 | Arp + Seq, Effects and Browser move to `source/common/ui/pages` unchanged, with optional hooks whose default leaves Vintage as it is; Play is split into a shared keyboard panel and each instrument's part panels. (review) | The two instruments may not include each other; Vintage's layout goldens prove the move changes nothing. |
+| 12 | `PresetManager` gains `tableGeneration (part)`, an atomic bumped whenever a part's table is replaced (0 for Vintage). (review) | The editor must notice a new table without listeners (9.1.2); comparing whole tables every tick would cost more. |
+| 13 | The at-rest parameter mapping of `Part::hostFor` moves into `source/bside/engine/HostMapping.h`, used by the part and the timeline. (review) | The picture then uses the sound's own mapping; the render dumps prove the move changes no sample. |
+| 14 | B-Side sessions gain the `UiState` child of 9.1.3; `stateVersion` stays 1. (review) | Before 1.0 the state format may change; sessions without the child open with the defaults. |
+| 15 | The draft is checked 150 ms after the last key, with the same checks `setTable` makes, and lists the reader's messages (at most 8, then "and N more"). (review) | Mistakes appear while typing without checking on every key; the messages are the reader's own. |
+| 16 | The step-speed figures use `UiFeed::hostBpm`. (review) | The shell publishes the host's tempo while it plays with a tempo and a position, else `arp.tempo`: the same rule the part's tick clock uses. |
+| 17 | `chip.clock` is never shown inactive. (review) | It sets both parts' fixed rate and the chip's own speed (envelope times), so it always has an effect. |
+| 18 | The mirror-tick budget for B-Side's 204 parameters is 60 µs. (review) | 9.5's 50 µs for 172, scaled. |
+| 19 | No marker of the step a table plays now in the first release. (review) | It would need a new `UiFeed` field written by the audio thread; the editor adds nothing there now. |
+| 20 | Tab inside the table text inserts four spaces; Esc leaves the text. (review) | Indentation is how tables are written; Esc gives keyboard users their way out (9.2.5). |
+| 21 | The Table page has the same layout in the three step-speed modes; only dimming, the sentence and the picture change. (review) | Controls never jump; it matches 9.3.9's rule that inactive controls stay visible and editable. |
+| 22 | Milestones: E1 serial (opus); E2 to E5 and E7 in parallel; E6 after E5; E8 closes. (review) | E1 is the only step that touches shared files; the two Table steps share one page. |
+
 ## B-Side's first release: owner decisions (2026-11-27)
 
 Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
@@ -117,7 +172,7 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F2 | How is B-Side released? | **One repository release with zips for both plugins, as version 0.10.0;** B-Side is marked as a beta in the notes. The build keeps one version number. B-Side's identity freezes when that release is published. |
 | F3 | Size of the factory bank. | **64 programs** (16 today). The new ones come from a survey of original tunes written for the chip: the most common, the most interesting and the most creative sounds found there. |
 | F4 | Which plugin is open? | **Both editor windows show the plugin's name**, Vintage's and B-Side's (contract: `docs/architecture.md` 9.3.8, "Product name"). |
-| F5 | The pages of B-Side's editor (Chip, Table, Play, Arp + Seq, Effects, Browser). | **Open.** The owner asked for the wireframe files first. B-Side has no wireframes yet; they are the first step of the editor work and need the owner's approval before any code. |
+| F5 | The pages of B-Side's editor (Chip, Table, Play, Arp + Seq, Effects, Browser). | **Open** (closed by F16 on 2026-11-30). The owner asked for the wireframe files first. B-Side has no wireframes yet; they are the first step of the editor work and need the owner's approval before any code. |
 | F6 | The 48 programs the survey proposed for slots C1 to H8 (names, sound types, order). | **"Go"** (2026-11-27). The list is in `docs/architecture.md` 8.22. Models and levels are settled by ear at the audition. |
 | F7 | Sounds that a later engine step would do better (played chords, a kit, a source that follows a second key): fill their slots now or reserve them? | **Fill.** All 64 slots hold a program in the first release; programs marked "Fixed" in 8.22 may be replaced after S5. |
 | F8 | The step rate of the new table arpeggios: the frame rate or the tempo tick. | **Switchable in the editor** (2026-11-27): depending on the song, the player chooses the fixed rate or the rate that follows the tempo. The parameters exist (`tick.rate` Frame / Free / Tempo, `tick.sync`, `tick.mult`, `tick.free_hz`) and are host-automatable; B-Side's own editor shows them as a clear switch where the arpeggio programs are played (a requirement for the editor design, F5). The new arpeggios ship at the frame rate (review); A7 and A8 stay on the tempo tick. |
@@ -127,6 +182,17 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F12 | Noise drums differ from hit to hit, as on the chip: keep, or make every hit identical under Clean? | **Keep.** No engine change. |
 | F13 | The tail reported to the host is shorter than some programs sound. | **Fix now**, as its own pull request (`docs/architecture.md` 8.23). |
 | F14 | Six programs (B1, C2, C3, C6, C8, D7) render slightly differently after the tail fix. | **Accepted** after listening to before-and-after files of all six (2026-11-29, "All good"). |
+| F15 | Round 1 of the B-Side editor wireframes (`docs/ui/wireframes/bside/`, 2026-11-30). | **"Pictures OK."** |
+| F16 | The pages of B-Side's editor (closes F5). | **Seven:** Oscillators, Filter + Chip, Table, Play, Arp + Seq, Effects, Browser. |
+| F17 | Where the step-speed switch lives (F8). | **On the Table page**, as its first control; Play shows each part's step speed with a link to it. No switch in the top bar. |
+| F18 | Words for the step speed. | **Editor captions:** the editor says "Fixed rate / Free rate / Follow tempo"; the parameter keeps "Frame / Free / Tempo" for the host. |
+| F19 | The cutoff in Hz. | **Both:** host and editor show Hz followed by the register number. |
+| F20 | The table in the first release. | **Edit:** a text editor with Apply, Revert and Clear and a list of mistakes, plus a read-only picture of what the table plays. |
+| F21 | Controls whose value the table writes at every note. | **Marked** "set by table", with the table's value as a caption. |
+| F22 | Where the chip clock is shown. | **On the Table page**, next to the Fixed rate it sets. |
+| F23 | Typed Hz and the filter handle on Model A, where one frequency has several cutoff numbers (`docs/architecture.md` 9.9.5). | **Pending;** the recommended option is built until answered: the lowest cutoff number that reaches the frequency (the handle never jumps back; a few numbers are reachable only with the slider). The other option: the number whose frequency is closest (exact, but the handle can jump between distant numbers). |
+| F24 | What hosts show after a change of chip model or variation (9.9.5). | **Pending;** the recommended option is built until answered: hosts may show the previous Hz until they redraw, and automation lanes show every point with the current model's Hz; documented in the help and the README. The other option: tell the host after every change (some hosts then rescan every parameter). |
+| F25 | Marks when the table sets the cutoff (9.9.7). | **Pending;** the recommended option is built until answered: "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. |
 
 Orchestrator's calls, all **(review)**:
 

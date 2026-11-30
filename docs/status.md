@@ -13,23 +13,33 @@ first when resuming.
   balance good, Model B for every drum, noise drums left as they are. CI run 46173087728 on
   `3ca503c` (`targets=no-macos`): every job green (Windows x64 and ARM64, Linux x86_64 and
   ARM64, the sanitizers, both bundle jobs, the seven distro checks). The branch is deleted.
-- **In flight: the tail fix** (contract 8.23, owner decision F13 "fix now"), branch
-  `bside/tail`, pull request 53. Built (opus); reviewed independently twice, with the
-  reviewer's own fuzz of 51 200 tables against the real engine; fixed after each review.
-  The orchestrator's full `scripts/preflight.sh` passed on `af08f91` (2026-11-28).
-- **First CI run failed on Windows** (run 46303856000 on `af08f91`, 2026-11-29): both
-  Windows builds stopped on `std::getenv` and `std::fopen` in `TailDiagnosisTests.cpp`
-  (MSVC C4996, a known trap). Every other job passed (Linux x86_64 and ARM64, the
-  sanitizers, the seven distro checks). Fixed with JUCE's calls; the `docs` step of the
-  local gate now refuses both functions outside `tests/support/Env.h`. **Next:** the full
-  local gate, then a second run (the owner's "dispatch when ready"), then the merge (the
-  owner's "merge when green"). **Not verified until that run:** Windows.
-- **The six programs that moved** (B1, C2, C3, C6, C8, D7; later notes start on another
-  voice; per-note level within 0.33 dB, peaks within 1.09 dB): the owner listened to
-  before-and-after files of all six on 2026-11-29 and accepted them ("All good"). The
-  files are outside the repository, subfolder `bank64-audition/5-tail-before-after`.
-- **After the tail fix, the steps of B-Side's first release continue at step 3** (the
-  list below; steps 1 and 2 are done).
+- **The tail fix is merged** (pull request 53, merge commit `8a63e31`, 2026-11-29, the
+  owner's "merge when green"; contract 8.23, owner decision F13). The first CI run
+  (46303856000) failed on Windows only: `std::getenv` and `std::fopen` in
+  `TailDiagnosisTests.cpp` (MSVC C4996); fixed, and the `docs` step of the local gate now
+  refuses both functions outside `tests/support/Env.h`. The second run (46308525170 on
+  `117fb33`, `targets=no-macos`) passed in every job: Windows x64 and ARM64, Linux x86_64
+  and ARM64, the sanitizers, both bundle jobs, the seven distro checks. The branch is
+  deleted. The six programs that moved (B1, C2, C3, C6, C8, D7) were accepted by the owner
+  after listening to before-and-after files (F14).
+- **Step 3, the B-Side editor design, is approved** (2026-11-30, F15 to F22): seven pages,
+  wireframes in `docs/ui/wireframes/bside/`, help texts in `docs/ui/bside-help-texts.md`,
+  the note `docs/ui/bside-editor-design.md`. Branch `bside/editor-design` (documents only).
+- **The editor's contract is `docs/architecture.md` 9.9**, written after the approval and
+  amended after an independent review (it found gates that could not work, a refactor that
+  would not have stayed bit-identical, files shared between parallel steps, and that Model
+  A's cutoff curve is not monotonic). Its judgement calls are in `docs/decisions.md`,
+  "B-Side editor contract" (review).
+- **Asked of the owner, not answered (the recommended option is built meanwhile):** F23
+  (typed Hz on Model A: the lowest matching register), F24 (hosts may show the old Hz
+  until they redraw after a model change), F25 (key follow and velocity-to-cutoff marked
+  when the table owns the cutoff).
+- **In flight: step 4, the editor build**, steps E1a to E8 of 9.9.12, each with one owner
+  per file. First E1a (shared pages and hooks; Vintage's editor provably unchanged) and
+  E1b (the part's host mapping extracted, renders bit-identical), side by side, based on
+  `bside/editor-design`; then E1c (the editor shell); then E2 to E7; E8 last. The
+  orchestrator writes the records at each merge. Owner review points: the end of E1c (the
+  first clickable build), the end of E2 to E7 (all pages), the end of E8.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

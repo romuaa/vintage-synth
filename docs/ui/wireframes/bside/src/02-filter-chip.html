@@ -1,0 +1,78 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>B-Side wireframe 02 Filter + Chip</title>
+<link rel="stylesheet" href="wire.css"><script src="wire.js"></script><script src="pages.js"></script></head>
+<body><script>
+// Program B5 "Shared Chord Pad" (Model A, Shared filter): sawtooth + 35 % pulse into one low-pass, cutoff 1100, resonance 6.
+// The Hz figures are illustrative: the editor computes them with the chip filter's own curve for the model and variation.
+page({
+  title: 'B-Side round 1: Filter + Chip (LOWER part)', part: 'lower', rail: 1,
+  program: { slot: 'B5', name: 'Shared Chord Pad' },
+  help: ['Filter for', 'Per note: every note has its own filter. Shared: all notes of this part go through one filter, as on the chip, so notes colour each other.'],
+  notes: [
+    '- Left: the filter. The curve is drawn from the chip filter\'s own response for the model and variation chosen on the right; drag its dot.',
+    '- The dashed curve is the other model at the same setting: switch Model and the two swap.',
+    '- Cutoff shows Hz first and the chip\'s own number (0-2047) after it.',
+    '- Low, Band and High can be combined, as on the chip. All three off silences the filtered oscillators.',
+    '- Top right: which oscillators go through the filter. The picture is the signal path.',
+    '- Bottom right: the chip itself.'
+  ],
+  count: '15 controls: filter 6 (passes, cutoff, resonance, key follow, velocity, filter for), routing 4 (three oscillators, Osc 3 when direct), chip 5. The dot on the curve moves cutoff and resonance.'
+});
+
+// ---- Filter ----
+panel(124, 60, 760, 688, 'Filter');
+txt(600, 68, 'Passes:', { size: 12, color: C.sec });
+toggle(652, 64, 70, 22, 'Low', true, { size: 12 });
+toggle(726, 64, 70, 22, 'Band', false, { size: 12 });
+toggle(800, 64, 70, 22, 'High', false, { size: 12 });
+gbox(136, 100, 736, 330, filterSvg(736, 330, 2400, 1.6, 'L', { ghost: { fc: 7800, q: 1.6 } }) +
+  svgText(60, 36, 'Model A, variation 50 %', { size: 11, color: C.text }) +
+  svgText(560, 60, 'Model B, same setting', { size: 10.5 }));
+txt(136, 438, 'Drag the dot: cutoff left and right, resonance up and down. Dashed: the other chip model at the same setting.', { size: 11.5, color: C.sec });
+slider(136, 466, 356, 'Cutoff', '2.4 kHz  (1100)', 1100 / 2047, {});
+slider(516, 466, 356, 'Resonance', '6', 6 / 15, {});
+slider(136, 516, 356, 'Key follow', '0.0 %', 0, {});
+slider(516, 516, 356, 'Playing softer closes the filter by', '0 %', 0, {});
+hline(136, 572, 736);
+seg(136, 602, 356, 28, ['Per note', 'Shared'], 1, { label: 'Filter for' });
+txt(516, 586, 'Shared: all notes of this part go through one filter, as on the chip. Notes colour each other, and Model A distorts their sum.', { size: 12, w: 356, lh: 1.35, wrap: true, color: C.sec });
+txt(136, 650, 'How the filter moves during a note: the table\'s filter lane (Table page) and the Cutoff offset there.', { size: 11.5, color: C.sec });
+dashed(130, 599, 368, 36);
+bubble(150, 678, 380, 'Per note: every note has its own filter. Shared: all notes of this part go through one filter, as on the chip, so notes colour each other.');
+
+// ---- Routing ----
+panel(896, 60, 452, 330, 'What goes through the filter');
+const rows = [['Osc 1', 'Saw', 1], ['Osc 2', 'Pulse', 1], ['Osc 3', 'Off', 1]];
+let svg = '';
+rows.forEach(([n, w, r], i) => {
+  const cy = 128 + i * 60;
+  const dim = w === 'Off';
+  add(`<div class="abs" style="left:908px;top:${cy - 20}px;width:96px;height:40px;border:1px solid #3A3F48;border-radius:4px;background:#1B1D22;display:flex;flex-direction:column;justify-content:center;padding-left:10px"><b style="color:${dim ? C.dis : C.text}">${n}</b><span style="font-size:11px;color:${dim ? C.dis : C.sec}">${w}</span></div>`);
+  seg(1012, cy - 14, 136, 28, ['Direct', 'Filter'], r, { size: 12 });
+  svg += `<path d="M${1148 - 896} ${cy - 60} L${1198 - 896} ${cy - 60}" stroke="${dim ? C.dis : P.acc}" stroke-width="2" ${dim ? 'stroke-dasharray="4 3"' : ''}/>`;
+});
+add(`<svg class="abs" style="left:896px;top:60px" width="452" height="330">${svg}
+  <rect x="${1198 - 896}" y="48" width="60" height="140" rx="4" fill="#2A2E35" stroke="${P.acc}"/>
+  <text x="${1228 - 896}" y="114" font-size="12" font-weight="700" fill="${C.text}" text-anchor="middle" font-family="Helvetica Neue,Arial">Filter</text>
+  <text x="${1228 - 896}" y="130" font-size="10" fill="${C.sec}" text-anchor="middle" font-family="Helvetica Neue,Arial">Low</text>
+  <path d="M${1258 - 896} 118 L${1276 - 896} 118" stroke="${P.acc}" stroke-width="2"/>
+  <rect x="${1276 - 896}" y="48" width="60" height="140" rx="4" fill="#2A2E35" stroke="#3A3F48"/>
+  <text x="${1306 - 896}" y="114" font-size="12" font-weight="700" fill="${C.text}" text-anchor="middle" font-family="Helvetica Neue,Arial">Volume</text>
+  <text x="${1306 - 896}" y="130" font-size="10" fill="${C.sec}" text-anchor="middle" font-family="Helvetica Neue,Arial">to out</text>
+</svg>`);
+txt(908, 290, 'Direct oscillators skip the filter and go straight to the volume.', { size: 11.5, color: C.sec });
+seg(1130, 344, 206, 28, ['Heard', 'Silent'], 0, { dis: true, size: 12, label: 'Osc 3 when direct' });
+txt(908, 334, 'Silent makes oscillator 3 a hidden', { size: 11.5, color: C.dis });
+txt(908, 350, 'source for sync and ring.', { size: 11.5, color: C.dis });
+
+// ---- Chip ----
+panel(896, 402, 452, 346, 'Chip');
+seg(908, 444, 428, 32, ['Model A', 'Model B'], 0, { size: 14 });
+txt(908, 484, 'Model A: a warm filter that distorts when pushed and differs from chip to chip. Model B: a clean filter.', { size: 12, w: 428, lh: 1.35, wrap: true });
+slider(908, 528, 428, 'Chip variation (Model A only)', '50.0 %', 0.5, {});
+slider(908, 576, 428, 'Chip volume', '15', 1, {});
+seg(908, 644, 206, 28, ['Off', 'On'], 0, { label: 'Volume click', size: 12 });
+seg(1130, 644, 206, 28, ['Smooth', 'Authentic'], 0, { label: 'Resolution', size: 12 });
+txt(908, 684, 'Changing Model, Filter for, Resolution or Volume click', { size: 11, color: C.sec });
+txt(908, 700, 'fades this part\'s notes for 3 ms, then plays on.', { size: 11, color: C.sec });
+</script></body></html>
