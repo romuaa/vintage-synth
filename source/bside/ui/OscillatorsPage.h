@@ -1,47 +1,86 @@
 #pragma once
 
 // The Oscillators page of one part (docs/architecture.md 9.9.3.1): three identical strips, 10 primary controls each.
-// E1c: every control is real (bound, with help, caption and accessibility name) on a plain layout; the scope and
-// the envelope picture are placeholders. E3 draws them (ScopeView with ChipScopeModel, EnvelopeView with
-// ChipEnvelopeModel, handles as secondary bindings) and adds the table marks of E5/E8 where the contract says.
+// Each strip: the header note (through the filter or direct), the oscillator scope (ScopeView fed by ChipScopeModel,
+// 9.9.4.1) with its caption, the waveform, tuning, pulse width, sync and ring, and the loudness envelope (EnvelopeView
+// with a shape from ChipEnvelopeModel, 9.9.4.2; its four handles are secondary bindings of the four sliders below it).
+//
+// Pictures are computed on the message thread only when an input changed: the scopes at the end of a mirror tick
+// (mirrorIdle) when one of their 22 inputs moved (the 6 wave and pitch parameters of all three oscillators,
+// macro.pw_offset, chip.model, chip.resolution, chip.clock); each envelope by its view when one of its four values
+// moved. Inactive rules (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle, and the four
+// envelope sliders (and the picture, dimmed) need the wave on or rows in the compiled table's wave lane N (read again
+// when the part's table generation changes). The "set by table" marks are E5's summary and E8's wiring: every bound
+// control here keeps BoundComponent::setOverrideMark for them.
 
 #include "bside/ui/PageSupport.h"
+#include "bside/ui/models/ChipEnvelopeModel.h"
+#include "bside/ui/models/ChipScopeModel.h"
 #include "common/ui/controls/SegmentedSwitch.h"
 #include "common/ui/controls/Slider.h"
+#include "common/ui/graphs/EnvelopeView.h"
 
 #include <array>
+#include <cstdint>
 
 namespace bs::ui
 {
-class OscillatorsPage final : public PageBase
+class OscillatorsPage final : public PageBase, private vs::ui::ParamMirror::IdleClient
 {
 public:
     OscillatorsPage (vs::ui::UiContext& ctx, int part, PageServices& services);
     ~OscillatorsPage() override;
 
-    /** The three oscillators' controls of the strip `osc` (0 ... 2), for tests. */
+    /** The controls and pictures of the strip `osc` (0 ... 2), for tests. */
     struct Strip
     {
         std::unique_ptr<vs::ui::Panel> panel;
-        std::unique_ptr<PicturePlaceholder> scope, envelope;
+        std::unique_ptr<vs::ui::ScopeView> scope;
+        std::unique_ptr<vs::ui::EnvelopeView> envelope;
         std::unique_ptr<vs::ui::SegmentedSwitch> wave;
         std::unique_ptr<vs::ui::Slider> coarse, fine, pulseWidth, attack, decay, sustain, release;
         std::unique_ptr<vs::ui::Toggle> sync, ring;
+        model::ChipScopeModel scopeModel;
+        model::ChipEnvelopeModel envelopeModel;
+        juce::String scopeCaption; // wave name (and the width for waves with Pulse), or the Off sentence; made on recompute
+        bool envelopeActive = true;
         int waveIndex = -1, filterIndex = -1;
     };
     Strip& getStrip (int osc) noexcept { return strips[static_cast<size_t> (osc)]; }
+    const Strip& getStrip (int osc) const noexcept { return strips[static_cast<size_t> (osc)]; }
 
     PageServices& getServices() const noexcept { return services; }
+
+    /** Times the three scopes were recomputed together (tests: pictures follow their inputs and nothing else). */
+    int scopeComputations() const noexcept { return scopeCount; }
+    /** The rows of wave lane `osc` in the compiled applied table (0 without a table). */
+    int tableLaneRows (int osc) const noexcept { return laneRows[static_cast<size_t> (osc)]; }
+    /** The caption the scope of `osc` shows for these values (the expectation of the follow tests). */
+    static juce::String captionFor (int wave, float pulseWidthRegister);
 
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
 
 private:
     void updateStates() override;
+    void mirrorChanged (int index, bool valueChanged) override;
+    void mirrorIdle (double nowMs) override;
+    void recomputeScopes();
+    void readTableLanes();
+    vs::ui::model::EnvelopeShape envelopeShape (int osc, const vs::ui::model::EnvelopeValues& v);
 
     PageServices& services;
+    PartParamReader reader;
     vs::ui::PaintFonts fonts;
     std::array<Strip, 3> strips;
+    std::vector<int> scopeInputs;
+    std::vector<float> lastScopeKey;
+    int clockIndex = -1;
+    bool scopesDirty = true;
+    int scopeCount = 0;
+    std::uint32_t tableGen = 0;
+    bool tableRead = false;
+    std::array<int, 3> laneRows {};
     // Captions made once (a literal converted to a juce::String in paint() allocates, 9.5).
     const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only" },
         envelopeHeader { "LOUDNESS ENVELOPE" };
