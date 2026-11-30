@@ -82,14 +82,14 @@ Number numberAt (const juce::String& t, int from) noexcept
         {
             int e = 0;
             for (; j < len && isDigit (t[j]); ++j)
-                e = std::min (e * 10 + (t[j] - '0'), 100000);
+                e = std::min (e * 10 + static_cast<int> (t[j] - '0'), 100000);
             exponent = expNegative ? -e : e;
             i = j;
         }
     }
     const int scale = exponent - fractionDigits;
     double v = mantissa;
-    if (scale != 0 && mantissa != 0.0)
+    if (scale != 0 && mantissa > 0.0)
         v = scale > 400 ? HUGE_VAL : (scale < -800 ? 0.0 : mantissa * std::pow (10.0, scale));
     n.found = true;
     n.value = negative ? -v : v;
