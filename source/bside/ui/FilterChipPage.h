@@ -2,7 +2,8 @@
 
 // The Filter + Chip page of one part (docs/architecture.md 9.9.3.2): the filter, what goes through it, the chip; 15 primary
 // controls. The filter picture is the shared ResponseCurveView fed by ChipFilterResponse (9.9.4.3: the chip filter's own
-// response for the part's model and variation, the cutoff offset included, the other model dashed), with the cutoff handle
+// response for the part's model and variation, the cutoff offset included, Model A at the operating point of a note held at
+// rest, the other model dashed), with the cutoff handle
 // (cutoff left and right, resonance up and down: secondary bindings). The three mode toggles (FilterModeToggles) and the routing
 // picture (RoutingView, which holds the four oscN.filter / osc3.mute switches) are E4's too. The table-dependent rules (the
 // "no oscillator goes through the filter" dimming and the SET BY TABLE marks) are E8's.
@@ -80,6 +81,7 @@ private:
     {
         int model = -1, resonance = -1, mode = -1, resolution = -1;
         float cutoff = -1.0f, variation = -1.0f, offset = -1.0f;
+        double operatingPoint = -1.0; // Model A's (ChipFilterResponse::operatingPoint): the routing, waves and sustain levels
     } lastInputs;
 
     const juce::String modelA { "Model A: a warm filter that distorts when pushed and differs from chip to chip." }, modelB { "Model B: a clean filter." },

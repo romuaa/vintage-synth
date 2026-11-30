@@ -1,5 +1,7 @@
 #include "bside/ui/models/ChipFilterResponse.h"
 
+#include "bside/chip/OutputStage.h"
+#include "bside/chip/RenderTables.h"
 #include "bside/engine/HostMapping.h"
 #include "bside/params/PartMappings.h"
 #include "bside/ui/models/FilterModeBits.h"
@@ -29,6 +31,27 @@ double ChipFilterResponse::effectiveCutoff (const PartParams& params) noexcept
     return params.chipResolution == 1 ? std::floor (v + 0.5) : v;
 }
 
+double ChipFilterResponse::operatingPoint (const PartParams& params) noexcept
+{
+    // The engine's own registers at rest (HostMapping.h): routing bit n-1 for oscillator n, `enabled` (its gate follows the
+    // note), the sustain nibble. The chip holds a sustained envelope at nibble x 0x11 (Chip::sustainLevel); the renderer
+    // reads the envelope converter at that value (RenderTables envelope[]); the filter bus adds voiceDc per routed voice
+    // and envelopeDc x the envelope values (OutputStage "bus level"). The low-pass state settles on a constant input.
+    const auto host = vs::bside::engine::hostInputsAtRest (params, 60, 1.0);
+    const auto& envelope = vs::bside::chip::render::tablesFor (Model::A, vs::bside::chip::Config {}.shapes, true).envelope;
+    double voices = 0.0, envelopes = 0.0;
+    for (int n = 0; n < 3; ++n)
+    {
+        if (((host.filter.routing >> n) & 1u) == 0)
+            continue;
+        voices += 1.0;
+        const auto& osc = host.osc[static_cast<std::size_t> (n)];
+        if (osc.enabled)
+            envelopes += static_cast<double> (envelope[static_cast<std::size_t> ((osc.sustainRelease >> 4) * 0x11)]);
+    }
+    return vs::bside::chip::OutputStage::voiceDc (Model::A) * voices + vs::bside::chip::OutputStage::envelopeDc (Model::A) * envelopes;
+}
+
 double ChipFilterResponse::parameterHz (const PartParams& params) noexcept
 {
     const double cutoff = std::isfinite (params.filterCutoff) ? static_cast<double> (params.filterCutoff) : 0.0;
@@ -41,6 +64,9 @@ void ChipFilterResponse::prepare (double internalRate)
     sampleRate = internalRate > 1000.0 ? internalRate : 96000.0;
     filters[0].prepare (Model::A, sampleRate, 0.5f);
     filters[1].prepare (Model::B, sampleRate, 0.5f);
+    // the process-wide render tables operatingPoint reads (built once per process, usually by the processor already): here,
+    // when the page is built, not in the first update
+    (void) vs::bside::chip::render::tablesFor (Model::A, vs::bside::chip::Config {}.shapes, true);
 }
 
 void ChipFilterResponse::update (const PartParams& params, double cutoffRegister)
@@ -50,6 +76,7 @@ void ChipFilterResponse::update (const PartParams& params, double cutoffRegister
     cutoffReg = cutoffRegister;
     const float variation = bs::map::percentToFraction (params.chipVariation);
     const auto mode = static_cast<std::uint8_t> (filterModeBitsOfChoice (params.filterMode) << 4);
+    opPoint = operatingPoint (params);
     for (int m = 0; m < 2; ++m)
     {
         auto& f = filters[static_cast<std::size_t> (m)];
@@ -58,7 +85,8 @@ void ChipFilterResponse::update (const PartParams& params, double cutoffRegister
         f.setCutoff (static_cast<float> (cutoffRegister));
         f.setResonance (params.filterResonance);
         f.setMode (mode);
-        lin[static_cast<std::size_t> (m)] = f.linearPart();
+        // Model A at its operating point (main or dashed alike); Model B is linear (linearPartAt is its linearPart)
+        lin[static_cast<std::size_t> (m)] = m == 0 ? f.linearPartAt (opPoint) : f.linearPart();
     }
 }
 

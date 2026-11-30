@@ -81,9 +81,11 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     cutoff.addTextDependency (modelIndex);
     cutoff.addTextDependency (ctx.mirror.indexOf (prefixOf (p) + "chip.variation"));
 
-    // The picture's inputs: everything ChipFilterResponse::effectiveCutoff and update read. It is recomputed once at the end of
-    // a tick in which one of them changed, nothing else.
-    for (const char* suffix : { "filter.cutoff", "filter.resonance", "filter.mode", "chip.model", "chip.variation", "macro.cutoff_offset", "chip.resolution" })
+    // The picture's inputs: everything ChipFilterResponse::effectiveCutoff, operatingPoint and update read (the routing, waves
+    // and sustain levels set Model A's operating point). It is recomputed once at the end of a tick in which one of them
+    // changed what the picture uses, nothing else.
+    for (const char* suffix : { "filter.cutoff", "filter.resonance", "filter.mode", "chip.model", "chip.variation", "macro.cutoff_offset", "chip.resolution",
+                                "osc1.filter", "osc2.filter", "osc3.filter", "osc1.wave", "osc2.wave", "osc3.wave", "osc1.sustain", "osc2.sustain", "osc3.sustain" })
     {
         const int index = ctx.mirror.indexOf (prefixOf (p) + suffix);
         curveInputs.push_back (index);
@@ -181,9 +183,11 @@ void FilterChipPage::recomputeCurve (bool live)
     now.cutoff = static_cast<float> (reg);
     now.variation = params.chipVariation;
     now.offset = params.macroCutoffOffset;
+    now.operatingPoint = model::ChipFilterResponse::operatingPoint (params);
     const bool same = lastInputs.model == now.model && lastInputs.resonance == now.resonance && lastInputs.mode == now.mode
                       && lastInputs.resolution == now.resolution && sameFloat (lastInputs.cutoff, now.cutoff)
-                      && sameFloat (lastInputs.variation, now.variation) && sameFloat (lastInputs.offset, now.offset);
+                      && sameFloat (lastInputs.variation, now.variation) && sameFloat (lastInputs.offset, now.offset)
+                      && ! (lastInputs.operatingPoint < now.operatingPoint) && ! (lastInputs.operatingPoint > now.operatingPoint);
     if (! same)
     {
         lastInputs = now;
