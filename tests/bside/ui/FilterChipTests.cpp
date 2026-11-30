@@ -1115,6 +1115,25 @@ TEST_CASE ("Filter handle: a drag writes cutoff and resonance in host gestures, 
         CHECK (plain ("lower.filter.cutoff") == Approx (1024.0f));
         CHECK (plain ("lower.filter.resonance") == Approx (0.0f));
     }
+    // Up and Down move the stepped resonance by one step (16 steps: a nudge of 1 % would snap back to the same step); the fine
+    // modifier does the same, and the ends hold
+    {
+        rig.set ("lower.filter.resonance", 5.0f);
+        rig.tick();
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::upKey)));
+        CHECK (plain ("lower.filter.resonance") == Approx (6.0f));
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+        CHECK (plain ("lower.filter.resonance") == Approx (4.0f));
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys (juce::ModifierKeys::shiftModifier), 0)));
+        CHECK (plain ("lower.filter.resonance") == Approx (5.0f));
+        rig.set ("lower.filter.resonance", 15.0f);
+        rig.tick();
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::upKey)));
+        CHECK (plain ("lower.filter.resonance") == Approx (15.0f));
+        h.getModel().cancel();
+        CHECK (host.openCount() == 0);
+    }
     // the handle's accessible text names its parameters
     CHECK (h.getTitle() == "Lower Filter cutoff");
     CHECK (h.getWantsKeyboardFocus());
