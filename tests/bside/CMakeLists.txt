@@ -184,8 +184,7 @@ if(VS_BUILD_BSIDE)
         review/S4bReviewTests.cpp
         review/Bank64ReviewTests.cpp
         review/TailReviewTests.cpp)
-    # B-Side's editor (docs/architecture.md 9.9.10): the rig (ui/BSideEditorRig.h) and the UI tests. The files marked STUB are
-    # filled by the later steps of 9.9.12 (E2 to E7), each its own: no step edits this list.
+    # B-Side's editor (docs/architecture.md 9.9.10): the rig (ui/BSideEditorRig.h) and the UI tests.
     target_sources(BSideTests PRIVATE
         ui/HelpTextTests.cpp
         ui/RegistryTests.cpp
@@ -200,13 +199,13 @@ if(VS_BUILD_BSIDE)
         ui/StateAndGestureTests.cpp
         ui/PartParamReaderTests.cpp
         ui/UiShots.cpp
-        ui/CutoffTextTests.cpp # STUB: E2
-        ui/OscillatorsTests.cpp # STUB: E3
-        ui/FilterChipTests.cpp # STUB: E4
-        ui/TablePageTests.cpp # STUB: E5
-        ui/TableMarksTests.cpp # STUB: E5 / E8
-        ui/SharedPagesTests.cpp # STUB: E7
-        ui/TableEditorTests.cpp) # STUB: E6
+        ui/CutoffTextTests.cpp
+        ui/OscillatorsTests.cpp
+        ui/FilterChipTests.cpp
+        ui/TablePageTests.cpp
+        ui/TableMarksTests.cpp
+        ui/SharedPagesTests.cpp
+        ui/TableEditorTests.cpp)
     target_compile_definitions(BSideTests PRIVATE
         BS_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden"
         BS_HELP_TEXTS_FILE="${PROJECT_SOURCE_DIR}/docs/ui/bside-help-texts.md")
