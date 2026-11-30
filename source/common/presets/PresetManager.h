@@ -36,6 +36,7 @@
 #include "common/presets/PresetModel.h"
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 

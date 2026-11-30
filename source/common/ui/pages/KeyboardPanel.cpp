@@ -41,7 +41,7 @@ KeyboardPanel::KeyboardPanel (UiContext& c, const UiFeed& feed, UiNotes* notes)
 
 KeyboardPanel::~KeyboardPanel()
 {
-    cancelInteraction();
+    cancelInteraction(); // also called by PlayPage's destructor before: ending gestures twice is harmless (each ends only an open one)
     ctx.mirror.unsubscribe (this);
 }
 

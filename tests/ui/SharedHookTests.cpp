@@ -40,6 +40,23 @@ private:
     void valueChanged() override { ++refreshes; }
 };
 
+juce::MouseEvent mouseAt (juce::Component& c, juce::Point<float> pos)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), pos, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, pos, now, 1, false);
+}
+
+bool sameImage (const juce::Image& a, const juce::Image& b)
+{
+    if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight())
+        return false;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+            if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                return false;
+    return true;
+}
+
 /** A context of its own (mirror and registry) over the rig's processor, with the editor's theme and help. */
 struct OwnContext
 {
@@ -268,3 +285,145 @@ TEST_CASE ("Shared hooks: a segmented switch in rows keeps its order and stays o
     CHECK (rows.numRows() == 1);
     CHECK (rows.segmentBounds (2).toNearestInt() == one.segmentBounds (2).toNearestInt());
 }
+
+// The three cases below come from the independent review of E1a.
+
+TEST_CASE ("Shared hooks: a text dependency refreshes once per value change, not on every tick of the other parameter's marker fade", "[ui][hooks]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    OwnContext own (rig);
+    Probe probe (own.ctx, "mix.balance");
+    probe.addTextDependency (own.mirror.indexOf ("key.mode"));
+    own.mirror.tick (1000.0);
+
+    rig.set ("key.mode", 1.0f); // from outside: the mirror starts key.mode's marker
+    own.mirror.tick (1020.0);
+    const int afterChange = probe.refreshes;
+    for (double t = 1040.0; t <= 5000.0; t += 20.0)
+        own.mirror.tick (t);
+    INFO ("refreshes after the one value change: " << (probe.refreshes - afterChange));
+    CHECK (probe.refreshes == afterChange);
+}
+
+TEST_CASE ("Shared hooks: a segmented switch in rows selects the segment under the pointer, also after a resize", "[ui][hooks]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    OwnContext own (rig);
+    ui::SegmentedSwitch rows (own.ctx, "key.mode", "Mode", -1);
+    rows.setRowLayout ({ 2, 1 }); // before the size: laid out by the resize
+    rows.setSize (300, ui::metrics::kLabelRow + 2 * ui::metrics::kSegment + 4);
+    REQUIRE (rows.getLocalBounds().toFloat().contains (rows.segmentBounds (2)));
+
+    auto& p = rig.param ("key.mode");
+    const auto stepOf = [&] { return juce::roundToInt (p.getValue() * 2.0f); };
+    const auto click = [&] (juce::Point<float> at) {
+        rows.mouseDown (mouseAt (rows, at));
+        rows.mouseUp (mouseAt (rows, at));
+    };
+    for (int s : { 2, 0, 1, 2 })
+    {
+        click (rows.segmentBounds (s).getCentre());
+        INFO ("segment " << s);
+        CHECK (stepOf() == s);
+    }
+    // The gap between the rows is split at its middle: just above it the first row, just below it the second.
+    const float gapMid = (rows.segmentBounds (0).getBottom() + rows.segmentBounds (2).getY()) * 0.5f;
+    click ({ rows.segmentBounds (0).getCentreX(), gapMid - 0.5f });
+    CHECK (stepOf() == 0);
+    click ({ rows.segmentBounds (0).getCentreX(), gapMid + 0.5f });
+    CHECK (stepOf() == 2);
+    // The same vertical tolerance as one row: 4 px above the first row and below the last, nothing beyond.
+    click ({ rows.segmentBounds (1).getCentreX(), rows.segmentBounds (1).getY() - 3.0f });
+    CHECK (stepOf() == 1);
+    click ({ rows.segmentBounds (0).getCentreX(), rows.segmentBounds (2).getBottom() + 3.0f });
+    CHECK (stepOf() == 2);
+    click ({ rows.segmentBounds (0).getCentreX(), rows.segmentBounds (0).getY() - 6.0f });
+    CHECK (stepOf() == 2); // outside: nothing chosen
+
+    // Resize keeps the rows inside the control, and the pointer still finds them.
+    rows.setSize (200, ui::metrics::kLabelRow + 2 * ui::metrics::kSegment + 4);
+    for (int s = 0; s < 3; ++s)
+        CHECK (rows.getLocalBounds().toFloat().contains (rows.segmentBounds (s)));
+    click (rows.segmentBounds (1).getCentre());
+    CHECK (stepOf() == 1);
+}
+
+TEST_CASE ("Shared hooks: in rows, Up and Down move to the row above or below at the same column", "[ui][hooks]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    OwnContext own (rig);
+    ui::SegmentedSwitch rows (own.ctx, "key.mode", "Mode", -1);
+    rows.setSize (300, ui::metrics::kLabelRow + 2 * ui::metrics::kSegment + 4);
+    rows.setRowLayout ({ 2, 1 });
+    auto& p = rig.param ("key.mode");
+    const auto stepOf = [&] { return juce::roundToInt (p.getValue() * 2.0f); };
+    const auto press = [&] (int code) {
+        CHECK (rows.keyPressed (juce::KeyPress (code)));
+        own.mirror.tick (juce::Time::getMillisecondCounterHiRes());
+    };
+    rig.set ("key.mode", 0.0f);
+    own.mirror.tick (1000.0);
+    press (juce::KeyPress::downKey);
+    CHECK (stepOf() == 2); // under Whole: the one segment of the second row
+    press (juce::KeyPress::downKey);
+    CHECK (stepOf() == 2); // the last row: nothing
+    press (juce::KeyPress::upKey);
+    CHECK (stepOf() == 1); // the full-width segment's centre is over the first row's second segment
+    press (juce::KeyPress::upKey);
+    CHECK (stepOf() == 1);
+}
+
+TEST_CASE ("Shared hooks: KeyboardPanel::setCaption changes what is drawn, and the default draws as before", "[ui][hooks]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& panel = rig.editor->getPlayPage().getKeyboardPanel();
+    REQUIRE (! panel.getBounds().isEmpty());
+    const auto before = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.0f);
+    panel.setCaption ("Another caption entirely.");
+    const auto changed = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.0f);
+    CHECK_FALSE (sameImage (before, changed));
+    panel.setCaption (ui::KeyboardPanel::defaultCaption());
+    const auto back = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.0f);
+    CHECK (sameImage (before, back));
+}
+
+#if VS_SEQ_COUNT_ALLOCATIONS
+TEST_CASE ("Shared hooks: KeyboardPanel paints without allocating in Whole, Dual and Split", "[ui][hooks][alloc]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& panel = rig.editor->getPlayPage().getKeyboardPanel();
+    NullGraphicsContext context;
+    juce::Graphics g (context);
+    const auto paintIt = [&] {
+        panel.paint (g);
+        panel.paintOverChildren (g);
+    };
+    for (int mode = 0; mode < 3; ++mode)
+    {
+        rig.set ("key.mode", static_cast<float> (mode));
+        rig.tick();
+        rig.tick (2200.0); // the library draws a dashed marker (and allocates) for 2 s after a change from outside
+        rig.tick (100.0);
+        REQUIRE (panel.modeSentence() == ui::KeyboardPanel::sentenceFor (mode));
+        paintIt(); // warm-up
+        int counts[3];
+        const int callsBefore = context.calls;
+        for (int& n : counts)
+        {
+            vs::seq::test::AllocationCounter counter;
+            paintIt();
+            n = counter.count();
+        }
+        INFO ("key mode " << mode << ": " << counts[0] << " allocations per paint");
+        CHECK (context.calls > callsBefore);
+        CHECK (counts[0] == counts[1]);
+        CHECK (counts[1] == counts[2]);
+        CHECK (counts[0] == 0);
+    }
+}
+#endif

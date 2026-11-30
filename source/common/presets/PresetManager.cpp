@@ -305,7 +305,8 @@ void PresetManager::commitTables (std::vector<TableUpdate>& updates) noexcept
             const juce::ScopedLock sl (lock);
             tables[static_cast<size_t> (u.tone)].swap (u.lines); // no allocation: the old text ends up in `u`
             std::swap (tableErrors[static_cast<size_t> (u.tone)], u.error);
-            if (u.tone < numTableGenerations) // replaced (also by the same lines): the editor's draft logic, 9.9.6
+            // Replaced (also by the same lines): the editor's draft logic, 9.9.6. Wraps after 2^32 replacements; readers only compare for change.
+            if (u.tone < numTableGenerations)
                 tableGenerations[static_cast<size_t> (u.tone)].fetch_add (1, std::memory_order_acq_rel);
         }
         if (sink != nullptr) // the table was prepared before the hold; publishing copies into a free buffer
