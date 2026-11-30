@@ -55,7 +55,17 @@ first when resuming.
     607 ms against 500 ms). Fixed here: that check is asserted in builds without a
     sanitizer only. **Next:** a second CI run, merge when green (the owner's word). **Not verified
     until that run:** Windows and Linux x86_64.
-  - **Then E1c** (the editor shell; needs E1a and E1b merged), E2 to E7, E8.
+  - **E1c (B-Side's editor shell), branch `bside/e1c-shell`** (holds E1b's branch too):
+    built (sonnet), reviewed independently (sound; four gaps that would have made later
+    steps edit files they do not own, seven test weaknesses: fixed). All 204 parameters on
+    bound controls; pictures and the table text are placeholders. Vintage's screenshots,
+    renders and state and B-Side's 166 render files byte-identical before and after.
+    **Next:** the orchestrator's full gate, pull request after E1b has merged, one CI
+    run, the owner's review of the first clickable build and the merge word. **Not
+    verified until that run:** Windows and Linux x86_64.
+  - **Then, in parallel, each on its own files:** E2 (cutoff text in Hz), E3
+    (Oscillators), E4 (Filter + Chip), E5 (Table: speed, picture, marks), E7 (shared
+    pages); E6 (table text editor) after E5; E8 (polish) last.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

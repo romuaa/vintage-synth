@@ -126,6 +126,18 @@ dated log below has the reasons.
 - Bit identity is shown on arm64 by render and for arm64 and x86_64 by comparing the compiled floating-point operations; no x86_64, Windows or Linux render comparison was made (the engine's goldens on those targets are compared with tolerances in CI).
 - The wall-clock bound of the table-tail work test (500 ms) is asserted in builds without a sanitizer only. It failed twice on a CI sanitizer runner (965 and 607 ms) for work that takes 20 to 30 ms in a normal build; the bound is unchanged where it is measured.
 
+## B-Side editor step E1c: judgement calls (2026-11-30, all review)
+
+- B-Side's Play page class is `BSidePlayPage`; the page constructors all take `(UiContext&, int part, PageServices&)`, and `PageServices` carries the preset manager, the drafts, the feed and `selectPage`, so later steps change no signature in `BSideEditor.cpp`.
+- `chip.clock` has a switch on each part's Table page: Lower's is the primary control, Upper's a secondary binding; neither carries a part in its name or tint.
+- `cutoffRegisterForHz` returns a continuous register value (the lowest that reaches the frequency, F23), in `PartMappings.h`, which now includes the chip's filter header.
+- `CutoffParameter` has a test-only text override, so that the text dependency on model and variation can be tested before step E2 gives it the Hz text.
+- Three page icons (oscillators, filter + chip, table) are appended to the shared `PageIcon` after Vintage's (the contract's file list was extended).
+- The label is "Pulse width" (the contract), not the wireframe's "Pulse width (Pulse waves only)"; the dimming shows when it has no effect.
+- The accessibility inventory's allow-list names the later steps' view classes now, each with what is still required of it, so that those steps need not edit the test.
+- Stub signatures fixed beyond the contract's wording: `stepSpeedSentence`, `stepSpeedPlayLine`, `stepSpeedBrowserLine`; `ChipFilterResponse` as prepare, update once, then read 321 points; `PartParamReader` (a part's parameters from the mirror, equal to the processor's own read).
+- The editor-destroyed-during-a-gesture test checks that no gesture stays open; it cannot tell the editor's own cancel calls from the controls' (both end the gesture).
+
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
 `docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator

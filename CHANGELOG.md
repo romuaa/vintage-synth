@@ -23,6 +23,16 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   (all 64 factory programs, the render scripts and seven stress scripts, two block sizes) are byte-identical before
   and after on arm64, and the old and new code have the same floating-point operations in the same order. New
   hidden case `[.bside-bitdump]` in `bside_render`. Speed within 1 % (`part_bench`).
+- **Step E1c, B-Side has its own editor (a shell).** The frame with seven pages (Oscillators, Filter + Chip, Table,
+  Play, Arp + Seq, Effects, Browser), its own page icons, the product name, sizes 75 to 200 %. All 204 parameters
+  are on bound controls with help texts and follow automation; the step-speed switch "Fixed rate / Free rate /
+  Follow tempo" is the first control of the Table page. The pictures (waves, envelopes, filter curve, routing,
+  what the table plays) and the table text are placeholders until steps E3 to E6. The generic editor is gone.
+- **B-Side's saved state gains a `UiState` child** (open page, edited part, window size), as Vintage's has;
+  `stateVersion` stays 1, and states saved before load unchanged (checked in both directions). The parameter list
+  as hosts see it is byte-identical.
+- **A time limit in a test is asserted in builds without a sanitizer only** (the table-tail work test failed twice
+  on CI's sanitizer runner; the limit is unchanged in normal builds).
 
 ### B-Side: the reported tail covers what sounds (2026-11-28)
 - **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release
