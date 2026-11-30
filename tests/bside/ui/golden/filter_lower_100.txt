@@ -30,9 +30,8 @@ Editor 0 0 1360 784
         filter.mode.low 0 0 86 28
         filter.mode.band 92 0 86 28
         filter.mode.high 184 0 86 28
-      lower.filter.mode 12 70 582 46
-      Filter response 12 124 582 244
-        Filter cutoff 486 71 28 28
+      Filter response 12 72 582 296
+        Filter cutoff 486 91 28 28
       lower.filter.cutoff 12 400 282 40
       lower.filter.resonance 312 400 282 40
       lower.filter.key_follow 12 450 282 40

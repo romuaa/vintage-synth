@@ -34,7 +34,8 @@ public:
     const model::ChipFilterResponse& getResponse() const noexcept { return response; }
     FilterModeToggles& getModeToggles() noexcept { return toggles; }
     RoutingView& getRouting() noexcept { return *routing; }
-    vs::ui::SegmentedSwitch& getPasses() noexcept { return passes; }
+    /** The combination's name drawn beside the toggles: "Passes: Low+Band". */
+    const juce::String& getPassesCaption() const noexcept { return passesCaption; }
     /** How often the response was recomputed (once per change of an input, not per tick). */
     int curveUpdates() const noexcept { return response.updates(); }
     /** Where the handle is drawn for these parameters (the cutoff parameter's own frequency, clamped to the plot; on the curve). */
@@ -61,7 +62,6 @@ private:
     PartParamReader reader;
     vs::ui::Panel filterPanel, routingPanel, chipPanel;
     FilterModeToggles toggles;
-    vs::ui::SegmentedSwitch passes;
     vs::ui::ResponseCurveView curveView;
     model::ChipFilterResponse response;
     vs::ui::GraphHandle* handle = nullptr;
@@ -69,7 +69,7 @@ private:
     vs::ui::SegmentedSwitch topology, chipModel, volumeClick, resolution;
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
 
-    int modelIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
+    int modeIndex = -1, modelIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
     std::vector<int> curveInputs;
     bool curveDirty = false;
     double preparedRate = 0.0;
@@ -86,6 +86,6 @@ private:
         otherWord { "same setting (dashed)" },
         perNoteNote { "Per note: every note has its own filter." },
         sharedNote { "Shared: all notes of this part go through one filter, as on the chip. Notes colour each other." };
-    juce::String mainLabel, otherLabel;
+    juce::String mainLabel, otherLabel, passesCaption;
 };
 } // namespace bs::ui

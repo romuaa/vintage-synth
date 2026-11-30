@@ -41,7 +41,6 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
       routingPanel (c.theme, "What goes through the filter", p),
       chipPanel (c.theme, "Chip", p),
       toggles (c, p),
-      passes (c, prefixOf (p) + "filter.mode", "Passes", p),
       curveView (c.theme),
       topology (c, prefixOf (p) + "filter.topology", "Filter for", p, { "Per note", "Shared" }),
       chipModel (c, prefixOf (p) + "chip.model", "Model", p),
@@ -60,7 +59,7 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
 
     for (auto* panel : { &filterPanel, &routingPanel, &chipPanel })
         addAndMakeVisible (*panel);
-    for (auto* child : std::initializer_list<juce::Component*> { &toggles, &passes, &curveView, &cutoff, &resonance, &keyFollow, &softer, &topology })
+    for (auto* child : std::initializer_list<juce::Component*> { &toggles, &curveView, &cutoff, &resonance, &keyFollow, &softer, &topology })
         filterPanel.addAndMakeVisible (*child);
     routingPanel.addAndMakeVisible (*routing);
     for (auto* child : std::initializer_list<juce::Component*> { &chipModel, &variation, &volume, &volumeClick, &resolution })
@@ -69,6 +68,7 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     cutoff.setValueSlotWidth (kCutoffValueSlot);
     curveView.setAccent (vs::ui::accentFor (p));
 
+    modeIndex = watch (prefixOf (p) + "filter.mode");
     modelIndex = watch (prefixOf (p) + "chip.model");
     osc3FilterIndex = watch (prefixOf (p) + "osc3.filter");
     topologyIndex = watch (prefixOf (p) + "filter.topology");
@@ -213,6 +213,8 @@ void FilterChipPage::updateStates()
     // 9.9.3.2 (display only): the variation acts on Model A only; Osc 3 when direct matters while Osc 3 is direct. The
     // rules that read the compiled table (no oscillator through the filter and no `route`) are E8's.
     variation.setInactive (stepOf (modelIndex, 2) != 0);
+    // the combination's name beside the toggles: the parameter's own text for the choice shown
+    passesCaption = "Passes: " + ctx.mirror.parameter (modeIndex).getText (ctx.mirror.value (modeIndex), 0);
     routing->getOsc3Mute().setInactive (stepOf (osc3FilterIndex, 2) == 1);
     repaint();
 }
@@ -223,10 +225,9 @@ void FilterChipPage::resized()
     routingPanel.setBounds (630, 12, 606, 300);
     chipPanel.setBounds (630, 324, 606, 376);
 
-    // Filter: the three toggles, the same choice by name, the curve, the sliders, "Filter for"
+    // Filter: the three toggles (the combination's name beside them), the curve, the sliders, "Filter for"
     toggles.setBounds (12, 36, 270, kSegment);
-    passes.setBounds (12, 70, 582, kLabelRow + kSegment);
-    curveView.setBounds (12, 124, 582, 244);
+    curveView.setBounds (12, 72, 582, 296);
     cutoff.setBounds (12, 400, 282, 40);
     resonance.setBounds (312, 400, 282, 40);
     keyFollow.setBounds (12, 450, 282, 40);
@@ -248,6 +249,9 @@ void FilterChipPage::paintOverChildren (juce::Graphics& g)
     g.setColour (colour (Tok::TextSecondary));
     g.setFont (fonts.small);
     const auto filter = filterPanel.getBounds().toFloat(), chipBounds = chipPanel.getBounds().toFloat();
+    g.setFont (fonts.text);
+    drawFittedText (g, passesCaption, juce::Rectangle<float> (filter.getX() + 294.0f, filter.getY() + 36.0f, 300.0f, static_cast<float> (kSegment)), juce::Justification::centredLeft);
+    g.setFont (fonts.small);
     drawFittedText (g, dragHint, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + 372.0f, 582.0f, 16.0f), juce::Justification::centredLeft);
     drawFittedText (g, stepOf (topologyIndex, 2) == 0 ? perNoteNote : sharedNote, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + 594.0f, 582.0f, 16.0f),
                     juce::Justification::centredLeft);
@@ -256,7 +260,7 @@ void FilterChipPage::paintOverChildren (juce::Graphics& g)
     drawFittedText (g, stepOf (modelIndex, 2) == 0 ? modelA : modelB, juce::Rectangle<float> (chipBounds.getX() + 12.0f, chipBounds.getY() + 92.0f, 582.0f, 32.0f),
                     juce::Justification::centredLeft);
     // The two curves' names, at the top left of the plot: the solid one in the part's colour, the dashed one grey
-    const auto plot = curveView.plotArea().translated (filter.getX() + 12.0f, filter.getY() + 124.0f);
+    const auto plot = curveView.plotArea().translated (filter.getX() + 12.0f, filter.getY() + 72.0f);
     g.setColour (vs::ui::accentFor (part));
     drawFittedText (g, mainLabel, juce::Rectangle<float> (plot.getX() + 66.0f, plot.getY() + 4.0f, 280.0f, 14.0f), juce::Justification::centredLeft);
     g.setColour (colour (Tok::TextSecondary));

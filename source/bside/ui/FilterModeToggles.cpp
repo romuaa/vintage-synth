@@ -115,7 +115,7 @@ private:
 };
 
 FilterModeToggles::FilterModeToggles (vs::ui::UiContext& c, int partIndex)
-    : BoundComponent (c, prefixOf (partIndex) + "filter.mode", "Passes", partIndex, "FilterModeToggles", vs::ui::Placement::Secondary), model (handle)
+    : BoundComponent (c, prefixOf (partIndex) + "filter.mode", "Passes", partIndex, "FilterModeToggles", vs::ui::Placement::Primary, 8), model (handle)
 {
     setTitle (vs::ui::partPrefix (partIndex) + "filter passes");
     setWantsKeyboardFocus (false);

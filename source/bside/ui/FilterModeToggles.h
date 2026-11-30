@@ -2,8 +2,8 @@
 
 // The three latching toggles of `<p>.filter.mode` (docs/architecture.md 9.9.4.6; model: models/FilterModeBits.h): Low, Band and
 // High, combinable as on the chip. Toggle k flips bit k of the choice's bits and writes the resulting choice in one gesture;
-// all three off is the choice Off: the filtered oscillators are silent. A secondary binding of `filter.mode` (its primary
-// is the page's segmented switch, which names the combination: ControlContractTests fixes that control type).
+// all three off is the choice Off: the filtered oscillators are silent. THE primary control of `filter.mode` (registry
+// control name "FilterModeToggles", label "Passes"); the page names the combination beside it.
 // Accessibility: three toggle buttons ("Lower filter passes low", ...) with the parameter's text as value, each a keyboard
 // target (Space or Return flips it, Left and Right move between them); the group itself takes no mouse and no keys.
 

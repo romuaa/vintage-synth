@@ -466,9 +466,63 @@ TEST_CASE ("Filter mode toggles: all off is Off (nothing passes), a host write m
     toggles.getInterceptsMouseClicks (onThis, onChildren);
     CHECK (! onThis);
     CHECK (onChildren);
-    // the primary switch names the combination and agrees
+    // the page names the combination beside the toggles and agrees
     rig.tick();
-    CHECK (pageOf (rig, 0).getPasses().litSegment() == 1);
+    CHECK (pageOf (rig, 0).getPassesCaption() == "Passes: Low");
+}
+
+TEST_CASE ("Filter mode toggles are the primary control of filter.mode: all 8 choices reachable and shown, in the parameter's order", "[ui][editor][filterchip][toggles][registry][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    const auto& reg = rig.editor->getRegistry();
+    for (int part = 0; part < 2; ++part)
+    {
+        const auto id = bs::ui::prefixOf (part) + "filter.mode";
+        // exactly one entry, the primary: the toggles, labelled "Passes", on the Filter page; no segmented switch for it any more
+        int entries = 0;
+        for (const auto& e : reg.entries())
+            if (e.paramId == id)
+            {
+                ++entries;
+                CHECK (e.placement == ui::Placement::Primary);
+                CHECK (e.control == "FilterModeToggles");
+                CHECK (e.page == "filter");
+            }
+        CHECK (entries == 1);
+        auto& toggles = pageOf (rig, part).getModeToggles();
+        CHECK (toggles.getLabel() == "Passes");
+        CHECK (dynamic_cast<const ui::BoundComponent*> (primaryOf (reg, id)->view) == &toggles);
+
+        // the parameter's own choices, in order (the order the engine's mode bits rely on)
+        auto& param = rig.param (id);
+        REQUIRE (param.getNumSteps() == 8);
+        for (int c = 0; c < 8; ++c)
+            CHECK (param.getText (param.convertTo0to1 (static_cast<float> (c)), 0) == kLabels[c]);
+
+        // every choice is shown by the buttons and by the caption, and every choice can be reached from Off by the buttons alone
+        for (int c = 0; c < 8; ++c)
+        {
+            rig.set (id, static_cast<float> (c));
+            rig.tick();
+            INFO ("part " << part << ", choice " << kLabels[c]);
+            for (int k = 0; k < 3; ++k)
+                CHECK (toggles.isOn (k) == labelHasPass (kLabels[c], juce::StringArray { "Low", "Band", "High" }[k]));
+            CHECK (toggles.shownText() == kLabels[c]);
+            CHECK (pageOf (rig, part).getPassesCaption() == "Passes: " + kLabels[c]);
+        }
+        for (int bits = 0; bits < 8; ++bits)
+        {
+            rig.set (id, 0.0f);
+            rig.tick();
+            for (int k = 0; k < 3; ++k)
+                if (((bits >> k) & 1) != 0)
+                    toggles.flip (k);
+            rig.tick();
+            INFO ("part " << part << ", bits " << bits);
+            CHECK (param.getText (param.getValue(), 0) == labelForBits (bits));
+        }
+    }
 }
 
 // =================================================================================================
