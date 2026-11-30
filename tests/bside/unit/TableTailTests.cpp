@@ -183,21 +183,6 @@ TEST_CASE ("table tail: firstwave's first burst can come after the note-off and 
     CHECK (tailOf (kHead + rows).wave[0].adsrAfterNoteOff == 0);
 }
 
-// A wall-clock bound means nothing in a sanitizer build (the project's sanitizer builds are always ASan + UBSan together, see
-// scripts/preflight.sh and .github/workflows/build.yml: 965 ms on a CI runner against 21 to 31 ms in a normal build). ASan is the
-// reliable signal of such a build, detected as tests/bside/unit/FuzzTests.cpp does: the time assertion is skipped there, every
-// other assertion and the printed figure stay.
-#if defined(__SANITIZE_ADDRESS__)
- #define BS_TAIL_SANITIZED 1
-#elif defined(__has_feature)
- #if __has_feature(address_sanitizer)
-  #define BS_TAIL_SANITIZED 1
- #endif
-#endif
-#ifndef BS_TAIL_SANITIZED
- #define BS_TAIL_SANITIZED 0
-#endif
-
 TEST_CASE ("table tail: the worst cases of the work with a release label stay bounded", "[bside][table][tail]")
 {
     // (a) a held run of 65 280 ticks through more counter states than are kept, each tick a burst of 40 rows; (b) 63 carried
@@ -227,9 +212,7 @@ TEST_CASE ("table tail: the worst cases of the work with a release label stay bo
         }
         std::printf ("table tail work: %.2f ms\n", worst);
         CHECK (tail.wave[0].ratesRecur);
-#if ! BS_TAIL_SANITIZED
         CHECK (worst < 500.0);
-#endif
     }
 }
 
