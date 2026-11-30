@@ -177,6 +177,7 @@ if(VS_BUILD_BSIDE)
         integration/ModelAFirstHitTests.cpp # diagnostic, hidden tag [.modela-first-hit]
         integration/TailTests.cpp
         integration/TailDiagnosisTests.cpp # diagnostic, hidden tags [.tail-*] (docs/architecture.md 8.23)
+        integration/HostMappingTests.cpp # the host mapping, hostInputsAtRest = the voice (docs/architecture.md 9.9.4.0)
         review/PartReviewTests.cpp
         review/PartReview2Tests.cpp
         review/S4bReviewTests.cpp
