@@ -9,11 +9,14 @@
 // Then chip.envelope (N - 1) is followed with advanceCycles:
 //   - attack: from the note-on to the first cycle at which the counter is 0xFF;
 //   - decay: to the first cycle at which the phase is decay/sustain and the counter equals the sustain level
-//     (setting x 0x11); the gate is cleared there (engine.noteOff) or 24 s of chip time after the note-on;
+//     (setting x 0x11); the gate is cleared there (engine.noteOff), or 24 s of chip time after the end of the attack
+//     (the longest decay, from full level to 0, takes about 24 s: the cap is a guard, so every decay reaches its level);
 //   - release: from the gate-off to the first cycle at which the counter is 0, at most kReleaseCapCycles.
-// The segment ends are found exactly (a doubling search with bisection on copies of the chip: Chip is trivially
-// copyable), then a second run from the note-on reads the counter 257 times per segment, at i / 256 of each segment
-// (i = 0 ... 256, rounded down to whole cycles): the EnvelopeShape that EnvelopeView draws (level = counter / 255).
+// Each segment's end is found exactly from the chip at the segment's start: a jump to an estimate safely below it (the
+// rate periods the segment takes, less a margin), then a doubling search with bisection on copies of the chip (Chip is
+// trivially copyable). Then a copy of the chip at the segment's start reads the counter 257 times, at i / 256 of the
+// segment (i = 0 ... 256, rounded down to whole cycles), and ends where the search ended: one run, the EnvelopeShape
+// that EnvelopeView draws (level = counter / 255).
 //
 // Only the envelope bytes and the gate matter (the envelope generators read nothing of the oscillators, Chip.h), so:
 //   - an oscillator whose wave is Off is run as Triangle (the engine then writes its envelope bytes and its gate): the
@@ -40,7 +43,7 @@ public:
     static constexpr int kPointsPerSegment = vs::ui::model::EnvelopeShape::kSteps;
     /** Chip time from power-on before the note-on (the power-on release reaches 0 in about 6 000 cycles). */
     static constexpr std::uint64_t kPreRollCycles = 65536;
-    /** The gate is cleared at the latest this long after the note-on, and the release is followed at most this long. */
+    /** The gate is cleared at the latest this long after the end of the attack, and the release is followed at most this long. */
     static constexpr double kGateCapSeconds = 24.0, kReleaseCapSeconds = 36.0;
 
     /** Where the segments end, in chip cycles after the note-on. */
@@ -71,7 +74,7 @@ private:
     /** Power-on, pre-roll, the engine's note-on, the frequencies cleared. */
     void start (const PartParams& params, int osc);
     template <class Done>
-    std::uint64_t advanceUntil (Done done, std::uint64_t maxCycles, std::uint64_t firstStep);
+    std::uint64_t advanceUntil (Done done, std::uint64_t maxCycles, std::uint64_t firstStep, std::uint64_t jump);
 
     vs::bside::chip::Chip chip;
     vs::bside::engine::ChipProgramSink sink;

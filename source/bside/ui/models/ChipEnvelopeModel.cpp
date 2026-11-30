@@ -47,13 +47,25 @@ void ChipEnvelopeModel::start (const PartParams& params, int osc)
 }
 
 /** Advances the chip to the first cycle at which done (chip) holds, at most maxCycles; returns the cycles advanced.
-    `done` must stay true once it is true. A doubling search (the chip copied before each try), then bisection. */
+    `done` must stay true once it is true. First a jump of `jump` cycles (an estimate below the segment's end; taken back
+    if done already holds after it), then a doubling search from `firstStep` (the chip copied before each try), then
+    bisection. */
 template <class Done>
-std::uint64_t ChipEnvelopeModel::advanceUntil (Done done, std::uint64_t maxCycles, std::uint64_t firstStep)
+std::uint64_t ChipEnvelopeModel::advanceUntil (Done done, std::uint64_t maxCycles, std::uint64_t firstStep, std::uint64_t jump)
 {
     if (done (chip))
         return 0;
     std::uint64_t moved = 0, step = std::max<std::uint64_t> (firstStep, 1);
+    if (jump > 0 && jump < maxCycles)
+    {
+        chip::Chip tryChip = chip;
+        tryChip.advanceCycles (jump);
+        if (! done (tryChip))
+        {
+            chip = tryChip;
+            moved = jump;
+        }
+    }
     while (moved < maxCycles)
     {
         step = std::min (step, maxCycles - moved);
@@ -87,6 +99,30 @@ std::uint64_t ChipEnvelopeModel::advanceUntil (Done done, std::uint64_t maxCycle
     return moved;
 }
 
+namespace
+{
+/** Rate periods before the counter steps away from `c` in decay or release: the exponential divider (8.15.4 step 4). */
+std::uint64_t dividerAt (int c) noexcept
+{
+    return c > 0x5d ? 1u : (c > 0x36 ? 2u : (c > 0x1a ? 4u : (c > 0x0e ? 8u : (c > 0x06 ? 16u : 30u))));
+}
+/** Rate periods a decay or release takes from counter `from` down to `to`. */
+std::uint64_t fallPeriods (int from, int to) noexcept
+{
+    std::uint64_t n = 0;
+    for (int c = from; c > to; --c)
+        n += dividerAt (c);
+    return n;
+}
+/** A jump safely below a segment of `periods` rate periods of `period` cycles: the first step may come up to a period
+    early, and a step may wait up to 30 periods; the pipelines and a turn of the rate counter only add. */
+std::uint64_t jumpBelow (std::uint64_t periods, std::uint64_t period) noexcept
+{
+    const std::uint64_t margin = 64 * period + 64;
+    return periods * period > margin ? periods * period - margin : 0;
+}
+} // namespace
+
 void ChipEnvelopeModel::update (const PartParams& params, int osc)
 {
     ++count;
@@ -95,13 +131,13 @@ void ChipEnvelopeModel::update (const PartParams& params, int osc)
     const int decay[3] { params.osc1Decay, params.osc2Decay, params.osc3Decay };
     const int sustain[3] { params.osc1Sustain, params.osc2Sustain, params.osc3Sustain };
     const int release[3] { params.osc1Release, params.osc2Release, params.osc3Release };
-    const auto level = static_cast<std::uint8_t> (settingOf (sustain[n]) * 0x11);
+    const int levelInt = settingOf (sustain[n]) * 0x11;
+    const auto level = static_cast<std::uint8_t> (levelInt);
     const auto gateCap = static_cast<std::uint64_t> (std::llround (kGateCapSeconds * clock));
     const auto releaseCap = static_cast<std::uint64_t> (std::llround (kReleaseCapSeconds * clock));
     const auto period = [] (int setting) { return static_cast<std::uint64_t> (chip::kRatePeriods[static_cast<std::size_t> (settingOf (setting))]); };
+    const std::uint64_t pa = period (attack[n]), pd = period (decay[n]), pr = period (release[n]);
 
-    // Pass 1: where each segment ends.
-    start (params, n);
     const auto attackDone = [n] (const chip::Chip& c) {
         return c.envelope (n) == 0xff || c.envelopePhase (n) == chip::EnvPhase::decaySustain;
     };
@@ -109,37 +145,45 @@ void ChipEnvelopeModel::update (const PartParams& params, int osc)
         return c.envelopePhase (n) == chip::EnvPhase::decaySustain && c.envelope (n) == level;
     };
     const auto releaseDone = [n] (const chip::Chip& c) { return c.envelope (n) == 0; };
+
+    // One run. Each segment: its end found from the chip at its start, then its 257 reads from a copy of that chip
+    // (which ends in the same state, at the same cycle, as the search: advanceCycles is exact).
+    constexpr int steps = kPointsPerSegment;
+    const auto readSegment = [this, n] (const chip::Chip& from, std::uint64_t length, std::array<float, steps + 1>& out) {
+        chip = from;
+        std::uint64_t now = 0;
+        for (int i = 0; i <= steps; ++i)
+        {
+            const std::uint64_t t = length * static_cast<std::uint64_t> (i) / steps;
+            chip.advanceCycles (t - now);
+            now = t;
+            out[static_cast<std::size_t> (i)] = static_cast<float> (chip.envelope (n)) / 255.0f;
+        }
+    };
+    start (params, n);
     seg = Segments {};
-    seg.attackEnd = advanceUntil (attackDone, gateCap, period (attack[n]));
-    if (seg.attackEnd < gateCap)
     {
-        seg.decayEnd = seg.attackEnd + advanceUntil (decayDone, gateCap - seg.attackEnd, period (decay[n]));
+        const chip::Chip from = chip;
+        seg.attackEnd = advanceUntil (attackDone, gateCap, pa, jumpBelow (255, pa));
+        readSegment (from, seg.attackEnd, curve.attack);
+    }
+    {
+        // The decay always gets its own 24 s, counted from the end of the attack (the longest decay, 15, takes about 24 s).
+        const chip::Chip from = chip;
+        const std::uint64_t d = advanceUntil (decayDone, gateCap, pd, jumpBelow (fallPeriods (0xff, levelInt), pd));
+        readSegment (from, d, curve.decay);
+        seg.decayEnd = seg.attackEnd + d;
         seg.decayReached = decayDone (chip);
     }
-    else
-        seg.decayEnd = seg.attackEnd;
+    curve.sustain = curve.decay[static_cast<std::size_t> (steps)];
     seg.gateOff = seg.decayEnd;
     engine.noteOff (chip.cycle(), sink);
-    seg.releaseEnd = seg.gateOff + advanceUntil (releaseDone, releaseCap, period (release[n]));
-    seg.releaseReached = releaseDone (chip);
-
-    // Pass 2: 257 reads per segment.
-    start (params, n);
-    std::uint64_t now = 0;
-    const auto readAt = [this, n, &now] (std::uint64_t t) {
-        chip.advanceCycles (t - now);
-        now = t;
-        return static_cast<float> (chip.envelope (n)) / 255.0f;
-    };
-    constexpr int steps = kPointsPerSegment;
-    const std::uint64_t a = seg.attackEnd, d = seg.decayEnd - seg.attackEnd, r = seg.releaseEnd - seg.gateOff;
-    for (int i = 0; i <= steps; ++i)
-        curve.attack[static_cast<std::size_t> (i)] = readAt (a * static_cast<std::uint64_t> (i) / steps);
-    for (int i = 0; i <= steps; ++i)
-        curve.decay[static_cast<std::size_t> (i)] = readAt (seg.attackEnd + d * static_cast<std::uint64_t> (i) / steps);
-    curve.sustain = curve.decay[static_cast<std::size_t> (steps)];
-    engine.noteOff (chip.cycle(), sink);
-    for (int i = 0; i <= steps; ++i)
-        curve.release[static_cast<std::size_t> (i)] = readAt (seg.gateOff + r * static_cast<std::uint64_t> (i) / steps);
+    {
+        const chip::Chip from = chip;
+        const std::uint64_t r = advanceUntil (releaseDone, releaseCap, pr, jumpBelow (fallPeriods (chip.envelope (n), 0), pr));
+        readSegment (from, r, curve.release);
+        seg.releaseEnd = seg.gateOff + r;
+        seg.releaseReached = releaseDone (chip);
+    }
 }
 } // namespace bs::ui::model

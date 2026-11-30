@@ -56,7 +56,12 @@ public:
     /** The rows of wave lane `osc` in the compiled applied table (0 without a table). */
     int tableLaneRows (int osc) const noexcept { return laneRows[static_cast<size_t> (osc)]; }
     /** The caption the scope of `osc` shows for these values (the expectation of the follow tests). */
-    static juce::String captionFor (int wave, float pulseWidthRegister);
+    /** `tableRows`: rows in the compiled table's wave lane of that oscillator (a table can play a wave whose control is Off). */
+    static juce::String captionFor (int wave, float pulseWidthRegister, int tableRows = 0);
+
+    /** Ends every open gesture of the page: its controls' and the envelope handles' (a graph handle is not a bound
+        component, so PageBase alone would miss it, 9.1.2 rule 5). */
+    void cancelInteraction() override;
 
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
@@ -66,6 +71,7 @@ private:
     void mirrorChanged (int index, bool valueChanged) override;
     void mirrorIdle (double nowMs) override;
     void recomputeScopes();
+    void updateCaptions();
     void readTableLanes();
     vs::ui::model::EnvelopeShape envelopeShape (int osc, const vs::ui::model::EnvelopeValues& v);
 

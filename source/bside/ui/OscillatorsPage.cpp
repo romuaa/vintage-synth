@@ -37,10 +37,11 @@ bool hasTriangle (int wave) { return wave == 1 || wave == 5 || wave == 6 || wave
 int settingOf (float normalised) { return static_cast<int> (std::lround (std::clamp (normalised, 0.0f, 1.0f) * 15.0f)); }
 } // namespace
 
-juce::String OscillatorsPage::captionFor (int wave, float pulseWidthRegister)
+juce::String OscillatorsPage::captionFor (int wave, float pulseWidthRegister, int tableRows)
 {
     if (wave <= kOscWaveOff || wave >= static_cast<int> (kOscWaveLabels.size()))
-        return "Off: silent (its pitch can still drive sync or ring)";
+        return tableRows > 0 ? "Off here: the table sets this oscillator's wave at each note"
+                             : "Off: silent (its pitch can still drive sync or ring)";
     juce::String text (kOscWaveLabels[static_cast<size_t> (wave)]);
     if (hasPulse (wave))
         text << ", width " << juce::String (pulseWidthRegister / static_cast<float> (bs::map::kPulseWidthMax) * 100.0f, 1) << " %";
@@ -150,7 +151,6 @@ void OscillatorsPage::recomputeScopes()
     ++scopeCount;
     const PartParams params = reader.read();
     const std::uint32_t clockHz = bs::Part::kClockHz[stepOf (clockIndex, 2)];
-    const int waves[3] { params.osc1Wave, params.osc2Wave, params.osc3Wave };
     lastScopeKey.clear();
     for (const int index : scopeInputs)
         lastScopeKey.push_back (ctx.mirror.value (index));
@@ -158,10 +158,31 @@ void OscillatorsPage::recomputeScopes()
     {
         auto& st = strips[static_cast<size_t> (n)];
         st.scopeModel.update (params, clockHz, n);
-        st.scopeCaption = captionFor (waves[n], st.scopeModel.pulseWidth());
-        st.scope->setSamples (st.scopeModel.samples().data(), model::ChipScopeModel::kPoints, st.scopeCaption);
+        st.scope->setSamples (st.scopeModel.samples().data(), model::ChipScopeModel::kPoints, {});
+    }
+    updateCaptions();
+}
+
+void OscillatorsPage::updateCaptions()
+{
+    // The caption depends on the wave, the chip's pulse width and the table's lane; the flat line of an Off oscillator is
+    // dimmed (it draws the chip's held output, which is no sound).
+    for (size_t n = 0; n < strips.size(); ++n)
+    {
+        auto& st = strips[n];
+        const int wave = stepOf (st.waveIndex, 9);
+        st.scopeCaption = captionFor (wave, st.scopeModel.pulseWidth(), laneRows[n]);
+        st.scope->setDescription (st.scopeCaption);
+        st.scope->setAccent (vs::ui::accentFor (part).withAlpha (wave == kOscWaveOff ? 0.35f : 1.0f));
     }
     repaint();
+}
+
+void OscillatorsPage::cancelInteraction()
+{
+    PageBase::cancelInteraction();
+    for (auto& st : strips)
+        st.envelope->cancelInteraction();
 }
 
 void OscillatorsPage::readTableLanes()
@@ -204,6 +225,7 @@ void OscillatorsPage::mirrorIdle (double)
     {
         readTableLanes();
         updateStates();
+        updateCaptions();
     }
     if (! scopesDirty)
         return;
