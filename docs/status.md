@@ -44,9 +44,12 @@ first when resuming.
     screenshots, raw renders and saved state byte-identical before and after. **Next:** the
     orchestrator's full gate, pull request, one CI run, the owner's merge word. **Not
     verified until that run:** Windows and Linux x86_64.
-  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`:**
-    built (opus); 160 raw render files byte-identical before and after on arm64; in
-    independent review.
+  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`**
+    (holds E1a's branch too): built (opus), reviewed independently (no defect in the code;
+    a hole in the dump and weak spots in the equality test: fixed). 166 raw render files
+    byte-identical before and after on arm64. **Next:** the orchestrator's full gate, pull
+    request after E1a has merged, one CI run, the owner's merge word. **Not verified
+    until that run:** Windows and Linux x86_64.
   - **Then E1c** (the editor shell; needs E1a and E1b merged), E2 to E7, E8.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
