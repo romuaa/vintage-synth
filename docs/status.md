@@ -45,22 +45,19 @@ first when resuming.
     (`targets=no-macos`): every job green after two reruns of jobs that had failed on
     downloads from the Ubuntu package servers (the sanitizer job once, the two Ubuntu
     distro checks twice); no job failed in our code.
-  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`**
-    (holds E1a's branch too): built (opus), reviewed independently (no defect in the code;
-    a hole in the dump and weak spots in the equality test: fixed). 166 raw render files
-    byte-identical before and after on arm64. The orchestrator's full gate passed on the same tree
-    (`158dc91`), with its own before-and-after dump comparison. Pull request 56. CI run 46435712546 on `bea0413`:
-    everything green except `linux-sanitizers`, where the wall-clock check of the
-    table-tail work test (from the tail fix, untouched by E1b) failed twice (965 and
-    607 ms against 500 ms). Fixed here: that check is asserted in builds without a
-    sanitizer only. **Next:** a second CI run, merge when green (the owner's word). **Not verified
-    until that run:** Windows and Linux x86_64.
-  - **E1c (B-Side's editor shell), branch `bside/e1c-shell`** (holds E1b's branch too):
+  - **E1b (the part's host mapping as a pure function) is merged** (pull request 56,
+    merge commit `7a183b8`, 2026-11-30, the owner's "merge when green"). 166 raw render
+    files byte-identical before and after on arm64 (author, reviewer's 160, the
+    orchestrator's own rebuild). The first CI run failed only in the sanitizer job, on the
+    wall-clock check of the table-tail work test (untouched by E1b; 965 and 607 ms
+    against 500 ms): that check is now asserted in builds without a sanitizer only. The
+    second run (46451767585 on `7214545`, `targets=no-macos`) passed in every job.
+  - **E1c (B-Side's editor shell), branch `bside/e1c-shell`:
     built (sonnet), reviewed independently (sound; four gaps that would have made later
     steps edit files they do not own, seven test weaknesses: fixed). All 204 parameters on
     bound controls; pictures and the table text are placeholders. Vintage's screenshots,
     renders and state and B-Side's 166 render files byte-identical before and after.
-    **Next:** the orchestrator's full gate, pull request after E1b has merged, one CI
+    The orchestrator's full gate passed on the same tree (`5a3414e`). **Next:** one CI
     run, the owner's review of the first clickable build and the merge word. **Not
     verified until that run:** Windows and Linux x86_64.
   - **Then, in parallel, each on its own files:** E2 (cutoff text in Hz), E3
