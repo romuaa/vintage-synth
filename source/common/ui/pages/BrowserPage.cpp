@@ -1,4 +1,4 @@
-#include "vintage/ui/BrowserPage.h"
+#include "common/ui/pages/BrowserPage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -572,6 +572,56 @@ private:
     juce::Colour dot;
 };
 
+// The instrument's extra line (setExtraLine): a caption and up to two lines of text, display only.
+class BrowserPage::ExtraLine final : public juce::Component
+{
+public:
+    ExtraLine (const Theme& t, const juce::String& captionIn) : fonts (t), caption (captionIn)
+    {
+        setTitle (caption);
+    }
+    void setText (const juce::String& t)
+    {
+        if (t == text)
+            return;
+        text = t;
+        setDescription (text);
+        layoutText();
+        repaint();
+        if (auto* h = getAccessibilityHandler())
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+    }
+    const juce::String& getText() const noexcept { return text; }
+    void resized() override { layoutText(); }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (colour (Tok::BgWindow));
+        g.fillRoundedRectangle (box, kRadiusControl);
+        g.setColour (colour (Tok::TextSecondary));
+        captionText.draw (g);
+        g.setColour (colour (Tok::TextPrimary));
+        valueText.draw (g);
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
+    }
+
+private:
+    void layoutText()
+    {
+        box = getLocalBounds().toFloat();
+        const auto inner = box.reduced (8.0f, 3.0f);
+        captionText.setLine (caption, fonts.small, inner.withHeight (14.0f), juce::Justification::centredLeft);
+        valueText.set (text, fonts.smallBold, inner.withTrimmedTop (14.0f), juce::Justification::topLeft, 2);
+    }
+
+    PaintFonts fonts;
+    juce::String caption, text;
+    juce::Rectangle<float> box;
+    PreparedText captionText, valueText;
+};
+
 class BrowserPage::ToneSourceSwitch final : public juce::Component
 {
 public:
@@ -832,6 +882,30 @@ void BrowserPage::refreshLit()
     grid.setLit (lit);
 }
 
+void BrowserPage::setExtraLine (const juce::String& caption, std::function<juce::String (int)> textForSlot, const juce::String& helpId)
+{
+    jassert (extraLine == nullptr); // set once
+    if (extraLine != nullptr)
+        return;
+    extraTextFor = std::move (textForSlot);
+    extraLine = std::make_unique<ExtraLine> (ctx.theme, caption);
+    if (helpId.isNotEmpty())
+        setHelp (*extraLine, helpId, caption, ctx.help);
+    panel.addAndMakeVisible (*extraLine);
+    resized();
+    refreshState();
+}
+
+juce::Component* BrowserPage::getExtraLine() const noexcept
+{
+    return extraLine.get();
+}
+
+juce::String BrowserPage::extraLineText() const
+{
+    return extraLine != nullptr ? extraLine->getText() : juce::String();
+}
+
 void BrowserPage::refreshState()
 {
     const bool detached = presets.isDetached();
@@ -856,6 +930,8 @@ void BrowserPage::refreshState()
     upperNote.setText (heard ? juce::String() : juce::String ("Upper tone: not heard in this program (Whole mode)."), juce::dontSendNotification);
     const bool factory = presets.bankStatus() != presets::BankStatus::User;
     readOnlyNote.setVisible (factory);
+    if (extraLine != nullptr)
+        extraLine->setText (extraTextFor ? extraTextFor (selected) : juce::String());
 }
 
 bool BrowserPage::infosStale() const
@@ -964,11 +1040,21 @@ void BrowserPage::resized()
 
     const auto b = panel.body();
     const int x = b.getX(), w = b.getWidth(), half = (w - 12) / 2;
+    // With an instrument's extra line (46 px under the name) the gaps below close up so that it fits the panel.
+    const bool extra = extraLine != nullptr;
+    const int closeUp = extra ? 8 : 0;
     int y = b.getY();
     info->setBounds (x, y, w, 74);
-    y += 82;
+    if (extra)
+    {
+        y += 78;
+        extraLine->setBounds (x, y, w, 46);
+        y += 50;
+    }
+    else
+        y += 82;
     loadProgram.setBounds (x, y, w, 40);
-    y += 52;
+    y += 52 - closeUp;
     takeLabel.setBounds (x, y, w, 18);
     y += 20;
     toneSwitch->setBounds (x, y, w, 30);
@@ -977,24 +1063,24 @@ void BrowserPage::resized()
     y += 20;
     toLower.setBounds (x, y, half, 32);
     toUpper.setBounds (x + half + 12, y, half, 32);
-    y += 48;
+    y += 48 - closeUp;
     programsLabel.setBounds (x, y, w, 18);
     y += 20;
     saveButton.setBounds (x, y, half, 32);
     saveAs.setBounds (x + half + 12, y, half, 32);
     y += 40;
     initButton.setBounds (x, y, half, 32);
-    y += 48;
+    y += 48 - closeUp;
     toneFilesLabel.setBounds (x, y, w, 18);
     y += 20;
     saveTone.setBounds (x, y, half, 32);
     loadToneFile.setBounds (x + half + 12, y, half, 32);
-    y += 48;
+    y += 48 - closeUp;
     banksLabel.setBounds (x, y, w, 18);
     y += 20;
     importBank.setBounds (x, y, half, 32);
     exportBank.setBounds (x + half + 12, y, half, 32);
-    y += 44;
+    y += extra ? 38 : 44;
     readOnlyNote.setBounds (x, y, w, 32);
 }
 

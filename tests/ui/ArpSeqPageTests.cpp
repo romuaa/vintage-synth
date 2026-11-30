@@ -13,11 +13,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorRig.h"
-#include "NullGraphicsContext.h"
+#include "../support/ui/NullGraphicsContext.h"
 #include "common/ui/models/ArpFeedModels.h"
 #include "common/ui/models/ArpPreviewModel.h"
 #include "common/ui/models/StepGridModel.h"
-#include "vintage/ui/ArpSeqPage.h"
+#include "common/ui/pages/ArpSeqPage.h"
 
 #include <array>
 #include <random>

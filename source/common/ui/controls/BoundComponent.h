@@ -9,6 +9,7 @@
 #include "common/ui/HelpTexts.h"
 #include "common/ui/ParamHandle.h"
 #include "common/ui/ParamMirror.h"
+#include "common/ui/PreparedText.h"
 #include "common/ui/Theme.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -95,6 +96,22 @@ public:
     /** Ends any open gesture (called before the editor goes away, and by the destructor). */
     virtual void cancelInteraction() {}
 
+    /** A display-only mark (docs/architecture.md 9.9.1, 9.9.7): something other than this control decides the
+        value the sound uses (B-Side: the sound's table). Draws a small `badge` and the `caption` over the top
+        right of the control (where its value text is) and adds the caption to the accessibility description;
+        the control stays editable. Never set: nothing is drawn and nothing changes. Message thread. */
+    void setOverrideMark (const juce::String& caption, const juce::String& badge = "SET BY TABLE");
+    void clearOverrideMark();
+    bool hasOverrideMark() const noexcept { return overrideMarked; }
+    const juce::String& getOverrideCaption() const noexcept { return overrideCaption; }
+
+    /** Also refreshes the value text when parameter `paramIndex` (a mirror index) changes: for a text that
+        depends on another parameter (B-Side: the cutoff in Hz depends on the chip model). None by default.
+        Message thread, outside a mirror tick. A subclass that overrides mirrorChanged calls the base. */
+    void addTextDependency (int paramIndex);
+
+    void paintOverChildren (juce::Graphics&) override;
+
 protected:
     /** Prepares the drawn value and text from shownValue(), then valueChanged(). Call after every
         change (mirror notification or own interaction). */
@@ -119,6 +136,18 @@ protected:
     juce::String drawnString;
     juce::Colour accentColour;
     std::unique_ptr<juce::TextEditor> entry;
+
+private:
+    class MarkLayout;
+    void layoutOverrideMark();
+    void describeOverrideMark();
+
+    bool overrideMarked = false;
+    juce::String overrideCaption, overrideBadge;
+    juce::Rectangle<float> markBadgeArea, markBackArea;
+    PreparedText markBadgeText, markCaptionText;
+    std::unique_ptr<MarkLayout> markLayout; // made by the first setOverrideMark: lays the mark out on resize
+    std::vector<int> textDependencies;      // addTextDependency (mirror indices)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BoundComponent)
 };

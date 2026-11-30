@@ -30,16 +30,24 @@ first when resuming.
   would not have stayed bit-identical, files shared between parallel steps, and that Model
   A's cutoff curve is not monotonic). Its judgement calls are in `docs/decisions.md`,
   "B-Side editor contract" (review).
-- **Asked of the owner, not answered (the recommended option is built meanwhile):** F23
-  (typed Hz on Model A: the lowest matching register), F24 (hosts may show the old Hz
-  until they redraw after a model change), F25 (key follow and velocity-to-cutoff marked
-  when the table owns the cutoff).
+- **The design and the contract are merged** (pull request 54, merge commit `8e95dbe`,
+  2026-11-30, the owner's "merge 54"). **Merged without a CI run:** it changed only files
+  under `docs/` (nothing compiled, embedded or packaged).
+- **Decided by the owner on 2026-11-30:** F23 (typed Hz on Model A: the lowest matching
+  register), F24 (hosts may show the old Hz until they redraw after a model change), F25
+  (key follow and velocity-to-cutoff marked when the table owns the cutoff).
 - **In flight: step 4, the editor build**, steps E1a to E8 of 9.9.12, each with one owner
-  per file. First E1a (shared pages and hooks; Vintage's editor provably unchanged) and
-  E1b (the part's host mapping extracted, renders bit-identical), side by side, based on
-  `bside/editor-design`; then E1c (the editor shell); then E2 to E7; E8 last. The
-  orchestrator writes the records at each merge. Owner review points: the end of E1c (the
-  first clickable build), the end of E2 to E7 (all pages), the end of E8.
+  per file; the orchestrator writes the records at each merge. Owner review points: the end
+  of E1c (the first clickable build), the end of E2 to E7 (all pages), the end of E8.
+  - **E1a (shared pages and hooks), branch `bside/e1a-shared`:** built (opus), reviewed
+    independently (one defect in a new hook, three test gaps: fixed). Vintage's
+    screenshots, raw renders and saved state byte-identical before and after. **Next:** the
+    orchestrator's full gate, pull request, one CI run, the owner's merge word. **Not
+    verified until that run:** Windows and Linux x86_64.
+  - **E1b (the part's host mapping as a pure function), branch `bside/e1b-hostmapping`:**
+    built (opus); 160 raw render files byte-identical before and after on arm64; in
+    independent review.
+  - **Then E1c** (the editor shell; needs E1a and E1b merged), E2 to E7, E8.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

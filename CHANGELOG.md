@@ -5,6 +5,19 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### B-Side editor: design, contract and the shared groundwork (2026-11-30)
+- **B-Side's editor is designed and approved** (owner decisions F15 to F25): seven pages (Oscillators, Filter + Chip,
+  Table, Play, Arp + Seq, Effects, Browser). Wireframes: `docs/ui/wireframes/bside/`; help texts:
+  `docs/ui/bside-help-texts.md`; contract: `docs/architecture.md` 9.9. No B-Side editor code yet.
+- **Step E1a, shared editor code made reusable.** The Arp + Seq, Effects and Browser pages moved to
+  `source/common/ui/pages`; the keyboard panel of the Play page is its own shared component (`KeyboardPanel`).
+  New optional hooks, all inert until a plugin sets them: a "set by table" mark and a text dependency on
+  `BoundComponent`, a row layout for `SegmentedSwitch` (Up and Down change row), a note line on Arp + Seq, an extra
+  line in the Browser, a caption for the keyboard panel. `PresetManager` gains `tableGeneration`, `currentTable`
+  (lines with their generation) and `slotHasTable`.
+- **Vintage is unchanged:** its 58 editor screenshots, 32 raw render dumps and saved state are byte-identical before
+  and after (checked by the author and again by an independent reviewer). No parameter or state change.
+
 ### B-Side: the reported tail covers what sounds (2026-11-28)
 - **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release
   parameter; 14 factory programs still sounded 0.02 to 0.38 s after it (A6 and A7 among them), and a table could make

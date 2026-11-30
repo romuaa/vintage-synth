@@ -1,4 +1,4 @@
-#include "vintage/ui/EffectsPage.h"
+#include "common/ui/pages/EffectsPage.h"
 
 namespace vs::ui
 {
