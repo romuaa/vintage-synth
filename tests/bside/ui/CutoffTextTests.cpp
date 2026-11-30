@@ -19,7 +19,11 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <array>
+#include <clocale>
+#include <string>
 #include <thread>
+#include <vector>
 
 using vs::bside::chip::Filter;
 using vs::bside::chip::Model;
@@ -41,6 +45,8 @@ struct Cutoff
     {
         p.bind (&model, &variationPercent);
     }
+    /** The value the parameter really holds for a register passed through its normalised form (float maths of the range). */
+    double exact (double reg) const { return static_cast<double> (p.convertFrom0to1 (p.convertTo0to1 (static_cast<float> (reg)))); }
     juce::String text (double reg) const { return p.getText (p.convertTo0to1 (static_cast<float> (reg)), 100); }
     float reg (const juce::String& t) const { return p.convertFrom0to1 (p.getValueForText (t)); }
 };
@@ -68,7 +74,7 @@ TEST_CASE ("Cutoff text: value to text is the curve's Hz, then the register in p
             Cutoff c (m, var);
             for (const int v : { 0, 1, 100, 383, 384, 1024, 1100, 1500, 2047 })
             {
-                const double hz = Filter::cutoffCurveHz (m, v, var);
+                const double hz = Filter::cutoffCurveHz (m, c.exact (v), var);
                 INFO ("model " << static_cast<int> (m) << " variation " << var << " register " << v << " hz " << hz);
                 CHECK (c.text (v) == expectedHzText (hz) + " (" + juce::String (v) + ")");
             }
@@ -77,9 +83,40 @@ TEST_CASE ("Cutoff text: value to text is the curve's Hz, then the register in p
     CHECK (b.text (1100).endsWith (" (1100)"));
     CHECK (b.text (1100.4).endsWith (" (1100)"));
     CHECK (b.text (1100.6).endsWith (" (1101)"));
-    // between two registers the text is that of the nearest register (so that it reads back to the same text)
-    CHECK (b.text (1100.4) == b.text (1100));
-    CHECK (b.text (1100.6) == b.text (1101));
+    // Between two registers the Hz are those of the exact value (the engine plays fractional registers in Smooth resolution);
+    // only the number in parentheses is rounded.
+    for (const auto m : kModels)
+        for (const double reg : { 144.46, 511.75, 1100.4, 1100.6, 1500.25, 2046.9 })
+        {
+            Cutoff c (m, 0.5);
+            INFO ("model " << static_cast<int> (m) << " register " << reg);
+            CHECK (c.text (reg) == expectedHzText (Filter::cutoffCurveHz (m, c.exact (reg), 0.5)) + " (" + juce::String (static_cast<int> (std::floor (c.exact (reg) + 0.5))) + ")");
+        }
+    // A typed frequency shows that frequency again, not the Hz of a neighbouring integer register ("1 kHz" on Model B is register 144.46).
+    {
+        const float typed = b.reg ("1 kHz");
+        CHECK (typed != Approx (std::round (typed)).margin (0.01));
+        CHECK (b.text (typed).startsWith ("1.00 kHz"));
+    }
+    // The parentheses round half UP (the engine's Authentic resolution does), at exact halves.
+    {
+        Cutoff c (Model::B, 0.5);
+        int exactHalves = 0;
+        for (int k = 0; k < 2047; ++k)
+        {
+            const float n = (static_cast<float> (k) + 0.5f) / 2047.0f;
+            const double v = static_cast<double> (c.p.convertFrom0to1 (n));
+            const int expected = static_cast<int> (std::floor (v + 0.5));
+            INFO ("k " << k << " v " << v);
+            CHECK (c.p.getText (n, 100).endsWith (" (" + juce::String (expected) + ")"));
+            if (std::fabs (v - (static_cast<double> (k) + 0.5)) < 1.0e-12) // exact halves only
+            {
+                ++exactHalves;
+                CHECK (c.p.getText (n, 100).endsWith (" (" + juce::String (k + 1) + ")"));
+            }
+        }
+        CHECK (exactHalves > 100);
+    }
 }
 
 TEST_CASE ("Cutoff text: the unit is chosen after rounding (boundaries 999.5 Hz and 9.995 kHz)", "[cutoff][bside-ui]")
@@ -98,7 +135,7 @@ TEST_CASE ("Cutoff text: the unit is chosen after rounding (boundaries 999.5 Hz 
         for (int d = -3; d <= 3; ++d)
         {
             const int v = firstAtOrAbove (boundary) + d;
-            const double hz = Filter::cutoffCurveHz (Model::B, v, 0.5);
+            const double hz = Filter::cutoffCurveHz (Model::B, c.exact (v), 0.5);
             INFO ("boundary " << boundary << " register " << v << " hz " << hz);
             CHECK (c.text (v) == expectedHzText (hz) + " (" + juce::String (v) + ")");
         }
@@ -124,7 +161,8 @@ TEST_CASE ("Cutoff text: text to value to text returns the same register for all
             {
                 const auto t = c.text (v);
                 const float back = c.reg (t);
-                if (std::fabs (back - static_cast<float> (v)) > 1.0e-3f || c.text (back) != t)
+                // the register reads back (within the float maths of the range), and shows the same text again
+                if (std::fabs (back - static_cast<float> (v)) > 1.0e-3f || c.text (std::round (back)) != t)
                 {
                     if (bad++ < 5)
                         FAIL_CHECK ("model " << static_cast<int> (m) << " variation " << var << " register " << v << " text '" << t << "' gave " << back);
@@ -244,11 +282,11 @@ TEST_CASE ("Cutoff text: an unbound parameter is Model B at 50 %", "[cutoff][bsi
 {
     bs::CutoffParameter p (juce::ParameterID { "test.filter.cutoff", 1 }, "Cutoff", juce::NormalisableRange<float> (0.0f, 2047.0f), 1024.0f);
     REQUIRE_FALSE (p.isBound());
-    const double hz = Filter::cutoffCurveHz (Model::B, 1100.0, 0.5);
+    const double hz = Filter::cutoffCurveHz (Model::B, static_cast<double> (p.convertFrom0to1 (p.convertTo0to1 (1100.0f))), 0.5);
     CHECK (p.getText (p.convertTo0to1 (1100.0f), 100) == expectedHzText (hz) + " (1100)");
     CHECK (p.convertFrom0to1 (p.getValueForText ("(1100)")) == Approx (1100.0f));
     CHECK (p.convertFrom0to1 (p.getValueForText ("2.4 kHz")) == Approx (static_cast<float> (bs::map::cutoffRegisterForHz (Model::B, 0.5, 2400.0))));
-    CHECK (p.getText (defaultOf (p), 100) == expectedHzText (Filter::cutoffCurveHz (Model::B, 1024.0, 0.5)) + " (1024)");
+    CHECK (p.getText (defaultOf (p), 100) == expectedHzText (Filter::cutoffCurveHz (Model::B, static_cast<double> (p.convertFrom0to1 (defaultOf (p))), 0.5)) + " (1024)");
 }
 
 TEST_CASE ("Cutoff text: two processors with different models show different texts (no static state)", "[cutoff][bside-ui]")
@@ -270,43 +308,149 @@ TEST_CASE ("Cutoff text: two processors with different models show different tex
     REQUIRE (cb != nullptr);
     REQUIRE (ca->isBound());
     const float n = ca->convertTo0to1 (1500.0f);
-    CHECK (ca->getText (n, 100) == expectedHzText (Filter::cutoffCurveHz (Model::A, 1500.0, 0.2)) + " (1500)");
-    CHECK (cb->getText (n, 100) == expectedHzText (Filter::cutoffCurveHz (Model::B, 1500.0, 0.9)) + " (1500)");
+    const double v1500 = static_cast<double> (ca->convertFrom0to1 (n));
+    CHECK (ca->getText (n, 100) == expectedHzText (Filter::cutoffCurveHz (Model::A, v1500, 0.2)) + " (1500)");
+    CHECK (cb->getText (n, 100) == expectedHzText (Filter::cutoffCurveHz (Model::B, v1500, 0.9)) + " (1500)");
     CHECK (ca->getText (n, 100) != cb->getText (n, 100));
     // the upper part follows its own model and variation
     set (a, "upper.chip.model", 1.0f);
     auto* ua = dynamic_cast<bs::CutoffParameter*> (a.getState().getParameter ("upper.filter.cutoff"));
     REQUIRE (ua != nullptr);
-    CHECK (ua->getText (n, 100) == expectedHzText (Filter::cutoffCurveHz (Model::B, 1500.0, 0.5)) + " (1500)");
+    CHECK (ua->getText (n, 100) == expectedHzText (Filter::cutoffCurveHz (Model::B, v1500, 0.5)) + " (1500)");
     CHECK (ca->getText (n, 100) != ua->getText (n, 100));
     // typed text follows the model too
     CHECK (ca->convertFrom0to1 (ca->getValueForText ("2 kHz")) != Approx (cb->convertFrom0to1 (cb->getValueForText ("2 kHz"))));
     CHECK (ca->convertFrom0to1 (ca->getValueForText ("(1500)")) == Approx (1500.0f));
 }
 
-TEST_CASE ("Cutoff text: reading the text from another thread while the model changes stays finite and well formed", "[cutoff][bside-ui]")
+TEST_CASE ("Cutoff text: reading the text from another thread while the model changes gives the text of one of the models", "[cutoff][bside-ui]")
 {
-    Cutoff c (Model::A, 0.5);
-    std::atomic<bool> stop { false };
-    std::atomic<int> bad { 0 };
-    std::thread reader ([&] {
-        int i = 0;
-        while (! stop.load())
+    // The writer runs for as long as the reader does (it stops only after the reader's last iteration), so every read can meet
+    // a write. Each text must equal the text of one of the four (model, variation) combinations the writer cycles through (the
+    // reader loads the two atomics separately). A data race itself is only caught by the sanitizer builds (the tsan-like
+    // ASan/UBSan steps of preflight); this test catches a text built from torn or stale static state.
+    constexpr double kVariations2[] { 0.0, 1.0 };
+    constexpr int kRegisters = 64, kIterations = 40000;
+    std::array<std::array<std::array<juce::String, kRegisters>, 2>, 2> expected; // [model][variation index][register slot]
+    for (int m = 0; m < 2; ++m)
+        for (int vi = 0; vi < 2; ++vi)
         {
-            const auto t = c.text ((i++ * 37) % 2048);
-            if (! (t.contains (" Hz (") || t.contains (" kHz (")) || ! t.endsWith (")"))
-                ++bad;
-            const float v = c.p.getValueForText (t);
-            if (! std::isfinite (v) || v < 0.0f || v > 1.0f)
-                ++bad;
+            Cutoff c (m == 0 ? Model::A : Model::B, kVariations2[vi]);
+            for (int r = 0; r < kRegisters; ++r)
+                expected[static_cast<size_t> (m)][static_cast<size_t> (vi)][static_cast<size_t> (r)] = c.text (r * 32);
+        }
+    Cutoff c (Model::A, 0.0);
+    std::atomic<bool> readerDone { false };
+    std::atomic<int> bad { 0 }, writes { 0 };
+    std::thread writer ([&] {
+        int i = 0;
+        while (! readerDone.load())
+        {
+            c.model.store (static_cast<float> (i & 1));
+            c.variationPercent.store ((i & 2) != 0 ? 100.0f : 0.0f);
+            ++i;
+            writes.store (i);
         }
     });
-    for (int i = 0; i < 2000; ++i)
+    int seenTexts = 0;
+    juce::String previous;
+    for (int i = 0; i < kIterations; ++i)
     {
-        c.model.store (static_cast<float> (i & 1));
-        c.variationPercent.store (static_cast<float> ((i * 7) % 101));
+        const int r = i % kRegisters;
+        const auto t = c.text (r * 32);
+        bool ok = false;
+        for (int m = 0; m < 2; ++m)
+            for (int vi = 0; vi < 2; ++vi)
+                ok = ok || t == expected[static_cast<size_t> (m)][static_cast<size_t> (vi)][static_cast<size_t> (r)];
+        if (! ok)
+            ++bad;
+        const float v = c.p.getValueForText (t);
+        if (! std::isfinite (v) || v < 0.0f || v > 1.0f)
+            ++bad;
+        if (t != previous)
+            ++seenTexts;
+        previous = t;
     }
-    stop = true;
-    reader.join();
+    readerDone = true;
+    writer.join();
     CHECK (bad.load() == 0);
+    CHECK (writes.load() > 100);       // the writer really ran during the reads
+    CHECK (seenTexts > kRegisters);    // and the reader saw texts of more than one model
+}
+
+TEST_CASE ("Cutoff text: more units, parentheses with a unit, space-grouped thousands, other space characters", "[cutoff][bside-ui]")
+{
+    Cutoff c (Model::B, 0.5);
+    const auto hzReg = [&] (double hz) { return static_cast<float> (bs::map::cutoffRegisterForHz (Model::B, 0.5, hz)); };
+    // the words
+    CHECK (c.reg ("2400 hertz") == Approx (hzReg (2400.0)));
+    CHECK (c.reg ("2400 Hertz") == Approx (hzReg (2400.0)));
+    CHECK (c.reg ("2.4 kilohertz") == Approx (hzReg (2400.0)));
+    CHECK (c.reg ("2.4 KILOHERTZ") == Approx (hzReg (2400.0)));
+    // a unit inside the parentheses makes a frequency; a bare number in them stays a register
+    CHECK (c.reg ("(2.4 kHz)") == Approx (hzReg (2400.0)));
+    CHECK (c.reg ("(2400 Hz)") == Approx (hzReg (2400.0)));
+    CHECK (c.reg ("(2400)") == Approx (2047.0f));
+    CHECK (c.reg ("(1100)") == Approx (1100.0f));
+    // space-grouped thousands before a unit: one space (or one of the space characters), exactly three digits
+    CHECK (c.reg ("12 000 Hz") == Approx (hzReg (12000.0)));
+    CHECK (c.reg ("12 000 kHz") == Approx (2047.0f));          // 12 000 kHz is above every code
+    CHECK (c.reg ("1 000 Hz") == Approx (hzReg (1000.0)));
+    CHECK (c.reg ("1 234 567 Hz") == Approx (2047.0f));
+    CHECK (c.reg (juce::String::fromUTF8 ("12\xe2\x80\xaf" "000 Hz")) == Approx (hzReg (12000.0))); // narrow no-break space
+    CHECK (c.reg (juce::String::fromUTF8 ("12\xc2\xa0" "000 Hz")) == Approx (hzReg (12000.0)));       // no-break space
+    CHECK (c.reg ("12 00 Hz") == Approx (12.0f));      // not exactly three digits: no unit follows 12, a bare register
+    CHECK (c.reg ("12 0000 Hz") == Approx (12.0f));
+    CHECK (c.reg ("12  000 Hz") == Approx (12.0f));    // two spaces
+    CHECK (c.reg ("12 000") == Approx (12.0f));               // nothing like that for a bare number
+    CHECK (c.reg ("12,000 Hz") == Approx (hzReg (12.0)));     // no comma thousands separator: 12.000 Hz
+    CHECK (c.reg ("2,400 Hz") == Approx (hzReg (2.4)));
+    // documented oddities: "12k5" is 12 kHz (the unit ends the number), "5 MHz" is the bare register 5 (unknown unit)
+    CHECK (c.reg ("12k5") == Approx (hzReg (12000.0)));
+    CHECK (c.reg ("5 MHz") == Approx (5.0f));
+    // space characters between number and unit
+    CHECK (c.reg (juce::String::fromUTF8 ("1\xc2\xa0" "kHz")) == Approx (hzReg (1000.0)));
+    CHECK (c.reg (juce::String::fromUTF8 ("1\xe2\x80\xaf" "kHz")) == Approx (hzReg (1000.0)));
+    CHECK (c.reg (juce::String::fromUTF8 ("1\xe2\x80\x89" "kHz")) == Approx (hzReg (1000.0)));
+    CHECK (c.reg ("1\tkHz") == Approx (hzReg (1000.0)));
+    // a non-ASCII letter is no ASCII letter: "1 k" followed by e-acute is still a kHz value
+    CHECK (c.reg (juce::String::fromUTF8 ("1 k\xc3\xa9")) == Approx (hzReg (1000.0)));
+}
+
+TEST_CASE ("Cutoff text: the same text gives the same value under the C locale and a UTF-8 locale", "[cutoff][bside-ui][serial]")
+{
+    Cutoff c (Model::B, 0.5);
+    const juce::String texts[] { "1 kHz", juce::String::fromUTF8 ("1\xc2\xa0" "kHz"), juce::String::fromUTF8 ("1\xe2\x80\xaf" "kHz"),
+                                 juce::String::fromUTF8 ("1\xe2\x80\x89" "kHz"), juce::String::fromUTF8 ("12\xc2\xa0" "000 Hz"),
+                                 "2,4 kHz", "2.4k", "KHZ", "(1100)", "2.4 KILOHERTZ", juce::String::fromUTF8 ("1 k\xc3\xa9"),
+                                 juce::String::fromUTF8 ("\xc3\x89 12 hz") };
+    const std::string saved = std::setlocale (LC_CTYPE, nullptr);
+    std::vector<float> inC;
+    std::setlocale (LC_CTYPE, "C");
+    for (const auto& t : texts)
+        inC.push_back (c.reg (t));
+    CHECK (inC[1] == Approx (c.reg ("1 kHz")));
+    CHECK (inC[2] == Approx (c.reg ("1 kHz")));
+    CHECK (inC[3] == Approx (c.reg ("1 kHz")));
+    for (const char* name : { "en_US.UTF-8", "C.UTF-8", "de_DE.UTF-8" })
+        if (std::setlocale (LC_CTYPE, name) != nullptr)
+        {
+            INFO ("locale " << name);
+            for (size_t i = 0; i < std::size (texts); ++i)
+                CHECK (c.reg (texts[i]) == Approx (inC[i]));
+        }
+    std::setlocale (LC_CTYPE, saved.c_str());
+}
+
+TEST_CASE ("Cutoff text: input longer than 256 characters gives the default, quickly", "[cutoff][bside-ui]")
+{
+    Cutoff c (Model::B, 0.5);
+    const auto def = defaultOf (c.p);
+    CHECK (c.p.getValueForText (juce::String::repeatedString ("1", 256)) != Approx (def)); // 256 digits: still scanned (a huge number)
+    CHECK (c.p.getValueForText (juce::String::repeatedString ("1", 257)) == Approx (def));
+    CHECK (c.p.getValueForText ("1100 Hz " + juce::String::repeatedString (" ", 300)) == Approx (def));
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    for (int i = 0; i < 20; ++i)
+        CHECK (c.p.getValueForText (juce::String::repeatedString ("9", 200000) + " kHz") == Approx (def));
+    CHECK (juce::Time::getMillisecondCounterHiRes() - t0 < 500.0);
 }
