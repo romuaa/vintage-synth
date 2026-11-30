@@ -1,10 +1,10 @@
-# Hover help texts: Exitium B-Side (draft for the owner's review)
+# Hover help texts: Exitium B-Side
 
 The help bubble and help line texts of B-Side's editor, in the format of `docs/ui/help-texts.md`
-(`docs/architecture.md` 9.3.8). Design: `docs/ui/bside-editor-design.md`. **Draft:** written with
-the wireframes in `docs/ui/wireframes/bside/`; it becomes B-Side's single source of help texts when
-the editor is built (embedded and parsed like Vintage's file, with the same test: every B-Side
-parameter has exactly one text, no text names an unknown ID).
+(`docs/architecture.md` 9.3.8). Design: `docs/ui/bside-editor-design.md`. This file is B-Side's single
+source of help texts: it is embedded (target `BSideUiData`) and parsed like Vintage's file, and
+`tests/bside/ui/HelpTextTests.cpp` checks it: every B-Side parameter has exactly one text, no text names an
+unknown ID, every `ui.*` the editor uses exists, the page hints below are what the help line shows.
 
 Why a file of its own: the editor's test checks each plugin's file against that plugin's
 parameters. B-Side's 64 per-part parameters do not exist in Vintage Synth and Vintage's do not exist
