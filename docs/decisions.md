@@ -117,7 +117,7 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F2 | How is B-Side released? | **One repository release with zips for both plugins, as version 0.10.0;** B-Side is marked as a beta in the notes. The build keeps one version number. B-Side's identity freezes when that release is published. |
 | F3 | Size of the factory bank. | **64 programs** (16 today). The new ones come from a survey of original tunes written for the chip: the most common, the most interesting and the most creative sounds found there. |
 | F4 | Which plugin is open? | **Both editor windows show the plugin's name**, Vintage's and B-Side's (contract: `docs/architecture.md` 9.3.8, "Product name"). |
-| F5 | The pages of B-Side's editor (Chip, Table, Play, Arp + Seq, Effects, Browser). | **Open.** The owner asked for the wireframe files first. B-Side has no wireframes yet; they are the first step of the editor work and need the owner's approval before any code. |
+| F5 | The pages of B-Side's editor (Chip, Table, Play, Arp + Seq, Effects, Browser). | **Open** (closed by F16 on 2026-11-30). The owner asked for the wireframe files first. B-Side has no wireframes yet; they are the first step of the editor work and need the owner's approval before any code. |
 | F6 | The 48 programs the survey proposed for slots C1 to H8 (names, sound types, order). | **"Go"** (2026-11-27). The list is in `docs/architecture.md` 8.22. Models and levels are settled by ear at the audition. |
 | F7 | Sounds that a later engine step would do better (played chords, a kit, a source that follows a second key): fill their slots now or reserve them? | **Fill.** All 64 slots hold a program in the first release; programs marked "Fixed" in 8.22 may be replaced after S5. |
 | F8 | The step rate of the new table arpeggios: the frame rate or the tempo tick. | **Switchable in the editor** (2026-11-27): depending on the song, the player chooses the fixed rate or the rate that follows the tempo. The parameters exist (`tick.rate` Frame / Free / Tempo, `tick.sync`, `tick.mult`, `tick.free_hz`) and are host-automatable; B-Side's own editor shows them as a clear switch where the arpeggio programs are played (a requirement for the editor design, F5). The new arpeggios ship at the frame rate (review); A7 and A8 stay on the tempo tick. |
@@ -127,6 +127,14 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F12 | Noise drums differ from hit to hit, as on the chip: keep, or make every hit identical under Clean? | **Keep.** No engine change. |
 | F13 | The tail reported to the host is shorter than some programs sound. | **Fix now**, as its own pull request (`docs/architecture.md` 8.23). |
 | F14 | Six programs (B1, C2, C3, C6, C8, D7) render slightly differently after the tail fix. | **Accepted** after listening to before-and-after files of all six (2026-11-29, "All good"). |
+| F15 | Round 1 of the B-Side editor wireframes (`docs/ui/wireframes/bside/`, 2026-11-30). | **"Pictures OK."** |
+| F16 | The pages of B-Side's editor (closes F5). | **Seven:** Oscillators, Filter + Chip, Table, Play, Arp + Seq, Effects, Browser. |
+| F17 | Where the step-speed switch lives (F8). | **On the Table page**, as its first control; Play shows each part's step speed with a link to it. No switch in the top bar. |
+| F18 | Words for the step speed. | **Editor captions:** the editor says "Fixed rate / Free rate / Follow tempo"; the parameter keeps "Frame / Free / Tempo" for the host. |
+| F19 | The cutoff in Hz. | **Both:** host and editor show Hz followed by the register number. |
+| F20 | The table in the first release. | **Edit:** a text editor with Apply, Revert and Clear and a list of mistakes, plus a read-only picture of what the table plays. |
+| F21 | Controls whose value the table writes at every note. | **Marked** "set by table", with the table's value as a caption. |
+| F22 | Where the chip clock is shown. | **On the Table page**, next to the Fixed rate it sets. |
 
 Orchestrator's calls, all **(review)**:
 
