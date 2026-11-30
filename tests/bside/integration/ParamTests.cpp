@@ -1,5 +1,5 @@
 // B-Side's per-part host parameters (docs/architecture.md 8.7): the 204 IDs in the contract's order, every
-// range, default and label, the display text, the text -> value round trip, state and preset round trips,
+// range, default and label, the display text (the cutoff's Hz text is CutoffTextTests.cpp), the text -> value round trip, state and preset round trips,
 // sessions and files that predate the parameters, lower/upper symmetry and the binding.
 //
 // The expected table below is written out by hand from the contract (8.7), not generated from the X-macro
@@ -354,8 +354,10 @@ TEST_CASE ("B-Side params: display text of the other parameters", "[bside][param
     CHECK (rig.text ("lower.osc2.fine", -100.0f) == "-100 ct");
     CHECK (rig.text ("lower.osc2.fine", 0.0f) == "0 ct");
     CHECK (rig.text ("upper.osc3.pw", 50.0f) == "50.0 %");
-    CHECK (rig.text ("lower.filter.cutoff", 1024.0f) == "1024");
-    CHECK (rig.text ("lower.filter.cutoff", 2047.0f) == "2047");
+    // The cutoff shows Hz, then the register in parentheses (9.9.5; the texts are CutoffTextTests.cpp). This processor is bound,
+    // and its parts' defaults are Model B at 50 % variation.
+    CHECK (rig.text ("lower.filter.cutoff", 1024.0f) == "7.19 kHz (1024)");
+    CHECK (rig.text ("lower.filter.cutoff", 2047.0f) == "14.6 kHz (2047)");
     CHECK (rig.text ("lower.filter.resonance", 15.0f) == "15");
     CHECK (rig.text ("lower.filter.key_follow", 100.0f) == "100.0 %");
     CHECK (rig.text ("lower.chip.variation", 50.0f) == "50.0 %");
@@ -395,8 +397,13 @@ TEST_CASE ("B-Side params: typed text gives the value back, for every parameter"
             if (e.kind == Kind::Float)
             {
                 // What a host shows, typed back, shows the same again (the value is only as exact as its text).
-                for (float n : { 0.0f, 0.1f, 0.25f, 0.5f, 0.77f, 1.0f })
+                // The cutoff's Hz are those of the exact value while its parentheses hold the rounded register, so its text reads
+                // back to the same text for an integer register only (CutoffTextTests.cpp checks all 2048): it is given integer
+                // registers here. Every other float parameter keeps the six normalised values.
+                const bool isCutoff = id.endsWith (".filter.cutoff");
+                for (float n0 : { 0.0f, 0.1f, 0.25f, 0.5f, 0.77f, 1.0f })
                 {
+                    const float n = isCutoff ? p->convertTo0to1 (std::round (p->convertFrom0to1 (n0))) : n0;
                     const auto shown = p->getText (n, 100);
                     const float plain = p->convertFrom0to1 (p->getValueForText (shown));
                     INFO (shown);
