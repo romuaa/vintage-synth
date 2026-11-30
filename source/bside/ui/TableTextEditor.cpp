@@ -16,9 +16,6 @@ namespace
 {
 constexpr int kToolbar = 28, kButtonW = 84, kGap = 6, kRowH = 18, kVisibleRows = 4, kSizeLineH = 18, kNewBarH = 32, kErrorBarH = 40;
 constexpr float kCodeFont = 13.0f;
-/** CodeEditorComponent::getGutterSize() with line numbers shown (JUCE 9.0.5; private there, checked by the tests against
-    getCharacterBounds of the first column). */
-constexpr int kJuceGutter = 35;
 const juce::Colour kAppliedGreen { 0xff8fd18au };
 
 juce::String fromUtf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); }
@@ -183,6 +180,9 @@ public:
     /** The rows: the stored messages, then "and N more" when there were more. `jumpable` rows have a place in the text. */
     void setRows (std::vector<juce::String> newRows, int jumpableRows)
     {
+        if (newRows == rows && jumpableRows == jumpable)
+            return; // typing changes nothing here until the next check: the scroll, the selection and screen readers stay put
+        ++rebuilds;
         rows = std::move (newRows);
         jumpable = jumpableRows;
         selected = juce::jlimit (0, juce::jmax (0, static_cast<int> (rows.size()) - 1), selected);
@@ -194,6 +194,8 @@ public:
     int rowCount() const noexcept { return static_cast<int> (rows.size()); }
     juce::String rowText (int i) const { return i >= 0 && i < rowCount() ? rows[static_cast<size_t> (i)] : juce::String(); }
     int getSelected() const noexcept { return selected; }
+    /** How often the rows were rebuilt (and announced as a changed value). */
+    int rebuildCount() const noexcept { return rebuilds; }
     void resized() override { layout(); }
 
     void paint (juce::Graphics& g) override
@@ -315,7 +317,7 @@ private:
     juce::Font font;
     TableTextEditor& owner;
     std::vector<juce::String> rows;
-    int jumpable = 0, selected = 0, first = 0, shownRows = 0;
+    int jumpable = 0, selected = 0, first = 0, shownRows = 0, rebuilds = 0;
     std::array<vs::ui::PreparedText, kVisibleRows> marks, texts;
 };
 
@@ -379,7 +381,6 @@ public:
         const int firstLine = editor.getFirstLineOnScreen();
         const int lastLine = firstLine + editor.getNumLinesOnScreen();
         const auto numberFont = editor.getFont().withHeight (juce::jmin (13.0f, static_cast<float> (lineH) * 0.8f));
-        textLeft = kJuceGutter;
         for (const auto& m : mistakes)
         {
             if (m.line <= 0 || count >= kMaxMarks)
@@ -389,14 +390,15 @@ public:
                 continue;
             auto& mark = marks[static_cast<size_t> (count++)];
             const int y = (line - firstLine) * lineH;
-            mark.band = { kJuceGutter, y, getWidth() - kJuceGutter, lineH };
-            mark.gutter = { 0, y, kJuceGutter, lineH };
+            mark.band = { gutter, y, getWidth() - gutter, lineH };
+            mark.gutter = { 0, y, gutter, lineH };
             const juce::CodeDocument::Position from (doc, line, m.column - 1), to (doc, line, m.endColumn - 1);
             const auto a = editor.getCharacterBounds (from);
             const auto b = editor.getCharacterBounds (to);
-            const int x0 = juce::jmax (kJuceGutter, a.getX());
-            const int x1 = juce::jmax (x0 + 4, b.getX());
-            mark.underline = { x0, y + lineH - 3, x1 - x0, 2 };
+            // scrolled sideways: the part left of the text area is not drawn, and a token entirely to the left has no underline
+            const int x0 = juce::jmax (gutter, a.getX());
+            const int x1 = juce::jmax (a.getX() + 4, b.getX());
+            mark.underline = x1 > x0 ? juce::Rectangle<int> (x0, y + lineH - 3, x1 - x0, 2) : juce::Rectangle<int>();
             mark.number.setLine (juce::String (m.line), numberFont, mark.gutter.toFloat().withTrimmedRight (2.0f), juce::Justification::centredRight);
         }
         repaint();
@@ -409,11 +411,14 @@ public:
         hintShown = show;
         hintWidth = getWidth();
         hint.setLine (show ? juce::String ("No table: this part follows its controls. Type a table here, or load a sound that has one.") : juce::String(), f,
-                      juce::Rectangle<float> (static_cast<float> (kJuceGutter) + 6.0f, 4.0f, juce::jmax (0.0f, static_cast<float> (getWidth() - kJuceGutter) - 12.0f), 18.0f),
+                      juce::Rectangle<float> (static_cast<float> (gutter) + 6.0f, 4.0f, juce::jmax (0.0f, static_cast<float> (getWidth() - gutter) - 12.0f), 18.0f),
                       juce::Justification::centredLeft);
         repaint();
     }
     int getCount() const noexcept { return count; }
+    bool isHintShown() const noexcept { return hintShown; }
+    /** The width of the code component's line-number gutter (where its text starts when not scrolled sideways). */
+    int gutter = 35;
     juce::Rectangle<int> underline (int i) const { return i >= 0 && i < count ? marks[static_cast<size_t> (i)].underline : juce::Rectangle<int>(); }
     juce::Colour gutterColour;
 
@@ -430,8 +435,8 @@ public:
             g.fillRect (m.gutter);
             g.setColour (colour (Tok::Warn));
             m.number.draw (g);
-            if (m.underline.getRight() > textLeft)
-                g.fillRect (m.underline.withLeft (juce::jmax (textLeft, m.underline.getX())));
+            if (! m.underline.isEmpty())
+                g.fillRect (m.underline);
         }
     }
 
@@ -442,7 +447,7 @@ private:
         vs::ui::PreparedText number;
     };
     std::array<Mark, kMaxMarks> marks;
-    int count = 0, textLeft = kJuceGutter;
+    int count = 0;
     vs::ui::PreparedText hint;
     bool hintShown = false;
     int hintWidth = -1;
@@ -488,6 +493,7 @@ TableTextEditor::TableTextEditor (vs::ui::UiContext& c, int part, PageServices& 
 
     overlay = std::make_unique<MarkOverlay>();
     overlay->gutterColour = colour (Tok::BgPanel);
+    overlay->gutter = code.getCharacterBounds ({ document, 0, 0 }).getX(); // where the text starts, not scrolled sideways yet
     addAndMakeVisible (*overlay);
 
     chip = std::make_unique<StatusChip> (ctx.theme);
@@ -583,7 +589,11 @@ void TableTextEditor::poll (double nowMs)
         refreshViews();
     }
     if (model->idle (nowMs))
+    {
         refreshViews();
+        if (model->totalMistakes() != announcedMistakes)
+            announce(); // a check that changed the number of mistakes
+    }
     // the marks follow the text when it scrolls
     if (overlay->getCount() > 0 || ! model->mistakes().empty())
     {
@@ -619,6 +629,8 @@ void TableTextEditor::refreshViews()
     if (barKind == model::DraftBar::sessionError)
     {
         auto message = fromUtf8 (model->sessionError()).trimEnd();
+        if (message.startsWith ("The session's ") && message.contains (": "))
+            message = message.fromFirstOccurrenceOf (": ", false, false); // the bar says which table already
         if (message.endsWithChar ('.'))
             message = message.dropLastCharacters (1);
         bar->setNotice (2, "The table saved in this session could not be read: " + message + ". This part plays without a table.");
@@ -712,7 +724,26 @@ bool TableTextEditor::applyNow()
     const auto refused = model->apply ([this] (const std::vector<std::string>& lines) { return svc.presets.setTable (partIndex, lines).toStdString(); },
                                        [this] { return appliedNow(); });
     refreshViews();
+    announce(); // applied, or refused with the number of mistakes
     return refused.empty() && ! model->edited();
+}
+
+void TableTextEditor::announce()
+{
+    announcedMistakes = model->totalMistakes();
+    lastAnnouncement = chip->getText();
+    ++announcements;
+    juce::AccessibilityHandler::postAnnouncement (lastAnnouncement, juce::AccessibilityHandler::AnnouncementPriority::medium);
+}
+
+juce::Component* TableTextEditor::escapeTarget()
+{
+    // the component after the text in the Tab order (the mistake list, or the next control of the page), so that Tab and
+    // Shift+Tab go on from there and Tab never lands in the text again by itself
+    if (auto traverser = code.createKeyboardFocusTraverser())
+        if (auto* next = traverser->getNextComponent (&code); next != nullptr && next != &code)
+            return next;
+    return nullptr;
 }
 
 void TableTextEditor::revert() { replaceAsEdit (model->appliedLines()); }
@@ -746,7 +777,12 @@ void TableTextEditor::jumpTo (int index)
 void TableTextEditor::leaveText()
 {
     ++escapes;
-    setWantsKeyboardFocus (true); // a focus stop only until it loses the focus (focusLost, poll)
+    if (auto* next = escapeTarget())
+    {
+        next->grabKeyboardFocus();
+        return;
+    }
+    setWantsKeyboardFocus (true); // nothing after the text: this panel, a focus stop only until it loses the focus
     grabKeyboardFocus();
 }
 
@@ -759,6 +795,11 @@ bool TableTextEditor::takeKey (const juce::KeyPress& key)
     if (keyCode == juce::KeyPress::escapeKey && ! mods.isAnyModifierKeyDown())
     {
         leaveText();
+        return true;
+    }
+    if (keyCode == juce::KeyPress::tabKey && mods.isShiftDown() && ! mods.isCommandDown() && ! mods.isAltDown())
+    {
+        code.moveKeyboardFocusToSibling (false); // Shift+Tab leaves the text backwards (Tab itself inserts spaces)
         return true;
     }
     if (! mods.isCommandDown() || mods.isAltDown())
@@ -791,4 +832,7 @@ juce::Rectangle<int> TableTextEditor::getUnderline (int mark) const
     return u.isEmpty() ? u : u.translated (overlay->getX(), overlay->getY());
 }
 int TableTextEditor::getMarkCount() const { return overlay->getCount(); }
+bool TableTextEditor::isEmptyHintShowing() const { return overlay->isHintShown(); }
+int TableTextEditor::getGutterWidth() const { return overlay->gutter; }
+int TableTextEditor::getMistakeListRebuilds() const { return list->rebuildCount(); }
 } // namespace bs::ui

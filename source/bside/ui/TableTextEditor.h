@@ -16,9 +16,12 @@
 // generation on every tick (one atomic load) and lets the model check the text 150 ms after the last change.
 //
 // Keys inside a plugin window: this component is a KeyListener of the code component (asked before it,
-// ComponentPeer::handleKeyPress) and takes Esc (leave the text: the focus goes to this panel, so Tab moves on), Cmd/Ctrl+Return
-// (Apply) and Cmd/Ctrl+1 ... 7 (the page rail's pages, through PageServices::selectPage). Every other key is the code
-// component's; Tab inserts spaces up to the next multiple of four, as JUCE does.
+// ComponentPeer::handleKeyPress) and takes Esc (leave the text: the focus goes to the component after it in the Tab order,
+// the mistake list or the page's next control), Shift+Tab (leave the text backwards, to the buttons), Cmd/Ctrl+Return (Apply)
+// and Cmd/Ctrl+1 ... 7 (the page rail's pages, through PageServices::selectPage). Every other key is the code component's;
+// Tab inserts spaces up to the next multiple of four, as JUCE does. Status changes are announced to screen readers (after
+// Apply, a refused Apply, a check that changed the number of mistakes); the mistake list exposes its selected row as its
+// value (rows of their own as accessible items: left to the polish step).
 
 #include "bside/ui/PageSupport.h"
 #include "bside/ui/TableTokeniser.h"
@@ -86,6 +89,15 @@ public:
     /** The overlay's marks as drawn: for mark i, the underline (in this component's coordinates). Empty when none. */
     juce::Rectangle<int> getUnderline (int mark) const;
     int getMarkCount() const;
+    bool isEmptyHintShowing() const;
+    /** Where the code component's text starts (its line-number gutter), measured from it when not scrolled sideways. */
+    int getGutterWidth() const;
+    int getMistakeListRebuilds() const;
+    /** Where Esc puts the focus: the component after the text in the Tab order (nullptr: none, the panel takes it). */
+    juce::Component* escapeTarget();
+    /** Screen-reader announcements made (after Apply, a refused Apply, a check that changed the number of mistakes). */
+    int announcementsMade() const noexcept { return announcements; }
+    const juce::String& lastAnnouncementText() const noexcept { return lastAnnouncement; }
 
     class StatusChip;
     class NoticeBar;
@@ -109,6 +121,7 @@ private:
     void refreshViews();
     void layoutChildren();
     void leaveText();
+    void announce();
 
     vs::ui::UiContext& ctx;
     int partIndex;
@@ -124,7 +137,8 @@ private:
     std::unique_ptr<MarkOverlay> overlay;
     juce::TextButton apply { "Apply" }, revertButton { "Revert" }, clear { "Clear" }, showNew { "Show the new table" }, keep { "Keep my edits" };
     bool loading = false;
-    int escapes = 0;
+    int escapes = 0, announcements = 0, announcedMistakes = 0;
+    juce::String lastAnnouncement;
     int shownBarKind = -1, shownListRows = -1;
     juce::Point<int> overlayKey { -1, -1 }; // first line on screen and the text's x: the marks are laid out again when it moves
 };

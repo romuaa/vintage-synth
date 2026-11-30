@@ -17,7 +17,13 @@ std::string Mistake::text() const
         return what;
     std::string out = "line " + std::to_string (line) + ", column " + std::to_string (column) + ": " + what;
     if (! expected.empty())
-        out += " (expected " + expected + ")";
+    {
+        // the reader's own wording, wrapped without nesting parentheses (an expectation may carry its own)
+        if (expected.find ('(') != std::string::npos)
+            out += "; expected " + expected;
+        else
+            out += " (expected " + expected + ")";
+    }
     return out;
 }
 
@@ -144,6 +150,14 @@ TableDraftModel::Arrival TableDraftModel::tableArrived (const AppliedTable& appl
         draft_.clear();
         newTableBar_ = false;
         clearMistakes();
+        return Arrival::nothing;
+    }
+    if (applied_.lines == draft_.base)
+    {
+        // the table the draft started from is back (the original program reselected): adopted, and the bar closes, as when
+        // the window was closed meanwhile (open())
+        draft_.generation = applied_.generation;
+        newTableBar_ = false;
         return Arrival::nothing;
     }
     if (sameLines)

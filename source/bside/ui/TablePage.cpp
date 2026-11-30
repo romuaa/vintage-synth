@@ -91,7 +91,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
       speedPanel (c.theme, "Step speed: how fast the table runs", p),
       shapePanel (c.theme, "Shape the table (live, automatable)", p),
       playsPanel (c.theme, "What the table plays (a held note, then the key released)", p),
-      textPanel (c.theme, "Table text", p),
+      textPanel (c.theme, juce::String ("Table text (") + (p == 0 ? "Lower" : "Upper") + " part)", p),
       rate (c, prefixOf (p) + "tick.rate", "Step speed", p, { "Fixed rate", "Free rate", "Follow tempo" }),
       clock (c, "chip.clock", "Fixed rate (chip clock, both parts)", -1, { "50 per second", "60 per second" },
              p == 0 ? Placement::Primary : Placement::Secondary), // one parameter, a switch on each part's page: Lower's is its primary

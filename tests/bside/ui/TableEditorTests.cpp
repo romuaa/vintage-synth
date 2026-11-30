@@ -770,7 +770,8 @@ TEST_CASE ("Table editor: opens on the applied table; typing makes a draft in th
     CHECK_FALSE (ed.isBarShowing());
     CHECK (ed.getSizeText() == juce::String (pm.currentTable (0).size()) + " lines, " + juce::String (vs::presets::joinTableLines (pm.currentTable (0)).size())
                                    + " bytes (at most 1024 lines and 32 768 bytes)");
-    CHECK (ed.getCodeEditor().getCharacterBounds ({ ed.getDocument(), 0, 0 }).getX() == 35); // the gutter width the marks assume
+    CHECK (ed.getCodeEditor().getCharacterBounds ({ ed.getDocument(), 0, 0 }).getX() == ed.getGutterWidth()); // the marks' gutter
+    CHECK (ed.getGutterWidth() > 0);
 
     paste (ed, textOf (kTwoMistakes));
     auto& draft = rig.proc.getTableDrafts().of (0);
@@ -806,6 +807,14 @@ TEST_CASE ("Table editor: opens on the applied table; typing makes a draft in th
     CHECK (ed.getMistakeList().keyPressed (juce::KeyPress (juce::KeyPress::upKey)));
     CHECK (ed.getMistakeList().keyPressed (juce::KeyPress (juce::KeyPress::returnKey)));
     CHECK (code.getCaretPos().getLineNumber() == 6);
+    CHECK (ed.getMistakeList().keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+    CHECK (ed.getMistakeList().keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)));
+    CHECK (code.getCaretPos().getLineNumber() == 9);
+
+    // the messages: the reader's "(expected ...)" kept; an expectation with its own parentheses is not wrapped in more
+    CHECK (ed.getMistakeRowText (0) == "line 7, column 5: unknown command 'pich' (expected one of wave, pitch, gate, adsr, jump, repeat, end)");
+    CHECK (ed.getMistakeRowText (1).contains ("; expected a number of ticks from 0 to 255 (at most 3 digits)"));
+    CHECK_FALSE (ed.getMistakeRowText (1).contains ("(expected"));
 }
 
 TEST_CASE ("Table editor: Apply changes the engine's table; our own Apply keeps the text, caret and undo; the modified marker and the host",
@@ -1056,12 +1065,20 @@ TEST_CASE ("Table editor: part switch, window close and reopen (draft kept, undo
         CHECK_FALSE (lower.getDocument().getUndoManager().canUndo()); // the undo history went with the window
         CHECK_FALSE (lower.isBarShowing());
     }
-    // drafts are never in the session
-    CHECK (sameBytes (stateOf (rig.proc), stateBefore));
+    // drafts are never in the session: the state with the draft is byte for byte the state of the same processor without it,
+    // and the draft's text appears nowhere in the raw bytes (a binary state: searched as bytes, not as a string)
     {
-        const auto block = stateOf (rig.proc);
-        const auto text = juce::String::fromUTF8 (static_cast<const char*> (block.getData()), static_cast<int> (block.getSize()));
-        CHECK_FALSE (text.contains ("pingpong 512 3584 48"));
+        REQUIRE (rig.proc.getTableDrafts().of (0).edited);
+        const auto withDraft = stateOf (rig.proc);
+        const std::string needle = "pingpong 512 3584 48";
+        const auto* bytes = static_cast<const char*> (withDraft.getData());
+        const auto* end = bytes + withDraft.getSize();
+        CHECK (std::search (bytes, end, needle.begin(), needle.end()) == end);
+        const auto kept = rig.proc.getTableDrafts().of (0);
+        rig.proc.getTableDrafts().clearAll();
+        CHECK (sameBytes (withDraft, stateOf (rig.proc)));
+        CHECK (sameBytes (withDraft, stateBefore));
+        rig.proc.getTableDrafts().of (0) = kept;
     }
 
     rig.editor.reset();
@@ -1092,7 +1109,7 @@ TEST_CASE ("Table editor: a session table that could not be read: the red bar, w
         REQUIRE (pm.tableError (0).isNotEmpty());
         CHECK (docText (ed).isEmpty());
         CHECK (ed.isBarShowing());
-        CHECK (ed.getBarText().startsWith ("The table saved in this session could not be read: The session's lower table: line 3, column 1"));
+        CHECK (ed.getBarText().startsWith ("The table saved in this session could not be read: line 3, column 1"));
         CHECK (ed.getBarText().endsWith (". This part plays without a table."));
         CHECK_FALSE (ed.getShowButton().isVisible());
         // until the next apply
@@ -1388,4 +1405,257 @@ TEST_CASE ("Table editor shots: applied, two mistakes, the new-table bar, empty,
     const auto broken = stateWithBrokenLowerTable (rig.proc);
     rig.proc.setStateInformation (broken.getData(), static_cast<int> (broken.getSize()));
     shoot ("session_error", 0, 100);
+}
+
+// ==== After the review (E6 review items 2 to 8) =================================================================================
+
+TEST_CASE ("Table draft model: the table the draft started from comes back: the bar closes, as after a reopen", "[bside-ui][table-editor]")
+{
+    double clock = 0.0;
+    ModelRig r;
+    r.m->open (appliedTable (kA, 1));
+    r.type (kB, clock);
+    REQUIRE (r.m->tableArrived (appliedTable (bst::kSnare, 2)) == model::TableDraftModel::Arrival::bar);
+    CHECK (r.m->tableArrived (appliedTable (kA, 3)) == model::TableDraftModel::Arrival::nothing);
+    CHECK (r.m->bar() == model::DraftBar::none);
+    CHECK (r.draft.generation == 3);
+    CHECK (r.draft.lines == linesOf (kB));
+}
+
+TEST_CASE ("Table editor: edit on A, B arrives (bar), A again: no bar, with the window open and closed alike", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& pm = rig.proc.getPresets();
+    const int arp = slotOf (rig.proc, "Major Steps"), kick = slotOf (rig.proc, "Short Kick");
+    REQUIRE (pm.selectProgram (arp));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    paste (ed, textOf (kB));
+    REQUIRE (pm.selectProgram (kick));
+    rig.tick();
+    REQUIRE (ed.isBarShowing());
+    REQUIRE (pm.selectProgram (arp));
+    rig.tick();
+    const bool barWindowOpen = ed.isBarShowing();
+
+    rig.editor.reset();
+    REQUIRE (pm.selectProgram (kick));
+    rig.open();
+    rig.tick();
+    REQUIRE (textEditor (rig, 0).isBarShowing());
+    rig.editor.reset();
+    REQUIRE (pm.selectProgram (arp));
+    rig.open();
+    rig.tick();
+    const bool barReopened = textEditor (rig, 0).isBarShowing();
+    CHECK_FALSE (barWindowOpen);
+    CHECK_FALSE (barReopened);
+    CHECK (docText (textEditor (rig, 0)) == textOf (kB));
+}
+
+TEST_CASE ("Table editor: reopening the window with a draft that has mistakes lists them at once", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    paste (textEditor (rig, 0), textOf (kTwoMistakes));
+    settle (rig);
+    rig.editor.reset();
+    rig.open();
+    auto& ed = rig.editor->getTablePage (0).getTextEditor(); // no tick yet: the open itself checks
+    CHECK (ed.getMistakeRows() == 2);
+    CHECK (ed.getStatusText() == "Not applied: 2 mistakes");
+    CHECK (ed.getMarkCount() == 2);
+}
+
+TEST_CASE ("Table editor: typing right after Revert is an undo step of its own", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    const auto applied = docText (ed);
+    paste (ed, textOf (kB));
+    ed.revert();
+    REQUIRE (docText (ed) == applied);
+    ed.getCodeEditor().insertTextAtCaret ("x");
+    REQUIRE (docText (ed) != applied);
+    ed.getDocument().undo();
+    CHECK (docText (ed) == applied); // the typing undone, the Revert kept
+}
+
+TEST_CASE ("Table editor: the marks follow a scrolled text, down and sideways; none at the gutter for a mistake scrolled off", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    auto& code = ed.getCodeEditor();
+    auto& doc = ed.getDocument();
+    std::vector<std::string> lines { "bside-table 1", "[wave1]", "    wave pulse+gate +0 ticks 1" };
+    while (lines.size() < 39)
+        lines.push_back ("    pitch +1");
+    lines.push_back ("    pich +1   # " + std::string (150, 'y'));          // line 40: a mistake near the start of a long line
+    lines.push_back ("    pitch +1," + std::string (80, ' ') + "pich +2"); // line 41: a mistake far to the right
+    paste (ed, textOf (lines));
+    settle (rig);
+    REQUIRE (ed.getModel().mistakes().size() == 2);
+    const int lineH = code.getLineHeight();
+
+    code.scrollToLine (30);
+    rig.tick();
+    REQUIRE (ed.getMarkCount() == 2);
+    const auto early = ed.getUnderline (0);
+    CHECK (early.getY() == code.getY() + (39 - 30) * lineH + lineH - 3);
+    CHECK (early.getX() == code.getX() + code.getCharacterBounds ({ doc, 39, 4 }).getX());
+
+    code.scrollToColumn (60);
+    rig.tick();
+    REQUIRE (ed.getMarkCount() == 2);
+    CHECK (ed.getUnderline (0).isEmpty()); // "pich" is left of the text area now: no tick at the gutter's edge
+    const auto late = ed.getUnderline (1);
+    const int col = ed.getModel().mistakes()[1].column - 1;
+    CHECK_FALSE (late.isEmpty());
+    CHECK (late.getX() == code.getX() + code.getCharacterBounds ({ doc, 40, col }).getX());
+    CHECK (late.getX() > code.getX() + ed.getGutterWidth());
+}
+
+TEST_CASE ("Table editor: the empty-text hint shows and hides", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    CHECK_FALSE (ed.isEmptyHintShowing());
+    ed.clearText();
+    CHECK (ed.isEmptyHintShowing());
+    ed.getCodeEditor().insertTextAtCaret ("b");
+    CHECK_FALSE (ed.isEmptyHintShowing());
+}
+
+TEST_CASE ("Table editor: the red bar names no table twice", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    const auto broken = stateWithBrokenLowerTable (rig.proc);
+    rig.proc.setStateInformation (broken.getData(), static_cast<int> (broken.getSize()));
+    auto& ed = textEditor (rig, 0);
+    CHECK (ed.getBarText()
+           == "The table saved in this session could not be read: line 3, column 1: unknown command 'frobnicate' (expected one of wave, pitch, "
+              "gate, adsr, jump, repeat, end). This part plays without a table.");
+}
+
+TEST_CASE ("Table editor: the mistake list is rebuilt only when its rows change; status changes are announced", "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& pm = rig.proc.getPresets();
+    REQUIRE (pm.selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    const int announced = ed.announcementsMade();
+    paste (ed, textOf (kTwoMistakes));
+    settle (rig);
+    CHECK (ed.announcementsMade() == announced + 1); // the check found 2 mistakes
+    CHECK (ed.lastAnnouncementText() == "Not applied: 2 mistakes");
+    const int rebuilds = ed.getMistakeListRebuilds();
+    auto& code = ed.getCodeEditor();
+    code.moveCaretToEnd (false);
+    code.insertTextAtCaret ("# a remark");
+    code.insertTextAtCaret (" and more");
+    CHECK (ed.getMistakeListRebuilds() == rebuilds); // typing: the rows wait for the check
+    settle (rig);
+    CHECK (ed.getMistakeListRebuilds() == rebuilds); // the check found the same mistakes
+    CHECK (ed.announcementsMade() == announced + 1);  // the same number: nothing to announce
+
+    CHECK_FALSE (ed.applyNow()); // refused: announced
+    CHECK (ed.announcementsMade() == announced + 2);
+    CHECK (ed.lastAnnouncementText() == "Not applied: 2 mistakes");
+
+    paste (ed, textOf (kB));
+    settle (rig);
+    CHECK (ed.announcementsMade() == announced + 3); // the mistakes are gone
+    CHECK (ed.lastAnnouncementText() == "Edited, not applied");
+    CHECK (ed.applyNow());
+    CHECK (ed.announcementsMade() == announced + 4);
+    CHECK (ed.lastAnnouncementText() == "Applied: this is what you hear");
+}
+
+TEST_CASE ("Table editor keys: Esc leaves the text for what follows it; Tab goes on out of the panel, Shift+Tab back to the buttons",
+           "[bside-ui][table-editor]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    auto& code = ed.getCodeEditor();
+    paste (ed, textOf (kTwoMistakes));
+    settle (rig);
+
+    auto* target = ed.escapeTarget();
+    REQUIRE (target != nullptr);
+    CHECK (target == &ed.getMistakeList());
+    // Tab from there: never back into the text, and out of the panel to the page's next control
+    auto traverser = target->createKeyboardFocusTraverser();
+    juce::Component* c = target;
+    bool leftPanel = false;
+    for (int i = 0; i < 12 && c != nullptr && ! leftPanel; ++i)
+    {
+        c = traverser->getNextComponent (c);
+        REQUIRE (c != &code);
+        leftPanel = c != nullptr && c != &ed && ! ed.isParentOf (c);
+    }
+    CHECK (leftPanel);
+    // Shift+Tab: from the target back through the text (which passes Shift+Tab on) to the buttons
+    CHECK (traverser->getPreviousComponent (target) == &code);
+    auto* beforeCode = traverser->getPreviousComponent (&code);
+    REQUIRE (beforeCode != nullptr);
+    CHECK (ed.isParentOf (beforeCode));
+    CHECK (dynamic_cast<juce::TextButton*> (beforeCode) != nullptr);
+    CHECK (ed.takeKey (juce::KeyPress (juce::KeyPress::tabKey, juce::ModifierKeys::shiftModifier, 0)));
+    CHECK (docText (ed) == textOf (kTwoMistakes));
+
+    // without mistakes there is no list: Esc goes straight to the page's next control
+    paste (ed, textOf (kB));
+    settle (rig);
+    auto* next = ed.escapeTarget();
+    REQUIRE (next != nullptr);
+    CHECK_FALSE (ed.isParentOf (next));
+}
+
+TEST_CASE ("Table tokeniser: a 32 000-character line costs a bounded number of span lookups per token", "[bside-ui][table-editor]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    for (const char* unit : { "a ", "abcdefghijklmnop " })
+    {
+        juce::CodeDocument doc;
+        bs::ui::TableCodeTokeniser tokeniser (juce::Colours::orange);
+        juce::String line;
+        while (line.length() < 32000)
+            line << unit;
+        doc.replaceAllContent ("bside-table 1\n" + line + "\n");
+        juce::CodeDocument::Iterator it (juce::CodeDocument::Position (doc, 1, 0));
+        int tokens = 0, last = 0;
+        const auto before = tokeniser.lookups();
+        while (! it.isEOF() && it.getLine() == 1)
+        {
+            const int start = it.getPosition();
+            tokeniser.readNextToken (it);
+            last = it.getPosition() - start;
+            ++tokens;
+        }
+        const auto lookups = tokeniser.lookups() - before;
+        INFO (unit << ": " << tokens << " tokens, " << lookups << " lookups");
+        CHECK (tokens <= bs::ui::TableCodeTokeniser::kMaxColouredChars + 2); // the rest of the line is one plain token
+        CHECK (lookups <= 4 * static_cast<std::int64_t> (tokens));
+        CHECK (last == 1); // the final token is the line end
+    }
 }

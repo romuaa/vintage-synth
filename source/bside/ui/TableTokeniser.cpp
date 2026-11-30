@@ -172,16 +172,47 @@ int TableCodeTokeniser::readNextToken (juce::CodeDocument::Iterator& source)
                 break;
             line.push_back (c);
         }
-        tokeniseTableLine (line.data(), static_cast<int> (line.size()), spans);
+        // only the start of a long line is coloured (the reader refuses lines over 200 bytes anyway): the rest is one plain
+        // token, so a 32 000-character line costs one pass, not one per token
+        const int length = static_cast<int> (line.size());
+        tokeniseTableLine (line.data(), juce::jmin (length, kMaxColouredChars), spans);
+        if (length > kMaxColouredChars)
+            spans.push_back ({ kMaxColouredChars, length, TableToken::Plain });
+        cursor = 0;
         index = source.getPosition() - lineStart;
     }
-    for (const auto& s : spans)
-        if (index >= s.start && index < s.end)
+    // the span holding `index`: the code editor reads a line's tokens in order, so the cursor moves forward; a jump elsewhere
+    // (never seen from the code editor) is found by a binary search
+    const int count = static_cast<int> (spans.size());
+    if (cursor >= count || index < spans[static_cast<size_t> (cursor)].start)
+        cursor = 0;
+    ++lookupCount;
+    if (cursor < count && index >= spans[static_cast<size_t> (cursor)].end)
+    {
+        ++cursor;
+        ++lookupCount;
+        if (cursor < count && index >= spans[static_cast<size_t> (cursor)].end)
         {
-            for (int k = index; k < s.end; ++k)
-                source.skip();
-            return static_cast<int> (s.token);
+            int lo = cursor, hi = count - 1;
+            while (lo < hi)
+            {
+                ++lookupCount;
+                const int mid = (lo + hi) / 2;
+                if (spans[static_cast<size_t> (mid)].end <= index)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            cursor = lo;
         }
+    }
+    if (cursor < count && index >= spans[static_cast<size_t> (cursor)].start && index < spans[static_cast<size_t> (cursor)].end)
+    {
+        const auto& s = spans[static_cast<size_t> (cursor)];
+        for (int k = index; k < s.end; ++k)
+            source.skip();
+        return static_cast<int> (s.token);
+    }
     source.skip(); // not reached for a line the spans cover; never stall the editor
     return static_cast<int> (TableToken::Plain);
 }

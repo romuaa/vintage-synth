@@ -48,10 +48,17 @@ public:
     int readNextToken (juce::CodeDocument::Iterator& source) override;
     juce::CodeEditorComponent::ColourScheme getDefaultColourScheme() override;
 
+    /** Characters of a line that are coloured; the rest of a longer line is one plain token. */
+    static constexpr int kMaxColouredChars = 512;
+    /** Span lookups made so far (the tests' bound on the work per token, independent of the clock). */
+    std::int64_t lookups() const noexcept { return lookupCount; }
+
 private:
     juce::Colour section;
     std::vector<juce::juce_wchar> line;
     std::vector<TableSpan> spans;
+    int cursor = 0; // the span of the last token read
+    std::int64_t lookupCount = 0;
     int cachedLine = -1, lineStart = 0; // the line the spans belong to, and its first character's position in the document
 };
 } // namespace bs::ui
