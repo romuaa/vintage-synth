@@ -529,3 +529,27 @@ TEST_CASE ("Table-dependent rules: a route frees the filter's controls, lanes wi
     settle (rig);
     CHECK_FALSE (page.getRouting().lineIsGrey (1));
 }
+
+TEST_CASE ("Table marks on the pages: automating a run input reruns the marks at most once per part per tick, though two pages ask", "[bside-ui][table][marks][pages]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[filter]\n    cutoff 600\n")).isEmpty());
+    settle (rig);
+    auto& source = *rig.editor->getOscillatorsPage (0).getServices().marks;
+    for (int r = 0; r < 12; ++r)
+    {
+        rig.set ("lower.macro.cutoff_offset", (r & 1) != 0 ? -40.0f : 40.0f);
+        rig.set ("upper.macro.cutoff_offset", (r & 1) != 0 ? 40.0f : -40.0f);
+        const int before = source.runs();
+        rig.tick();
+        CHECK (source.runs() - before <= 2); // one per part
+        CHECK (source.runs() - before >= 1);
+    }
+    // an input that is not a run input does not rerun
+    const int before = source.runs();
+    rig.set ("lower.osc1.coarse", 5.0f);
+    rig.tick();
+    CHECK (source.runs() == before);
+}

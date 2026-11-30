@@ -130,8 +130,14 @@ private:
         PartParams params {};
     };
 
-    /** The inputs of the display run besides the step speed: the offsets, the chip and the restart policy (a change of any other
-        control cannot change what the table owns or writes: the run's owned fields do not depend on the host values). */
+    /** The inputs of the display run besides the step speed (StepSpeedInputs: tick.rate, tick.mult, tick.sync, tick.free_hz,
+        chip.clock, the tempo only under Follow tempo, the table generation). Exactly these, because the caption shows values that
+        depend on them: macro.pw_offset, macro.cutoff_offset and macro.sweep_depth (a written width, cutoff or sweep includes the
+        offset and the depth), restart.policy (the first steps), chip.resolution (Authentic rounds the registers), chip.model and
+        chip.variation (the cutoff's Hz text). A change of any other control cannot change what the table owns or writes: the
+        run's owned fields do not depend on the host values (TableTimelineModel perturbs them). update() compares these once per
+        call and stores them when it recomputes, so a page that calls it after another one in the same mirror tick finds nothing
+        changed: continuous automation of one of them costs one run per part per tick at most. */
     static bool runInputsSame (const PartParams& a, const PartParams& b) noexcept
     {
         return StepSpeedInputs::sameFloat (a.macroPwOffset, b.macroPwOffset) && StepSpeedInputs::sameFloat (a.macroCutoffOffset, b.macroCutoffOffset)

@@ -11,7 +11,10 @@
 
 #include "BSideEditorRig.h"
 #include "bside/ui/PageList.h"
+#include "bside/ui/OscillatorsPage.h"
 #include "bside/ui/TablePage.h"
+#include "bside/ui/TableMarkSource.h"
+#include "common/presets/PresetModel.h"
 
 #include <algorithm>
 #include <chrono>
@@ -176,6 +179,79 @@ TEST_CASE ("B-Side UI budgets: editor open, mirror tick with everything changed,
             runs.push_back (ms (t0));
         }
         line ("mirror tick, all changed (editor tick as a whole, all pages built)", best (runs), "0.060 (the mirror alone)");
+    }
+
+    // the mirror alone: a second mirror on the same processor, with no page and no idle client, polls all parameters after every one
+    // moved. This is the cost of the contract's 60 us budget (the pages' work on top is the "tick, all changed" line above).
+    {
+        vs::ui::ParamMirror bare (rig.proc);
+        double now = 500000.0;
+        bare.tick (now);
+        std::vector<double> runs;
+        for (int r = 0; r < 25; ++r)
+        {
+            for (auto* p : rig.proc.getParameters())
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                    rp->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, ((r & 1) != 0 ? 0.2f : 0.8f) + 0.001f * static_cast<float> (r)));
+            now += 40.0;
+            const auto t0 = std::chrono::steady_clock::now();
+            bare.tick (now);
+            runs.push_back (ms (t0));
+        }
+        line ("mirror tick alone, all 204 changed", best (runs), "0.060");
+    }
+
+    // the draft check of a maximal text: 1024 lines of 30 bytes (rows of every lane up to their limits, then padding lines)
+    {
+        std::vector<std::string> lines { "bside-table 1" };
+        const char* const lanes[] { "[wave1]", "[wave2]", "[wave3]", "[pulse1]", "[pulse2]", "[pulse3]", "[filter]" };
+        const char* const rows[] { "    pitch +0 ticks 1", "    pitch +0 ticks 1", "    pitch +0 ticks 1", "    set 2048", "    set 2048", "    set 2048", "    cutoff 600" };
+        for (int l = 0; l < 7; ++l)
+        {
+            lines.push_back (lanes[l]);
+            for (int k = 0; k < 64; ++k)
+                lines.push_back (std::string (rows[l]));
+        }
+        for (auto& s : lines)
+            s.resize (30, ' ');
+        while (lines.size() < 1024)
+            lines.push_back (std::string (30, ' '));
+        const auto& instrument = rig.proc.getPresets().getSchema().instrument();
+        std::vector<double> runs;
+        juce::String verdict;
+        for (int r = 0; r < 15; ++r)
+        {
+            const auto t0 = std::chrono::steady_clock::now();
+            verdict = vs::presets::validateTableLines (instrument, lines);
+            runs.push_back (ms (t0));
+        }
+        std::cout << "BUDGET draft check text: " << lines.size() << " lines, " << lines.size() * 31 << " bytes; verdict: " << (verdict.isEmpty() ? "valid" : verdict.toStdString()) << std::endl;
+        line ("draft check, maximal text", best (runs), "2");
+    }
+
+    // continuous automation of a run input (macro.cutoff_offset) with a table on both parts: the marks rerun at most once per part per tick
+    {
+        loadProgram (rig, "Major Steps");
+        REQUIRE (rig.proc.getPresets().setTable (1, rig.proc.getPresets().currentTable (0)).isEmpty());
+        for (int i = 0; i < 6; ++i)
+            rig.tick();
+        auto& source = *rig.editor->getOscillatorsPage (0).getServices().marks;
+        std::vector<double> runs;
+        int maxRunsPerTick = 0;
+        for (int r = 0; r < 40; ++r)
+        {
+            rig.set ("lower.macro.cutoff_offset", (r & 1) != 0 ? -40.0f : 40.0f);
+            rig.set ("upper.macro.cutoff_offset", (r & 1) != 0 ? 40.0f : -40.0f);
+            const int before = source.runs();
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.tick();
+            runs.push_back (ms (t0));
+            maxRunsPerTick = std::max (maxRunsPerTick, source.runs() - before);
+        }
+        std::sort (runs.begin(), runs.end());
+        line ("tick under automation of macro.cutoff_offset, tables on both parts (best)", runs.front(), "-");
+        line ("tick under automation of macro.cutoff_offset, tables on both parts (median)", runs[runs.size() / 2], "-");
+        std::cout << "BUDGET mark runs per tick under that automation: at most " << maxRunsPerTick << " (two parts: 2 is one per part)" << std::endl;
     }
 
     // a tick while one parameter per page is automated, page by page: the pictures follow
