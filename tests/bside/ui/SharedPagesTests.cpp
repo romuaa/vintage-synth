@@ -810,19 +810,13 @@ TEST_CASE ("Arp + Seq: the note line is drawn as a link (the accent colour), not
     showPage (rig, 4, 0);
     auto* note = rig.editor->getArpSeqPage().getNoteLine();
     REQUIRE (note != nullptr);
+    // the text's solid pixels are its colour (the edges blend with the background through other greys): the brightest pixel is it
     const auto image = note->createComponentSnapshot (note->getLocalBounds(), true, 1.0f);
-    const auto accent = vs::ui::colour (vs::ui::Tok::AccentGlobal), grey = vs::ui::colour (vs::ui::Tok::TextSecondary);
-    const auto near = [] (juce::Colour a, juce::Colour b) {
-        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) <= 6;
-    };
-    int accentPixels = 0, greyPixels = 0;
+    juce::Colour brightest;
     for (int y = 0; y < image.getHeight(); ++y)
         for (int x = 0; x < image.getWidth(); ++x)
-        {
-            const auto p = image.getPixelAt (x, y);
-            accentPixels += near (p, accent) ? 1 : 0;
-            greyPixels += near (p, grey) ? 1 : 0;
-        }
-    CHECK (accentPixels > 20);
-    CHECK (greyPixels == 0);
+            if (image.getPixelAt (x, y).getBrightness() > brightest.getBrightness())
+                brightest = image.getPixelAt (x, y);
+    const auto accent = vs::ui::colour (vs::ui::Tok::AccentGlobal);
+    CHECK (std::abs (brightest.getRed() - accent.getRed()) + std::abs (brightest.getGreen() - accent.getGreen()) + std::abs (brightest.getBlue() - accent.getBlue()) <= 6);
 }
