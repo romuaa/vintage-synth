@@ -1,18 +1,26 @@
 #pragma once
 
 // The Filter + Chip page of one part (docs/architecture.md 9.9.3.2): the filter, what goes through it, the chip; 15 primary
-// controls. E1c: every control is real (bound, help, caption, accessibility) on a plain layout; the response picture,
-// the routing picture and the three mode toggles are placeholders. E4 builds them (ResponseCurveView with
-// ChipFilterResponse and its cutoff handle, RoutingView, FilterModeToggles).
+// controls. The filter picture is the shared ResponseCurveView fed by ChipFilterResponse (9.9.4.3: the chip filter's own
+// response for the part's model and variation, the cutoff offset included, the other model dashed), with the cutoff handle
+// (cutoff left and right, resonance up and down: secondary bindings). The three mode toggles (FilterModeToggles) and the routing
+// picture (RoutingView, which holds the four oscN.filter / osc3.mute switches) are E4's too. The table-dependent rules (the
+// "no oscillator goes through the filter" dimming and the SET BY TABLE marks) are E8's.
 
+#include "bside/ui/FilterModeToggles.h"
 #include "bside/ui/PageSupport.h"
 #include "bside/ui/RoutingView.h"
+#include "bside/ui/models/ChipFilterResponse.h"
 #include "common/ui/controls/SegmentedSwitch.h"
 #include "common/ui/controls/Slider.h"
+#include "common/ui/graphs/GraphView.h"
+
+#include <memory>
+#include <vector>
 
 namespace bs::ui
 {
-class FilterChipPage final : public PageBase
+class FilterChipPage final : public PageBase, private vs::ui::ParamMirror::IdleClient
 {
 public:
     FilterChipPage (vs::ui::UiContext& ctx, int part, PageServices& services);
@@ -20,25 +28,64 @@ public:
 
     PageServices& getServices() const noexcept { return services; }
 
+    // ---- the picture (tests) ----
+    vs::ui::ResponseCurveView& getCurveView() noexcept { return curveView; }
+    vs::ui::GraphHandle& getHandle() noexcept { return *handle; }
+    const model::ChipFilterResponse& getResponse() const noexcept { return response; }
+    FilterModeToggles& getModeToggles() noexcept { return toggles; }
+    RoutingView& getRouting() noexcept { return *routing; }
+    vs::ui::SegmentedSwitch& getPasses() noexcept { return passes; }
+    /** How often the response was recomputed (once per change of an input, not per tick). */
+    int curveUpdates() const noexcept { return response.updates(); }
+    /** Where the handle is drawn for these parameters (the cutoff parameter's own frequency, clamped to the plot; on the curve). */
+    juce::Point<float> handlePositionFor (const PartParams& params) const;
+    /** The handle's horizontal map (px in the curve's coordinates -> the cutoff parameter's normalised value) for the
+        part's model and variation shown now: the lowest register that reaches the frequency at px (clamped to the plot). */
+    float cutoffValueAtPx (float px) const;
+
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
 
 private:
     void updateStates() override;
+    void mirrorChanged (int index, bool valueChanged) override;
+    void mirrorIdle (double nowMs) override;
+    /** The part's parameters as the mirror shows them; with `live`, the cutoff and resonance as the parameters hold them now
+        (a drag writes them before the next tick). */
+    PartParams paramsNow (bool live) const;
+    void recomputeCurve (bool live);
+    void placeHandle (bool live);
 
     PageServices& services;
     vs::ui::PaintFonts fonts;
+    PartParamReader reader;
     vs::ui::Panel filterPanel, routingPanel, chipPanel;
-    PicturePlaceholder curve;
+    FilterModeToggles toggles;
+    vs::ui::SegmentedSwitch passes;
+    vs::ui::ResponseCurveView curveView;
+    model::ChipFilterResponse response;
+    vs::ui::GraphHandle* handle = nullptr;
     std::unique_ptr<RoutingView> routing;
-    vs::ui::SegmentedSwitch passes, topology, chipModel, volumeClick, resolution, osc3Mute;
-    vs::ui::SegmentedSwitch oscFilter[3];
+    vs::ui::SegmentedSwitch topology, chipModel, volumeClick, resolution;
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
-    int modelIndex = -1, osc3FilterIndex = -1;
+
+    int modelIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
+    std::vector<int> curveInputs;
+    bool curveDirty = false;
+    double preparedRate = 0.0;
+    struct Inputs
+    {
+        int model = -1, resonance = -1, mode = -1, resolution = -1;
+        float cutoff = -1.0f, variation = -1.0f, offset = -1.0f;
+    } lastInputs;
+
     const juce::String modelA { "Model A: a warm filter that distorts when pushed and differs from chip to chip." }, modelB { "Model B: a clean filter." },
         fadeNote { "Changing Model, Filter for, Resolution or Volume click fades this part's notes for 3 ms, then plays on." },
         dragHint { "Drag the dot: cutoff left and right, resonance up and down. Dashed: the other chip model at the same setting." },
-        directNote { "Direct oscillators skip the filter and go straight to the volume." };
-    juce::String oscNames[3] { "Osc 1", "Osc 2", "Osc 3" };
+        movesNote { "How the filter moves during a note: the table's filter lane (Table page) and the Cutoff offset there." },
+        otherWord { "same setting (dashed)" },
+        perNoteNote { "Per note: every note has its own filter." },
+        sharedNote { "Shared: all notes of this part go through one filter, as on the chip. Notes colour each other." };
+    juce::String mainLabel, otherLabel;
 };
 } // namespace bs::ui

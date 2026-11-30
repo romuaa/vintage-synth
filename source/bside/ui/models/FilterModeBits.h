@@ -1,7 +1,9 @@
 #pragma once
 
-// The filter mode choice as three bits (docs/architecture.md 9.9.4.6, 8.21.1). JUCE-free. E4 uses it for the three
-// toggles and tests it over all 8 x 3 flips.
+// The filter mode choice as three bits (docs/architecture.md 9.9.4.6, 8.21.1). JUCE-free. The three toggles of the Filter +
+// Chip page flip one bit each and write the resulting choice in one gesture; the tests run all 8 x 3 flips.
+
+#include "common/ui/models/SegmentModel.h"
 
 #include <array>
 #include <cstddef>
@@ -20,9 +22,40 @@ constexpr int filterModeChoiceOfBits (int bits) noexcept
     return 0;
 }
 
+/** The bits of a choice (any int is taken modulo 8). */
+constexpr int filterModeBitsOfChoice (int choice) noexcept
+{
+    return kFilterModeBitsOfChoice[static_cast<std::size_t> (choice & 7)];
+}
+
+/** Whether toggle `bit` (0 low, 1 band, 2 high) is on in `choice`. */
+constexpr bool filterModeHasBit (int choice, int bit) noexcept
+{
+    return (filterModeBitsOfChoice (choice) & (1 << (bit < 0 ? 0 : bit % 3))) != 0;
+}
+
 /** The choice after toggle `bit` (0 low, 1 band, 2 high) of choice `choice` is flipped. */
 constexpr int filterModeChoiceAfterFlip (int choice, int bit) noexcept
 {
-    return filterModeChoiceOfBits (kFilterModeBitsOfChoice[static_cast<std::size_t> (choice & 7)] ^ (1 << (bit < 0 ? 0 : bit % 3)));
+    return filterModeChoiceOfBits (filterModeBitsOfChoice (choice) ^ (1 << (bit < 0 ? 0 : bit % 3)));
 }
+
+/** The interaction of the three toggles: a press flips one bit of the choice the parameter has NOW and writes the new
+    choice; one press is one gesture (begin at the press, one value, end at the release), as a segmented switch's. */
+class FilterModeToggleModel
+{
+public:
+    explicit FilterModeToggleModel (vs::ui::ParamTarget& target) noexcept : segments (target, 8) {}
+
+    /** The choice the parameter has now (0 ... 7). */
+    int choice() const noexcept { return segments.index(); }
+    bool isOn (int bit) const noexcept { return filterModeHasBit (choice(), bit); }
+    void press (int bit) { segments.press (filterModeChoiceAfterFlip (choice(), bit)); }
+    void release() { segments.release(); }
+    void cancel() { segments.cancel(); }
+    bool isInGesture() const noexcept { return segments.isInGesture(); }
+
+private:
+    vs::ui::model::SegmentModel segments;
+};
 } // namespace bs::ui::model
