@@ -33,6 +33,29 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   as hosts see it is byte-identical.
 - **A time limit in a test is asserted in builds without a sanitizer only** (the table-tail work test failed twice
   on CI's sanitizer runner; the limit is unchanged in normal builds).
+- **Steps E2 to E7, the pages of B-Side's editor.**
+  - **Cutoff in Hz (E2).** The cutoff reads as Hz followed by the register number, for example "7.19 kHz (1024)", in the
+    host and in the editor, for the part's chip model and variation. Typed input: a frequency ("2.4 kHz", "2400 Hz",
+    "2,4 kHz", "12 000 Hz", "hertz" and "kilohertz"), a bare register number, or a number in parentheses. A typed
+    frequency gives the lowest register that reaches it (on Model A one frequency can have several). Hosts may show
+    the previous Hz until they redraw after a change of model or variation. Only the text changed: the parameter's
+    ID, range, default and the saved state are as before.
+  - **Oscillators (E3).** Per oscillator a wave picture and a loudness-envelope picture with draggable points, both
+    computed by running the chip model itself. Compared with the real voice over 648 parameter sets: identical.
+  - **Filter + Chip (E4).** The filter's response curve with a draggable dot (cutoff and resonance), the other model's
+    curve dashed, a routing picture, and three combinable toggles Low, Band, High as the control of the filter's
+    passes. Model A's curve is taken at the level a held note really puts on the filter: within 0.8 dB of the sound
+    (it was up to 6 dB off before this was found in review).
+  - **Table (E5, E6).** The step-speed switch with a sentence giving the real figures; a picture of what the table
+    plays for a held note and its release, with the song's beats (compared with the real voice in 224 runs: no
+    difference); the table's text, editable, with Apply, Revert and Clear, a list of mistakes by line and column, and
+    a bar when a new table arrives while edits are not applied. A refused Apply never changes the sound; unapplied
+    text survives closing the window and is never saved. Step-speed controls are dimmed while a part has no table.
+  - **Play, Arp + Seq, Browser (E7).** Each part's panel on Play ends with its table's step speed, and the whole bar
+    opens the Table page; Arp + Seq points to the Table page; the Browser shows a stored program's step speed.
+  - The sound is unchanged by all of it: B-Side's 166 raw render files and Vintage's screenshots, renders and state
+    are byte-identical before and after each step. One read-only function was added to the chip's filter
+    (`Filter::linearPartAt`).
 
 ### B-Side: the reported tail covers what sounds (2026-11-28)
 - **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release

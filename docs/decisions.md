@@ -138,6 +138,53 @@ dated log below has the reasons.
 - Stub signatures fixed beyond the contract's wording: `stepSpeedSentence`, `stepSpeedPlayLine`, `stepSpeedBrowserLine`; `ChipFilterResponse` as prepare, update once, then read 321 points; `PartParamReader` (a part's parameters from the mirror, equal to the processor's own read).
 - The editor-destroyed-during-a-gesture test checks that no gesture stays open; it cannot tell the editor's own cancel calls from the controls' (both end the gesture).
 
+## B-Side editor steps E2 to E7: judgement calls (2026-11-30, all review)
+
+**Orchestrator**
+- The filter's passes: the three toggles are the one control (the contract and the wireframe), not the shell's eight-way switch; the shell's tests were corrected.
+- Model A's filter curve is taken at the operating point of one note held at rest, envelope term included (measured: the static level alone left 1.8 dB in Band at the default sustain). A read-only function was added to the chip's filter for it.
+- Step-speed controls are dimmed while a part has no table (the contract); the shell's test that asserted the opposite was corrected.
+- Typed cutoff: a decimal comma is accepted and a comma is never a thousands separator; space-grouped thousands before a unit are; the words "hertz" and "kilohertz" are units; a bare number is always a register.
+- The Browser's step-speed line is exempt from keyboard focus as display-only text.
+- A secondary binding that is not a component (a graph handle's) is skipped by the "laid out" test; primaries are not.
+- Page agents run their own build, all tests and the Linux build; the full gate is the orchestrator's, one at a time (four full gates at once took hours).
+- Each agent keeps its scripts in its own scratch folder under unique names (one agent ran another's mutation script against the wrong worktree; nothing was lost).
+
+**E2 (cutoff text)**
+- The Hz shown is that of the parameter's real value; only the number in parentheses is rounded (half up, as the engine). So text to value to text is stable for whole registers only.
+- Text with "nan" or "inf" gives the default; negative values clamp to 0; input longer than 256 characters gives the default.
+- A number whose unit does not follow it directly is a bare register; "12k5" is 12 kHz; "5 MHz" is the register 5.
+
+**E3 (Oscillators)**
+- The envelope picture runs with the oscillators' frequencies at 0, treats an Off oscillator as Triangle, and uses one chip clock (the other clock's times differ by 2.6 %).
+- The gate is held for at most 24 s counted from the end of the attack; the release is followed for at most 36 s.
+- The scope's caption sits above the picture; an Off oscillator's line is dimmed; "Off here: the table sets this oscillator's wave at each note" when the table's lane has rows.
+
+**E4 (Filter + Chip)**
+- The dot sits on the curve at the parameter's own frequency, so it is not at the peak when a cutoff offset is set.
+- A drag that does not move sideways leaves the cutoff untouched (the lowest-register rule would otherwise rewrite it on Model A).
+- The four routing switches live inside the routing picture; a crossing line hops over the other.
+- Test tolerances against the sound: Model B 0.6 dB (measured worst 0.49), Model A 0.8 dB where the curve is above −20 dB (measured worst 0.73).
+
+**E5 (Table: speed, picture, marks)**
+- The picture's note-off is drawn at its real time, half a step after the last held step.
+- A pitch is "absolute" only if it stays unchanged when every host pitch is shifted by −128 and by +128 semitones.
+- A field is the table's at a step when its value is the same whatever the controls say; "first value" and "then moves" are decided step by step.
+- Under Follow tempo the sentence ends "Each note starts its own steps: play on the beat to line them up."
+- When the host is not playing, the tempo is the arpeggiator's tempo parameter.
+
+**E6 (table text)**
+- One document per part; text over a limit still becomes lines and the check reports the limit.
+- Apply is enabled only while the text is edited and the last check found nothing; Cmd/Ctrl+Return runs a waiting check first.
+- "Keep my edits" rebases the draft on the new table; a new table equal to the draft's base closes the bar.
+- Only the first 512 characters of a line are coloured.
+- Esc moves the focus to the component after the text; Shift+Tab in the text moves backwards; Tab inserts spaces.
+
+**E7 (shared pages)**
+- The whole "Table steps" bar on Play is one link; without a table it reads "Table steps: No table".
+- The Play line shows no "(Tempo when stopped)" marker; the Table page's sentence does.
+- The Browser shows "Lower: … / Upper: …" when the stored program's key mode is not Whole.
+
 ## B-Side editor contract after the independent review (2026-11-30, all review)
 
 `docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator

@@ -52,17 +52,29 @@ first when resuming.
     wall-clock check of the table-tail work test (untouched by E1b; 965 and 607 ms
     against 500 ms): that check is now asserted in builds without a sanitizer only. The
     second run (46451767585 on `7214545`, `targets=no-macos`) passed in every job.
-  - **E1c (B-Side's editor shell), branch `bside/e1c-shell`:
-    built (sonnet), reviewed independently (sound; four gaps that would have made later
-    steps edit files they do not own, seven test weaknesses: fixed). All 204 parameters on
-    bound controls; pictures and the table text are placeholders. Vintage's screenshots,
-    renders and state and B-Side's 166 render files byte-identical before and after.
-    The orchestrator's full gate passed on the same tree (`5a3414e`). **Next:** one CI
-    run, the owner's review of the first clickable build and the merge word. **Not
-    verified until that run:** Windows and Linux x86_64.
-  - **Then, in parallel, each on its own files:** E2 (cutoff text in Hz), E3
-    (Oscillators), E4 (Filter + Chip), E5 (Table: speed, picture, marks), E7 (shared
-    pages); E6 (table text editor) after E5; E8 (polish) last.
+  - **E1c to E7 are one branch, `bside/pages`, and one pull request** (the owner's F26:
+    "one"; "dispatch when ready, merge when green"). Each step was built by its own agent
+    on its own files, reviewed independently, fixed, and merged into the branch:
+    E1c the shell (sonnet), E2 cutoff text in Hz (sonnet), E3 Oscillators (opus), E4
+    Filter + Chip (sonnet, the Model A curve by opus), E5 Table: speed, picture, marks
+    (opus), E6 table text editor (opus), E7 shared pages (sonnet). Every review found
+    real defects; the largest: Model A's filter curve up to 6 dB off the sound (E4), the
+    cutoff text showing the Hz of the rounded register (E2), a drag of the filter dot
+    rewriting the cutoff (E4), wrong "set by table" captions (E5), a keyboard trap after
+    Esc (E6), and tests that could not fail (E3, E6).
+  - **Vintage's screenshots, renders and state and B-Side's 166 raw render files are
+    byte-identical before and after every step.**
+  - **Next:** the orchestrator's full gate on the branch, the pull request, one CI run,
+    merge when green. **Not verified until that run:** Windows and Linux x86_64.
+  - **For the owner after the merge:** try typing in the table text in a macOS host
+    (F27: the build setting is the same as Vintage's, where typing works; "on" only if it
+    fails), and look at the pages.
+  - **Then E8 (polish):** the "set by table" marks on the other pages (from E5's
+    summary), the table's `route` part of the filter's inactive rule, one shared helper
+    for the tempo rule, the Browser line's screen-reader text (a shared file), arrow keys
+    on a stepped graph handle (shared), per-row accessibility of the mistake list, "about"
+    in the fixed-rate captions, the help texts for F24 and Tab in the table text, the
+    checklist, README and pictures.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

@@ -103,7 +103,7 @@ The plugin is at `build/mac/VintageSynth_artefacts/Release/VST3/Exitium Vintage 
 
 **Two plugins.** The same build also produces **Exitium B-Side**, the second instrument (a chip synth, not
 yet released: it plays its chip model with two parts of 16 voices and has 64 factory programs, and
-its own editor, whose pictures and table text are still placeholders, see the [Roadmap](#roadmap)), at
+its own editor with seven pages, see the [Roadmap](#roadmap)), at
 `build/mac/BSide_artefacts/Release/VST3/Exitium B-Side.vst3`. `-DVS_BUILD_BSIDE=OFF` builds only
 Exitium Vintage Synth and its tests, exactly as before B-Side existed. Build one plugin with
 `cmake --build build/mac --target VintageSynth_VST3` or `--target BSide_VST3`.
@@ -276,8 +276,8 @@ modelled on a classic 3-voice sound chip from early-1980s home computers, as its
 the common engine code (`source/bside/`, built unless `-DVS_BUILD_BSIDE=OFF`). The plugin plays:
 two parts of 16 chip voices with both chip models, the patch program engine, the shared
 arpeggiator and effects, and 64 factory programs (`presets/bside/factory`, described in
-[`docs/bside-factory-sounds.md`](docs/bside-factory-sounds.md)). Its own editor is being built (seven pages; the
-pictures and the table text editor are not in yet), and it has no release of its own. **B-Side is not part of 0.9.0.**
+[`docs/bside-factory-sounds.md`](docs/bside-factory-sounds.md)). Its own editor has seven pages (the wave, envelope, filter and
+table pictures and the table text editor are in; a polish step remains), and it has no release of its own. **B-Side is not part of 0.9.0.**
 
 | B-Side step | Scope | Status |
 |---|---|---|
