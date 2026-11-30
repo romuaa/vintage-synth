@@ -279,9 +279,10 @@ arpeggiator and effects, and 64 factory programs (`presets/bside/factory`, descr
 [`docs/bside-factory-sounds.md`](docs/bside-factory-sounds.md)). Its own editor has seven pages: **Oscillators** (wave, tuning and loudness
 envelope of each of the three oscillators), **Filter + Chip** (the filter curve, what goes through the filter, the chip model),
 **Table** (step speed, what the table plays, and the table text with its mistakes), **Play** (keys and how each part is played),
-**Arp + Seq**, **Effects** and **Browser**. A control whose value the sound's table writes shows a "set by table" mark; its
-caption describes a note at middle C played at full velocity. The cutoff is shown in Hz for the chosen chip model; a host may
-show the old Hz until it redraws after you change the model or variation. On Model A the Hz can fall while the number rises.
+**Arp + Seq**, **Effects** and **Browser**. A control whose value the sound's table writes shows a small "set by table" badge beside its
+label and a line under it with the table's value, for a note at middle C played at full velocity; a cutoff the table only
+sweeps says "the table moves it from here". The cutoff is shown in Hz for the chosen chip model; a host may
+show the old Hz until it redraws after you change the model or variation. On Model A a higher number can give a lower Hz.
 It has no release of its own. **B-Side is not part of 0.9.0.** Pictures: [`docs/screenshots.md`](docs/screenshots.md).
 
 | B-Side step | Scope | Status |

@@ -75,7 +75,7 @@ private:
     std::unique_ptr<RoutingView> routing;
     vs::ui::SegmentedSwitch topology, chipModel, volumeClick, resolution;
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
-    std::unique_ptr<juce::Component> modelANote; // "On Model A the Hz can fall while the number rises."; visible on Model A only
+    std::unique_ptr<juce::Component> modelANote; // "On Model A a higher number can give a lower Hz."; visible on Model A only
     /** The marks' lines (9.9.7), reserved under the controls: the mode toggles (with the badge: the buttons draw none), under the
         curve, the cutoff, the resonance, key follow, velocity to cutoff and the chip volume. The routing's is the routing view's. */
     MarkLine modeLine, curveLine, cutoffLine, resonanceLine, keyFollowLine, softerLine, volumeLine;

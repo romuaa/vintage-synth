@@ -308,7 +308,7 @@ TEST_CASE ("Filter + Chip: the Model A note under the Cutoff is static text and 
         juce::Component* hit = nullptr;
         for (auto* c : rig.editor->getFilterChipPage (part).getChildren())
             for (auto* d : c->getChildren())
-                if (d->getTitle() == "On Model A the Hz can fall while the number rises.")
+                if (d->getTitle() == "On Model A a higher number can give a lower Hz.")
                     hit = d;
         return hit;
     };

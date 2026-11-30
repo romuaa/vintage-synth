@@ -99,7 +99,7 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     for (auto* child : std::initializer_list<juce::Component*> { &toggles, &curveView, &cutoff, &resonance, &keyFollow, &softer, &topology })
         filterPanel.addAndMakeVisible (*child);
     routingPanel.addAndMakeVisible (*routing);
-    modelANote = std::make_unique<NoteLine> (c.theme, "On Model A the Hz can fall while the number rises.");
+    modelANote = std::make_unique<NoteLine> (c.theme, "On Model A a higher number can give a lower Hz.");
     filterPanel.addChildComponent (*modelANote); // shown on Model A only
     for (auto* line : { &modeLine, &curveLine, &cutoffLine, &resonanceLine, &keyFollowLine, &softerLine })
         filterPanel.addChildComponent (*line); // shown while it has a caption

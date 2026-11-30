@@ -23,8 +23,13 @@ Lines marked **(host)** can only be checked by a person in a host; the rest are 
 
 **Oscillators** (Lower and Upper: use the part switch)
 - Change a waveform: the picture follows; Pulse width is dimmed unless the wave has Pulse, Ring unless it has Triangle.
-- Load "Major Steps": Oscillator 1 shows "set by table" on Waveform and the Sync and Ring toggles (short badge "TABLE"); the
-  caption names the value. The control stays editable. Load an Init program: the marks go.
+- Load "Major Steps": Oscillator 1 shows a small "SET BY TABLE" badge beside the Waveform and Pulse width labels, and one line
+  "SET BY TABLE table: sync off, ring off" under the Sync and Ring buttons; the line under each control names the table's value
+  (Pulse width: "table: 25.0 %"), and the control's own value stays visible. The controls stay editable. Load an Init program:
+  the marks go.
+- Marks with different tables on both parts: load "Short Kick", then load the tone of "Major Steps" into Upper (Browser): Lower
+  and Upper each show their own table's marks; switch parts with the part switch and check both. Load another tone: they follow.
+- No mark covers a value, a button or another mark at 75 %, 100 % and 200 %, on Oscillators and Filter + Chip.
 - Drag the envelope dots and use the arrow keys on a focused dot: the four sliders follow.
 - While this page is open, automate Pulse width or Coarse tune from the host **(host)**: the control and the picture follow smoothly.
 
@@ -34,7 +39,10 @@ Lines marked **(host)** can only be checked by a person in a host; the rest are 
 - Switch Model: the Hz text of the cutoff changes. A host may show the old Hz until it redraws **(host)**.
 - Set all three oscillators to Direct: Passes, Cutoff, Resonance, Key follow and Playing softer are dimmed. Load a program
   whose table uses `route` (or type one): they are active again, and the routing picture says the table can change the routing.
-- A table with a `cutoff` command: Cutoff is marked with the written value, Key follow and Playing softer say "no effect".
+- A table with a `cutoff` command at its start ("Ring Bass"): Cutoff is marked with the written value, Key follow and Playing
+  softer say "no effect". A table that only sweeps the cutoff ("Narrow Band Lead"): Cutoff says "the table moves it from here"
+  and Key follow and Playing softer are not marked.
+- Model A: the line "On Model A a higher number can give a lower Hz." shows under the Cutoff; on Model B it is hidden.
 
 **Table**
 - The three step speeds (Fixed rate, Free rate, Follow tempo): the sentence and the figures follow. Under Follow tempo, change the
@@ -50,6 +58,12 @@ Lines marked **(host)** can only be checked by a person in a host; the rest are 
 
 **Play**
 - The line "Table steps: ..." of each part and "Table page >" (a click or Enter opens the Table page of that part).
+- Key Mode Whole, Upper part selected: a banner says "Upper is not heard in Whole mode" and points to Dual or Split on Play.
+
+**Editor window (B-Side)**
+- Cmd/Ctrl+1 to 7 open the seven pages in rail order (also while typing in the table text).
+- Close and reopen the window, and save and reload the session **(host)**: the editor opens on the page, part and size it had.
+- Two instances in one project **(host)**: each has its own page, part, size, marks and table text; editing one does not move the other.
 - Sizes: use the Size menu from 75 % to 200 %: nothing overlaps or is cut off on any page; the layout keeps its proportions.
 
 **Arp + Seq, Effects, Browser**

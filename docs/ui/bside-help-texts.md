@@ -63,7 +63,7 @@ Format (one entry per line, nothing else on the line):
 
 ## Filter (per part)
 
-- `<part>.filter.cutoff`: Where the filter starts to cut, in Hz and as the chip's number. Type 2.4k, 800 Hz or 1100: a frequency gives the lowest number that reaches it.
+- `<part>.filter.cutoff`: Where the filter starts to cut, in Hz and as the chip's number; lower is darker. Type 2.4k, 800 Hz or 1100: for Hz it picks the lowest number that gives it.
 - `<part>.filter.resonance`: Boosts the sound right at the cutoff, from 0 to 15. High settings whistle and make filter sweeps sound vocal.
 - `<part>.filter.mode`: Three toggles: Low (darker), Band (thin and nasal) and High (thin and bright). Switch on any mix; with none on, filtered oscillators go quiet.
 - `<part>.filter.key_follow`: Opens the filter more on higher keys and closes it on lower keys, from middle C. No effect when the table's cutoff command sets the cutoff at the note's start.
@@ -77,7 +77,7 @@ Format (one entry per line, nothing else on the line):
 - `<part>.chip.volume`: The chip's own volume, from 0 to 15. On Model A it also changes the distortion; to balance parts, use Level on the Play page.
 - `<part>.chip.volume_dc`: On: changing the chip volume clicks, as on the chip (loudest on Model A), and a table can play these clicks. Off: no click.
 - `<part>.chip.resolution`: Smooth: pitch, pulse width and cutoff move smoothly. Authentic: they move in the chip's own small steps.
-- `chip.clock`: The chip clock of the two kinds of original machine, for both parts. 50 and 60 per second mean about 50.1 and 59.8 table steps a second.
+- `chip.clock`: The chip's speed on the two kinds of original machine, for both parts. One gives about 50 table steps a second, the other about 60.
 
 ## Table: step speed, offsets and note start (per part)
 
@@ -154,15 +154,15 @@ Format (one entry per line, nothing else on the line):
 - `ui.table_clear`: Empties the text. After Apply the part has no table and follows its controls only.
 - `ui.table_errors`: What is wrong in the text: line, column, the mistake and what was expected. Click a message to jump there.
 - `ui.table_timeline`: What the table plays for a held note and after the key is released, one block per step. The lines on top are the song's beats.
-- `ui.table_owned`: The table sets this value. The caption shows it for a note at middle C played at full velocity; the control can still be changed.
-- `ui.table_steps`: The step speed of this part's table (Fixed rate, Free rate or Follow tempo). Click the bar, or press Enter, to open the Table page and change it.
+- `ui.table_owned`: The table sets this value while a note plays, or moves it from here. To change it, edit the table on the Table page; its Cutoff and Pulse width offsets shift it.
+- `ui.table_steps`: The step speed of this part's table (Fixed rate, Free rate or Follow tempo). Click this line, or press Enter, to open the Table page and change it.
 - `ui.browser_steps`: How fast the table of the selected program steps: Fixed rate, Free rate or Follow tempo. You can change it on the Table page after loading.
 
 ## Pictures (not parameters)
 
 - `ui.osc_scope`: The wave of this oscillator over two cycles, drawn from the chip's own wave shapes and the pulse width.
 - `ui.env_graph`: The loudness of this oscillator over time. Drag the dots: they move the same values as the sliders below.
-- `ui.filter_curve`: The filter for one note held at rest; on Model A, loud sounds and chords in the Shared filter differ. Drag the dot: cutoff across, resonance up and down.
+- `ui.filter_curve`: How loud each frequency comes out of the filter. On Model A it shows one held note: loud sounds and chords in the Shared filter can differ.
 - `ui.routing`: Which oscillators go through the filter; Direct ones skip it. A table can change this while a note plays.
 
 ## Interface items that are not parameters
