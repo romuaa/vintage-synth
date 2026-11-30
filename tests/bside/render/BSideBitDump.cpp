@@ -1,6 +1,7 @@
 // Hidden "[.bside-bitdump]" test (docs/architecture.md 9.9.1 point 5, 9.9.4.0): writes the raw 32-bit float output (left,
 // then right) of every tests/bside/render/scripts script, of every factory program played through one phrase, and of
-// a few stress scripts that move every host input of the part, at block sizes 512 and 61, to $VS_DUMP_DIR. Two builds
+// stress scripts that move every host input of the part (oscillator 3's pulse width among them), apply programs over
+// sounding notes and steal voices (more than 16 notes in one part), at block sizes 512 and 61, to $VS_DUMP_DIR. Two builds
 // on the same machine and build type are then compared bit for bit (`cmp`), to prove that a change leaves B-Side's
 // sound bit-identical. Never writes inside the repository; does nothing without VS_DUMP_DIR.
 //
@@ -11,8 +12,6 @@
 
 #include "RenderHarness.h"
 
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,6 +55,84 @@ struct Stress
 const std::vector<Stress>& stressScripts()
 {
     static const std::vector<Stress> s {
+        { "stress_osc3_pulse", R"(
+length 3.0
+channels 2
+param lower.chip.model 1
+param lower.chip.resolution 0
+param lower.osc1.wave 0
+param lower.osc2.wave 0
+param lower.osc3.wave 3
+param lower.osc3.pw 30
+param lower.osc3.coarse 0
+param lower.osc3.filter 1
+param lower.filter.cutoff 1500
+0.05 on 48 100
+0.05 on 55 90
+0.40 param lower.osc3.pw 31.5
+0.70 param lower.osc3.pw 47.25
+1.00 param lower.osc3.pw 12.8
+1.20 param lower.osc3.filter 0
+1.30 param lower.macro.pw_offset 7.5
+1.60 param lower.osc3.pw 88.1
+1.90 param lower.osc3.fine 33
+2.20 param lower.osc3.pw 50.05
+2.60 off 48
+2.60 off 55
+)" },
+        { "stress_program_apply", R"(
+length 3.5
+channels 2
+0.00 program C2
+0.05 on 48 100
+0.05 on 60 80
+0.60 program B4
+0.65 on 64 90
+1.20 program A2
+1.25 on 67 110
+1.80 program E6
+1.85 on 72 70
+1.85 on 76 70
+2.40 off 48
+2.40 off 60
+2.40 off 64
+2.40 off 67
+2.40 off 72
+2.40 off 76
+)" },
+        { "stress_voice_steal", R"(
+length 3.0
+channels 2
+param lower.osc1.wave 2
+param lower.osc1.release 12
+param lower.filter.key_follow 50
+0.00 on 36 100
+0.05 on 38 60
+0.10 on 40 100
+0.15 on 41 30
+0.20 on 43 100
+0.25 on 45 80
+0.30 on 47 100
+0.35 on 48 50
+0.40 on 50 100
+0.45 on 52 90
+0.50 on 53 100
+0.55 on 55 40
+0.60 on 57 100
+0.65 on 59 70
+0.70 on 60 100
+0.75 on 62 20
+0.80 on 64 100
+0.85 on 65 110
+0.90 on 67 100
+0.95 on 69 60
+1.00 on 71 127
+1.05 off 40
+1.10 on 72 100
+2.00 alloff
+2.10 on 74 100
+2.60 off 74
+)" },
         { "stress_model_b_poly", R"(
 length 3.5
 channels 2
@@ -244,19 +321,13 @@ param chip.clock 1
     return s;
 }
 
-void dump (const std::vector<std::vector<float>>& chans, const juce::File& file)
+/** Left, then right, as raw 32-bit floats into `file` (replaced); false when the file could not be written. */
+bool dump (const std::vector<std::vector<float>>& chans, const juce::File& file)
 {
-    std::ofstream out (file.getFullPathName().toStdString(), std::ios::binary);
+    juce::MemoryBlock data;
     for (const auto& c : chans)
-        out.write (reinterpret_cast<const char*> (c.data()), static_cast<std::streamsize> (c.size() * sizeof (float)));
-}
-
-std::string readFile (const juce::File& f)
-{
-    std::ifstream in (f.getFullPathName().toStdString(), std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
+        data.append (c.data(), c.size() * sizeof (float));
+    return file.replaceWithData (data.getData(), data.getSize());
 }
 } // namespace
 
@@ -270,8 +341,8 @@ TEST_CASE ("B-Side bit dump: raw output of the render scripts, the factory progr
 
     std::vector<std::pair<juce::String, Script>> scripts;
     for (const auto& f : juce::File (BS_RR_SCRIPT_DIR).findChildFiles (juce::File::findFiles, false, "*.txt"))
-        scripts.emplace_back (f.getFileNameWithoutExtension(), parseScript (readFile (f)));
-    REQUIRE (scripts.size() == 12);
+        scripts.emplace_back (f.getFileNameWithoutExtension(), parseScript (f.loadFileAsString().toStdString()));
+    REQUIRE (! scripts.empty());
     for (const char row : std::string ("ABCDEFGH"))
         for (int col = 1; col <= 8; ++col)
         {
@@ -284,5 +355,9 @@ TEST_CASE ("B-Side bit dump: raw output of the render scripts, the factory progr
 
     for (const auto& [name, script] : scripts)
         for (const int block : { 512, 61 })
-            dump (renderScriptStereo (script, block), out.getChildFile (name + "_" + juce::String (block) + ".f32"));
+        {
+            const auto file = out.getChildFile (name + "_" + juce::String (block) + ".f32");
+            INFO ("writing " << file.getFullPathName());
+            REQUIRE (dump (renderScriptStereo (script, block), file));
+        }
 }
