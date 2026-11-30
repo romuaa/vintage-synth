@@ -15,6 +15,7 @@
 #include "bside/ui/PageSupport.h"
 #include "bside/ui/models/StepSpeedText.h"
 #include "bside/ui/models/TableTimelineModel.h"
+#include "common/ui/controls/SegmentedSwitch.h"
 
 #include <array>
 #include <cmath>
@@ -93,7 +94,13 @@ public:
                     c->clearOverrideMark();
             }
             else if (! c->hasOverrideMark() || c->getOverrideCaption() != hit->caption)
-                c->setOverrideMark (hit->caption);
+            {
+                // a toggle is narrow: its badge is the short word, so that the caption beside it has room
+                if (dynamic_cast<vs::ui::Toggle*> (c) != nullptr)
+                    c->setOverrideMark (hit->caption, "TABLE");
+                else
+                    c->setOverrideMark (hit->caption);
+            }
         }
     }
 

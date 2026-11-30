@@ -27,6 +27,7 @@ using namespace vs::ui::metrics;
 namespace
 {
 constexpr int kStripW = 400, kStripGap = 12, kStripH = 688;
+constexpr int kMarkedToggleH = 44;
 constexpr int kCaptionY = 36, kScopeY = 52, kScopeH = 84, kEnvelopeY = 448, kEnvelopeH = 130;
 
 /** Waves that contain Pulse (9.9.3.1): Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse. */
@@ -255,8 +256,9 @@ void OscillatorsPage::resized()
         st.coarse->setBounds (12, 232, 376, 40);
         st.fine->setBounds (12, 278, 376, 40);
         st.pulseWidth->setBounds (12, 324, 376, 40);
-        st.sync->setBounds (12, 374, 182, kRow);
-        st.ring->setBounds (206, 374, 182, kRow);
+        // taller than a plain toggle: the table's mark sits on the top row and must not cover the label
+        st.sync->setBounds (12, 366, 182, kMarkedToggleH);
+        st.ring->setBounds (206, 366, 182, kMarkedToggleH);
         st.envelope->setBounds (12, kEnvelopeY, 376, kEnvelopeH);
         st.attack->setBounds (12, 590, 182, 40);
         st.decay->setBounds (206, 590, 182, 40);
@@ -280,7 +282,7 @@ void OscillatorsPage::paintOverChildren (juce::Graphics& g)
         // picture it would cross the wave's top.
         drawFittedText (g, st.scopeCaption, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + static_cast<float> (kCaptionY), 376.0f, 14.0f),
                         juce::Justification::centredLeft);
-        drawFittedText (g, ringNote, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + 408.0f, 376.0f, 16.0f), juce::Justification::centredRight);
+        drawFittedText (g, ringNote, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + 411.0f, 376.0f, 16.0f), juce::Justification::centredRight);
         g.setFont (fonts.smallBold);
         drawFittedText (g, envelopeHeader, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + 428.0f, 376.0f, 16.0f), juce::Justification::centredLeft);
     }

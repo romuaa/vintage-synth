@@ -31,8 +31,8 @@ Editor 0 0 1360 784
       lower.osc1.coarse 12 232 376 40
       lower.osc1.fine 12 278 376 40
       lower.osc1.pw 12 324 376 40
-      lower.osc1.sync 12 374 182 32
-      lower.osc1.ring 206 374 182 32
+      lower.osc1.sync 12 366 182 44
+      lower.osc1.ring 206 366 182 44
       Lower Oscillator 1 envelope shape 12 448 376 130
         Oscillator 1 envelope attack 9 0 28 28
         Oscillator 1 envelope decay and sustain 19 0 28 28
@@ -48,8 +48,8 @@ Editor 0 0 1360 784
       lower.osc2.coarse 12 232 376 40
       lower.osc2.fine 12 278 376 40
       lower.osc2.pw 12 324 376 40
-      lower.osc2.sync 12 374 182 32
-      lower.osc2.ring 206 374 182 32
+      lower.osc2.sync 12 366 182 44
+      lower.osc2.ring 206 366 182 44
       Lower Oscillator 2 envelope shape 12 448 376 130
         Oscillator 2 envelope attack 9 0 28 28
         Oscillator 2 envelope decay and sustain 19 0 28 28
@@ -65,8 +65,8 @@ Editor 0 0 1360 784
       lower.osc3.coarse 12 232 376 40
       lower.osc3.fine 12 278 376 40
       lower.osc3.pw 12 324 376 40
-      lower.osc3.sync 12 374 182 32
-      lower.osc3.ring 206 374 182 32
+      lower.osc3.sync 12 366 182 44
+      lower.osc3.ring 206 366 182 44
       Lower Oscillator 3 envelope shape 12 448 376 130
         Oscillator 3 envelope attack 9 0 28 28
         Oscillator 3 envelope decay and sustain 19 0 28 28

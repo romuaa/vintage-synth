@@ -81,6 +81,10 @@ TEST_CASE ("B-Side UI shots: every page and part at 75, 100 and 200 % with an ar
                 rig.editor->selectPage (page, part);
                 rig.tick();
                 rig.tick();
+                // the code component retokenises its visible lines on an async update (a real window's message loop runs it at once);
+                // the rig has no message loop, so the layout pass that does the same work runs here
+                if (page == 2)
+                    rig.editor->getTablePage (part).getTextEditor().getCodeEditor().resized();
                 const auto name = juce::String (bs::ui::kBSidePageNames[static_cast<size_t> (page)]).replaceCharacter (' ', '-').replace ("+", "plus");
                 write (rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f),
                        out.getChildFile (name + (page < 3 ? (part == 0 ? "_lower" : "_upper") : "") + "_" + scene + "_" + juce::String (scale) + ".png"));
