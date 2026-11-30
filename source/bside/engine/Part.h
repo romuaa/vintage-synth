@@ -99,6 +99,7 @@
 #include "bside/chip/ChipVoice.h"
 #include "bside/chip/Filter.h"
 #include "bside/chip/RenderTables.h"
+#include "bside/engine/HostMapping.h"
 #include "bside/engine/NoteVoice.h"
 #include "bside/engine/ProgramEngine.h"
 #include "bside/params/PartParamList.h"
@@ -203,6 +204,10 @@ public:
     /** Test aid: a pitch offset in semitones (double) added to every note's host pitch, so a test can place a note at an
         exact frequency (the alias gate's rational frequencies); 0 in the plugin. */
     void setTestDetune (double semitones) noexcept { testDetune = std::isfinite (semitones) ? semitones : 0.0; }
+    /** Test aid: the host inputs voice `i` gets at the part's current state (the smoothed values and the vibrato's phase
+        in force, its glide, unison place and the test detune); for a voice at rest they equal
+        vs::bside::engine::hostInputsAtRest (HostMapping.h, 9.9.4.0). */
+    vs::bside::engine::HostInputs hostInputsForVoice (int i) const noexcept;
 
 private:
     struct Structure
@@ -239,6 +244,21 @@ private:
         sVelVolume, sVelCutoff, sVibratoRate, sWheelDepth, sUnisonDetune, sBend, sWheel, kNumSmoothed
     };
     static constexpr std::size_t kNumSmoothedValues = kNumSmoothed;
+    // HostMapping.h's ContinuousValues are the first entries of this order (sFine1 ... sUnisonDetune), in the same order
+    static_assert (vs::bside::engine::kNumContinuous == static_cast<std::size_t> (sBend)
+                   && vs::bside::engine::cFine1 == static_cast<std::size_t> (sFine1)
+                   && vs::bside::engine::cPw1 == static_cast<std::size_t> (sPw1)
+                   && vs::bside::engine::cCutoff == static_cast<std::size_t> (sCutoff)
+                   && vs::bside::engine::cKeyFollow == static_cast<std::size_t> (sKeyFollow)
+                   && vs::bside::engine::cVariation == static_cast<std::size_t> (sVariation)
+                   && vs::bside::engine::cPwOffset == static_cast<std::size_t> (sPwOffset)
+                   && vs::bside::engine::cCutoffOffset == static_cast<std::size_t> (sCutoffOffset)
+                   && vs::bside::engine::cSweep == static_cast<std::size_t> (sSweep)
+                   && vs::bside::engine::cVelVolume == static_cast<std::size_t> (sVelVolume)
+                   && vs::bside::engine::cVelCutoff == static_cast<std::size_t> (sVelCutoff)
+                   && vs::bside::engine::cVibratoRate == static_cast<std::size_t> (sVibratoRate)
+                   && vs::bside::engine::cWheelDepth == static_cast<std::size_t> (sWheelDepth)
+                   && vs::bside::engine::cUnisonDetune == static_cast<std::size_t> (sUnisonDetune));
     struct SharedWrite
     {
         std::int64_t at = 0; // part sample (bus sample) from which it applies
