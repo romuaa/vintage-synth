@@ -1039,3 +1039,27 @@ TEST_CASE ("Table marks: hovering a badge or a caption line shows the help ui.ta
     frame.hoverHelp (&routeLine);
     CHECK (frame.getHelpLine().getText().contains (helpText));
 }
+
+TEST_CASE ("Table marks: a table alternating a fixed and a relative pitch shows the fixed note and that it moves, in both orders",
+           "[bside-ui][table][marks][pitch]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    const struct { const char* body; const char* caption; } cases[] = {
+        { "[wave1]\nloop:\n    pitch =C5\n    pitch +7\n    jump loop\n", "table: C5, fixed pitch, then moves" },
+        { "[wave1]\nloop:\n    pitch +7\n    pitch =C5\n    jump loop\n", "table: C5, fixed pitch, then moves" },
+        { "[wave1]\n    pitch +7 ticks 4\n    pitch =D5\n", "table: D5, fixed pitch" }, // fixed from step 4 on: no move after it
+    };
+    for (int part = 0; part < 2; ++part)
+        for (const auto& c : cases)
+        {
+            INFO ("part " << part << "\n" << c.body);
+            REQUIRE (rig.proc.getPresets().setTable (part, linesOfText (std::string ("bside-table 1\n") + c.body)).isEmpty());
+            settle (rig);
+            const auto marks = shownMarks (rig, part);
+            REQUIRE (marks.size() == 2); // coarse and fine
+            for (const auto& m : marks)
+                CHECK (m.caption == c.caption);
+            CHECK (compareWithVoice (rig, part) == juce::String()); // the note at the step the caption names
+        }
+}

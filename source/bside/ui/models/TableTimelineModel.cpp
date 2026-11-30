@@ -319,6 +319,26 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
     if (end <= 0)
         return out;
 
+    if (field >= CaptionField::frequency1 && field <= CaptionField::frequency3)
+    {
+        // a pitch: the table sets it from the first held step with an absolute pitch (a relative pitch adds to the controls); a later
+        // step at another frequency, absolute or relative (`pitch =C5` then `pitch +7`), moves it. A relative step does not give the
+        // pitch back for good, so the "owned at every step from k0" rule of the other fields does not apply.
+        for (int k = 0; k < end; ++k)
+        {
+            if (! (*columns)[static_cast<std::size_t> (k)].absolutePitch[osc])
+                continue;
+            out.state = CaptionSource::State::value;
+            out.step = k;
+            out.value = fieldOf ((*columns)[static_cast<std::size_t> (k)].regs);
+            for (int j = k + 1; j < end; ++j)
+                if (! sameValue (fieldOf ((*columns)[static_cast<std::size_t> (j)].regs), out.value))
+                    out.moves = true;
+            return out;
+        }
+        return out; // never absolute in the held steps: set later by the table
+    }
+
     // the steps at which the main run writes this field's register (for the whole-register rule)
     std::array<bool, kMaxTicks> wrote {};
     if (wholeRegister (field))
