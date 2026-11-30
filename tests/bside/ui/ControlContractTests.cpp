@@ -213,11 +213,11 @@ TEST_CASE ("Controls: the inactive rules follow their driving parameters, in bot
             CHECK (control (rig, p + "assign.unison_voices").isInactive() == (assign != 1));
             CHECK (control (rig, p + "unison.detune").isInactive() == (assign != 1));
         }
-        for (const float glide : { 0.0f, 0.3f, 1.0f, 0.0f })
+        for (const auto& [glide, inactive] : { std::pair<float, bool> { 0.0f, true }, { 0.3f, false }, { 1.0f, false }, { 0.0f, true } })
         {
             rig.set (p + "porta.time", glide);
             rig.tick();
-            CHECK (control (rig, p + "porta.mode").isInactive() == (glide == 0.0f)); // NOLINT: an exact value written
+            CHECK (control (rig, p + "porta.mode").isInactive() == inactive);
         }
     }
 }
