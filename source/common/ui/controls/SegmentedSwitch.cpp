@@ -172,10 +172,56 @@ void SegmentedSwitch::rowOf (int index, int& rowIndex, int& inRow) const noexcep
         inRow -= rowCounts[static_cast<size_t> (rowIndex++)];
 }
 
+int SegmentedSwitch::segmentAtInRows (juce::Point<float> pos) const
+{
+    // The same tolerance as one row: 4 px above the first row and below the last; the gap between two rows is
+    // split at its middle. Then the segment by x within that row.
+    if (rowAreas.size() != rowCounts.size() || rowAreas.empty())
+        return -1;
+    const auto last = rowAreas.size() - 1;
+    int first = 0;
+    for (size_t k = 0; k < rowAreas.size(); ++k)
+    {
+        const auto& area = rowAreas[k];
+        const float top = k == 0 ? area.getY() - 4.0f : (rowAreas[k - 1].getBottom() + area.getY()) * 0.5f;
+        const float bottom = k == last ? area.getBottom() + 4.0f : (area.getBottom() + rowAreas[k + 1].getY()) * 0.5f;
+        const int n = rowCounts[k];
+        if (pos.y >= top && pos.y < bottom)
+        {
+            const float x = pos.x - area.getX();
+            if (! (x >= 0.0f) || ! (x < area.getWidth()))
+                return -1;
+            const int j = juce::jmin (n - 1, static_cast<int> (x / area.getWidth() * static_cast<float> (n)));
+            return first + j;
+        }
+        first += n;
+    }
+    return -1;
+}
+
+int SegmentedSwitch::segmentAbove (int index, int rowStep) const
+{
+    // The segment of the next row up (rowStep -1) or down (+1) under the centre of `index`; -1 at the edge.
+    int k = 0, j = 0;
+    rowOf (index, k, j);
+    const int target = k + rowStep;
+    if (target < 0 || target >= static_cast<int> (rowCounts.size()) || rowAreas.size() != rowCounts.size())
+        return -1;
+    const auto centre = segmentBounds (index).getCentreX();
+    const auto& area = rowAreas[static_cast<size_t> (target)];
+    const int n = rowCounts[static_cast<size_t> (target)];
+    const int jt = juce::jlimit (0, n - 1, static_cast<int> ((centre - area.getX()) / area.getWidth() * static_cast<float> (n)));
+    int first = 0;
+    for (int r = 0; r < target; ++r)
+        first += rowCounts[static_cast<size_t> (r)];
+    return first + jt;
+}
+
 void SegmentedSwitch::setSegmentPainter (SegmentPainter p, bool cards)
 {
+    jassert (! (cards && ! rowCounts.empty())); // card segments are one row (as setRowLayout refuses cards)
     painter = std::move (p);
-    cardLayout = cards;
+    cardLayout = cards && rowCounts.empty();
     resized();
     repaint();
 }
@@ -290,16 +336,7 @@ void SegmentedSwitch::mouseDown (const juce::MouseEvent& e)
         showContextMenu();
         return;
     }
-    int i = -1;
-    if (! rowCounts.empty())
-    {
-        // The segment under the pointer; a click in the gap between rows goes to the nearer row.
-        for (int s = 0; s < model.numSegments() && i < 0; ++s)
-            if (segmentBounds (s).expanded (0.0f, static_cast<float> (rowGap) * 0.5f + 0.5f).contains (e.position))
-                i = s;
-    }
-    else
-        i = model.indexAt (e.position.x - row.getX(), row.getWidth());
+    const int i = ! rowCounts.empty() ? segmentAtInRows (e.position) : model.indexAt (e.position.x - row.getX(), row.getWidth());
     if (i >= 0 && row.expanded (0.0f, 4.0f).contains (e.position))
     {
         model.press (i);
@@ -329,6 +366,20 @@ void SegmentedSwitch::mouseWheelMove (const juce::MouseEvent&, const juce::Mouse
 
 bool SegmentedSwitch::keyPressed (const juce::KeyPress& k)
 {
+    // In rows, Up and Down move to the row above or below at the same column (what a grid of segments suggests);
+    // at the top or bottom row they do nothing. Left and Right keep the linear order across the rows.
+    const int code = k.getKeyCode();
+    if (! rowCounts.empty() && (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey))
+    {
+        const int target = segmentAbove (litSegment(), code == juce::KeyPress::upKey ? -1 : 1);
+        if (target >= 0 && target != litSegment())
+        {
+            model.press (target);
+            model.release();
+            refresh();
+        }
+        return true;
+    }
     bool known = false;
     const auto key = keyFor (k.getKeyCode(), known);
     if (! known)

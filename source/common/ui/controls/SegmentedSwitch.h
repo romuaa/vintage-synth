@@ -40,7 +40,8 @@ public:
     void setLargeStyle (float captionPx, int rowHeightPx);
     /** Lays the segments out in rows (docs/architecture.md 9.9.1): `segmentsPerRow` from the top, summing to
         numSegments() (e.g. { 5, 4 }), each row the regular row height, `rowGapPx` apart; segments keep their
-        order (left to right, then the next row). Empty (the default): one row. Not with card segments. */
+        order (left to right, then the next row). Empty (the default): one row. Not with card segments.
+        Keys in rows: Left / Right step through the order; Up / Down go to the row above / below at the same column. */
     void setRowLayout (std::vector<int> segmentsPerRow, int rowGapPx = 4);
     int numRows() const noexcept { return rowCounts.empty() ? 1 : static_cast<int> (rowCounts.size()); }
 
@@ -63,6 +64,10 @@ private:
     void prepareText();
     /** Rows only: the row of segment `index` and its place in that row. */
     void rowOf (int index, int& rowIndex, int& inRow) const noexcept;
+    /** Rows only: the segment under `pos` (-1 for none), with the one-row case's vertical tolerance. */
+    int segmentAtInRows (juce::Point<float> pos) const;
+    /** Rows only: the segment one row up (rowStep -1) or down (+1) at the same column, -1 past the edge. */
+    int segmentAbove (int index, int rowStep) const;
     void paintRows (juce::Graphics&);
 
     juce::StringArray captions;
