@@ -208,6 +208,7 @@ void OscillatorsPage::readTableLanes()
     tableRead = true;
     marksVersion = st.version;
     laneRows = st.laneRows;
+    tableWaveBits = st.tableWaveBits;
     TableMarkSource::apply (st, markTargets);
     showMarks (st);
 }
@@ -256,14 +257,15 @@ void OscillatorsPage::mirrorIdle (double)
 
 void OscillatorsPage::updateStates()
 {
-    // 9.9.3.1 (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle; the loudness envelope has
-    // no effect while the wave is Off and the compiled table has no rows in this oscillator's wave lane.
+    // 9.9.3.1 (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle, the control's or one the table's wave
+    // lane writes (the control's width is heard when the table plays a pulse wave and its pulse lane does not set the width); the
+    // loudness envelope has no effect while the wave is Off and the compiled table has no rows in this oscillator's wave lane.
     for (size_t n = 0; n < strips.size(); ++n)
     {
         auto& st = strips[n];
         const int wave = stepOf (st.waveIndex, 9);
-        st.pulseWidth->setInactive (! hasPulse (wave));
-        st.ring->setInactive (! hasTriangle (wave));
+        st.pulseWidth->setInactive (! hasPulse (wave) && (tableWaveBits[n] & 0x40) == 0);
+        st.ring->setInactive (! hasTriangle (wave) && (tableWaveBits[n] & 0x10) == 0);
         st.envelopeActive = wave != kOscWaveOff || laneRows[n] > 0;
         for (auto* s : { st.attack.get(), st.decay.get(), st.sustain.get(), st.release.get() })
             s->setInactive (! st.envelopeActive);

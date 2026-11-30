@@ -1208,3 +1208,40 @@ TEST_CASE ("Table marks against the voice: every factory program, both parts, ev
     CHECK (compared > 300);
     WARN ("factory parts with a table: " << parts << ", captions compared with the voice: " << compared);
 }
+
+TEST_CASE ("Oscillators: Pulse width and Ring stay active while the table plays a wave with Pulse or Triangle", "[bside-ui][table][marks][inactive]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+    {
+        INFO ("part " << part);
+        const auto pre = bs::ui::prefixOf (part);
+        rig.set (pre + "osc1.wave", 2.0f); // Saw: no Pulse, no Triangle
+        rig.set (pre + "chip.resolution", 1.0f);
+        settle (rig);
+        auto& strip = rig.editor->getOscillatorsPage (part).getStrip (0);
+        CHECK (strip.pulseWidth->isInactive());
+        CHECK (strip.ring->isInactive());
+        // the table plays a pulse wave and its pulse lane is empty: the control's width is heard
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[wave1]\n    wave pulse+gate\n")).isEmpty());
+        settle (rig);
+        CHECK_FALSE (strip.pulseWidth->isInactive());
+        CHECK (strip.ring->isInactive());
+        rig.set (pre + "osc1.pw", 20.0f);
+        settle (rig);
+        const auto a = voiceAt (rig, part, 0);
+        rig.set (pre + "osc1.pw", 80.0f);
+        settle (rig);
+        const auto b = voiceAt (rig, part, 0);
+        CHECK (a.pw[0] < b.pw[0]); // the voice uses the control's width
+        // a triangle from the table makes Ring act
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[wave1]\n    wave tri+gate\n")).isEmpty());
+        settle (rig);
+        CHECK (strip.pulseWidth->isInactive());
+        CHECK_FALSE (strip.ring->isInactive());
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+        settle (rig);
+        CHECK (strip.pulseWidth->isInactive());
+    }
+}

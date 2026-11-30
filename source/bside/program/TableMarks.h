@@ -21,6 +21,7 @@ struct LaneMarks
     bool wave = false;          // a `wave` command (wave lanes)
     bool adsr = false;          // an `adsr` command (wave lanes)
     bool absolutePitch = false; // a `wave` or `pitch` command with an absolute pitch (=note) (wave lanes)
+    std::uint8_t waveBits = 0;  // the waveform bits (0x10 tri ... 0x80 noise) of every `wave` command, or-ed (wave lanes)
     bool pulseSet = false, pulseSweep = false, pulsePingPong = false; // `set`, `sweep`, `pingpong` (pulse lanes)
     bool cutoff = false, cutoffSweep = false;                         // `cutoff`, `sweep` (filter lane)
     bool res = false, mode = false, route = false, volume = false;    // filter lane

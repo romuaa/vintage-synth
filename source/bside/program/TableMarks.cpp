@@ -25,6 +25,7 @@ TableMarks tableMarks (const Program& p) noexcept
                         {
                             m.wave = true;
                             m.absolutePitch = m.absolutePitch || absolute;
+                            m.waveBits = static_cast<std::uint8_t> (m.waveBits | (cmd.u0 & 0xf0));
                         }
                         break;
                     case Op::pitch:

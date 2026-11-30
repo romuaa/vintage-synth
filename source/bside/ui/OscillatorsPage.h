@@ -94,6 +94,7 @@ private:
     bool tableRead = false;
     std::vector<vs::ui::BoundComponent*> markTargets; // every bound control of the page: where the table's marks go (9.9.7)
     std::array<int, 3> laneRows {};
+    std::array<std::uint8_t, 3> tableWaveBits {}; // the waves the table's wave lanes write (TableMarkSource)
     // Captions made once (a literal converted to a juce::String in paint() allocates, 9.5).
     const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only." },
         envelopeHeader { "LOUDNESS ENVELOPE" };

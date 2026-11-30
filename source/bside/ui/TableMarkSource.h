@@ -150,6 +150,9 @@ public:
         std::uint32_t version = 0;
         bool hasTable = false;
         std::array<int, 3> laneRows {};
+        /** The waveform bits every `wave` command of wave lane N writes, or-ed: a wave the table plays though the control's wave
+            lacks it (Pulse width and Ring stay active for it). */
+        std::array<std::uint8_t, 3> tableWaveBits {};
         bool hasRoute = false, hasSweep = false;
         /** Which lanes sweep or ping-pong (pulse 1 ... 3, filter): those start from the control's own value, which then is a run input. */
         std::array<bool, 4> sweeps {};
@@ -366,7 +369,10 @@ private:
         {
             const auto marks = prg::tableMarks (*program);
             for (std::size_t n = 0; n < 3; ++n)
+            {
                 next.laneRows[n] = program->lanes[n].numRows;
+                next.tableWaveBits[n] = marks.lanes[prg::Wave1 + static_cast<int> (n)].waveBits;
+            }
             next.hasRoute = prg::hasRoute (marks);
             next.hasSweep = prg::hasSweep (marks);
             for (std::size_t n = 0; n < 3; ++n)
