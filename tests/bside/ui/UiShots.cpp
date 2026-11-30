@@ -13,6 +13,11 @@
 #include "bside/ui/PageList.h"
 #include "bside/ui/TablePage.h"
 
+#include <algorithm>
+#include <chrono>
+#include <iostream>
+#include <vector>
+
 using namespace bs::itest;
 
 namespace
@@ -122,4 +127,99 @@ TEST_CASE ("B-Side UI shots: every page and part at 75, 100 and 200 % with an ar
     for (int i = 0; i < 10; ++i)
         rig.tick();
     everyScale ("mistakes");
+}
+
+// Hidden "[.uibudgets]" (docs/architecture.md 9.9.9): the editor's costs, best of several runs, printed for the status record.
+// Not a gate (the machine may be busy): the limits are the contract's. Run: BSideTests "[.uibudgets]"
+TEST_CASE ("B-Side UI budgets: editor open, mirror tick with everything changed, a tick during automation of one parameter per page, a page paint", "[.uibudgets]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    const auto ms = [] (auto from) { return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - from).count(); };
+    const auto best = [] (const std::vector<double>& v) { return *std::min_element (v.begin(), v.end()); };
+    const auto line = [] (const juce::String& what, double value, const char* limit) {
+        std::cout << "BUDGET " << what.toStdString() << ": " << juce::String (value, 3).toStdString() << " ms (limit " << limit << ")" << std::endl;
+    };
+
+    // editor open: construction to the end of the first paint
+    {
+        std::vector<double> runs;
+        for (int i = 0; i < 7; ++i)
+        {
+            EditorRig rig;
+            rig.editor.reset();
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.open();
+            (void) rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
+            runs.push_back (ms (t0));
+        }
+        line ("editor open to first paint", best (runs), "250");
+    }
+
+    EditorRig rig;
+    loadProgram (rig, "Major Steps");
+    rig.set ("upper.osc1.wave", 2.0f);
+    for (int i = 0; i < 6; ++i)
+        rig.tick();
+
+    // the mirror tick with every parameter changed (all values moved between two ticks)
+    {
+        std::vector<double> runs;
+        auto& proc = rig.proc;
+        auto& params = proc.getParameters();
+        for (int r = 0; r < 9; ++r)
+        {
+            for (auto* p : params)
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                    rp->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, ((r & 1) != 0 ? 0.3f : 0.7f) + 0.001f * static_cast<float> (r)));
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.tick();
+            runs.push_back (ms (t0));
+        }
+        line ("mirror tick, all changed (editor tick as a whole, all pages built)", best (runs), "0.060 (the mirror alone)");
+    }
+
+    // a tick while one parameter per page is automated, page by page: the pictures follow
+    const struct { const char* id; const char* page; int pageIndex, part; } automated[] {
+        { "lower.osc1.pw", "Oscillators (scope)", 0, 0 },
+        { "lower.osc1.attack", "Oscillators (envelope)", 0, 0 },
+        { "lower.filter.cutoff", "Filter + Chip (curve)", 1, 0 },
+        { "lower.macro.pw_offset", "Table (timeline run)", 2, 0 },
+        { "lower.mix.level", "Play", 3, 0 },
+    };
+    for (const auto& a : automated)
+    {
+        rig.editor->selectPage (a.pageIndex, a.part);
+        rig.tick();
+        rig.tick();
+        std::vector<double> runs;
+        for (int r = 0; r < 15; ++r)
+        {
+            rig.set (a.id, (r & 1) != 0 ? 0.25f : 0.75f);
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.tick();
+            runs.push_back (ms (t0));
+        }
+        line (juce::String ("tick with ") + a.id + " automated, " + a.page, best (runs), "page-dependent: scope 1, envelope 2, curves 1, timeline run 5");
+    }
+
+    // a page paint at 100 % and 200 %
+    for (int scale : { 100, 200 })
+    {
+        rig.editor->setSizePercent (scale);
+        for (int page = 0; page < 7; ++page)
+        {
+            rig.editor->selectPage (page, 0);
+            rig.tick();
+            rig.tick();
+            std::vector<double> runs;
+            for (int r = 0; r < 5; ++r)
+            {
+                const auto t0 = std::chrono::steady_clock::now();
+                (void) rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
+                runs.push_back (ms (t0));
+            }
+            line (juce::String ("paint of page ") + juce::String (page) + " at " + juce::String (scale) + " % (software snapshot, whole editor)", best (runs),
+                  scale == 100 ? "4" : "10");
+        }
+    }
 }
