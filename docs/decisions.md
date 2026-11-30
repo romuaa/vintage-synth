@@ -107,6 +107,31 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-Side editor contract after the independent review (2026-11-30, all review)
+
+`docs/architecture.md` 9.9 amended after an independent review of the first text. The orchestrator
+decided the split of E1, `host_smoke`, the offsets in the pictures and the three owner questions F23 to
+F25 (pending; the recommended option is built). Calls 8, 13 and 22 of the list below this one are
+replaced by rows 1, 2 and 9 here.
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The scope drives a `ProgramEngine` into a `ChipProgramSink` and reads `Chip::output (N - 1)`; no rotation, no `read (0x1B)`. (review) | The review showed the rotation is not exact (Model A's saw pull-down happens in output order 1, 2, 3) and that `0x1B` is a delayed latch on Model B; `output` is public and the engine path gives the registers the voice gets, offsets and rounding included. |
+| 2 | `HostMapping.h` takes the smoothed values and a pitch base and keeps `Part::hostFor`'s order of operations; the pictures call it at rest. A test seam `Part::hostInputsForVoice` and a new hidden `[.bside-bitdump]` gate it. (review) | Smoothed values replace parameters in `hostFor`, and a different order of additions rounds differently; only an identical byte dump proves the move. |
+| 3 | The filter curve includes the cutoff offset (the engine's `effCutoff` at rest). (review) | The offset applies to every note (`ProgramEngine::effCutoff`); without it the picture disagrees with the sound. |
+| 4 | Every "picture equals sound" test compares with a path the picture does not use (the processor's voice, a closed-form formula, the golden write traces) and names the mutation it catches. (review) | A test that repeats the picture's own path cannot fail. |
+| 5 | The text editor contains a plain `CodeEditorComponent` (never subclassed) and listens to its keys for Esc, Cmd/Ctrl+Return and Cmd/Ctrl+1 … 7; line endings are normalised when the text becomes lines; Tab is JUCE's. (review) | Containing keeps the paint-allocation rule (JUCE classes are exempt by type name); key listeners are asked before the component, so no subclass is needed. |
+| 6 | Undo history is lost when the window closes; the draft is not. (review) | The documents live in the editor (`TableDrafts` is JUCE-free); keeping undo across a close would need the history in the processor (listed as later). |
+| 7 | "Edited" is "the draft's lines differ from the applied table's", not a flag; a new generation with the same lines is adopted silently; our own Apply adopts its generation without replacing the text. (review) | Undo back to the applied text then clears the state, and neither a reselected program nor our own Apply moves the caret or clears undo. |
+| 8 | The three `PresetManager` additions (`tableGeneration`, the table read with its generation, `slotHasTable`), a text dependency on `BoundComponent`, and "no component while a hook is unset". (review) | The later steps need them and may not change shared files; Vintage's goldens list every component. |
+| 9 | E1 is split into E1a (shared, Vintage gate), E1b (host mapping, audio thread) and E1c (editor shell and stubs of every later file); each step owns a list of files, and the records are written by the orchestrator at merge. (orchestrator) (review) | Parallel steps then never edit the same file; the audio-thread change gets its own review. |
+| 10 | The Vintage gate adds a same-machine byte comparison of Vintage's `[.uishots]` PNGs and Vintage's `[.bitdump]`, and limits test edits to listed `#include` lines and the B-Side identity test. (review) | Layout goldens cannot see paint; the shared preset manager runs inside the apply hold. |
+| 11 | `host_smoke` does not open an editor; in-process open, resize and close tests and pluginval's GUI tests cover it. (orchestrator) (review) | `host_smoke` links the headless processors module and never had editor code; 9.6's clause was never built. |
+| 12 | The cutoff text's model and variation are per-instance atomics bound by the processor; the unit is chosen after rounding. (review) | Two instances with different models must show different text; "999.6 Hz" must read "1.00 kHz". |
+| 13 | The Browser's step-speed line shows no figures for Follow tempo and "No table" from `slotHasTable`. (orchestrator) (review) | A stored program has no tempo; a slot's table is not visible through `slotValue`. |
+| 14 | An absolute pitch's caption is the note name with "fixed pitch"; the Play page is not marked. (review) | Bend, glide, vibrato and unison detune do not apply to it, but they are part-wide controls that still act on the other oscillators. |
+| 15 | "Set later by the table" covers both rows reached after the run's window and rows never reached. (review) | A static scan cannot tell them apart; the caption says only what is known. |
+
 ## B-Side editor contract (2026-11-30, all review)
 
 The contract is `docs/architecture.md` 9.9, written after the owner approved the design (F15 to F22).
@@ -165,6 +190,9 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F20 | The table in the first release. | **Edit:** a text editor with Apply, Revert and Clear and a list of mistakes, plus a read-only picture of what the table plays. |
 | F21 | Controls whose value the table writes at every note. | **Marked** "set by table", with the table's value as a caption. |
 | F22 | Where the chip clock is shown. | **On the Table page**, next to the Fixed rate it sets. |
+| F23 | Typed Hz and the filter handle on Model A, where one frequency has several cutoff numbers (`docs/architecture.md` 9.9.5). | **Pending;** the recommended option is built until answered: the lowest cutoff number that reaches the frequency (the handle never jumps back; a few numbers are reachable only with the slider). The other option: the number whose frequency is closest (exact, but the handle can jump between distant numbers). |
+| F24 | What hosts show after a change of chip model or variation (9.9.5). | **Pending;** the recommended option is built until answered: hosts may show the previous Hz until they redraw, and automation lanes show every point with the current model's Hz; documented in the help and the README. The other option: tell the host after every change (some hosts then rescan every parameter). |
+| F25 | Marks when the table sets the cutoff (9.9.7). | **Pending;** the recommended option is built until answered: "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. |
 
 Orchestrator's calls, all **(review)**:
 
