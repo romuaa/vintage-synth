@@ -4258,14 +4258,14 @@ read differently).
 | Model and variation | relaxed loads at the moment of the call, any thread |
 | Value → text | `hz = Filter::cutoffCurveHz (model, v, variation / 100)` (the cutoff at resonance 0). **The unit is chosen after rounding:** round to whole Hz; below 1000 → "460 Hz"; else round to kHz with two decimals; below 10.00 → "2.41 kHz"; else one decimal "14.6 kHz" (999.6 Hz → "1.00 kHz", 9.996 kHz → "10.0 kHz"). Then a space and the register value rounded to an integer in parentheses: "2.41 kHz (1100)" |
 | Text → value, in order | (1) a number inside parentheses: that register value (the host's own text reads back to the register); (2) a number followed by "khz" or "k" (any case, spaces allowed): kHz; by "hz": Hz; then `cutoffRegisterForHz`; (3) a bare number: a register value; (4) no number: the default; then the existing limits (`finiteOr`, clamped 0 … 2047; NaN and infinities give the default, `docs/decisions.md` "M8 release hardening: typed parameter text") |
-| `cutoffRegisterForHz (model, variation, hz)` | JUCE-free, `PartMappings.h` (E1c, with its tests). **The curve is not monotonic** (Model A falls back at code multiples of 32 from 480 on and at 383 → 384, `Filter.h` "MODEL A"; Model B is clamped at its bottom; Model A plateaus where its converter value clamps). Rule: **the lowest register value v in 0 … 2047 with `cutoffCurveHz (v) >= hz`**: scan the 2048 integer codes for the first at or above the target, then bisect between it and the code before (where the curve is linear in the converter value); below the curve's value at 0 → 0; above every code → 2047 (owner: pending, F23) |
+| `cutoffRegisterForHz (model, variation, hz)` | JUCE-free, `PartMappings.h` (E1c, with its tests). **The curve is not monotonic** (Model A falls back at code multiples of 32 from 480 on and at 383 → 384, `Filter.h` "MODEL A"; Model B is clamped at its bottom; Model A plateaus where its converter value clamps). Rule: **the lowest register value v in 0 … 2047 with `cutoffCurveHz (v) >= hz`**: scan the 2048 integer codes for the first at or above the target, then bisect between it and the code before (where the curve is linear in the converter value); below the curve's value at 0 → 0; above every code → 2047 (owner decision F23) |
 
 - "2400" is a register value (clamped to 2047); "2400 Hz" and "2.4 kHz" are frequencies: a frequency
   needs its unit. A bare number keeps its old meaning.
 - The same stored value shows another text after a change of model or variation. The editor refreshes
   (`addTextDependency`, 9.9.3.2). **Hosts** may show the previous Hz until they redraw, and an automation
   lane shows every point with the current model's Hz; the plugin does not notify hosts of a text change
-  (owner: pending, F24). The help text and the README say so, and that on Model A the Hz can fall while
+  (owner decision F24). The help text and the README say so, and that on Model A the Hz can fall while
   the number rises (the chip's steps).
 - **Tests (E2):** value → text against `cutoffCurveHz` for both models and variations 0, 50, 100 % at 9
   register values, plus the unit boundaries 999.5 Hz and 9.995 kHz; text → value → text returns the same
@@ -4364,7 +4364,7 @@ compiled table whenever `tableGeneration (part)` changes; editor only.
 | wave lane N: `wave` or `pitch` with an absolute pitch (`=note`) | `<p>.oscN.coarse`, `.fine` | the note name ("table: C5, fixed pitch": bend, glide, vibrato and unison detune do not apply to it, `ProgramEngine::effFrequency`); a relative pitch adds to them: no mark |
 | pulse lane N: `set`, `sweep` or `pingpong` | `<p>.oscN.pw` | the written width, which includes the PW offset |
 | filter lane: `cutoff` or `sweep` | `<p>.filter.cutoff` | the written cutoff (with the cutoff offset) |
-| filter lane: `cutoff` or `sweep` | `<p>.filter.key_follow`, `<p>.vel.cutoff` | "no effect: the table sets the cutoff" (`effCutoff` replaces the host cutoff into which `hostFor` folds them) (owner: pending, F25) |
+| filter lane: `cutoff` or `sweep` | `<p>.filter.key_follow`, `<p>.vel.cutoff` | "no effect: the table sets the cutoff" (`effCutoff` replaces the host cutoff into which `hostFor` folds them) (owner decision F25) |
 | filter lane: `res` / `mode` / `route` / `volume` | `<p>.filter.resonance` / `<p>.filter.mode` / `<p>.osc1.filter` `.osc2.filter` `.osc3.filter` / `<p>.chip.volume` | the written value |
 
 - `gate on`, `gate off` and flow commands mark nothing. **The restart section's `firstwave` marks
