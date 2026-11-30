@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "../../support/ui/NullGraphicsContext.h"
 #include "../unit/RegisterRecorder.h"
 #include "../unit/TableTestUtil.h"
 #include "BSideEditorRig.h"
@@ -270,18 +271,24 @@ std::vector<TraceEntry> entriesOf (const model::TableTimelineModel& m)
     return out;
 }
 
-/** Entries grouped by step: group 0 = before the note-on (the idle writes), group 1 + k = step k (by cycle, from the note-on). */
+/** Entries grouped by step: group 0 = before the note-on (the idle writes), group 1 + k = step k (by cycle, from the note-on). Each
+    entry keeps its cycle within its step ("1000:04=41"), so a step that runs at another cycle (a wrong period) differs; the
+    note-off's writes are marked "off:" instead (the golden scenarios release the key at their own cycle, the run half a step
+    after the last held step). */
 std::vector<std::vector<std::string>> bySteps (const std::vector<TraceEntry>& entries, std::uint64_t noteOn, std::uint64_t period, std::uint64_t windowEnd,
-                                               int steps)
+                                               int steps, std::uint64_t noteOffCycle)
 {
     std::vector<std::vector<std::string>> out (static_cast<std::size_t> (steps + 1));
     for (const auto& e : entries)
     {
         if (e.cycle >= windowEnd)
             continue;
-        const std::size_t g = e.cycle < noteOn ? 0 : static_cast<std::size_t> (1 + (e.cycle - noteOn) / period);
+        const std::uint64_t step = e.cycle < noteOn ? 0 : (e.cycle - noteOn) / period;
+        const std::size_t g = e.cycle < noteOn ? 0 : static_cast<std::size_t> (1 + step);
+        const std::string at = e.cycle == noteOffCycle ? std::string ("off")
+                                                       : std::to_string (e.cycle < noteOn ? e.cycle : e.cycle - noteOn - step * period);
         if (g < out.size())
-            out[g].push_back (e.what);
+            out[g].push_back (at + ":" + e.what);
     }
     return out;
 }
@@ -403,8 +410,11 @@ TEST_CASE ("Table timeline: every golden engine scenario replayed through run eq
         const auto file = readGoldenFile (std::string (BS_UI_GOLDEN_DIR) + "/../../golden/" + g.name + "_m" + std::to_string (g.mult) + ".bstrace");
         REQUIRE_FALSE (file.empty());
         const std::uint64_t modelNoteOn = idle ? period : 0; // the run's note-on is one period after its idle event
-        const auto expected = bySteps (file, on.cycle, period, windowEnd, steps);
-        const auto got = bySteps (entriesOf (timeline), modelNoteOn, period, modelNoteOn + (windowEnd - on.cycle), steps);
+        const std::uint64_t none = ~std::uint64_t { 0 };
+        const std::uint64_t goldenOff = hasOff ? g.events[i + 1].cycle : none;
+        const std::uint64_t modelOff = hasOff ? modelNoteOn + (offTick - 1) * period + (period - period / 2) : none;
+        const auto expected = bySteps (file, on.cycle, period, windowEnd, steps, goldenOff);
+        const auto got = bySteps (entriesOf (timeline), modelNoteOn, period, modelNoteOn + (windowEnd - on.cycle), steps, modelOff);
         for (std::size_t s = 0; s < expected.size(); ++s)
         {
             INFO ((s == 0 ? std::string ("idle writes") : "step " + std::to_string (s - 1)));
@@ -502,6 +512,8 @@ TEST_CASE ("Table timeline: the columns equal the registers of the processor's v
         rig.set ("lower.chip.resolution", 1.0f);  // Authentic: integer registers
         rig.set ("lower.macro.pw_offset", 5.0f);  // non-zero offsets: a run that forgets them disagrees
         rig.set ("lower.macro.cutoff_offset", -10.0f);
+        rig.set ("lower.vel.cutoff", 0.6f);       // the velocity reaches the cutoff: a run with another velocity disagrees
+        rig.set ("lower.filter.key_follow", 50.0f);
         rig.set ("key.mode", 0.0f);
         renderSilence (rig.proc, 0.2);
         rig.tick();
@@ -881,6 +893,44 @@ TEST_CASE ("Table timeline: absolute pitches, the accessibility summary and its 
     page.getTimeline().getInterceptsMouseClicks (onThis, onChildren);
     CHECK_FALSE (onThis);
     CHECK_FALSE (page.getTimeline().getWantsKeyboardFocus());
+}
+
+TEST_CASE ("Table page: the timeline and the sentences allocate nothing while painting, with a table", "[bside-ui][table][paint]")
+{
+    // The editor-wide walk (PaintAllocationTests) sees the default sound, which has no table; this paints the timeline with
+    // blocks, labels, beats (solid and dashed), the pulse width strip and the cutoff line.
+#if VS_SEQ_COUNT_ALLOCATIONS
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    vs::itest::NullGraphicsContext context;
+    juce::Graphics g (context);
+    for (const char* name : { "Major Steps", "Short Kick", "Band Sweep", "Slow Pulse Pad" })
+        for (int rate : { 0, 2 })
+        {
+            loadProgram (rig, name);
+            rig.set ("lower.tick.rate", static_cast<float> (rate));
+            rig.tick();
+            auto& page = tablePage (rig, 0);
+            REQUIRE (page.hasTable());
+            auto& view = const_cast<bs::ui::TableTimelineView&> (page.getTimeline());
+            auto& sentence = const_cast<bs::ui::SentenceView&> (page.getSpeedSentence());
+            view.paint (g);
+            sentence.paint (g); // warm-up
+            int counts[3];
+            for (int& n : counts) // as PaintAllocationTests: three counted paints after the warm-up
+            {
+                vs::seq::test::AllocationCounter counter;
+                view.paint (g);
+                sentence.paint (g);
+                n = counter.count();
+            }
+            INFO (name << ", rate " << rate << ": " << counts[0] << " " << counts[1] << " " << counts[2]);
+            CHECK (counts[1] == 0);
+            CHECK (counts[2] == 0);
+        }
+#else
+    SKIP ("allocation counting is not available in this build");
+#endif
 }
 
 TEST_CASE ("Table timeline: a display run at 256 steps, timed", "[.bench]")
