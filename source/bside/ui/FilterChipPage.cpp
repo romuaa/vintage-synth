@@ -1,5 +1,4 @@
 #include "bside/ui/FilterChipPage.h"
-#include "bside/ui/TableMarkSource.h"
 
 #include "bside/params/PartMappings.h"
 
@@ -26,6 +25,10 @@ namespace
 {
 /** The value text of the cutoff is "2.41 kHz (1100)" (9.9.5): its slot is wider than a slider's default (84 px). */
 constexpr float kCutoffValueSlot = 128.0f;
+
+// The filter panel from the top (panel coordinates). kLine: a line for a mark's caption or a note.
+constexpr int kLine = 14, kTogglesY = 36, kModeLineY = 66, kCurveY = 84, kCurveH = 266, kDragHintY = 352, kCurveLineY = 368, kCutoffY = 388,
+              kModelANoteY = 445, kKeyFollowY = 462, kSofterY = 520, kTopologyY = 580, kTopologyNoteY = 630, kMovesNoteY = 650;
 
 bool sameFloat (float a, float b) noexcept
 {
@@ -77,7 +80,14 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
       keyFollow (c, prefixOf (p) + "filter.key_follow", "Key follow", p),
       softer (c, prefixOf (p) + "vel.cutoff", "Playing softer closes the filter by", p),
       variation (c, prefixOf (p) + "chip.variation", "Chip variation (Model A only)", p),
-      volume (c, prefixOf (p) + "chip.volume", "Chip volume", p)
+      volume (c, prefixOf (p) + "chip.volume", "Chip volume", p),
+      modeLine (c, p, prefixOf (p) + "filter.mode.mark"),
+      curveLine (c, p, prefixOf (p) + "filter.curve.mark"),
+      cutoffLine (c, p, prefixOf (p) + "filter.cutoff.mark"),
+      resonanceLine (c, p, prefixOf (p) + "filter.resonance.mark"),
+      keyFollowLine (c, p, prefixOf (p) + "filter.key_follow.mark"),
+      softerLine (c, p, prefixOf (p) + "vel.cutoff.mark"),
+      volumeLine (c, p, prefixOf (p) + "chip.volume.mark")
 {
     setTitle (juce::String ("Filter + Chip, ") + (p == 0 ? "Lower" : "Upper") + " part");
     setComponentID (juce::String ("filter.") + (p == 0 ? "lower" : "upper"));
@@ -90,6 +100,9 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     routingPanel.addAndMakeVisible (*routing);
     modelANote = std::make_unique<NoteLine> (c.theme, "On Model A the Hz can fall while the number rises.");
     filterPanel.addChildComponent (*modelANote); // shown on Model A only
+    for (auto* line : { &modeLine, &curveLine, &cutoffLine, &resonanceLine, &keyFollowLine, &softerLine })
+        filterPanel.addChildComponent (*line); // shown while it has a caption
+    chipPanel.addChildComponent (volumeLine);
     for (auto* child : std::initializer_list<juce::Component*> { &chipModel, &variation, &volume, &volumeClick, &resolution })
         chipPanel.addAndMakeVisible (*child);
 
@@ -258,6 +271,23 @@ void FilterChipPage::readTable()
         routing->setLaneHasRows (n, st.laneRows[static_cast<std::size_t> (n)] > 0);
     routing->setTableRoute (st.hasRoute);
     TableMarkSource::apply (st, markTargets);
+    showMarks (st);
+}
+
+void FilterChipPage::showMarks (const TableMarkSource::PartState& st)
+{
+    // the mode toggles draw no badge: the line under them has it
+    if (const auto* e = TableMarkSource::find (st, toggles.getParamIndex()))
+        modeLine.set (e->caption, e->shortCaption, e->badge);
+    else
+        modeLine.set ({});
+    TableMarkSource::showCaption (st, cutoff, cutoffLine);
+    TableMarkSource::showCaption (st, resonance, resonanceLine);
+    TableMarkSource::showCaption (st, keyFollow, keyFollowLine);
+    TableMarkSource::showCaption (st, softer, softerLine);
+    TableMarkSource::showCaption (st, volume, volumeLine);
+    TableMarkSource::showGroup (st, { { &routing->getOscFilter (0), "Osc 1" }, { &routing->getOscFilter (1), "Osc 2" }, { &routing->getOscFilter (2), "Osc 3" } },
+                                false, routing->getMarkLine());
 }
 
 void FilterChipPage::mirrorIdle (double)
@@ -300,7 +330,7 @@ void FilterChipPage::updateStates()
     // only the sentences and the caption this page draws itself (the controls and pictures repaint themselves)
     const auto filter = filterPanel.getBounds(), chipBounds = chipPanel.getBounds();
     repaint (juce::Rectangle<int> (filter.getX() + 294, filter.getY() + 36, 300, kSegment));
-    repaint (juce::Rectangle<int> (filter.getX() + 12, filter.getY() + 594, 582, 16));
+    repaint (juce::Rectangle<int> (filter.getX() + 12, filter.getY() + kTopologyNoteY, 582, 16));
     repaint (juce::Rectangle<int> (chipBounds.getX() + 12, chipBounds.getY() + 92, 582, 32));
 }
 
@@ -310,23 +340,32 @@ void FilterChipPage::resized()
     routingPanel.setBounds (630, 12, 606, 300);
     chipPanel.setBounds (630, 324, 606, 376);
 
-    // Filter: the three toggles (the combination's name beside them), the curve, the sliders, "Filter for"
-    toggles.setBounds (12, 36, 270, kSegment);
-    curveView.setBounds (12, 72, 582, 296);
-    cutoff.setBounds (12, 400, 282, 40);
-    resonance.setBounds (312, 400, 282, 40);
-    modelANote->setBounds (12, 442, 582, 16); // under the cutoff, Model A only
-    keyFollow.setBounds (12, 462, 282, 40);
-    softer.setBounds (312, 462, 282, 40);
-    topology.setBounds (12, 540, 282, kLabelRow + kSegment);
+    // Filter: the three toggles (the combination's name beside them) and their mark's line, the curve, the sliders with a line
+    // under each for its mark's caption (reserved: a mark appearing moves nothing), "Filter for"
+    toggles.setBounds (12, kTogglesY, 270, kSegment);
+    modeLine.setBounds (12, kModeLineY, 582, kLine);
+    curveView.setBounds (12, kCurveY, 582, kCurveH);
+    curveLine.setBounds (12, kCurveLineY, 582, kLine);
+    cutoff.setBounds (12, kCutoffY, 282, 40);
+    resonance.setBounds (312, kCutoffY, 282, 40);
+    cutoffLine.setBounds (12, kCutoffY + 41, 282, kLine);
+    resonanceLine.setBounds (312, kCutoffY + 41, 282, kLine);
+    modelANote->setBounds (12, kModelANoteY, 582, kLine); // under the cutoff, Model A only
+    // full width: the long label "Playing softer closes the filter by" and the badge after it need the room
+    keyFollow.setBounds (12, kKeyFollowY, 582, 40);
+    keyFollowLine.setBounds (12, kKeyFollowY + 41, 582, kLine);
+    softer.setBounds (12, kSofterY, 582, 40);
+    softerLine.setBounds (12, kSofterY + 41, 582, kLine);
+    topology.setBounds (12, kTopologyY, 282, kLabelRow + kSegment);
 
     routing->setBounds (12, 36, 582, 252);
 
     chipModel.setBounds (12, 36, 582, kLabelRow + kSegment);
     variation.setBounds (12, 138, 582, 40);
     volume.setBounds (12, 186, 582, 40);
-    volumeClick.setBounds (12, 236, 282, kLabelRow + kSegment);
-    resolution.setBounds (312, 236, 282, kLabelRow + kSegment);
+    volumeLine.setBounds (12, 227, 582, kLine);
+    volumeClick.setBounds (12, 246, 282, kLabelRow + kSegment);
+    resolution.setBounds (312, 246, 282, kLabelRow + kSegment);
     placeHandle (false);
 }
 
@@ -335,17 +374,19 @@ void FilterChipPage::paintOverChildren (juce::Graphics& g)
     g.setColour (colour (Tok::TextSecondary));
     const auto filter = filterPanel.getBounds().toFloat(), chipBounds = chipPanel.getBounds().toFloat();
     g.setFont (fonts.text);
-    drawFittedText (g, passesCaption, juce::Rectangle<float> (filter.getX() + 294.0f, filter.getY() + 36.0f, 300.0f, static_cast<float> (kSegment)), juce::Justification::centredLeft);
-    g.setFont (fonts.small);
-    drawFittedText (g, dragHint, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + 372.0f, 582.0f, 16.0f), juce::Justification::centredLeft);
-    drawFittedText (g, stepOf (topologyIndex, 2) == 0 ? perNoteNote : sharedNote, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + 594.0f, 582.0f, 16.0f),
+    drawFittedText (g, passesCaption, juce::Rectangle<float> (filter.getX() + 294.0f, filter.getY() + static_cast<float> (kTogglesY), 300.0f, static_cast<float> (kSegment)),
                     juce::Justification::centredLeft);
-    drawFittedText (g, movesNote, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + 620.0f, 582.0f, 16.0f), juce::Justification::centredLeft);
-    drawFittedText (g, fadeNote, juce::Rectangle<float> (chipBounds.getX() + 12.0f, chipBounds.getY() + 300.0f, 582.0f, 16.0f), juce::Justification::centredLeft);
+    g.setFont (fonts.small);
+    drawFittedText (g, dragHint, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + static_cast<float> (kDragHintY), 582.0f, 16.0f), juce::Justification::centredLeft);
+    drawFittedText (g, stepOf (topologyIndex, 2) == 0 ? perNoteNote : sharedNote,
+                    juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + static_cast<float> (kTopologyNoteY), 582.0f, 16.0f), juce::Justification::centredLeft);
+    drawFittedText (g, movesNote, juce::Rectangle<float> (filter.getX() + 12.0f, filter.getY() + static_cast<float> (kMovesNoteY), 582.0f, 16.0f),
+                    juce::Justification::centredLeft);
+    drawFittedText (g, fadeNote, juce::Rectangle<float> (chipBounds.getX() + 12.0f, chipBounds.getY() + 304.0f, 582.0f, 16.0f), juce::Justification::centredLeft);
     drawFittedText (g, stepOf (modelIndex, 2) == 0 ? modelA : modelB, juce::Rectangle<float> (chipBounds.getX() + 12.0f, chipBounds.getY() + 92.0f, 582.0f, 32.0f),
                     juce::Justification::centredLeft);
     // The two curves' names, at the top left of the plot: the solid one in the part's colour, the dashed one grey
-    const auto plot = curveView.plotArea().translated (filter.getX() + 12.0f, filter.getY() + 72.0f);
+    const auto plot = curveView.plotArea().translated (filter.getX() + 12.0f, filter.getY() + static_cast<float> (kCurveY));
     g.setColour (vs::ui::accentFor (part));
     drawFittedText (g, mainLabel, juce::Rectangle<float> (plot.getX() + 66.0f, plot.getY() + 4.0f, 280.0f, 14.0f), juce::Justification::centredLeft);
     g.setColour (colour (Tok::TextSecondary));

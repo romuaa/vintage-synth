@@ -7,6 +7,7 @@
 // default) and whether the table has a `route` (`setTableRoute`).
 
 #include "bside/ui/PageSupport.h"
+#include "bside/ui/TableMarkSource.h"
 #include "common/ui/PreparedText.h"
 #include "common/ui/controls/SegmentedSwitch.h"
 
@@ -39,6 +40,9 @@ public:
     /** The compiled table's filter lane writes the routing (`route`): the filter can be fed by the table while a note plays. */
     void setTableRoute (bool hasRoute);
     bool tableRoutes() const noexcept { return tableRoute; }
+    /** The line of the table's `route` mark (9.9.7): the badge and the routing the table writes, on the note's row (it replaces the
+        note while the table routes). The page sets it. */
+    MarkLine& getMarkLine() noexcept { return *markLine; }
     /** The accessibility text of the picture: which oscillators are filtered and the filter's passes. */
     juce::String summary() const { return getDescription(); }
 
@@ -58,6 +62,7 @@ private:
     PageServices& svc;
     std::array<std::unique_ptr<vs::ui::SegmentedSwitch>, 3> oscFilter;
     std::unique_ptr<vs::ui::SegmentedSwitch> osc3Mute;
+    std::unique_ptr<MarkLine> markLine;
     std::array<int, 3> waveIndex {}, filterIndex {};
     int modeIndex = -1, muteIndex = -1;
     bool muted = false;

@@ -355,9 +355,16 @@ std::vector<PageMark> shownMarks (bs::itest::EditorRig& rig, int part)
     bs::ui::TableMarkSource::collect (rig.editor->getFilterChipPage (part), all);
     std::vector<PageMark> out;
     const auto prefix = bs::ui::prefixOf (part);
+    const auto& st = rig.editor->getOscillatorsPage (part).getServices().marks->update (part);
     for (auto* c : all)
         if (c->hasOverrideMark())
-            out.push_back ({ rig.editor->getMirror().parameter (c->getParamIndex()).paramID.substring (prefix.length()).toStdString(), c->getOverrideCaption() });
+        {
+            // the caption the page shows under the control (the entry's), the mark itself on the control
+            const auto* e = bs::ui::TableMarkSource::find (st, c->getParamIndex());
+            REQUIRE (e != nullptr);
+            CHECK (c->getOverrideCaption() == e->spoken);
+            out.push_back ({ rig.editor->getMirror().parameter (c->getParamIndex()).paramID.substring (prefix.length()).toStdString(), e->caption });
+        }
     return out;
 }
 
@@ -413,7 +420,7 @@ TEST_CASE ("Table marks on the pages: every row of the mapping table marks its c
                     kind = 'x';
                 else if (m.caption.contains ("fixed pitch"))
                     kind = 'n';
-                else if (m.caption.startsWith ("Table at each note"))
+                else if (m.caption.startsWith ("table: attack "))
                     kind = 'a';
                 else
                     CHECK ((m.caption.startsWith ("table: ") || m.caption == "set later by the table"));
@@ -552,4 +559,106 @@ TEST_CASE ("Table marks on the pages: automating a run input reruns the marks at
     rig.set ("lower.osc1.coarse", 5.0f);
     rig.tick();
     CHECK (source.runs() == before);
+}
+
+namespace
+{
+/** Every visible component below `root` of type T. */
+template <class T>
+void collectVisible (juce::Component& root, std::vector<T*>& out)
+{
+    for (auto* child : root.getChildren())
+    {
+        if (! child->isVisible())
+            continue;
+        if (auto* t = dynamic_cast<T*> (child))
+            out.push_back (t);
+        collectVisible (*child, out);
+    }
+}
+
+/** Bounds of every bound control of the two mark pages of `part`, in editor coordinates. */
+std::vector<juce::Rectangle<int>> controlBounds (bs::itest::EditorRig& rig, int part)
+{
+    std::vector<vs::ui::BoundComponent*> all;
+    bs::ui::TableMarkSource::collect (rig.editor->getOscillatorsPage (part), all);
+    bs::ui::TableMarkSource::collect (rig.editor->getFilterChipPage (part), all);
+    std::vector<juce::Rectangle<int>> out;
+    for (auto* c : all)
+        out.push_back (c->getBounds().translated (c->getParentComponent()->getX(), c->getParentComponent()->getY()));
+    return out;
+}
+
+const char* const kEveryLane = "bside-table 1\n[wave1]\n    adsr 0 9 a 9, wave noise+pulse+gate =C#5\n[wave2]\n    wave saw+sync+gate +7\n    wave tri+gate\n"
+                               "[wave3]\n    wave tri+saw+pulse+ring+gate =C#5\n    wave tri+gate =D5\n    adsr f f f f\n    adsr 1 1 1 1\n"
+                               "[pulse1]\n    sweep +40 x8\n[pulse2]\n    pingpong 100 900 20\n[pulse3]\n    set 2048\n    set 100\n"
+                               "[filter]\n    cutoff 2047, res 12, mode lp+bp+hp, route 13, volume 9\n    sweep -4 x60\n    res 1, mode bp, route 2, volume 1\n";
+} // namespace
+
+TEST_CASE ("Table marks on the pages: a badge never covers the value, every caption line fits whole, nothing overlaps, a mark moves nothing",
+           "[bside-ui][table][marks][pages][layout]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("upper.chip.model", 0.0f);
+    for (int part = 0; part < 2; ++part)
+    {
+        for (int page : { 0, 1 })
+        {
+            rig.editor->selectPage (page, part);
+            settle (rig);
+        }
+        const auto before = controlBounds (rig, part);
+        { const auto err = rig.proc.getPresets().setTable (part, linesOfText (kEveryLane)); INFO (err); REQUIRE (err.isEmpty()); }
+        settle (rig);
+        CHECK (controlBounds (rig, part) == before); // the lines are reserved: nothing moves
+
+        for (int page : { 0, 1 })
+        {
+            rig.editor->selectPage (page, part);
+            settle (rig);
+            juce::Component& root = page == 0 ? static_cast<juce::Component&> (rig.editor->getOscillatorsPage (part))
+                                              : static_cast<juce::Component&> (rig.editor->getFilterChipPage (part));
+            std::vector<vs::ui::BoundComponent*> bound;
+            collectVisible (root, bound);
+            int badges = 0, marked = 0;
+            for (auto* c : bound)
+            {
+                if (! c->hasOverrideMark())
+                    continue;
+                ++marked;
+                INFO (c->getComponentID() << " badge '" << c->getDrawnOverrideBadge() << "'");
+                if (c->getDrawnOverrideBadge().isEmpty())
+                    continue;
+                ++badges;
+                const auto b = c->getOverrideBadgeArea();
+                CHECK (c->getLocalBounds().toFloat().contains (b));
+                CHECK (b.getBottom() <= static_cast<float> (vs::ui::metrics::kLabelRow)); // on the label row
+                // after the label's text and left of the value text drawn now
+                CHECK (b.getX() >= vs::ui::PreparedText::widthOf (c->getLabel(), rig.editor->getTheme().fonts().text));
+                if (dynamic_cast<vs::ui::Slider*> (c) != nullptr)
+                    CHECK (b.getRight() <= static_cast<float> (c->getWidth()) - vs::ui::PreparedText::widthOf (c->drawnText(), rig.editor->getTheme().fonts().textBold));
+            }
+            CHECK (marked > 0);
+            CHECK (badges > 0);
+            std::vector<bs::ui::MarkLine*> lines;
+            collectVisible (root, lines);
+            CHECK (lines.size() >= (page == 0 ? 12u : 7u));
+            for (auto* l : lines)
+            {
+                INFO (l->getComponentID() << ": " << l->getText());
+                CHECK (l->fits());
+                // no sibling overlaps the line
+                for (auto* sib : l->getParentComponent()->getChildren())
+                    if (sib != l && sib->isVisible())
+                    {
+                        INFO ("sibling " << sib->getComponentID() << " / " << sib->getTitle());
+                        CHECK_FALSE (sib->getBounds().intersects (l->getBounds()));
+                    }
+            }
+        }
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+        settle (rig);
+    }
 }

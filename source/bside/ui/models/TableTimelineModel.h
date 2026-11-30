@@ -82,6 +82,7 @@ struct CaptionSource
     State state = State::setLater;    // setLater: the run does not reach the table's write before the note-off
     double value = 0.0;               // the first value written (register units, or the field's value)
     bool moves = false;               // more than one distinct value before the note-off
+    int step = -1;                    // the held step whose value `value` is (value only)
 };
 
 /** The register fields a caption can come from. */

@@ -11,6 +11,7 @@
 #include "bside/ui/FilterModeToggles.h"
 #include "bside/ui/PageSupport.h"
 #include "bside/ui/RoutingView.h"
+#include "bside/ui/TableMarkSource.h"
 #include "bside/ui/models/ChipFilterResponse.h"
 #include "common/ui/controls/SegmentedSwitch.h"
 #include "common/ui/controls/Slider.h"
@@ -56,6 +57,7 @@ private:
     void mirrorChanged (int index, bool valueChanged) override;
     void mirrorIdle (double nowMs) override;
     void readTable();
+    void showMarks (const TableMarkSource::PartState& st);
     /** The part's parameters as the mirror shows them; with `live`, the cutoff and resonance as the parameters hold them now
         (a drag writes them before the next tick). */
     PartParams paramsNow (bool live) const;
@@ -74,6 +76,9 @@ private:
     vs::ui::SegmentedSwitch topology, chipModel, volumeClick, resolution;
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
     std::unique_ptr<juce::Component> modelANote; // "On Model A the Hz can fall while the number rises."; visible on Model A only
+    /** The marks' lines (9.9.7), reserved under the controls: the mode toggles (with the badge: the buttons draw none), under the
+        curve, the cutoff, the resonance, key follow, velocity to cutoff and the chip volume. The routing's is the routing view's. */
+    MarkLine modeLine, curveLine, cutoffLine, resonanceLine, keyFollowLine, softerLine, volumeLine;
 
     int modeIndex = -1, modelIndex = -1, osc1FilterIndex = -1, osc2FilterIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
     std::vector<int> curveInputs;

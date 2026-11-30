@@ -11,9 +11,11 @@
 // moved. Inactive rules (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle, and the four
 // envelope sliders (and the picture, dimmed) need the wave on or rows in the compiled table's wave lane N (read again
 // when the part's table generation changes). The "set by table" marks (TableMarkSource) are set on the bound controls of the page
-// (BoundComponent::setOverrideMark).
+// (BoundComponent::setOverrideMark: the badge beside the label) and their captions are shown on lines reserved under the controls
+// (MarkLine: waveform, tuning, pulse width, sync and ring together, the envelope under its picture), so a mark moves nothing.
 
 #include "bside/ui/PageSupport.h"
+#include "bside/ui/TableMarkSource.h"
 #include "bside/ui/models/ChipEnvelopeModel.h"
 #include "bside/ui/models/ChipScopeModel.h"
 #include "common/ui/controls/SegmentedSwitch.h"
@@ -40,6 +42,9 @@ public:
         std::unique_ptr<vs::ui::SegmentedSwitch> wave;
         std::unique_ptr<vs::ui::Slider> coarse, fine, pulseWidth, attack, decay, sustain, release;
         std::unique_ptr<vs::ui::Toggle> sync, ring;
+        /** The marks' lines (9.9.7): under the scope, the waveform, the tuning (coarse and fine share one caption), the pulse width,
+            the sync and ring pair (with the badge: the toggles draw none) and the envelope picture. */
+        std::unique_ptr<MarkLine> scopeLine, waveLine, tuneLine, pwLine, syncRingLine, envelopeLine;
         model::ChipScopeModel scopeModel;
         model::ChipEnvelopeModel envelopeModel;
         juce::String scopeCaption; // wave name (and the width for waves with Pulse), or the Off sentence; made on recompute
@@ -73,6 +78,7 @@ private:
     void recomputeScopes();
     void updateCaptions();
     void readTableLanes();
+    void showMarks (const TableMarkSource::PartState& st);
     vs::ui::model::EnvelopeShape envelopeShape (int osc, const vs::ui::model::EnvelopeValues& v);
 
     PageServices& services;

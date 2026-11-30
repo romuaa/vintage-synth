@@ -7,7 +7,6 @@ namespace vs::ui
 namespace
 {
 const juce::String kInactiveSuffix { " (no effect in this mode)" };
-const juce::String kMarkPrefix { " (set elsewhere: " };
 } // namespace
 
 /** Lays the override mark out when the control's size changes (subclasses own resized()). */
@@ -21,6 +20,27 @@ public:
         if (wasResized)
             owner.layoutOverrideMark();
     }
+
+private:
+    BoundComponent& owner;
+};
+
+/** Over the badge: shows the mark's help when hovered (the editor's help reads the hovered component's help id); passes the
+    mouse on to the control, so the badge never takes a click away from it. Draws nothing, not a screen-reader item (the mark
+    is in the control's own description). */
+class BoundComponent::MarkHover final : public juce::Component
+{
+public:
+    explicit MarkHover (BoundComponent& o) : owner (o)
+    {
+        setAccessible (false);
+        setWantsKeyboardFocus (false);
+    }
+    void mouseDown (const juce::MouseEvent& e) override { owner.mouseDown (e.getEventRelativeTo (&owner)); }
+    void mouseDrag (const juce::MouseEvent& e) override { owner.mouseDrag (e.getEventRelativeTo (&owner)); }
+    void mouseUp (const juce::MouseEvent& e) override { owner.mouseUp (e.getEventRelativeTo (&owner)); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { owner.mouseDoubleClick (e.getEventRelativeTo (&owner)); }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { owner.mouseWheelMove (e.getEventRelativeTo (&owner), w); }
 
 private:
     BoundComponent& owner;
@@ -41,7 +61,8 @@ juce::String partPrefix (int part)
 
 BoundComponent::BoundComponent (UiContext& c, const juce::String& paramId, const juce::String& labelText, int partIndex,
                                 const juce::String& controlType, Placement placement, int captions)
-    : ctx (c), handle (c.mirror, c.mirror.indexOf (paramId)), label (labelText), part (partIndex), accentColour (accentFor (partIndex))
+    : ctx (c), handle (c.mirror, c.mirror.indexOf (paramId)), label (labelText), part (partIndex), accentColour (accentFor (partIndex)),
+      controlKind (controlType)
 {
     jassert (handle.getIndex() >= 0); // unknown parameter ID
     ctx.mirror.subscribe (handle.getIndex(), this);
@@ -61,6 +82,7 @@ BoundComponent::BoundComponent (UiContext& c, const juce::String& paramId, const
 BoundComponent::~BoundComponent()
 {
     markLayout.reset();
+    markHover.reset();
     ctx.mirror.unsubscribe (this);
     ctx.mirror.removeIdleClient (this);
 }
@@ -75,15 +97,29 @@ void BoundComponent::setInactive (bool shouldBeInactive)
     refresh();
 }
 
-void BoundComponent::setOverrideMark (const juce::String& caption, const juce::String& badge)
+void BoundComponent::setOverrideMark (const juce::String& caption, const juce::String& badge, const juce::String& shortBadge, const juce::String& helpId)
 {
-    if (overrideMarked && caption == overrideCaption && badge == overrideBadge)
+    if (overrideMarked && caption == overrideCaption && badge == overrideBadge && shortBadge == overrideShortBadge && helpId == overrideHelpId)
         return;
     overrideMarked = true;
     overrideCaption = caption;
     overrideBadge = badge;
+    overrideShortBadge = shortBadge;
+    overrideHelpId = helpId;
     if (markLayout == nullptr)
         markLayout = std::make_unique<MarkLayout> (*this);
+    if (helpId.isNotEmpty())
+    {
+        if (markHover == nullptr)
+        {
+            markHover = std::make_unique<MarkHover> (*this);
+            addChildComponent (*markHover);
+        }
+        markHover->getProperties().set (helpIdProperty(), helpId);
+        markHover->getProperties().set (helpLabelProperty(), badge.isNotEmpty() ? badge.substring (0, 1) + badge.substring (1).toLowerCase() : label);
+    }
+    else if (markHover != nullptr)
+        markHover->setVisible (false);
     layoutOverrideMark();
     describeOverrideMark();
     repaint();
@@ -96,57 +132,107 @@ void BoundComponent::clearOverrideMark()
     overrideMarked = false;
     overrideCaption.clear();
     overrideBadge.clear();
+    overrideShortBadge.clear();
+    overrideHelpId.clear();
+    drawnBadge.clear();
+    markBadgeArea = {};
     markBadgeText.clear();
-    markCaptionText.clear();
+    if (markHover != nullptr)
+        markHover->setVisible (false);
     describeOverrideMark();
     repaint();
 }
 
 void BoundComponent::describeOverrideMark()
 {
-    // Description = help text [+ mark] [+ inactive suffix]: setInactive cuts at its suffix and keeps the mark.
-    auto d = getDescription().upToFirstOccurrenceOf (kInactiveSuffix, false, false).upToFirstOccurrenceOf (kMarkPrefix, false, false);
+    // Description = help text [+ " (" mark ")"] [+ inactive suffix]: the suffix applied last time is cut off and the new one added,
+    // so setInactive (which cuts at its own suffix) keeps the mark.
+    auto d = getDescription();
+    if (inactive && d.endsWith (kInactiveSuffix))
+        d = d.dropLastCharacters (kInactiveSuffix.length());
+    if (appliedMarkSuffix.isNotEmpty() && d.endsWith (appliedMarkSuffix))
+        d = d.dropLastCharacters (appliedMarkSuffix.length());
+    appliedMarkSuffix.clear();
     if (overrideMarked)
-        d << kMarkPrefix << overrideBadge.toLowerCase() << (overrideCaption.isNotEmpty() ? ", " + overrideCaption : juce::String()) << ")";
+    {
+        juce::String help;
+        if (overrideHelpId.isNotEmpty())
+            if (const auto* text = ctx.help.find (overrideHelpId.toStdString()))
+                help = juce::String::fromUTF8 (text->c_str());
+        appliedMarkSuffix << " (" << overrideCaption << (help.isNotEmpty() ? ". " + help : juce::String()) << ")";
+        d << appliedMarkSuffix;
+    }
     if (inactive)
         d << kInactiveSuffix;
     setDescription (d);
+}
+
+juce::Rectangle<float> BoundComponent::overrideBadgeSpace() const
+{
+    const auto r = getLocalBounds().toFloat();
+    const bool labelRow = controlKind == "Slider" || controlKind == "SegmentedSwitch";
+    if (controlKind == "Toggle" || (labelRow && (label.isEmpty() || r.getHeight() < static_cast<float> (metrics::kLabelRow) * 2.0f)))
+        return {}; // no label row: the page shows the badge outside the control
+    if (! labelRow)
+        return r.withHeight (juce::jmin (16.0f, r.getHeight()));
+    // after the label's text, left of the widest value text a slider can show (the text at five places of its range and now:
+    // the badge never moves while the value changes)
+    const float left = PreparedText::widthOf (label, ctx.theme.fonts().text) + 6.0f;
+    float valueW = 0.0f;
+    if (controlKind == "Slider")
+    {
+        const auto& font = ctx.theme.fonts().textBold;
+        for (const float v : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+            valueW = juce::jmax (valueW, PreparedText::widthOf (handle.textFor (v), font));
+        valueW = juce::jmax (valueW, PreparedText::widthOf (drawnString, font)) + 8.0f;
+    }
+    const float right = r.getWidth() - valueW;
+    return right > left ? juce::Rectangle<float> (left, 0.0f, right - left, static_cast<float> (metrics::kLabelRow)) : juce::Rectangle<float>();
 }
 
 void BoundComponent::layoutOverrideMark()
 {
     if (! overrideMarked)
         return;
-    const auto r = getLocalBounds().toFloat();
+    const auto space = overrideBadgeSpace();
     const auto& badgeFont = ctx.theme.fonts().badgeBold;
-    const auto& captionFont = ctx.theme.fonts().small;
-    const float rowH = juce::jmin (16.0f, r.getHeight());
-    const float badgeW = juce::jmin (r.getWidth(), PreparedText::widthOf (overrideBadge, badgeFont) + 10.0f);
-    markBadgeArea = { r.getRight() - badgeW, r.getY() + 1.0f, badgeW, rowH - 2.0f };
-    const float captionW = overrideCaption.isEmpty() ? 0.0f
-                                                     : juce::jmin (r.getWidth() * 0.6f - badgeW - 4.0f,
-                                                                   PreparedText::widthOf (overrideCaption, captionFont) + 2.0f);
-    const auto captionArea = juce::Rectangle<float> (markBadgeArea.getX() - 4.0f - juce::jmax (0.0f, captionW), r.getY(), juce::jmax (0.0f, captionW), rowH);
-    markBackArea = captionW > 0.0f ? captionArea.getUnion (markBadgeArea).expanded (2.0f, 0.0f) : markBadgeArea;
-    markBadgeText.setLine (overrideBadge, badgeFont, markBadgeArea, juce::Justification::centred);
-    if (captionW > 0.0f)
-        markCaptionText.setLine (overrideCaption, captionFont, captionArea, juce::Justification::centredRight);
+    const bool labelRow = controlKind == "Slider" || controlKind == "SegmentedSwitch";
+    drawnBadge.clear();
+    markBadgeArea = {};
+    for (const auto* candidate : { &overrideBadge, &overrideShortBadge })
+    {
+        if (candidate->isEmpty() || space.isEmpty())
+            continue;
+        const float w = PreparedText::widthOf (*candidate, badgeFont) + 10.0f;
+        if (w > space.getWidth())
+            continue;
+        const float h = juce::jmin (14.0f, space.getHeight());
+        markBadgeArea = { labelRow ? space.getX() : space.getRight() - w, space.getCentreY() - h * 0.5f, w, h };
+        drawnBadge = *candidate;
+        break;
+    }
+    if (drawnBadge.isNotEmpty())
+        markBadgeText.setLine (drawnBadge, badgeFont, markBadgeArea, juce::Justification::centred);
     else
-        markCaptionText.clear();
+        markBadgeText.clear();
+    if (markHover != nullptr)
+    {
+        markHover->setBounds (markBadgeArea.getSmallestIntegerContainer());
+        markHover->setVisible (overrideHelpId.isNotEmpty() && drawnBadge.isNotEmpty());
+    }
 }
 
 void BoundComponent::paintOverChildren (juce::Graphics& g)
 {
-    if (! overrideMarked)
+    if (! overrideMarked || drawnBadge.isEmpty())
         return;
+    // outlined in the control's accent (not a warning fill: the mark is information, not an error)
+    const auto c = inactive ? accent().withAlpha (metrics::kInactiveAlpha) : accent();
     g.setColour (colour (Tok::BgPanel));
-    g.fillRect (markBackArea);
-    g.setColour (colour (Tok::Warn));
     g.fillRoundedRectangle (markBadgeArea, markBadgeArea.getHeight() * 0.5f);
-    g.setColour (colour (Tok::TextOnAccent));
+    g.setColour (c);
+    g.drawRoundedRectangle (markBadgeArea.reduced (0.5f), markBadgeArea.getHeight() * 0.5f, 1.0f);
     markBadgeText.draw (g);
-    g.setColour (colour (Tok::TextPrimary));
-    markCaptionText.draw (g);
 }
 
 void BoundComponent::addTextDependency (int paramIndex)

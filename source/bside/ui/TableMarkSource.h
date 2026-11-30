@@ -7,6 +7,12 @@
 //
 // The captions describe one note, middle C (60) at full velocity, played at rest: the display run of 9.9.4.4. A value comes
 // out in the parameter's OWN text (its text function), a pitch as a note name.
+//
+// How a mark shows (the approved wireframe, 01b): a small badge outlined in the part's colour beside the control's label (drawn by
+// BoundComponent; a control without a label row, a toggle, gets its badge on the page's line instead), and the caption on its own
+// line UNDER the control or the group (MarkLine), the whole width, never cut: a shorter wording when the long one does not fit.
+// The pages reserve those lines, so a mark appearing moves nothing. A screen reader hears one plain phrase per control
+// ("set by the table: 25.0 %") with the help of `ui.table_owned`.
 
 #include "bside/engine/HostMapping.h"
 #include "bside/engine/Part.h"
@@ -26,15 +32,116 @@
 
 namespace bs::ui
 {
+/** One line under a control or a group that the table sets (9.9.7): an optional outlined badge (for controls that draw none
+    themselves), then the caption in small text, the whole width of the line. The long wording when it fits, else the short one
+    (never cut with an ellipsis when one of them fits). Hidden while empty. Hovering it shows the help `ui.table_owned`; a screen
+    reader reads it as static text. Message thread; paint() only draws what set() and resized() prepared. */
+class MarkLine final : public juce::Component
+{
+public:
+    MarkLine (vs::ui::UiContext& context, int partIndex, const juce::String& id) : ctx (context), part (partIndex)
+    {
+        setComponentID (id);
+        setWantsKeyboardFocus (false);
+        vs::ui::setHelp (*this, "ui.table_owned", "Set by table", ctx.help);
+        setVisible (false);
+    }
+
+    /** Shows `text` (or `shortText` when `text` does not fit), after `badge` when not empty; empty `text` hides the line. */
+    void set (const juce::String& text, const juce::String& shortText = {}, const juce::String& badge = {})
+    {
+        if (text == longText && shortText == shortWording && badge == badgeText)
+            return;
+        longText = text;
+        shortWording = shortText;
+        badgeText = badge;
+        layout();
+        setVisible (text.isNotEmpty());
+        repaint();
+    }
+    /** The wording drawn now (long or short; empty when hidden). */
+    const juce::String& getText() const noexcept { return drawnText; }
+    const juce::String& getBadge() const noexcept { return badgeText; }
+    /** Whether the drawn wording fits the line whole (tests: never cut). */
+    bool fits() const noexcept { return textFits; }
+    juce::Rectangle<float> getBadgeArea() const noexcept { return badgeArea; }
+    juce::Rectangle<float> getTextArea() const noexcept { return textArea; }
+
+    void resized() override { layout(); }
+    void paint (juce::Graphics& g) override
+    {
+        if (drawnText.isEmpty())
+            return;
+        const auto acc = vs::ui::accentFor (part);
+        if (! badgeArea.isEmpty())
+        {
+            g.setColour (acc);
+            g.drawRoundedRectangle (badgeArea.reduced (0.5f), badgeArea.getHeight() * 0.5f, 1.0f);
+            badgePrepared.draw (g);
+        }
+        g.setColour (vs::ui::colour (vs::ui::Tok::TextPrimary));
+        textPrepared.draw (g);
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
+    }
+
+private:
+    void layout()
+    {
+        const auto r = getLocalBounds().toFloat();
+        const auto& fonts = ctx.theme.fonts();
+        badgeArea = {};
+        badgePrepared.clear();
+        float x = r.getX();
+        if (badgeText.isNotEmpty())
+        {
+            const float w = vs::ui::PreparedText::widthOf (badgeText, fonts.badgeBold) + 10.0f;
+            badgeArea = { x, r.getCentreY() - 7.0f, w, 14.0f };
+            badgePrepared.setLine (badgeText, fonts.badgeBold, badgeArea, juce::Justification::centred);
+            x += w + 6.0f;
+        }
+        textArea = r.withLeft (x);
+        drawnText = longText;
+        textFits = vs::ui::PreparedText::widthOf (longText, fonts.small) <= textArea.getWidth();
+        if (! textFits && shortWording.isNotEmpty())
+        {
+            drawnText = shortWording;
+            textFits = vs::ui::PreparedText::widthOf (shortWording, fonts.small) <= textArea.getWidth();
+        }
+        if (drawnText.isNotEmpty())
+            textPrepared.setLine (drawnText, fonts.small, textArea, juce::Justification::centredLeft);
+        else
+            textPrepared.clear();
+        setTitle (badgeText.isNotEmpty() ? badgeText.substring (0, 1) + badgeText.substring (1).toLowerCase() + ": " + drawnText : drawnText);
+    }
+
+    vs::ui::UiContext& ctx;
+    int part;
+    juce::String longText, shortWording, badgeText, drawnText;
+    juce::Rectangle<float> badgeArea, textArea;
+    vs::ui::PreparedText badgePrepared, textPrepared;
+    bool textFits = true;
+};
+
 class TableMarkSource
 {
 public:
-    /** One marked control: its mirror index, which kind of caption it has and the caption. */
+    /** One marked control: its mirror index, which kind of caption it has, the caption the page shows under it (and a shorter
+        wording), the phrase a screen reader hears, the badge, and where the caption's value comes from. */
     struct Entry
     {
         int paramIndex = -1;
         vs::bside::program::MarkCaption kind = vs::bside::program::MarkCaption::writtenValue;
-        juce::String caption;
+        juce::String caption, shortCaption;
+        juce::String spoken;                            // "set by the table: 25.0 %"
+        juce::String badge { "SET BY TABLE" }, shortBadge { "TABLE" };
+        bool hasValue = false;                          // false: "set later by the table" (or no value: no effect)
+        int step = -1;                                  // the held step whose value the caption names (-1: none)
+        double value = 0.0;                             // that value (register units or the field's bits)
+        bool moves = false;
+        juce::String valueText;                         // the value in the parameter's own text ("25.0 %", "C5")
     };
 
     struct PartState
@@ -79,29 +186,77 @@ public:
     /** How many display runs were made (tests: the marks are recomputed per generation, not per tick). */
     int runs() const noexcept { return runCount; }
 
-    /** Applies `st` to the bound controls in `targets` (page order): the marked ones get their mark, the others lose theirs. */
+    /** Applies `st` to the bound controls in `targets` (page order): the marked ones get their mark (badge, spoken phrase, help
+        `ui.table_owned`), the others lose theirs. */
     static void apply (const PartState& st, const std::vector<vs::ui::BoundComponent*>& targets)
     {
         for (auto* c : targets)
         {
-            const Entry* hit = nullptr;
-            for (const auto& e : st.entries)
-                if (e.paramIndex == c->getParamIndex())
-                    hit = &e;
+            const Entry* hit = find (st, c->getParamIndex());
             if (hit == nullptr)
             {
                 if (c->hasOverrideMark())
                     c->clearOverrideMark();
             }
-            else if (! c->hasOverrideMark() || c->getOverrideCaption() != hit->caption)
-            {
-                // a toggle is narrow: its badge is the short word, so that the caption beside it has room
-                if (dynamic_cast<vs::ui::Toggle*> (c) != nullptr)
-                    c->setOverrideMark (hit->caption, "TABLE");
-                else
-                    c->setOverrideMark (hit->caption);
-            }
+            else
+                c->setOverrideMark (hit->spoken, hit->badge, hit->shortBadge, "ui.table_owned");
         }
+    }
+
+    /** The entry of the control with mirror index `paramIndex`, or null. */
+    static const Entry* find (const PartState& st, int paramIndex) noexcept
+    {
+        for (const auto& e : st.entries)
+            if (e.paramIndex == paramIndex)
+                return &e;
+        return nullptr;
+    }
+
+    /** Shows the caption of `c`'s entry on `line` (hidden when `c` is not marked). */
+    static void showCaption (const PartState& st, const vs::ui::BoundComponent& c, MarkLine& line)
+    {
+        const Entry* e = find (st, c.getParamIndex());
+        if (e == nullptr)
+            line.set ({});
+        else
+            line.set (e->caption, e->shortCaption);
+    }
+
+    /** One line for a group of toggles or switches that draw no badge themselves (sync and ring; the three routings): the badge
+        first, then "table: " and each marked control's `name` with its value (the parameter's own text, in lower case when
+        `lower`), once; ", then moves" when any of them moves. Hidden when none is marked. */
+    static void showGroup (const PartState& st, const std::vector<std::pair<const vs::ui::BoundComponent*, juce::String>>& members, bool lower,
+                           MarkLine& line)
+    {
+        juce::String text, shortText;
+        bool moves = false, later = false, any = false;
+        for (const auto& [c, name] : members)
+        {
+            const Entry* e = find (st, c->getParamIndex());
+            if (e == nullptr)
+                continue;
+            any = true;
+            if (! e->hasValue)
+            {
+                later = true;
+                continue;
+            }
+            moves = moves || e->moves;
+            const auto v = lower ? e->valueText.toLowerCase() : e->valueText;
+            text << (text.isEmpty() ? "table: " : ", ") << name << " " << v;
+        }
+        if (! any)
+        {
+            line.set ({});
+            return;
+        }
+        if (text.isEmpty())
+            text = "set later by the table";
+        else if (moves)
+            text << ", then moves";
+        else if (later)
+            text << "; the rest later";
+        line.set (text, shortText, "SET BY TABLE");
     }
 
     /** Every bound control below `root`, with a param index. */
@@ -233,121 +388,143 @@ private:
                 const int index = mirror.indexOf (prefix + marked[i].suffix);
                 if (index < 0)
                     continue;
-                next.entries.push_back ({ index, marked[i].caption, captionFor (marked[i], index, prefix) });
+                Entry e;
+                e.paramIndex = index;
+                e.kind = marked[i].caption;
+                if (fill (e, marked[i], index, prefix))
+                    next.entries.push_back (std::move (e));
             }
         }
         st = std::move (next);
     }
 
-    /** 9.9.7's caption column. */
-    juce::String captionFor (const vs::bside::program::MarkedControl& m, int index, const juce::String& partPrefix) const
+    /** The step from which `src`'s value is the table's (the caption source's first owned step), for the tests' voice comparison. */
+    static int stepOf (const model::CaptionSource& src) noexcept { return src.state == model::CaptionSource::State::value ? src.step : -1; }
+
+    /** 9.9.7's caption column: fills `e` (caption, short caption, spoken phrase, badge, value) for the marked control `m`; false when
+        the control is not marked after all (the run shows the mapping row does not apply). */
+    bool fill (Entry& e, const vs::bside::program::MarkedControl& m, int index, const juce::String& partPrefix) const
     {
         using vs::bside::program::MarkCaption;
+        using Src = model::CaptionSource;
+        using F = model::CaptionField;
+        const juce::String later ("set later by the table");
+        const auto setLater = [&] {
+            e.hasValue = false;
+            e.caption = later;
+            e.spoken = "set by the table later in the note";
+            return true;
+        };
+        const auto written = [&] (const Src& src, const juce::String& valueText, const juce::String& shortValue = {}) {
+            e.hasValue = true;
+            e.step = stepOf (src);
+            e.value = src.value;
+            e.moves = src.moves;
+            e.valueText = valueText;
+            e.caption = "table: " + valueText + (src.moves ? ", then moves" : "");
+            if (shortValue.isNotEmpty())
+                e.shortCaption = "table: " + shortValue + (src.moves ? ", moves" : "");
+            e.spoken = "set by the table: " + valueText + (src.moves ? ", then the table moves it" : "");
+            return true;
+        };
         if (m.caption == MarkCaption::noEffect)
-            return "no effect: the table sets the cutoff";
+        {
+            e.caption = "no effect: the table sets the cutoff";
+            e.spoken = e.caption;
+            e.badge = "NO EFFECT";
+            e.shortBadge = {};
+            return true;
+        }
         const std::string suffix (m.suffix);
         const bool isOsc = suffix.rfind ("osc", 0) == 0 && suffix.size() > 5 && suffix[4] == '.';
         const int n = isOsc ? suffix[3] - '1' : 0;
         const std::string what = isOsc ? suffix.substr (5) : suffix;
-        using F = model::CaptionField;
         const auto osc = [n] (F first) { return static_cast<F> (static_cast<int> (first) + n); };
         const auto source = [&] (F f) { return timeline->captionSource (f); };
-        const juce::String later ("set later by the table");
-        const auto written = [&] (const model::CaptionSource& src, const juce::String& text) {
-            return "table: " + text + (src.moves ? ", then moves" : "");
-        };
-        using Src = model::CaptionSource;
         if (m.caption == MarkCaption::notePitch)
         {
             const auto src = source (osc (F::frequency1));
             if (src.state != Src::State::value)
-                return later;
+                return setLater();
             return written (src, noteName (static_cast<int> (std::lround (timeline->noteNumberOf (src.value)))) + ", fixed pitch");
         }
         if (m.caption == MarkCaption::adsr)
         {
             const auto src = source (osc (F::envelope1));
             if (src.state != Src::State::value)
-                return later;
+                return setLater();
             const int v = static_cast<int> (src.value);
             const auto oscId = suffix.substr (0, 5); // "oscN."
-            const auto id = [&] (const char* tail) { return mirror.indexOf (partPrefix + oscId + tail); };
             const auto stage = [&] (const char* tail, int value) {
-                const int i = id (tail);
+                const int i = mirror.indexOf (partPrefix + oscId + tail);
                 return i < 0 ? juce::String (value) : textOf (i, value);
             };
-            return "Table at each note: A " + stage ("attack", (v >> 12) & 15) + ", D " + stage ("decay", (v >> 8) & 15) + ", S " + stage ("sustain", (v >> 4) & 15)
-                   + ", R " + stage ("release", v & 15) + (src.moves ? ", then moves" : "");
+            const auto a = stage ("attack", (v >> 12) & 15), d = stage ("decay", (v >> 8) & 15), s = stage ("sustain", (v >> 4) & 15), r = stage ("release", v & 15);
+            written (src, "attack " + a + ", decay " + d + ", sustain " + s + ", release " + r, "A " + a + ", D " + d + ", S " + s + ", R " + r);
+            // the control's own stage, for the screen reader
+            const auto own = what == "attack" ? a : (what == "decay" ? d : (what == "sustain" ? s : r));
+            e.spoken = "set by the table: " + own + (src.moves ? ", then the table moves it" : "");
+            return true;
         }
         // writtenValue
-        Src src;
-        juce::String text;
-        const auto valueOf = [&] (F f) {
-            src = source (f);
-            return static_cast<int> (src.value);
-        };
         if (what == "wave" || what == "sync" || what == "ring")
         {
-            const int v = valueOf (osc (F::control1));
+            const auto src = source (osc (F::control1));
             if (src.state != Src::State::value)
-                return later;
+                return setLater();
+            const int v = static_cast<int> (src.value);
             if (what == "sync")
-                text = textOf (index, (v >> 1) & 1);
-            else if (what == "ring")
-                text = textOf (index, (v >> 2) & 1);
-            else
-            {
-                int w = 0;
-                for (int k = 0; k < 9; ++k)
-                    if (vs::bside::engine::hostmap_detail::kWaveBits[static_cast<std::size_t> (k)] == (v & 0xf0))
-                        w = k;
-                text = textOf (index, w);
-            }
+                return written (src, textOf (index, (v >> 1) & 1));
+            if (what == "ring")
+                return written (src, textOf (index, (v >> 2) & 1));
+            int w = 0;
+            for (int k = 0; k < 9; ++k)
+                if (vs::bside::engine::hostmap_detail::kWaveBits[static_cast<std::size_t> (k)] == (v & 0xf0))
+                    w = k;
+            return written (src, textOf (index, w));
         }
-        else if (what == "pw")
+        if (what == "pw")
         {
-            const auto s = source (osc (F::pulse1));
-            if (s.state != Src::State::value)
-                return later;
-            src = s;
-            text = textOf (index, s.value * 100.0 / static_cast<double> (bs::map::kPulseWidthMax));
-        }
-        else if (what == "filter.cutoff")
-        {
-            const auto s = source (F::cutoff);
-            if (s.state != Src::State::value)
-                return later;
-            src = s;
-            text = textOfNormalised (index, s.value / static_cast<double> (bs::map::kCutoffMax));
-        }
-        else if (what == "filter.resonance" || what == "chip.volume")
-        {
-            const int v = valueOf (what == "filter.resonance" ? F::resonance : F::volume);
+            const auto src = source (osc (F::pulse1));
             if (src.state != Src::State::value)
-                return later;
-            text = textOf (index, v);
+                return setLater();
+            return written (src, textOf (index, src.value * 100.0 / static_cast<double> (bs::map::kPulseWidthMax)));
         }
-        else if (what == "filter.mode")
+        if (what == "filter.cutoff")
         {
-            const int v = valueOf (F::mode);
+            const auto src = source (F::cutoff);
             if (src.state != Src::State::value)
-                return later;
+                return setLater();
+            return written (src, textOfNormalised (index, src.value / static_cast<double> (bs::map::kCutoffMax)));
+        }
+        if (what == "filter.resonance" || what == "chip.volume")
+        {
+            const auto src = source (what == "filter.resonance" ? F::resonance : F::volume);
+            if (src.state != Src::State::value)
+                return setLater();
+            return written (src, textOf (index, static_cast<int> (src.value)));
+        }
+        if (what == "filter.mode")
+        {
+            const auto src = source (F::mode);
+            if (src.state != Src::State::value)
+                return setLater();
+            const int v = static_cast<int> (src.value);
             int k = 0;
             for (int i = 0; i < 8; ++i)
                 if (vs::bside::engine::hostmap_detail::kModeBits[static_cast<std::size_t> (i)] == v)
                     k = i;
-            text = textOf (index, k);
+            return written (src, textOf (index, k));
         }
-        else if (what == "filter" && isOsc)
+        if (what == "filter" && isOsc)
         {
-            const int v = valueOf (F::routing);
+            const auto src = source (F::routing);
             if (src.state != Src::State::value)
-                return later;
-            text = textOf (index, (v >> n) & 1);
+                return setLater();
+            // in the routing switch's own words (its segments), not the parameter's On / Off
+            return written (src, ((static_cast<int> (src.value) >> n) & 1) != 0 ? juce::String ("Filter") : juce::String ("Direct"));
         }
-        else
-            return later;
-        return written (src, text);
+        return setLater();
     }
 
     vs::presets::PresetManager& presets;

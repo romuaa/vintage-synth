@@ -40,6 +40,10 @@ public:
     void resized() override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
+protected:
+    /** No badge on the buttons: the page shows the mark's badge and caption on the line under them (9.9.7). */
+    juce::Rectangle<float> overrideBadgeSpace() const override { return {}; }
+
 private:
     class Button;
 

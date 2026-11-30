@@ -328,6 +328,7 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
     if (k0 >= end)
         return out; // set later by the table (or never)
     out.state = CaptionSource::State::value;
+    out.step = k0;
     out.value = fieldOf ((*columns)[static_cast<std::size_t> (k0)].regs);
     for (int k = k0 + 1; k < end; ++k)
         if (! sameValue (fieldOf ((*columns)[static_cast<std::size_t> (k)].regs), out.value))

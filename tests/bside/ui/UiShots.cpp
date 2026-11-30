@@ -5,7 +5,10 @@
 //
 //   VS_UISHOT_DIR=$TMPDIR/shots BSideTests "[.uishots]"
 //
-// File names: <page>[_lower|_upper]_<scene>_<percent>.png; the scenes are arp, drum, pad and mistakes.
+// File names: <page>[_lower|_upper]_<scene>_<percent>.png; the scenes are arp, drum, pad, mistakes and, for the "set by table"
+// marks on the Oscillators and the Filter + Chip page (9.9.7): cutoff (a filter lane with `cutoff` and sweeps, a pulse sweep and ring
+// on Lower; another filter table on Upper), sweep (a filter lane that only sweeps) and lanes (a hand-written table that writes every
+// lane, with combined waves, on Lower; the drum's table on Upper).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -130,6 +133,34 @@ TEST_CASE ("B-Side UI shots: every page and part at 75, 100 and 200 % with an ar
     for (int i = 0; i < 10; ++i)
         rig.tick();
     everyScale ("mistakes");
+    code.undo(); // the draft goes: the next scenes show the applied tables
+    for (int i = 0; i < 10; ++i)
+        rig.tick();
+
+    // marks: a filter lane with `cutoff` and a sweep, a pulse sweep, ring (Lower); a cutoff and a long sweep (Upper, another table)
+    loadProgram (rig, "Ring Bass");
+    REQUIRE (rig.proc.getPresets().applyToneFromSlot (slotOf (rig.proc, "Band Sweep"), 0, 1).isEmpty());
+    rig.set ("key.mode", 1.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    everyScale ("cutoff");
+    // marks: a filter lane that only sweeps (the Cutoff is where the sweep starts; key follow and velocity still act)
+    loadProgram (rig, "Narrow Band Lead");
+    everyScale ("sweep");
+    // marks on every lane: combined waves with Noise, a fixed pitch, an envelope, a pulse sweep, every filter command (Lower); the
+    // drum's table on Upper
+    loadProgram (rig, "Short Kick");
+    REQUIRE (rig.proc.getPresets().applyToneFromSlot (slotOf (rig.proc, "Short Kick"), 0, 1).isEmpty());
+    REQUIRE (rig.proc.getPresets()
+                 .setTable (0, { "bside-table 1", "[wave1]", "    adsr 0 9 a 9, wave noise+pulse+gate =C5", "[wave2]", "    wave saw+sync+gate +7",
+                                 "[wave3]", "    wave tri+ring+gate +0", "[pulse1]", "    sweep +40 x8", "[pulse2]", "    pingpong 100 900 20", "[filter]",
+                                 "    cutoff 600, res 12, mode bp+hp, route 13, volume 9", "    sweep -4 x60" })
+                 .isEmpty());
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("key.mode", 1.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    everyScale ("lanes");
 }
 
 // Hidden "[.uibudgets]" (docs/architecture.md 9.9.9): the editor's costs, best of several runs, printed for the status record.

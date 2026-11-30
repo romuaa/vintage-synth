@@ -74,6 +74,10 @@ const Allowed kAllowList[] {
     //     scroll bars are JUCE's and mouse-only: the keys scroll the text (arrows, Page Up/Down, Home, End).
     { "TableTextEditor", Kind::Container, true, "E6: the editor panel; the code editor and the Apply, Revert and Clear buttons are the checked targets" },
     { "ScrollBar", Kind::Alternative, false, "E6: JUCE's scroll bars inside the code editor: mouse only, the keyboard scrolls the same text" },
+    // E8: the "set by table" marks (9.9.7). The caption line under a control is static text (role and name required); the area over
+    //     a control's badge only shows the mark's help on hover and passes clicks on to the control, whose description carries the mark.
+    { "MarkLine", Kind::Display, false, "E8: a mark's caption line (static text with a name, help on hover); nothing to operate" },
+    { "MarkHover", Kind::Alternative, false, "E8: the hover area over a mark's badge (help for the mouse); the control's own description has the mark" },
 };
 
 const Allowed* allowedFor (const juce::Component& c)
