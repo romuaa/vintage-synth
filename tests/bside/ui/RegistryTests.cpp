@@ -100,7 +100,7 @@ TEST_CASE ("Registry: the aliased captions are as many as the choices (Fixed rat
     const std::map<juce::String, int> aliasCounts {
         { "lower.tick.rate", 3 },   { "upper.tick.rate", 3 },   { "lower.osc1.filter", 2 }, { "lower.osc2.filter", 2 }, { "lower.osc3.filter", 2 },
         { "upper.osc3.filter", 2 }, { "lower.osc3.mute", 2 },   { "upper.osc3.mute", 2 },   { "chip.clock", 2 },         { "lower.tick.sync", 4 },
-        { "lower.tick.mult", 8 },   { "lower.filter.topology", 2 }, { "lower.porta.mode", 2 }, { "lower.osc1.wave", 9 },  { "lower.filter.mode", 8 },
+        { "lower.tick.mult", 8 },   { "lower.filter.topology", 2 }, { "lower.porta.mode", 2 }, { "lower.osc1.wave", 9 },
         { "lower.chip.model", 2 },  { "lower.restart.policy", 3 }
     };
     for (const auto& [id, count] : aliasCounts)

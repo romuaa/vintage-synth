@@ -38,7 +38,7 @@ const Expect kPerPart[] {
     { "osc1.sustain", "oscillators", "Sustain", "Slider" }, { "osc2.sustain", "oscillators", "Sustain", "Slider" }, { "osc3.sustain", "oscillators", "Sustain", "Slider" },
     { "osc1.release", "oscillators", "Release", "Slider" }, { "osc2.release", "oscillators", "Release", "Slider" }, { "osc3.release", "oscillators", "Release", "Slider" },
     // 9.9.3.2
-    { "filter.mode", "filter", "Passes", "SegmentedSwitch" }, { "filter.cutoff", "filter", "Cutoff", "Slider" }, { "filter.resonance", "filter", "Resonance", "Slider" },
+    { "filter.mode", "filter", "Passes", "SegmentedSwitch|FilterModeToggles" }, { "filter.cutoff", "filter", "Cutoff", "Slider" }, { "filter.resonance", "filter", "Resonance", "Slider" },
     { "filter.key_follow", "filter", "Key follow", "Slider" }, { "vel.cutoff", "filter", "Playing softer closes the filter by", "Slider" },
     { "filter.topology", "filter", "Filter for", "SegmentedSwitch" },
     { "osc1.filter", "filter", "", "SegmentedSwitch" }, { "osc2.filter", "filter", "", "SegmentedSwitch" }, { "osc3.filter", "filter", "", "SegmentedSwitch" },
@@ -104,7 +104,9 @@ TEST_CASE ("Controls: every per-part parameter's primary has the contract's labe
             REQUIRE (e != nullptr);
             CHECK (e->page == x.page);
             CHECK (e->part == (juce::String (x.page) == "play" ? -1 : part)); // the Play page is global: its registry part is -1
-            CHECK (e->control == x.control);
+            // one name, or the names the contract allows separated by '|' (filter.mode: the shell's switch, then step E4's
+            // three toggles, 9.9.4.6)
+            CHECK (juce::StringArray::fromTokens (x.control, "|", {}).contains (e->control));
             const auto* control = dynamic_cast<const ui::BoundComponent*> (e->view);
             REQUIRE (control != nullptr);
             CHECK (control->getLabel() == juce::String::fromUTF8 (x.label));
@@ -136,7 +138,11 @@ TEST_CASE ("Controls: the captions of every segmented control are in the paramet
             const auto* e = entryFor (reg, id);
             REQUIRE (e != nullptr);
             const auto* sw = dynamic_cast<const ui::SegmentedSwitch*> (e->view);
-            REQUIRE (sw != nullptr);
+            // filter.mode alone may have another primary (step E4's three toggles, tested in FilterChipTests.cpp): then
+            // only the parameter's own labels are checked here
+            const bool togglesAllowed = juce::String (c.suffix) == "filter.mode" && e->control == "FilterModeToggles";
+            if (! togglesAllowed)
+                REQUIRE (sw != nullptr);
             // The parameter's own labels, in order.
             auto& param = rig.editor->getMirror().parameter (rig.editor->getMirror().indexOf (id));
             REQUIRE (static_cast<size_t> (param.getNumSteps()) == c.choices.size());
@@ -144,6 +150,8 @@ TEST_CASE ("Controls: the captions of every segmented control are in the paramet
                 CHECK (param.getText (param.convertTo0to1 (static_cast<float> (i)), 0) == c.choices[i]);
             // The captions shown: the aliases of the contract when it gives them (one to one with the choices, in order), else the
             // parameter's own labels in order.
+            if (sw == nullptr)
+                continue;
             const auto& shown = c.aliases.empty() ? c.choices : c.aliases;
             CHECK (e->captions == static_cast<int> (c.choices.size()));
             REQUIRE (static_cast<size_t> (sw->getCaptions().size()) == shown.size());
@@ -241,6 +249,9 @@ TEST_CASE ("Controls: every primary is laid out inside the editor when its page 
                 if (e.page == "frame" || pageIndex.at (e.page) > 3 || pageIndex.at (e.page) != page || (e.part >= 0 && e.part != part))
                     continue;
                 auto* c = dynamic_cast<juce::Component*> (const_cast<ui::BoundControl*> (e.view));
+                // a graph handle's bindings are secondary and are not components (the handle is drawn by its graph)
+                if (c == nullptr && e.placement != ui::Placement::Primary)
+                    continue;
                 REQUIRE (c != nullptr);
                 INFO (e.paramId << " on " << e.page << " part " << part << " at " << percent << " %");
                 CHECK (visibleInEditor (*rig.editor, *c));
