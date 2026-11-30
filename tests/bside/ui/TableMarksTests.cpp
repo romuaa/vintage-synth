@@ -1239,6 +1239,10 @@ TEST_CASE ("Oscillators: Pulse width and Ring stay active while the table plays 
         settle (rig);
         const auto b = voiceAt (rig, part, 0);
         CHECK (a.pw[0] < b.pw[0]); // the voice uses the control's width
+        // a combined wave with Pulse counts too
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[wave1]\n    adsr 0 9 a 9, wave noise+pulse+gate =C5\n[pulse1]\n    sweep +40 x8\n")).isEmpty());
+        settle (rig);
+        CHECK_FALSE (strip.pulseWidth->isInactive());
         // a triangle from the table makes Ring act
         REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[wave1]\n    wave tri+gate\n")).isEmpty());
         settle (rig);
