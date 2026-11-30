@@ -3,7 +3,7 @@
 // The step speed sentences and figures (docs/architecture.md 9.9.8, 9.9.3.5). JUCE-free. The figures come from the function the
 // part itself uses, engine::tickPeriodCycles, with the TickParams built exactly as Part::tickPeriod builds them; the sentences are
 // written for a musician who does not know what a "tick" is (they say "step"). Used by the Table page (the sentence), the Play
-// page (E7: the line with figures and milliseconds) and the Browser (E7: no milliseconds, no figures under Follow tempo).
+// page (the line with figures and milliseconds) and the Browser (no milliseconds, no figures under Follow tempo).
 
 #include <array>
 #include <cstdint>

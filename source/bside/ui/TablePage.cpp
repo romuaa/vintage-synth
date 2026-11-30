@@ -287,7 +287,7 @@ void TablePage::recompute()
 
 void TablePage::resized()
 {
-    // left column: step speed, then shape; right column: what the table plays, then the table text (E6)
+    // left column: step speed, then shape; right column: what the table plays, then the table text
     speedPanel.setBounds (12, 12, 400, 380);
     shapePanel.setBounds (12, 404, 400, 296);
     playsPanel.setBounds (424, 12, 812, 324);

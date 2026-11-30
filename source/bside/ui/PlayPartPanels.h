@@ -1,8 +1,8 @@
 #pragma once
 
 // The Play page (docs/architecture.md 9.9.3.4): the shared KeyboardPanel with B-Side's caption, and one PlayPartPanels per
-// part (11 primary controls each). E1c: every control is real (bound, help, caption, accessibility) on a plain layout.
-// E7: each part panel also holds the "Table steps" display line and its link to the Table page (StepSpeedText).
+// part (11 primary controls each): every control bound, with help, caption and accessibility.
+// Each part panel also holds the "Table steps" display line and its link to the Table page (StepSpeedText).
 
 #include "bside/ui/PageSupport.h"
 #include "common/engine/UiNotes.h"
@@ -28,7 +28,7 @@ public:
 
     PageServices& getServices() const noexcept { return services; }
 
-    /** Called when the "Table page >" link is used (E7): the page of this part's table. Set by BSideEditor.cpp. */
+    /** Called when the "Table page >" link is used: the page of this part's table. Set by BSideEditor.cpp. */
     std::function<void()> onOpenTable;
 
     void cancelInteraction();

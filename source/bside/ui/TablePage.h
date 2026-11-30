@@ -72,7 +72,7 @@ public:
     /** Display runs made since the page was built (a run happens only when an input changed). */
     int runsMade() const noexcept { return runs; }
     const TableTimelineView& getTimeline() const noexcept { return timeline; }
-    /** The table text editor (E6) in the "Table text" panel. */
+    /** The table text editor in the "Table text" panel. */
     TableTextEditor& getTextEditor() noexcept { return text; }
     const SentenceView& getSpeedSentence() const noexcept { return speedSentence; }
     const SentenceView& getRestartSentence() const noexcept { return restartSentence; }

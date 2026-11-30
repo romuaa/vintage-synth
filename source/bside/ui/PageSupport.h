@@ -26,22 +26,22 @@ class TableMarkSource;
 /** "lower." or "upper.". */
 inline juce::String prefixOf (int part) { return part == 0 ? "lower." : "upper."; }
 
-/** Everything a part page may need beyond the control context (the pages of later steps read it; no page changes the
-    signature of its constructor, because BSideEditor.cpp is not edited after E1c). Owned by the editor. */
+/** Everything a part page may need beyond the control context (every part page takes it in its constructor). Owned by the
+    editor. */
 struct PageServices
 {
     vs::presets::PresetManager& presets;
     TableDrafts& drafts;
     const vs::UiFeed& feed;
     /** Shows a page for a part as the rail and the part switch do (page index as BSidePage, part 0 or 1; writes UI state).
-        Set by BSideEditor. The table text editor (E6) uses it for Cmd/Ctrl + 1 ... 7, which it must handle itself. */
+        Set by BSideEditor. The table text editor uses it for Cmd/Ctrl + 1 ... 7, which it must handle itself. */
     std::function<void (int page, int part)> selectPage;
     /** The "set by table" marks, computed once per part (TableMarkSource.h). Owned by the editor. */
     TableMarkSource* marks = nullptr;
 };
 
 /** One part's parameters as the editor's mirror holds them, converted as the engine reads them (PartParamBinding::read:
-    physical values, a non-finite or out-of-range value made safe): what the pictures of E3, E4, E5 and E7 compute from.
+    physical values, a non-finite or out-of-range value made safe): what the pages' pictures compute from.
     Built once per page (the indices), read on a mirror tick; message thread. Tested against the processor's own read. */
 class PartParamReader
 {

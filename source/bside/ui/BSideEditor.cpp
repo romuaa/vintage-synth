@@ -161,7 +161,7 @@ void BSideEditor::buildPages()
     browser = std::make_unique<vs::ui::BrowserPage> (ctx, owner.getPresets(), [this] { return frame.getPart(); });
     frame.addPageComponent (static_cast<int> (BSidePage::Browser), -1, *browser);
 
-    installSharedPageHooks (*arpSeq, *browser, services); // B-Side's note and line on two shared pages (E7)
+    installSharedPageHooks (*arpSeq, *browser, services); // B-Side's note and line on two shared pages
     registry.setContext ("frame", -1);
 }
 
