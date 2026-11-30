@@ -66,9 +66,9 @@ Format (one entry per line, nothing else on the line):
 - `<part>.filter.cutoff`: Where the filter starts to cut, in Hz and as the chip's number. Type 2.4k, 800 Hz or 1100: a frequency gives the lowest number that reaches it.
 - `<part>.filter.resonance`: Boosts the sound right at the cutoff, from 0 to 15. High settings whistle and make filter sweeps sound vocal.
 - `<part>.filter.mode`: Three toggles: Low (darker), Band (thin and nasal) and High (thin and bright). Switch on any mix; with none on, filtered oscillators go quiet.
-- `<part>.filter.key_follow`: Opens the filter more on higher keys and closes it on lower keys, from middle C. It has no effect while the table sets the cutoff.
+- `<part>.filter.key_follow`: Opens the filter more on higher keys and closes it on lower keys, from middle C. No effect when the table's cutoff command sets the cutoff at the note's start.
 - `<part>.filter.topology`: Per note: every note has its own filter. Shared: all notes of this part go through one filter, as on the chip, so notes colour each other.
-- `<part>.vel.cutoff`: How much softer playing lowers the cutoff, so soft notes sound darker; 0 means no change. It has no effect while the table sets the cutoff.
+- `<part>.vel.cutoff`: How much softer playing lowers the cutoff, so soft notes sound darker; 0 means no change. No effect when the table's cutoff command sets the cutoff at the start.
 
 ## Chip (per part, and the clock for both)
 

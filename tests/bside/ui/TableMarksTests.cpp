@@ -80,9 +80,10 @@ TEST_CASE ("Table marks: each row of the mapping table marks exactly its control
         { "[pulse2]\n    set 50%\n", { "osc2.pw:w" } },
         { "[pulse3]\n    sweep +10 x8\n", { "osc3.pw:w" } },
         { "[pulse2]\n    pingpong 100 900 20\n", { "osc2.pw:w" } },
-        // filter lane: cutoff or sweep -> cutoff, and key follow and velocity to cutoff have no effect (F25)
+        // filter lane: cutoff or sweep -> cutoff; a `cutoff` command -> key follow and velocity to cutoff may have no effect (F25; the
+        // display run decides, cutoffStart); a sweep alone starts from the control: they act
         { "[filter]\n    cutoff 600\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
-        { "[filter]\n    sweep -96 x16\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        { "[filter]\n    sweep -96 x16\n", { "filter.cutoff:w" } },
         // res, mode, route, volume
         { "[filter]\n    res 12\n", { "filter.resonance:w" } },
         { "[filter]\n    mode bp+hp\n", { "filter.mode:w" } },
@@ -140,7 +141,7 @@ TEST_CASE ("Table marks: rows after an end, rows only a release reaches, loops a
 {
     // unreached: after `end` (no label leads there)
     CHECK (marked (compile ("[wave1]\n    end\n    adsr 1 2 3 4\n")) == Set { "osc1.attack:a", "osc1.decay:a", "osc1.sustain:a", "osc1.release:a" });
-    // only the release section writes the cutoff
+    // only the release section writes the cutoff (the static list; the display run then drops the "no effect" marks: set later)
     CHECK (marked (compile ("[filter]\nloop:\n    res 3\n    jump loop\nrelease:\n    cutoff 100\n    end\n"))
            == Set { "filter.resonance:w", "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" });
     // inside a loop and a repeat
@@ -394,7 +395,10 @@ TEST_CASE ("Table marks on the pages: every row of the mapping table marks its c
         { "[pulse3]\n    sweep +10 x8\n", { "osc3.pw:w" } },
         { "[pulse2]\n    pingpong 100 900 20\n", { "osc2.pw:w" } },
         { "[filter]\n    cutoff 600\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
-        { "[filter]\n    sweep -96 x16\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        { "[filter]\n    sweep -96 x16\n", { "filter.cutoff:m" } },
+        { "[filter]\n    cutoff 600\n    sweep -96 x16\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        { "[filter]\n    sweep -9 x2\n    cutoff 600\n", { "filter.cutoff:m" } },
+        { "[filter]\n    res 1 ticks 3\n    cutoff 600\n", { "filter.cutoff:w", "filter.resonance:w" } },
         { "[filter]\n    res 12\n", { "filter.resonance:w" } },
         { "[filter]\n    mode bp+hp\n", { "filter.mode:w" } },
         { "[filter]\n    route 13\n", { "osc1.filter:w", "osc2.filter:w", "osc3.filter:w" } },
@@ -418,6 +422,8 @@ TEST_CASE ("Table marks on the pages: every row of the mapping table marks its c
                 char kind = 'w';
                 if (m.caption.startsWith ("no effect"))
                     kind = 'x';
+                else if (m.caption == "the table moves it from here")
+                    kind = 'm';
                 else if (m.caption.contains ("fixed pitch"))
                     kind = 'n';
                 else if (m.caption.startsWith ("table: attack "))
@@ -915,4 +921,81 @@ TEST_CASE ("Table marks against the voice: a sweep's caption follows the control
         CHECK (compareWithVoice (rig, part) == juce::String());
         REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
     }
+}
+
+TEST_CASE ("Table marks against the voice: key follow and velocity are marked no effect only while a cutoff command owns the cutoff from the note-on",
+           "[bside-ui][table][marks][voice][f25]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    rig.set ("key.mode", 1.0f);
+    const auto cutoffOf = [] (const VoiceRegs& v) { return (v.r[chip::reg::cutoffLo] & 7) | (v.r[chip::reg::cutoffHi] << 3); };
+    struct Row
+    {
+        const char* body;
+        bool noEffect;    // key follow and velocity marked "no effect"
+        const char* cutoffCaption;
+        int step;         // a held step to compare the voice at
+    };
+    const Row rows[] = {
+        { "[filter]\n    sweep -10 x8\n", false, "the table moves it from here", 3 },             // a sweep alone starts from the control
+        { "[filter]\n    cutoff 1000\n    sweep -10 x8\n", true, nullptr, 3 },                    // the command first: the table's value
+        { "[filter]\n    cutoff 1000, res 2\n", true, nullptr, 0 },
+        { "[filter]\n    sweep -10 x2\n    cutoff 1000\n", false, "the table moves it from here", 1 }, // the sweep first
+        { "[filter]\n    res 1 ticks 3\n    cutoff 1000\n", false, nullptr, 1 },                   // the host cutoff sounds until step 3
+    };
+    for (int part = 0; part < 2; ++part)
+    {
+        const auto pre = bs::ui::prefixOf (part);
+        rig.set (pre + "chip.resolution", 1.0f);
+        rig.set (pre + "filter.cutoff", 1000.0f);
+        rig.set (pre + "filter.key_follow", 100.0f);
+        rig.set (pre + "vel.cutoff", 1.0f);
+        for (const auto& r : rows)
+        {
+            INFO ("part " << part << "\n" << r.body);
+            REQUIRE (rig.proc.getPresets().setTable (part, linesOfText (std::string ("bside-table 1\n") + r.body)).isEmpty());
+            settle (rig);
+            std::map<std::string, juce::String> marks;
+            for (const auto& m : shownMarks (rig, part))
+                marks[m.suffix] = m.caption;
+            CHECK ((marks.count ("filter.key_follow") == 1) == r.noEffect);
+            CHECK ((marks.count ("vel.cutoff") == 1) == r.noEffect);
+            REQUIRE (marks.count ("filter.cutoff") == 1);
+            if (r.cutoffCaption != nullptr)
+                CHECK (marks["filter.cutoff"] == r.cutoffCaption);
+            else
+                CHECK (marks["filter.cutoff"].startsWith ("table: "));
+            // the voice: the cutoff at two notes and two velocities, at a held step
+            const int c60 = cutoffOf (voiceAt (rig, part, r.step, 60, 1.0f)), c72 = cutoffOf (voiceAt (rig, part, r.step, 72, 1.0f));
+            const int soft = cutoffOf (voiceAt (rig, part, r.step, 60, 0.4f));
+            INFO ("voice cutoff: note 60 " << c60 << ", note 72 " << c72 << ", soft " << soft);
+            if (r.noEffect)
+            {
+                CHECK (c60 == c72);
+                CHECK (c60 == soft);
+            }
+            else
+            {
+                CHECK (c60 != c72);
+                CHECK (c60 != soft);
+            }
+        }
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+    }
+    // the factory example: a filter lane that sweeps and has no `cutoff` command
+    auto& pm = rig.proc.getPresets();
+    int slot = -1;
+    for (int i = 0; i < pm.bankSize(); ++i)
+        if (pm.programName (i) == "Narrow Band Lead")
+            slot = i;
+    REQUIRE (slot >= 0);
+    REQUIRE (pm.selectProgram (slot));
+    settle (rig);
+    std::map<std::string, juce::String> marks;
+    for (const auto& m : shownMarks (rig, 0))
+        marks[m.suffix] = m.caption;
+    CHECK (marks["filter.cutoff"] == "the table moves it from here");
+    CHECK (marks.count ("filter.key_follow") == 0);
+    CHECK (marks.count ("vel.cutoff") == 0);
 }

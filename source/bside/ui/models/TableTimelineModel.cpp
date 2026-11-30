@@ -256,6 +256,36 @@ bool wholeRegister (CaptionField f) noexcept
 }
 } // namespace
 
+TableTimelineModel::CutoffStart TableTimelineModel::cutoffStart() const noexcept
+{
+    const int end = std::min (static_cast<int> (offTick), ticksRun); // the held steps
+    const auto agree = [this] (int k) {
+        const auto ku = static_cast<std::size_t> (k);
+        const double v = (*columns)[ku].regs.cutoff;
+        return sameValue (v, (*perturbed)[0][ku].cutoff) && sameValue (v, (*perturbed)[1][ku].cutoff);
+    };
+    if (end <= 0)
+        return CutoffStart::setLater;
+    if (agree (0))
+        return CutoffStart::setAtNoteOn;
+    // the first held step at which the table writes the cutoff: at step 0 a value other than the controls' own, later any write
+    // (the host values do not change during the run, so the engine writes the cutoff for the controls at step 0 only)
+    std::array<bool, kMaxTicks> wrote {};
+    for (int i = 0; i < writeCount; ++i)
+    {
+        const TimelineWrite& w = writeBuffer[static_cast<std::size_t> (i)];
+        if (w.kind == TimelineWrite::Kind::cutoff && w.slot >= 0 && w.slot < end)
+            wrote[static_cast<std::size_t> (w.slot)] = true;
+    }
+    for (int k = 0; k < end; ++k)
+    {
+        const bool tableWrite = k == 0 ? ! sameValue ((*columns)[0].regs.cutoff, hostRegs.cutoff) : wrote[static_cast<std::size_t> (k)];
+        if (tableWrite)
+            return agree (k) ? CutoffStart::setLater : CutoffStart::sweptFromControl;
+    }
+    return CutoffStart::setLater;
+}
+
 CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexcept
 {
     CaptionSource out;

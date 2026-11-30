@@ -135,6 +135,18 @@ public:
         cutoff offset near its end) the table and the control write the same clamped value, which then counts as the table's. */
     CaptionSource captionSource (CaptionField field) const noexcept;
 
+    /** How the table takes the cutoff register over in the held steps (9.9.7, the cutoff rows). ProgramEngine::effCutoff uses the
+        host's cutoff (into which hostFor folds key follow and velocity) until the filter lane first writes the cutoff; a `cutoff`
+        command writes the table's own value, a sweep step starts from the host's value. So:
+        - setAtNoteOn: the cutoff is the table's from the note-on step on, a value that does not follow the host (a `cutoff` command
+          ran at step 0 before any sweep step): the host cutoff, key follow and velocity have no effect for the whole note;
+        - sweptFromControl: the first table write follows the host (a sweep or ping-pong step before any `cutoff` command): the
+          control is where the sweep starts, and key follow and velocity move that start;
+        - setLater: the first table write is a `cutoff` command after step 0, or the run has none: the host cutoff sounds until then.
+        Decided from the three runs (a value that agrees in all three does not follow the host) and the writes. */
+    enum class CutoffStart : std::uint8_t { setAtNoteOn, sweptFromControl, setLater };
+    CutoffStart cutoffStart() const noexcept;
+
     /** The step's frequency register as a note number (fractional) for the run's clock. */
     double noteNumberOf (double frequencyRegister) const noexcept;
 

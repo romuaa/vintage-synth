@@ -49,7 +49,7 @@ enum class MarkCaption : std::uint8_t
     writtenValue, // the value the table writes (the waveform, sync, ring, pulse width, cutoff, resonance, mode, routing, volume)
     adsr,         // "Table at each note: A ..., D ..., S ..., R ..."
     notePitch,    // the note name of an absolute pitch: "table: C5, fixed pitch"
-    noEffect      // "no effect: the table sets the cutoff" (key follow, velocity to cutoff; F25)
+    noEffect      // "no effect: the table sets the cutoff" (key follow, velocity to cutoff, with a `cutoff` command; F25)
 };
 
 /** One control the table owns: the parameter ID without the part prefix ("osc1.wave"), the lane that owns it and the caption. */

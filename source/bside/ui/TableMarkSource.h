@@ -460,8 +460,13 @@ private:
             e.spoken = "set by the table: " + valueText + (src.moves ? ", then the table moves it" : "");
             return true;
         };
+        using Start = model::TableTimelineModel::CutoffStart;
         if (m.caption == MarkCaption::noEffect)
         {
+            // only while a `cutoff` command owns the cutoff from the note-on (effCutoff no longer reads the host cutoff, into which
+            // key follow and velocity fold); a sweep from the control, or a cutoff set later, leaves them acting
+            if (timeline->cutoffStart() != Start::setAtNoteOn)
+                return false;
             e.caption = "no effect: the table sets the cutoff";
             e.spoken = e.caption;
             e.badge = "NO EFFECT";
@@ -521,6 +526,14 @@ private:
         }
         if (what == "filter.cutoff")
         {
+            if (timeline->cutoffStart() == Start::sweptFromControl)
+            {
+                // the control is where the table's sweep starts: it still matters (and key follow and velocity move it)
+                e.badge = "MOVED BY TABLE";
+                e.caption = "the table moves it from here";
+                e.spoken = "the table moves it from here while a note plays";
+                return true;
+            }
             const auto src = source (F::cutoff);
             if (src.state != Src::State::value)
                 return setLater();
