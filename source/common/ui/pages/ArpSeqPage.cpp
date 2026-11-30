@@ -92,7 +92,8 @@ public:
         g.fillRoundedRectangle (box, kRadiusControl);
         g.setColour (colour (Tok::BgTrack));
         g.drawRoundedRectangle (box.reduced (0.5f), kRadiusControl, 1.0f);
-        g.setColour (isMouseOver (true) ? colour (Tok::TextPrimary) : colour (Tok::TextSecondary));
+        // drawn as a link, like the Play page's "Table page >": the accent colour, white under the pointer
+        g.setColour (isMouseOver (true) ? colour (Tok::TextPrimary) : colour (Tok::AccentGlobal));
         prepared.draw (g);
         if (hasKeyboardFocus (false))
             drawFocusRing (g, box, kRadiusControl);
