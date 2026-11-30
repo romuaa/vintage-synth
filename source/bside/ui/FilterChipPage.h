@@ -55,6 +55,7 @@ private:
     void updateStates() override;
     void mirrorChanged (int index, bool valueChanged) override;
     void mirrorIdle (double nowMs) override;
+    void readTable();
     /** The part's parameters as the mirror shows them; with `live`, the cutoff and resonance as the parameters hold them now
         (a drag writes them before the next tick). */
     PartParams paramsNow (bool live) const;
@@ -75,6 +76,9 @@ private:
 
     int modeIndex = -1, modelIndex = -1, osc1FilterIndex = -1, osc2FilterIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
     std::vector<int> curveInputs;
+    std::vector<vs::ui::BoundComponent*> markTargets; // every bound control of the page: where the table's marks go (9.9.7)
+    std::uint32_t marksVersion = 0;
+    bool marksRead = false, tableRoute = false;
     bool curveDirty = false;
     double preparedRate = 0.0;
     struct Inputs

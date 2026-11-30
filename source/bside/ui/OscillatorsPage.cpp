@@ -1,4 +1,5 @@
 #include "bside/ui/OscillatorsPage.h"
+#include "bside/ui/TableMarkSource.h"
 
 #include "bside/engine/Part.h"
 #include "bside/params/PartParamList.h"
@@ -115,6 +116,7 @@ OscillatorsPage::OscillatorsPage (UiContext& c, int p, PageServices& s) : PageBa
     }
     c.mirror.addIdleClient (this);
 
+    TableMarkSource::collect (*this, markTargets);
     readTableLanes();
     recomputeScopes();
     updateStates();
@@ -187,26 +189,13 @@ void OscillatorsPage::cancelInteraction()
 
 void OscillatorsPage::readTableLanes()
 {
-    // The compiled applied table (9.9 terms): readTable of its lines joined with LF; none for an empty table.
-    std::uint32_t gen = 0;
-    const auto lines = services.presets.currentTable (part, gen);
-    tableGen = gen;
+    // The compiled applied table's rows per wave lane and its marks come from the one shared source (TableMarkSource: once per
+    // part and table generation); this page only takes what it shows from it.
+    const auto& st = services.marks->update (part);
     tableRead = true;
-    laneRows = {};
-    if (lines.empty())
-        return;
-    std::string text;
-    for (size_t k = 0; k < lines.size(); ++k)
-    {
-        if (k > 0)
-            text += '\n';
-        text += lines[k];
-    }
-    const auto compiled = vs::bside::program::readTable (text);
-    if (! compiled.ok)
-        return;
-    for (size_t n = 0; n < 3; ++n)
-        laneRows[n] = compiled.program.lanes[n].numRows;
+    marksVersion = st.version;
+    laneRows = st.laneRows;
+    TableMarkSource::apply (st, markTargets);
 }
 
 void OscillatorsPage::mirrorChanged (int index, bool valueChanged)
@@ -221,7 +210,7 @@ void OscillatorsPage::mirrorChanged (int index, bool valueChanged)
 
 void OscillatorsPage::mirrorIdle (double)
 {
-    if (! tableRead || services.presets.tableGeneration (part) != tableGen)
+    if (! tableRead || services.marks->update (part).version != marksVersion)
     {
         readTableLanes();
         updateStates();

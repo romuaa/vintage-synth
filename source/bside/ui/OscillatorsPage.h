@@ -84,8 +84,9 @@ private:
     int clockIndex = -1;
     bool scopesDirty = true;
     int scopeCount = 0;
-    std::uint32_t tableGen = 0;
+    std::uint32_t marksVersion = 0;
     bool tableRead = false;
+    std::vector<vs::ui::BoundComponent*> markTargets; // every bound control of the page: where the table's marks go (9.9.7)
     std::array<int, 3> laneRows {};
     // Captions made once (a literal converted to a juce::String in paint() allocates, 9.5).
     const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only" },

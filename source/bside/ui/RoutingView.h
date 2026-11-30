@@ -36,6 +36,9 @@ public:
     int crossingsDrawn() const noexcept { return hops; }
     /** E8: the compiled table's lane n has rows (the lane drives the oscillator even while its wave is Off). */
     void setLaneHasRows (int n, bool hasRows);
+    /** E8: the compiled table's filter lane writes the routing (`route`): the filter can be fed by the table while a note plays. */
+    void setTableRoute (bool hasRoute);
+    bool tableRoutes() const noexcept { return tableRoute; }
     /** The accessibility text of the picture: which oscillators are filtered and the filter's passes. */
     juce::String summary() const { return getDescription(); }
 
@@ -61,12 +64,13 @@ private:
     std::array<bool, 3> filtered {}, grey {}, laneRows {};
     std::array<juce::String, 3> waveText;
     juce::String modeText;
-    bool anyFiltered = false;
+    bool anyFiltered = false, tableRoute = false;
     int hops = 0;
 
     juce::String oscNames[3] { "Osc 1", "Osc 2", "Osc 3" };
     const juce::String filterWord { "Filter" }, volumeWord { "Volume" }, toOut { "to out" },
         directNote { "Direct oscillators skip the filter and go straight to the volume." },
+        routeNote { "The table's route command can change this while a note plays. Direct skips the filter." },
         silentNote { "Silent makes oscillator 3 a hidden source for sync and ring." };
     std::array<vs::ui::PreparedText, 3> nameText, waveLabel;
     vs::ui::PreparedText filterLabel, modeLabel, volumeLabel, toOutLabel, directLabel, silentLabel;

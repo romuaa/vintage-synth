@@ -1,4 +1,5 @@
 #include "bside/ui/FilterChipPage.h"
+#include "bside/ui/TableMarkSource.h"
 
 #include "bside/params/PartMappings.h"
 
@@ -106,6 +107,8 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     curveView.setCurves ([this] (double hz) { return response.mainDb (hz); }, [this] (double hz) { return response.otherDb (hz); });
 
     ctx.mirror.addIdleClient (this);
+    TableMarkSource::collect (*this, markTargets);
+    readTable();
     updateStates();
     setSize (kPageWidth, kPageHeight);
     preparedRate = static_cast<double> (services.feed.internalRate.load (std::memory_order_relaxed));
@@ -209,8 +212,27 @@ void FilterChipPage::mirrorChanged (int index, bool valueChanged)
     PageBase::mirrorChanged (index, valueChanged);
 }
 
+void FilterChipPage::readTable()
+{
+    // the table's part of the page (one shared source per part and table generation): the marks, the lanes that have rows and
+    // whether the filter lane writes the routing (`route`)
+    const auto& st = services.marks->update (part);
+    marksVersion = st.version;
+    marksRead = true;
+    tableRoute = st.hasRoute;
+    for (int n = 0; n < 3; ++n)
+        routing->setLaneHasRows (n, st.laneRows[static_cast<std::size_t> (n)] > 0);
+    routing->setTableRoute (st.hasRoute);
+    TableMarkSource::apply (st, markTargets);
+}
+
 void FilterChipPage::mirrorIdle (double)
 {
+    if (! marksRead || services.marks->update (part).version != marksVersion)
+    {
+        readTable();
+        updateStates();
+    }
     // The internal rate: the shell writes it in prepareToPlay; the filters are prepared again when it changed, never per tick.
     const double rate = static_cast<double> (services.feed.internalRate.load (std::memory_order_relaxed));
     if (rate > 1000.0 && std::abs (rate - preparedRate) > 0.5)
@@ -230,11 +252,11 @@ void FilterChipPage::mirrorIdle (double)
 void FilterChipPage::updateStates()
 {
     // 9.9.3.2 (display only): the variation acts on Model A only; Osc 3 when direct matters while Osc 3 is direct. The
-    // rules that read the compiled table (no oscillator through the filter and no `route`) are E8's.
+    // rule that reads the compiled table (no `route`) is applied below.
     variation.setInactive (stepOf (modelIndex, 2) != 0);
     // 9.9.3.2, the part that needs no table: while all three oscillators go direct nothing reaches the filter, so everything
     // about it except "Filter for" has no effect. (The table's `route` command can send an oscillator through: E8.)
-    const bool nothingFiltered = stepOf (osc1FilterIndex, 2) == 0 && stepOf (osc2FilterIndex, 2) == 0 && stepOf (osc3FilterIndex, 2) == 0;
+    const bool nothingFiltered = ! tableRoute && stepOf (osc1FilterIndex, 2) == 0 && stepOf (osc2FilterIndex, 2) == 0 && stepOf (osc3FilterIndex, 2) == 0;
     for (auto* control : std::initializer_list<vs::ui::BoundComponent*> { &toggles, &cutoff, &resonance, &keyFollow, &softer })
         control->setInactive (nothingFiltered);
     // the combination's name beside the toggles: the parameter's own text for the choice shown

@@ -61,6 +61,14 @@ void RoutingView::setLaneHasRows (int n, bool hasRows)
     refreshState();
 }
 
+void RoutingView::setTableRoute (bool hasRoute)
+{
+    if (tableRoute == hasRoute)
+        return;
+    tableRoute = hasRoute;
+    refreshState();
+}
+
 float RoutingView::rowCentre (int n) const noexcept
 {
     return static_cast<float> (n) * kPitch + kRowH * 0.5f;
@@ -86,7 +94,7 @@ void RoutingView::refreshState()
     grey[2] = grey[2] || (! filtered[2] && muted);
     auto& modeParam = ctx.mirror.parameter (modeIndex);
     modeText = modeParam.getText (ctx.mirror.value (modeIndex), 0);
-    description << "Filter passes " << modeText << ".";
+    description << "Filter passes " << modeText << "." << (tableRoute ? " The table can send oscillators through the filter while a note plays." : "");
     setDescription (description);
     layoutText();
     buildLines();
@@ -113,7 +121,7 @@ void RoutingView::layoutText()
     modeLabel.setLine (modeText, fonts.small, caption (f), juce::Justification::centred);
     volumeLabel.setLine (volumeWord, fonts.textBold, word (v), juce::Justification::centred);
     toOutLabel.setLine (toOut, fonts.small, caption (v), juce::Justification::centred);
-    directLabel.setLine (directNote, fonts.small, { 0.0f, kNoteY, 582.0f, 16.0f }, juce::Justification::centredLeft);
+    directLabel.setLine (tableRoute ? routeNote : directNote, fonts.small, { 0.0f, kNoteY, 582.0f, 16.0f }, juce::Justification::centredLeft);
     silentLabel.setLine (silentNote, fonts.small, { 280.0f, kMuteY + 6.0f, 302.0f, 32.0f }, juce::Justification::topLeft);
 }
 
@@ -204,8 +212,8 @@ void RoutingView::paint (juce::Graphics& g)
         g.setColour (lineColour (n));
         g.fillPath (lineFill[i]);
     }
-    drawBox (filterBox(), anyFiltered);
-    g.setColour (anyFiltered ? colour (Tok::TextPrimary) : colour (Tok::TextDisabled));
+    drawBox (filterBox(), anyFiltered || tableRoute);
+    g.setColour (anyFiltered || tableRoute ? colour (Tok::TextPrimary) : colour (Tok::TextDisabled));
     filterLabel.draw (g);
     g.setColour (colour (Tok::TextSecondary));
     modeLabel.draw (g);
@@ -214,7 +222,7 @@ void RoutingView::paint (juce::Graphics& g)
     volumeLabel.draw (g);
     g.setColour (colour (Tok::TextSecondary));
     toOutLabel.draw (g);
-    g.setColour (anyFiltered ? accent : colour (Tok::TextDisabled).withAlpha (0.6f));
+    g.setColour (anyFiltered || tableRoute ? accent : colour (Tok::TextDisabled).withAlpha (0.6f));
     g.fillPath (mainFill);
     g.setColour (colour (Tok::TextSecondary));
     directLabel.draw (g);

@@ -318,3 +318,214 @@ TEST_CASE ("Table marks: the caption source counts table writes equal to the con
     CHECK (std::lround (fc.value) == 1024);
     CHECK (fc.moves);
 }
+
+// ---- E8: the marks on the pages (9.9.7), through the editor ---------------------------------------------------------------
+
+#include "BSideEditorRig.h"
+#include "bside/ui/FilterChipPage.h"
+#include "bside/ui/OscillatorsPage.h"
+#include "bside/ui/RoutingView.h"
+#include "bside/ui/TableMarkSource.h"
+
+#include <sstream>
+
+namespace
+{
+std::vector<std::string> linesOfText (const std::string& text)
+{
+    std::vector<std::string> out;
+    std::istringstream in (text);
+    std::string line;
+    while (std::getline (in, line))
+        out.push_back (line);
+    return out;
+}
+
+struct PageMark
+{
+    std::string suffix;
+    juce::String caption;
+};
+
+/** The marks the editor shows for `part`: every bound control with a mark on the Oscillators and the Filter + Chip page. */
+std::vector<PageMark> shownMarks (bs::itest::EditorRig& rig, int part)
+{
+    std::vector<vs::ui::BoundComponent*> all;
+    bs::ui::TableMarkSource::collect (rig.editor->getOscillatorsPage (part), all);
+    bs::ui::TableMarkSource::collect (rig.editor->getFilterChipPage (part), all);
+    std::vector<PageMark> out;
+    const auto prefix = bs::ui::prefixOf (part);
+    for (auto* c : all)
+        if (c->hasOverrideMark())
+            out.push_back ({ rig.editor->getMirror().parameter (c->getParamIndex()).paramID.substring (prefix.length()).toStdString(), c->getOverrideCaption() });
+    return out;
+}
+
+void settle (bs::itest::EditorRig& rig)
+{
+    for (int i = 0; i < 3; ++i)
+        rig.tick();
+}
+} // namespace
+
+TEST_CASE ("Table marks on the pages: every row of the mapping table marks its controls, on both parts, with its caption", "[bside-ui][table][marks][pages]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    struct Row
+    {
+        const char* body;
+        Set expected;
+    };
+    const Row rows[] = {
+        { "[wave2]\n    wave saw+gate +7\n", { "osc2.wave:w", "osc2.sync:w", "osc2.ring:w" } },
+        { "[wave3]\n    wave tri+gate =C5\n", { "osc3.wave:w", "osc3.sync:w", "osc3.ring:w", "osc3.coarse:n", "osc3.fine:n" } },
+        { "[wave1]\n    pitch =61\n", { "osc1.coarse:n", "osc1.fine:n" } },
+        { "[wave1]\n    pitch +12\n", {} },
+        { "[wave2]\n    adsr 0 9 a 9\n", { "osc2.attack:a", "osc2.decay:a", "osc2.sustain:a", "osc2.release:a" } },
+        { "[wave1]\n    gate on\n    gate off\n", {} },
+        { "[pulse1]\n    set 2048\n", { "osc1.pw:w" } },
+        { "[pulse3]\n    sweep +10 x8\n", { "osc3.pw:w" } },
+        { "[pulse2]\n    pingpong 100 900 20\n", { "osc2.pw:w" } },
+        { "[filter]\n    cutoff 600\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        { "[filter]\n    sweep -96 x16\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        { "[filter]\n    res 12\n", { "filter.resonance:w" } },
+        { "[filter]\n    mode bp+hp\n", { "filter.mode:w" } },
+        { "[filter]\n    route 13\n", { "osc1.filter:w", "osc2.filter:w", "osc3.filter:w" } },
+        { "[filter]\n    volume 9\n", { "chip.volume:w" } },
+        { "[restart]\nmode classic\nlead 2\nad 09\nsr 0a\nfirstwave tri+saw\n", {} },
+    };
+    bs::itest::EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+    {
+        CHECK (shownMarks (rig, part).empty()); // no table: no marks
+        for (const auto& r : rows)
+        {
+            INFO ("part " << part << "\n" << r.body);
+            REQUIRE (rig.proc.getPresets().setTable (part, linesOfText (std::string ("bside-table 1\n") + r.body)).isEmpty());
+            settle (rig);
+            Set got;
+            for (const auto& m : shownMarks (rig, part))
+            {
+                INFO (m.suffix << ": " << m.caption);
+                CHECK (m.caption.isNotEmpty());
+                char kind = 'w';
+                if (m.caption.startsWith ("no effect"))
+                    kind = 'x';
+                else if (m.caption.contains ("fixed pitch"))
+                    kind = 'n';
+                else if (m.caption.startsWith ("Table at each note"))
+                    kind = 'a';
+                else
+                    CHECK ((m.caption.startsWith ("table: ") || m.caption == "set later by the table"));
+                got.insert (m.suffix + ":" + kind);
+            }
+            CHECK (got == r.expected);
+        }
+        // a table replaced: the marks follow; the table gone: they go
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[filter]\n    res 12\n")).isEmpty());
+        settle (rig);
+        REQUIRE (shownMarks (rig, part).size() == 1);
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[pulse1]\n    set 2048\n")).isEmpty());
+        settle (rig);
+        const auto after = shownMarks (rig, part);
+        REQUIRE (after.size() == 1);
+        CHECK (after[0].suffix == "osc1.pw");
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+        settle (rig);
+        CHECK (shownMarks (rig, part).empty());
+    }
+}
+
+TEST_CASE ("Table marks on the pages: the caption is the parameter's own text and says when the value moves or comes later", "[bside-ui][table][marks][pages]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    res 12\n    volume 9\n")).isEmpty());
+    settle (rig);
+    juce::String res, vol;
+    for (const auto& m : shownMarks (rig, 0))
+    {
+        if (m.suffix == "filter.resonance")
+            res = m.caption;
+        if (m.suffix == "chip.volume")
+            vol = m.caption;
+    }
+    auto& rp = rig.param ("lower.filter.resonance");
+    auto& vp = rig.param ("lower.chip.volume");
+    CHECK (res == "table: " + rp.getText (rp.convertTo0to1 (12.0f), 0));
+    CHECK (vol == "table: " + vp.getText (vp.convertTo0to1 (9.0f), 0));
+    // the cutoff: the parameter's own text, with the key follow and velocity controls marked "no effect"
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    cutoff 600\n")).isEmpty());
+    settle (rig);
+    auto& cp = rig.param ("lower.filter.cutoff");
+    for (const auto& m : shownMarks (rig, 0))
+        if (m.suffix == "filter.cutoff")
+            CHECK (m.caption == "table: " + cp.getText (cp.convertTo0to1 (600.0f), 0));
+        else
+            CHECK (m.caption == "no effect: the table sets the cutoff");
+    // an absolute pitch is a note name
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[wave1]\n    pitch =C5\n")).isEmpty());
+    settle (rig);
+    for (const auto& m : shownMarks (rig, 0))
+        CHECK (m.caption == "table: C5, fixed pitch");
+    // an arpeggio of fixed pitches moves
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[wave1]\n    pitch =C5\n    pitch =E5\n    pitch =G5\n")).isEmpty());
+    settle (rig);
+    for (const auto& m : shownMarks (rig, 0))
+        CHECK (m.caption.endsWith (", then moves"));
+}
+
+TEST_CASE ("Table marks on the pages: one source computes per part and table generation, not per tick or per page", "[bside-ui][table][marks][pages]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    res 12\n")).isEmpty());
+    settle (rig);
+    auto& source = *rig.editor->getOscillatorsPage (0).getServices().marks;
+    const int runs = source.runs();
+    for (int i = 0; i < 20; ++i)
+        rig.tick();
+    CHECK (source.runs() == runs);
+    // an unrelated control does not recompute
+    rig.set ("lower.filter.cutoff", 100.0f);
+    settle (rig);
+    CHECK (source.runs() == runs);
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    res 13\n")).isEmpty());
+    settle (rig);
+    CHECK (source.runs() == runs + 1);
+}
+
+TEST_CASE ("Table-dependent rules: a route frees the filter's controls, lanes with rows are not grey", "[bside-ui][table][marks][pages]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    for (const char* id : { "lower.osc1.filter", "lower.osc2.filter", "lower.osc3.filter" })
+        rig.set (id, 0.0f);
+    settle (rig);
+    auto& page = rig.editor->getFilterChipPage (0);
+    const auto cutoffInactive = [&] {
+        std::vector<vs::ui::BoundComponent*> all;
+        bs::ui::TableMarkSource::collect (page, all);
+        for (auto* c : all)
+            if (rig.editor->getMirror().parameter (c->getParamIndex()).paramID == "lower.filter.cutoff")
+                return c->isInactive();
+        return false;
+    };
+    CHECK (cutoffInactive());
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    route 1\n")).isEmpty());
+    settle (rig);
+    CHECK_FALSE (cutoffInactive());
+    CHECK (page.getRouting().tableRoutes());
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    res 3\n")).isEmpty());
+    settle (rig);
+    CHECK (cutoffInactive());
+    CHECK_FALSE (page.getRouting().tableRoutes());
+    // a wave that is Off but whose lane has rows is not grey
+    rig.set ("lower.osc2.wave", 0.0f);
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n")).isEmpty());
+    settle (rig);
+    CHECK (page.getRouting().lineIsGrey (1));
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[wave2]\n    wave saw+gate\n")).isEmpty());
+    settle (rig);
+    CHECK_FALSE (page.getRouting().lineIsGrey (1));
+}

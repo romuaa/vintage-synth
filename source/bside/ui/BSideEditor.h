@@ -35,6 +35,7 @@ namespace bs::ui
 class OscillatorsPage;
 class FilterChipPage;
 class TablePage;
+class TableMarkSource;
 class BSidePlayPage;
 
 /** The embedded Inter faces (resources/fonts/inter, SIL OFL 1.1). */
@@ -102,6 +103,7 @@ private:
     vs::ui::ParamMirror mirror;
     vs::ui::ControlRegistry registry;
     vs::ui::UiContext ctx;
+    std::unique_ptr<TableMarkSource> tableMarks;
     PageServices services;
     vs::presets::PresetBar bar;
     vs::ui::EditorFrame frame;
