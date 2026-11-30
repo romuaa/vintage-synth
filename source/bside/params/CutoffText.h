@@ -11,6 +11,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <functional>
 
 namespace bs
 {
@@ -43,9 +44,21 @@ public:
             r.variationPercent = static_cast<double> (v->load (std::memory_order_relaxed));
         return r;
     }
+    /** TEST ONLY: a text function that replaces getText (the normalised value in, the text out), so that a test can give the
+        cutoff a text that depends on the model and variation before E2's real one exists (the editor must refresh a text
+        that depends on them, 9.9.3.2). Set from the message thread before any other thread reads the text; empty: none. */
+    void setTextOverrideForTests (std::function<juce::String (float)> f) { textOverride = std::move (f); }
+    /** The layout's own text (the register value, Disp::Register) unless a test override is set. E2 replaces this body with the
+        Hz text of 9.9.5. (AudioParameterFloat::getText is private, so the register text is made here the way the layout makes it.) */
+    juce::String getText (float normalised, int) const override
+    {
+        return textOverride ? textOverride (normalised) : juce::String (juce::roundToInt (convertFrom0to1 (normalised)));
+    }
+
     bool isBound() const noexcept { return model.load (std::memory_order_relaxed) != nullptr && variation.load (std::memory_order_relaxed) != nullptr; }
 
 private:
+    std::function<juce::String (float)> textOverride;
     std::atomic<const std::atomic<float>*> model { nullptr }, variation { nullptr };
 };
 } // namespace bs

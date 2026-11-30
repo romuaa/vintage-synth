@@ -18,7 +18,7 @@ class TableDraftModel
 public:
     explicit TableDraftModel (TableCheck check) : check_ (std::move (check)) {}
     /** Message of the check for these lines ("" for none). */
-    std::string checkLines (const std::vector<std::string>& lines) const { return check_ ? check_ (lines) : std::string(); }
+    std::string checkLines (const std::vector<std::string>& lines) const;
 
 private:
     TableCheck check_;

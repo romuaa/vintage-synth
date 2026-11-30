@@ -127,3 +127,47 @@ TEST_CASE ("Automation follow: after program changes, Init, tone loads and a ses
     rig.tick();
     checkEverythingFollows (rig, "session restore");
 }
+
+TEST_CASE ("Automation follow: the cutoff control refreshes its text when the part's chip model or variation changes (addTextDependency, 9.9.3.2)", "[ui][editor][follow][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    // E1c's cutoff text is still the register, which does not depend on the model. Give each cutoff a test-only text that does
+    // (as E2's Hz text will), so that a control that does not follow the model and the variation shows a stale text.
+    for (const char* part : { "lower.", "upper." })
+    {
+        auto* cutoff = dynamic_cast<bs::CutoffParameter*> (rig.proc.getState().getParameter (juce::String (part) + "filter.cutoff"));
+        REQUIRE (cutoff != nullptr);
+        cutoff->setTextOverrideForTests ([cutoff] (float) {
+            const auto mv = cutoff->currentModelAndVariation();
+            return "m" + juce::String (mv.model) + " v" + juce::String (juce::roundToInt (mv.variationPercent));
+        });
+    }
+    rig.tick();
+    for (const char* part : { "lower.", "upper." })
+    {
+        const auto id = juce::String (part) + "filter.cutoff";
+        auto* entry = primaryOf (rig.editor->getRegistry(), id);
+        REQUIRE (entry != nullptr);
+        const auto* control = dynamic_cast<const ui::BoundComponent*> (entry->view);
+        REQUIRE (control != nullptr);
+        // The editor was made before the override: a change of the model must refresh the text.
+        rig.set (juce::String (part) + "chip.model", 0.0f);
+        rig.tick();
+        INFO (id);
+        CHECK (control->drawnText().startsWith ("m0 v50"));
+        rig.set (juce::String (part) + "chip.variation", 20.0f);
+        rig.tick();
+        CHECK (control->drawnText().startsWith ("m0 v20"));
+        rig.set (juce::String (part) + "chip.model", 1.0f);
+        rig.tick();
+        CHECK (control->drawnText().startsWith ("m1 v20"));
+        // The other part's model does not touch this part's text.
+        const auto other = juce::String (part) == "lower." ? "upper." : "lower.";
+        rig.set (juce::String (other) + "chip.variation", 77.0f);
+        rig.tick();
+        CHECK (control->drawnText().startsWith ("m1 v20"));
+        rig.set (juce::String (other) + "chip.variation", 50.0f); // back to the default for the next part's expectations
+        rig.tick();
+    }
+}

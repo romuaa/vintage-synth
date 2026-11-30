@@ -94,6 +94,7 @@ TEST_CASE ("UI state: one UiState child, written by page name, after the paramet
     // A garbled page name gives the first page; the child never reaches the parameter tree.
     auto garbled = stateTree (proc);
     garbled.getChildWithName ("UiState").setProperty ("page", "no such page", nullptr);
+    fresh.getEditorState().page = 5; // not the default, so that a restore that ignored the name would show
     restore (fresh, garbled);
     CHECK (fresh.getEditorState().page == 0);
     for (const auto& c : fresh.getState().copyState())

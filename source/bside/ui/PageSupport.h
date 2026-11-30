@@ -4,13 +4,17 @@
 // subscribes a page to the parameters its display rules read, and the neutral placeholder that stands where a later
 // step draws a picture. Message thread only.
 
+#include "bside/params/PartParamList.h"
 #include "bside/ui/TableDrafts.h"
+#include "common/params/Mappings.h"
 #include "common/engine/UiFeed.h"
 #include "common/presets/PresetManager.h"
 #include "common/ui/controls/BoundComponent.h"
 #include "common/ui/controls/Panel.h"
 #include "common/ui/PaintFonts.h"
 
+#include <array>
+#include <functional>
 #include <initializer_list>
 #include <vector>
 
@@ -26,6 +30,47 @@ struct PageServices
     vs::presets::PresetManager& presets;
     TableDrafts& drafts;
     const vs::UiFeed& feed;
+    /** Shows a page for a part as the rail and the part switch do (page index as BSidePage, part 0 or 1; writes UI state).
+        Set by BSideEditor. The table text editor (E6) uses it for Cmd/Ctrl + 1 ... 7, which it must handle itself. */
+    std::function<void (int page, int part)> selectPage;
+};
+
+/** One part's parameters as the editor's mirror holds them, converted as the engine reads them (PartParamBinding::read:
+    physical values, a non-finite or out-of-range value made safe): what the pictures of E3, E4, E5 and E7 compute from.
+    Built once per page (the indices), read on a mirror tick; message thread. Tested against the processor's own read. */
+class PartParamReader
+{
+public:
+    PartParamReader (vs::ui::ParamMirror& mirrorToRead, int part) : mirror (mirrorToRead)
+    {
+        const auto prefix = prefixOf (part);
+        int k = 0;
+#define BS_PR_INDEX(member, id, ...) index[static_cast<size_t> (k++)] = mirror.indexOf (prefix + id);
+        BS_PART_PARAMS (BS_PR_INDEX, BS_PR_INDEX, BS_PR_INDEX)
+#undef BS_PR_INDEX
+    }
+
+    PartParams read() const noexcept
+    {
+        PartParams out;
+        int k = 0;
+        const auto raw = [this, &k] {
+            const int i = index[static_cast<size_t> (k++)];
+            return mirror.parameter (i).convertFrom0to1 (mirror.value (i));
+        };
+#define BS_PR_FLOAT(member, id, name, mn, mx, def, kind) out.member = vs::map::sanitiseParam (raw(), mn, mx, def);
+#define BS_PR_INT(member, id, name, mn, mx, def, kind) out.member = vs::map::sanitiseIndex (raw(), mn, mx, def);
+#define BS_PR_CHOICE(member, id, name, labels, def) out.member = vs::map::sanitiseIndex (raw(), 0, static_cast<int> (labels.size()) - 1, def);
+        BS_PART_PARAMS (BS_PR_FLOAT, BS_PR_CHOICE, BS_PR_INT)
+#undef BS_PR_FLOAT
+#undef BS_PR_INT
+#undef BS_PR_CHOICE
+        return out;
+    }
+
+private:
+    vs::ui::ParamMirror& mirror;
+    std::array<int, kPartParamCount> index {};
 };
 
 /** The page content area: 1360 x 784 less the rail, the top bar and the help line. */

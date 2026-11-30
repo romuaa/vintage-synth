@@ -26,35 +26,50 @@ struct Allowed
 {
     const char* typeName; // the class's own name (not its enclosing classes)
     Kind kind;
+    bool needsFocusableChild; // Container only: the component must contain at least one keyboard target (its handles, buttons, text)
     const char* reason;
 };
 
 const Allowed kAllowList[] {
-    { "BSideEditor", Kind::Container, "the editor window: the frame and the pages inside it are checked" },
-    { "EditorFrame", Kind::Container, "the frame takes clicks only for the hover help; every control in it is checked" },
-    { "OscillatorsPage", Kind::Container, "a page: its controls are checked" },
-    { "FilterChipPage", Kind::Container, "a page: its controls are checked" },
-    { "TablePage", Kind::Container, "a page: its controls are checked" },
-    { "BSidePlayPage", Kind::Container, "a page: its controls are checked" },
-    { "ArpSeqPage", Kind::Container, "a page: its controls are checked" },
-    { "EffectsPage", Kind::Container, "a page: its controls are checked" },
-    { "BrowserPage", Kind::Container, "a page: its controls are checked" },
-    { "PageRail", Kind::Container, "groups the page buttons, each checked" },
-    { "PresetBar", Kind::Container, "the bar groups the preset buttons, each checked" },
-    { "StepGrid", Kind::Container, "its pitch and velocity bars, Rest/Tie toggles and length flag are the focus targets and are checked" },
-    { "StepTypeToggle", Kind::Container, "its two buttons (Rest, Tie) are the focus targets and are checked" },
-    { "ResponseCurveView", Kind::Container, "a graph: its handles are the focus targets and are checked" },
-    { "EnvelopeView", Kind::Container, "a graph: its handles are the focus targets and are checked" },
-    { "DelayView", Kind::Container, "a graph: its handles are the focus targets and are checked" },
-    { "ReverbView", Kind::Container, "a graph: its handles are the focus targets and are checked" },
-    { "ChorusView", Kind::Display, "a picture of the chorus (role image, text summary); its handle, if any, is checked" },
-    { "ScopeView", Kind::Display, "oscilloscope picture (role image, named by the waveform); nothing to operate" },
-    { "PianoRollView", Kind::Display, "the arpeggio preview (role image with a text summary of the notes); nothing to operate" },
-    { "OutputMeter", Kind::Display, "level meter (progress bar with the level as its value); its click opens the output settings, which the LIMIT button and the arrow button open from the keyboard" },
-    { "ResizableCornerComponent", Kind::Alternative, "the corner resize grip is for the mouse; the Size button and its menu set the same sizes from the keyboard" },
-    { "OutputPopover", Kind::Container, "the output settings dialog: its controls are checked, Esc closes it" },
-    { "Scrim", Kind::Container, "hidden from accessibility; a click outside the open output settings closes them, Esc does the same from the keyboard" },
-    { "PlayPartPanels", Kind::Container, "a panel of the Play page: its controls are checked" },
+    { "BSideEditor", Kind::Container, false, "the editor window: the frame and the pages inside it are checked" },
+    { "EditorFrame", Kind::Container, false, "the frame takes clicks only for the hover help; every control in it is checked" },
+    { "OscillatorsPage", Kind::Container, false, "a page: its controls are checked" },
+    { "FilterChipPage", Kind::Container, false, "a page: its controls are checked" },
+    { "TablePage", Kind::Container, false, "a page: its controls are checked" },
+    { "BSidePlayPage", Kind::Container, false, "a page: its controls are checked" },
+    { "ArpSeqPage", Kind::Container, false, "a page: its controls are checked" },
+    { "EffectsPage", Kind::Container, false, "a page: its controls are checked" },
+    { "BrowserPage", Kind::Container, false, "a page: its controls are checked" },
+    { "PageRail", Kind::Container, false, "groups the page buttons, each checked" },
+    { "PresetBar", Kind::Container, false, "the bar groups the preset buttons, each checked" },
+    { "StepGrid", Kind::Container, false, "its pitch and velocity bars, Rest/Tie toggles and length flag are the focus targets and are checked" },
+    { "StepTypeToggle", Kind::Container, false, "its two buttons (Rest, Tie) are the focus targets and are checked" },
+    { "ResponseCurveView", Kind::Container, true, "a graph: its handles are the focus targets and are checked" },
+    { "EnvelopeView", Kind::Container, true, "a graph: its handles are the focus targets and are checked" },
+    { "DelayView", Kind::Container, false, "a graph: its handles are the focus targets and are checked" },
+    { "ReverbView", Kind::Container, false, "a graph: its handles are the focus targets and are checked" },
+    { "ChorusView", Kind::Display, false, "a picture of the chorus (role image, text summary); its handle, if any, is checked" },
+    { "ScopeView", Kind::Display, false, "oscilloscope picture (role image, named by the waveform); nothing to operate" },
+    { "PianoRollView", Kind::Display, false, "the arpeggio preview (role image with a text summary of the notes); nothing to operate" },
+    { "OutputMeter", Kind::Display, false, "level meter (progress bar with the level as its value); its click opens the output settings, which the LIMIT button and the arrow button open from the keyboard" },
+    { "ResizableCornerComponent", Kind::Alternative, false, "the corner resize grip is for the mouse; the Size button and its menu set the same sizes from the keyboard" },
+    { "OutputPopover", Kind::Container, false, "the output settings dialog: its controls are checked, Esc closes it" },
+    { "Scrim", Kind::Container, false, "hidden from accessibility; a click outside the open output settings closes them, Esc does the same from the keyboard" },
+    { "PlayPartPanels", Kind::Container, false, "a panel of the Play page: its controls are checked" },
+    // ---- Entries for the classes of the later steps (9.9.12): none is a blanket exemption, each says what is still required. ----
+    // E3: B-Side's ScopeView (above, Display: role and name required) and EnvelopeView (above, Container) are the shared classes; the
+    //     envelope's four handles are GraphHandles and are checked as keyboard targets.
+    // E4: the filter picture is the shared ResponseCurveView (above): its cutoff handle is checked. RoutingView and FilterModeToggles are
+    //     containers whose controls are checked: at least one keyboard target inside each is required.
+    { "RoutingView", Kind::Container, true, "E4: the routing picture; its four oscN.filter / osc3.mute switches are checked targets (role, name, focus, Tab)" },
+    { "FilterModeToggles", Kind::Container, true, "E4: three toggle buttons are the targets (checked: role, name, checked state, focus, Tab); the group itself takes no keys" },
+    // E5: the timeline is display only: it needs a handler with a role and a non-empty name (the summary text), no focus.
+    { "TableTimelineView", Kind::Display, false, "E5: picture of what the table plays (role image, text summary required); nothing to operate" },
+    // E6: the text editor groups JUCE's code editor and our overlay and buttons; at least one keyboard target inside is required. The code
+    //     editor itself (CodeEditorComponent) is NOT listed: it must have a role, a name, keyboard focus and be reached by Tab. Its
+    //     scroll bars are JUCE's and mouse-only: the keys scroll the text (arrows, Page Up/Down, Home, End).
+    { "TableTextEditor", Kind::Container, true, "E6: the editor panel; the code editor and the Apply, Revert and Clear buttons are the checked targets" },
+    { "ScrollBar", Kind::Alternative, false, "E6: JUCE's scroll bars inside the code editor: mouse only, the keyboard scrolls the same text" },
 };
 
 const Allowed* allowedFor (const juce::Component& c)
@@ -117,6 +132,13 @@ void inspect (EditorRig& rig, Counts& counts, const juce::String& where)
         if (allowed != nullptr && (allowed->kind == Kind::Container || allowed->kind == Kind::Alternative))
         {
             ++counts.containers;
+            if (allowed->needsFocusableChild)
+            {
+                bool found = false;
+                forEachVisible (c, [&] (juce::Component& d) { found |= (&d != &c && d.getWantsKeyboardFocus()); });
+                INFO (where << ": " << allowed->typeName << " must contain a keyboard target");
+                CHECK (found);
+            }
             return;
         }
         INFO (where << ": " << typeNameOf (c) << " id \"" << c.getComponentID() << "\" title \"" << c.getTitle() << "\"");

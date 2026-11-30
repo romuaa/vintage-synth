@@ -2,7 +2,18 @@
 
 namespace bs::ui
 {
-using namespace vs::ui;
+// Names, not `using namespace vs::ui`: that would make vs::ui::model visible next to bs::ui::model (9.9.1).
+using vs::ui::colour;
+using vs::ui::drawFittedText;
+using vs::ui::PaintFonts;
+using vs::ui::Panel;
+using vs::ui::Placement;
+using vs::ui::SegmentedSwitch;
+using vs::ui::Slider;
+using vs::ui::Tok;
+using vs::ui::Toggle;
+using vs::ui::UiContext;
+using vs::ui::partPrefix;
 using namespace vs::ui::metrics;
 
 TablePage::TablePage (UiContext& c, int p, PageServices& s)
@@ -14,7 +25,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
       playsPanel (c.theme, "What the table plays", p),
       textPanel (c.theme, "Table text", p),
       rate (c, prefixOf (p) + "tick.rate", "Step speed", p, { "Fixed rate", "Free rate", "Follow tempo" }),
-      clock (c, "chip.clock", "Fixed rate (chip clock, both parts)", p, { "50 per second", "60 per second" },
+      clock (c, "chip.clock", "Fixed rate (chip clock, both parts)", -1, { "50 per second", "60 per second" },
              p == 0 ? Placement::Primary : Placement::Secondary), // one parameter, a switch on each part's page: Lower's is its primary
       sync (c, prefixOf (p) + "tick.sync", "Steps per beat", p, { "6", "12", "24", "48" }),
       mult (c, prefixOf (p) + "tick.mult", "Speed multiplier (all three modes)", p, { "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8" }),

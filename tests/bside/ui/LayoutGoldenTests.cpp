@@ -2,6 +2,10 @@
 // 150 %, equal tests/bside/ui/golden/<page>_[<part>_]<percent>.txt exactly. E1c writes the placeholder layouts; each later
 // step regenerates the goldens of its own page (VS_UPDATE_UI_GOLDENS=1) and no other.
 
+// The Table page's extra goldens (9.9.10: with the mistake list, the new-table bar and the red bar) are NOT written here: E6 writes them
+// from its own TableEditorTests.cpp, after putting the page in each state, into golden/table_*_<state>_<percent>.txt (with the same
+// dumpTree helper of BSideEditorRig.h and the same VS_UPDATE_UI_GOLDENS switch). This file needs no edit for them.
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "BSideEditorRig.h"

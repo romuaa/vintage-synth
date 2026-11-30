@@ -146,8 +146,9 @@ TEST_CASE ("Paint allocations: no component of any B-Side page builds a string, 
         }
     }
 
+    // (PicturePlaceholder is not required: E3 to E6 replace the placeholders with real views, which the walk measures all the same.)
     for (const char* name : { "Slider", "SegmentedSwitch", "Toggle", "Panel", "KeyboardStrip", "StepGrid", "ProgramGrid", "ChipStrip", "PageRail", "ProductBlock",
-                              "PartSwitch", "OutputMeter", "HelpLine", "HelpBubble", "OutputPopover", "PicturePlaceholder", "OscillatorsPage", "FilterChipPage",
+                              "PartSwitch", "OutputMeter", "HelpLine", "HelpBubble", "OutputPopover", "OscillatorsPage", "FilterChipPage",
                               "TablePage", "BSidePlayPage", "PlayPartPanels", "PianoRollView" })
     {
         bool found = false;

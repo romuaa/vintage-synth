@@ -80,6 +80,46 @@ struct EditorRig
     }
 };
 
+/** Counts the host gestures the processor reports (what a host records automation between). */
+struct GestureCounter final : juce::AudioProcessorListener
+{
+    explicit GestureCounter (juce::AudioProcessor& p) : proc (p) { proc.addListener (this); }
+    ~GestureCounter() override { proc.removeListener (this); }
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override
+    {
+        ++begins;
+        ++open[index];
+    }
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int index) override
+    {
+        ++ends;
+        --open[index];
+    }
+    int openCount() const
+    {
+        int n = 0;
+        for (const auto& [i, c] : open)
+            n += c;
+        return n;
+    }
+
+    juce::AudioProcessor& proc;
+    std::map<int, int> open;
+    int begins = 0, ends = 0;
+};
+
+/** True when `c` and every ancestor are visible and `c` has a non-empty area inside the editor. */
+inline bool visibleInEditor (const bs::ui::BSideEditor& editor, juce::Component& c)
+{
+    for (auto* p = &c; p != nullptr; p = p->getParentComponent())
+        if (! p->isVisible())
+            return false;
+    const auto area = editor.getLocalArea (&c, c.getLocalBounds());
+    return ! area.isEmpty() && editor.getLocalBounds().contains (area);
+}
+
 /** Every page and part the editor shows, in rail order: { page index, edited part }. */
 inline std::vector<std::pair<int, int>> allPages()
 {

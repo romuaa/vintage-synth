@@ -2,7 +2,18 @@
 
 namespace bs::ui
 {
-using namespace vs::ui;
+// Names, not `using namespace vs::ui`: that would make vs::ui::model visible next to bs::ui::model (9.9.1).
+using vs::ui::colour;
+using vs::ui::drawFittedText;
+using vs::ui::PaintFonts;
+using vs::ui::Panel;
+using vs::ui::Placement;
+using vs::ui::SegmentedSwitch;
+using vs::ui::Slider;
+using vs::ui::Tok;
+using vs::ui::Toggle;
+using vs::ui::UiContext;
+using vs::ui::partPrefix;
 using namespace vs::ui::metrics;
 
 PlayPartPanels::PlayPartPanels (UiContext& c, int p, PageServices& s)

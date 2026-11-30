@@ -29,11 +29,11 @@ std::vector<vs::ui::EditorFrame::Page> bsidePages()
 {
     using vs::ui::PageIcon;
     return {
-        { kBSidePageNames[0], "Oscillators", PageIcon::Sound, true,
+        { kBSidePageNames[0], "Oscillators", PageIcon::Oscillators, true,
           "Oscillators: the three oscillators of the edited part, each with its wave, pitch and loudness envelope." },
-        { kBSidePageNames[1], "Filter + Chip", PageIcon::Envelopes, true,
+        { kBSidePageNames[1], "Filter + Chip", PageIcon::FilterChip, true,
           "Filter + Chip: the filter, what goes through it, and the chip model of the edited part. Drag the dot on the curve." },
-        { kBSidePageNames[2], "Table", PageIcon::Lfo, true, "Table: how fast this part's table steps, what it plays, and its text." },
+        { kBSidePageNames[2], "Table", PageIcon::Table, true, "Table: how fast this part's table steps, what it plays, and its text." },
         { kBSidePageNames[3], "Play", PageIcon::Play, false,
           "Play: how the two parts share the keyboard, and how each part is played. The keys play notes." },
         { kBSidePageNames[4], "Arp + Seq", PageIcon::ArpSeq, false, "Arp + Seq: the arpeggiator or step sequencer for the keys you hold." },
@@ -59,7 +59,7 @@ BSideEditor::BSideEditor (BSideProcessor& p)
       help (vs::ui::HelpTexts::parse (std::string_view (bs_ui::bsidehelptexts_md, static_cast<size_t> (bs_ui::bsidehelptexts_mdSize)))),
       mirror (p),
       ctx { mirror, theme, registry, help },
-      services { p.getPresets(), p.getTableDrafts(), p.getUiFeed() },
+      services { p.getPresets(), p.getTableDrafts(), p.getUiFeed(), {} },
       bar (p.getPresets()),
       frame (ctx, bsidePages(), bar, vs::ui::ProductName::make (p.getName(), JucePlugin_VersionString)),
       vblank (this, [this] { onVBlank(); })
@@ -67,6 +67,7 @@ BSideEditor::BSideEditor (BSideProcessor& p)
     setLookAndFeel (&theme);
     setOpaque (true);
     addAndMakeVisible (frame);
+    services.selectPage = [this] (int page, int part) { selectPage (page, part); };
     buildPages();
 
     frame.onPageChosen = [this] (int page) { selectPage (page, frame.getPart()); };

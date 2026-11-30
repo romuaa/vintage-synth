@@ -15,7 +15,12 @@ std::string stepSpeedSentence (const StepSpeed& speed)
     return speed.hasTable ? captionOf (speed) : "This sound has no table.";
 }
 
-std::string stepSpeedLine (const StepSpeed& speed)
+std::string stepSpeedPlayLine (const StepSpeed& speed)
+{
+    return speed.hasTable ? captionOf (speed) : "No table";
+}
+
+std::string stepSpeedBrowserLine (const StepSpeed& speed)
 {
     return speed.hasTable ? captionOf (speed) : "No table";
 }

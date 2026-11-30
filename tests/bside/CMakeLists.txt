@@ -196,6 +196,9 @@ if(VS_BUILD_BSIDE)
         ui/PaintAllocationTests.cpp
         ui/LayoutGoldenTests.cpp
         ui/CutoffRegisterTests.cpp
+        ui/ControlContractTests.cpp
+        ui/StateAndGestureTests.cpp
+        ui/PartParamReaderTests.cpp
         ui/UiShots.cpp
         ui/CutoffTextTests.cpp # STUB: E2
         ui/OscillatorsTests.cpp # STUB: E3

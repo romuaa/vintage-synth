@@ -31,7 +31,7 @@ private:
     vs::ui::Panel filterPanel, routingPanel, chipPanel;
     PicturePlaceholder curve;
     std::unique_ptr<RoutingView> routing;
-    vs::ui::SegmentedSwitch passes, topology, model, volumeClick, resolution, osc3Mute;
+    vs::ui::SegmentedSwitch passes, topology, chipModel, volumeClick, resolution, osc3Mute;
     vs::ui::SegmentedSwitch oscFilter[3];
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
     int modelIndex = -1, osc3FilterIndex = -1;

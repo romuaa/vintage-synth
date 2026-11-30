@@ -4,7 +4,18 @@
 
 namespace bs::ui
 {
-using namespace vs::ui;
+// Names, not `using namespace vs::ui`: that would make vs::ui::model visible next to bs::ui::model (9.9.1).
+using vs::ui::colour;
+using vs::ui::drawFittedText;
+using vs::ui::PaintFonts;
+using vs::ui::Panel;
+using vs::ui::Placement;
+using vs::ui::SegmentedSwitch;
+using vs::ui::Slider;
+using vs::ui::Tok;
+using vs::ui::Toggle;
+using vs::ui::UiContext;
+using vs::ui::partPrefix;
 using namespace vs::ui::metrics;
 
 namespace
@@ -38,7 +49,7 @@ OscillatorsPage::OscillatorsPage (UiContext& c, int p, PageServices& s) : PageBa
         st.wave->setRowLayout ({ 5, 4 });
         st.coarse = std::make_unique<Slider> (c, pre + osc + "coarse", "Coarse tune (semitones)", p, Slider::Style::Horizontal, true);
         st.fine = std::make_unique<Slider> (c, pre + osc + "fine", "Fine tune", p, Slider::Style::Horizontal, true);
-        st.pulseWidth = std::make_unique<Slider> (c, pre + osc + "pw", "Pulse width (Pulse waves only)", p);
+        st.pulseWidth = std::make_unique<Slider> (c, pre + osc + "pw", "Pulse width", p);
         st.sync = std::make_unique<Toggle> (c, pre + osc + "sync", syncNames[static_cast<size_t> (n - 1)], p);
         st.ring = std::make_unique<Toggle> (c, pre + osc + "ring", ringNames[static_cast<size_t> (n - 1)], p);
         st.attack = std::make_unique<Slider> (c, pre + osc + "attack", "Attack", p);

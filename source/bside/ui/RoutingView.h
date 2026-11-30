@@ -11,10 +11,15 @@ namespace bs::ui
 class RoutingView final : public PicturePlaceholder
 {
 public:
-    RoutingView (vs::ui::UiContext& ctx, int part) : PicturePlaceholder (ctx.theme, "Routing picture (step E4)", "Routing"), partIndex (part) {}
+    RoutingView (vs::ui::UiContext& ctx, int part, PageServices& services)
+        : PicturePlaceholder (ctx.theme, "", "Routing"), partIndex (part), svc (services)
+    {
+    }
     int getPart() const noexcept { return partIndex; }
+    PageServices& getServices() const noexcept { return svc; }
 
 private:
     int partIndex;
+    PageServices& svc;
 };
 } // namespace bs::ui

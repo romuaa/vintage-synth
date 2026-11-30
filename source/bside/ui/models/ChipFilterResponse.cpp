@@ -7,7 +7,14 @@ void ChipFilterResponse::prepare (double internalRate)
     rate = internalRate;
 }
 
-double ChipFilterResponse::magnitudeDb (const PartParams&, double, bool) const
+void ChipFilterResponse::update (const PartParams&, double) {}
+
+double ChipFilterResponse::mainDb (double) const
+{
+    return 0.0;
+}
+
+double ChipFilterResponse::otherDb (double) const
 {
     return 0.0;
 }
