@@ -93,6 +93,8 @@ public:
     /** Where the code component's text starts (its line-number gutter), measured from it when not scrolled sideways. */
     int getGutterWidth() const;
     int getMistakeListRebuilds() const;
+    /** How often the mistake list's row items replaced their accessibility handler, all rows together (only when a row's role changes). */
+    int getMistakeItemHandlerResets() const;
     /** Where Esc puts the focus: the component after the text in the Tab order (nullptr: none, the panel takes it). */
     juce::Component* escapeTarget();
     /** Screen-reader announcements made (after Apply, a refused Apply, a check that changed the number of mistakes). */

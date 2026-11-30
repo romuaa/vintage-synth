@@ -186,11 +186,21 @@ public:
             if (newRow == row && text == getTitle() && canJump == jumpable)
                 return;
             row = newRow;
+            const bool roleChanges = canJump != jumpable;
             jumpable = canJump;
             setTitle (text);
-            invalidateAccessibilityHandler(); // the role follows jumpable
+            if (roleChanges)
+            {
+                // the role follows jumpable: only then is a new handler needed (a new handler loses a screen reader's focus)
+                ++handlerResets;
+                invalidateAccessibilityHandler();
+            }
+            else if (auto* h = getAccessibilityHandler())
+                h->notifyAccessibilityEvent (juce::AccessibilityEvent::titleChanged); // the message is the item's name
         }
         int getRow() const noexcept { return row; }
+        /** How often the handler was replaced (tests: only when the role changes). */
+        int accessibilityHandlerResets() const noexcept { return handlerResets; }
         bool canJump() const noexcept { return jumpable; }
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
         {
@@ -205,6 +215,7 @@ public:
         MistakeList& list;
         int row = -1;
         bool jumpable = false;
+        int handlerResets = 0;
     };
 
     MistakeList (const vs::ui::Theme& theme, TableTextEditor& ownerEditor) : font (theme.font (kText)), owner (ownerEditor)
@@ -885,4 +896,11 @@ int TableTextEditor::getMarkCount() const { return overlay->getCount(); }
 bool TableTextEditor::isEmptyHintShowing() const { return overlay->isHintShown(); }
 int TableTextEditor::getGutterWidth() const { return overlay->gutter; }
 int TableTextEditor::getMistakeListRebuilds() const { return list->rebuildCount(); }
+int TableTextEditor::getMistakeItemHandlerResets() const
+{
+    int n = 0;
+    for (int i = 0; i < kVisibleRows; ++i)
+        n += list->getItem (i).accessibilityHandlerResets();
+    return n;
+}
 } // namespace bs::ui

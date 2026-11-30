@@ -1024,6 +1024,10 @@ TEST_CASE ("Table marks: hovering a badge or a caption line shows the help ui.ta
     REQUIRE (pw.hasOverrideMark());
     CHECK (pw.getDescription().contains (helpText));
     CHECK (pw.getDescription().contains ("(set by the table: "));
+    // one plain phrase a screen reader hears: "set by the table: <value>" (the width 100 of 4095 in the parameter's text)
+    auto& pwParam = rig.param ("lower.osc1.pw");
+    CHECK (pw.getOverrideCaption() == "set by the table: " + pwParam.getText (pwParam.convertTo0to1 (100.0f * 100.0f / 4095.0f), 0));
+    CHECK_FALSE (pw.getDescription().contains ("set elsewhere"));
     // the hover area over the badge
     juce::Component* hover = nullptr;
     for (auto* child : pw.getChildren())

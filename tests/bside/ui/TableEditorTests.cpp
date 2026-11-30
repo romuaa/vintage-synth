@@ -1614,3 +1614,26 @@ TEST_CASE ("Table tokeniser: a 32 000-character line costs a bounded number of s
         CHECK (last == 1); // the final token is the line end
     }
 }
+
+TEST_CASE ("Table editor: a mistake row whose message changes keeps its accessibility handler (a screen reader keeps its place)", "[bside-ui][table-editor][a11y]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    paste (ed, textOf (kTwoMistakes));
+    settle (rig);
+    REQUIRE (ed.getMistakeRows() == 2);
+    const int resets = ed.getMistakeItemHandlerResets();
+    CHECK (resets >= 1); // the rows became jumpable: a new role, a new handler
+    const auto first = ed.getMistakeRowText (0);
+    // other mistakes at other places: the messages change, every row is still jumpable
+    juce::String moved (kTwoMistakes);
+    moved = moved.replace ("    pich +7", "    pitch +7\n    pich +9").replace ("    set 25%", "    set 26%");
+    paste (ed, moved);
+    settle (rig);
+    REQUIRE (ed.getMistakeRows() == 2);
+    CHECK (ed.getMistakeRowText (0) != first);
+    CHECK (ed.getMistakeItemHandlerResets() == resets);
+}

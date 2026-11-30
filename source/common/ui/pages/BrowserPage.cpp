@@ -589,8 +589,9 @@ public:
         setTitle (text.isEmpty() ? caption : caption + ": " + text);
         layoutText();
         repaint();
+        // the text is in the name, so a screen reader is told that the name changed (the line has no value)
         if (auto* h = getAccessibilityHandler())
-            h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::titleChanged);
     }
     const juce::String& getText() const noexcept { return text; }
     void resized() override { layoutText(); }
