@@ -25,18 +25,20 @@ Editor 0 0 1360 784
   Window size 1290 10 58 28
   Help 0 760 1360 24
   table.upper 112 48 1248 712
-    Step speed 12 12 606 330
-      upper.tick.rate 12 36 582 58
-      chip.clock 12 106 582 46
-      upper.tick.sync 12 164 582 46
-      upper.tick.free_hz 12 222 582 40
-      upper.tick.mult 12 270 582 46
-    Shape the table 630 12 606 330
-      upper.macro.pw_offset 12 36 582 40
-      upper.macro.cutoff_offset 12 84 582 40
-      upper.macro.sweep_depth 12 132 582 40
-      upper.restart.policy 12 190 582 46
-    What the table plays 12 354 1224 150
-      Table timeline 12 36 1200 102
-    Table text 12 516 1224 184
-      Table text 12 36 1200 136
+    Step speed: how fast the table runs 12 12 400 380
+      upper.tick.rate 12 36 376 54
+      upper.table.speed_sentence 12 94 376 66
+      chip.clock 12 166 376 46
+      upper.tick.sync 12 218 376 46
+      upper.tick.free_hz 12 270 376 40
+      upper.tick.mult 12 320 376 46
+    Shape the table (live, automatable) 12 404 400 296
+      upper.macro.pw_offset 12 36 376 40
+      upper.macro.cutoff_offset 12 84 376 40
+      upper.macro.sweep_depth 12 132 376 40
+      upper.restart.policy 12 186 376 46
+      upper.table.restart_sentence 12 238 376 40
+    What the table plays (a held note, then the key released) 424 12 812 324
+      upper.table.timeline 12 36 788 276
+    Table text 424 348 812 352
+      Table text 12 36 788 304

@@ -205,10 +205,23 @@ TEST_CASE ("Controls: the inactive rules follow their driving parameters, in bot
             rig.tick();
             CHECK (control (rig, p + "osc3.mute").isInactive() == (on == 1));
         }
+        // 9.9.3.3 and 9.9.8: without a table every tick.* is inactive, in every mode; with one, the mode rule
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
         for (int mode = 0; mode < 3; ++mode)
         {
             rig.set (p + "tick.rate", static_cast<float> (mode));
             rig.tick();
+            CHECK (control (rig, p + "tick.rate").isInactive());
+            CHECK (control (rig, p + "tick.sync").isInactive());
+            CHECK (control (rig, p + "tick.free_hz").isInactive());
+            CHECK (control (rig, p + "tick.mult").isInactive());
+        }
+        REQUIRE (rig.proc.getPresets().setTable (part, { "bside-table 1", "[pulse1]", "    set 100" }).isEmpty());
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            rig.set (p + "tick.rate", static_cast<float> (mode));
+            rig.tick();
+            CHECK (! control (rig, p + "tick.rate").isInactive());
             CHECK (control (rig, p + "tick.sync").isInactive() == (mode != 2));
             CHECK (control (rig, p + "tick.free_hz").isInactive() == (mode != 1));
             CHECK (! control (rig, p + "tick.mult").isInactive());

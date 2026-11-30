@@ -1,3 +1,320 @@
-// STUB (E1c), filled by step E5 (summary) and E8 (wired): the table summary and the "Set by table" marks (docs/architecture.md 9.9.7).
+// The table summary behind the "Set by table" marks (docs/architecture.md 9.9.7): program::tableMarks over every command of the
+// table language (8.6.3), with loops, release sections, unreached rows and empty lanes; the mapping to controls row by row; the
+// caption source (the first value the display run writes); and every factory program as a no-crash, bounded-work check. Step E5
+// writes the summary; step E8 wires the marks onto the controls (and adds its tests here).
+//
+// The expected marks are written from 9.9.7's mapping table, not from the code.
 
+#include <catch2/catch_test_macros.hpp>
+
+#include "bside/PluginProcessor.h"
 #include "bside/program/TableMarks.h"
+#include "bside/program/TableReader.h"
+#include "bside/ui/models/TableTimelineModel.h"
+
+#include <cmath>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace prg = vs::bside::program;
+namespace model = bs::ui::model;
+namespace eng = vs::bside::engine;
+
+namespace
+{
+prg::Program compile (const std::string& body)
+{
+    const auto r = std::make_unique<prg::ReadResult> (prg::readTable ("bside-table 1\n" + body));
+    INFO (body << "\n" << r->message());
+    REQUIRE (r->ok);
+    return r->program;
+}
+
+/** The marked controls as "suffix:caption" strings (caption w = written value, a = adsr, n = note pitch, x = no effect). */
+std::set<std::string> marked (const prg::Program& p)
+{
+    prg::MarkedControl out[prg::kMaxMarkedControls + 4];
+    const int n = prg::markedControls (prg::tableMarks (p), out, prg::kMaxMarkedControls + 4);
+    REQUIRE (n <= prg::kMaxMarkedControls);
+    std::set<std::string> s;
+    for (int i = 0; i < n; ++i)
+    {
+        const char c = out[i].caption == prg::MarkCaption::writtenValue ? 'w'
+                       : out[i].caption == prg::MarkCaption::adsr       ? 'a'
+                       : out[i].caption == prg::MarkCaption::notePitch  ? 'n'
+                                                                        : 'x';
+        s.insert (std::string (out[i].suffix) + ":" + c);
+    }
+    return s;
+}
+
+using Set = std::set<std::string>;
+} // namespace
+
+TEST_CASE ("Table marks: each row of the mapping table marks exactly its controls with its caption", "[bside-ui][table][marks]")
+{
+    struct Row
+    {
+        const char* body;
+        Set expected;
+    };
+    const Row rows[] = {
+        // wave lane N: `wave` -> waveform, sync, ring (a relative pitch adds to coarse and fine: no mark)
+        { "[wave2]\n    wave saw+gate +7\n", { "osc2.wave:w", "osc2.sync:w", "osc2.ring:w" } },
+        { "[wave1]\n    wave pulse+gate\n", { "osc1.wave:w", "osc1.sync:w", "osc1.ring:w" } },
+        // `wave` with an absolute pitch -> also coarse and fine, with the note name
+        { "[wave3]\n    wave tri+gate =C5\n", { "osc3.wave:w", "osc3.sync:w", "osc3.ring:w", "osc3.coarse:n", "osc3.fine:n" } },
+        // `pitch` absolute -> coarse and fine only; relative -> nothing; unchanged (~) -> nothing
+        { "[wave1]\n    pitch =61\n", { "osc1.coarse:n", "osc1.fine:n" } },
+        { "[wave1]\n    pitch +12\n", {} },
+        { "[wave1]\n    pitch -0.15\n", {} },
+        // `adsr` -> the four envelope controls
+        { "[wave2]\n    adsr 0 9 a 9\n", { "osc2.attack:a", "osc2.decay:a", "osc2.sustain:a", "osc2.release:a" } },
+        // `gate on` / `gate off` and flow commands mark nothing
+        { "[wave1]\n    gate on\n    gate off\nl:\n    gate on\n    repeat l 2\n    jump l\n", {} },
+        { "[wave1]\n    end\n", {} },
+        // pulse lane N: set, sweep, pingpong -> pulse width
+        { "[pulse1]\n    set 2048\n", { "osc1.pw:w" } },
+        { "[pulse2]\n    set 50%\n", { "osc2.pw:w" } },
+        { "[pulse3]\n    sweep +10 x8\n", { "osc3.pw:w" } },
+        { "[pulse2]\n    pingpong 100 900 20\n", { "osc2.pw:w" } },
+        // filter lane: cutoff or sweep -> cutoff, and key follow and velocity to cutoff have no effect (F25)
+        { "[filter]\n    cutoff 600\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        { "[filter]\n    sweep -96 x16\n", { "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" } },
+        // res, mode, route, volume
+        { "[filter]\n    res 12\n", { "filter.resonance:w" } },
+        { "[filter]\n    mode bp+hp\n", { "filter.mode:w" } },
+        { "[filter]\n    mode off\n", { "filter.mode:w" } },
+        { "[filter]\n    route 13\n", { "osc1.filter:w", "osc2.filter:w", "osc3.filter:w" } },
+        { "[filter]\n    route none\n", { "osc1.filter:w", "osc2.filter:w", "osc3.filter:w" } },
+        { "[filter]\n    volume 9\n", { "chip.volume:w" } },
+    };
+    for (const auto& r : rows)
+    {
+        INFO (r.body);
+        CHECK (marked (compile (r.body)) == r.expected);
+    }
+}
+
+TEST_CASE ("Table marks: the summary per lane, every command kind", "[bside-ui][table][marks]")
+{
+    const auto p = compile ("[wave1]\n    wave tri+gate =C4, adsr 0 0 f 0\n"
+                            "[wave2]\n    pitch =D3\n"
+                            "[pulse1]\n    set 100\n    sweep +4 x3\n    pingpong 100 200 4\n"
+                            "[filter]\n    cutoff 10, res 1, mode lp, route 1, volume 15\n    sweep +1 x2\n");
+    const auto t = prg::tableMarks (p);
+    const auto& w1 = t.lanes[prg::Wave1];
+    CHECK ((w1.wave && w1.adsr && w1.absolutePitch));
+    const auto& w2 = t.lanes[prg::Wave2];
+    CHECK ((! w2.wave && ! w2.adsr && w2.absolutePitch));
+    const auto& w3 = t.lanes[prg::Wave3];
+    CHECK ((! w3.wave && ! w3.adsr && ! w3.absolutePitch));
+    const auto& p1 = t.lanes[prg::Pulse1];
+    CHECK ((p1.pulseSet && p1.pulseSweep && p1.pulsePingPong));
+    CHECK_FALSE ((t.lanes[prg::Pulse2].pulseSet || t.lanes[prg::Pulse3].pulseSet));
+    const auto& f = t.lanes[prg::Filter];
+    CHECK ((f.cutoff && f.cutoffSweep && f.res && f.mode && f.route && f.volume));
+    CHECK (prg::hasSweep (t));
+    CHECK (prg::hasRoute (t));
+    // nothing leaks into another lane's fields
+    CHECK_FALSE ((w1.pulseSet || w1.cutoff || w1.res || f.wave || f.adsr || f.pulseSet || p1.cutoff || p1.wave));
+}
+
+TEST_CASE ("Table marks: firstwave, the restart section, an empty table and empty lanes mark nothing", "[bside-ui][table][marks]")
+{
+    CHECK (marked (prg::emptyProgram()).empty());
+    const auto t0 = prg::tableMarks (prg::emptyProgram());
+    CHECK_FALSE (prg::hasSweep (t0));
+    CHECK_FALSE (prg::hasRoute (t0));
+    CHECK (t0.rowsScanned == 0);
+    // the restart section, with firstwave and its envelope values: no mark (firstwave writes control only until tick 1, 8.6.2)
+    CHECK (marked (compile ("[restart]\nmode classic\nlead 2\nad 09\nsr 0a\nfirstwave tri+saw\n")).empty());
+    CHECK (marked (compile ("[restart]\nmode phase\nfirstwave noise\n[wave1]\n    gate on\n")).empty());
+    // empty lanes beside a used one: only the used lane marks
+    CHECK (marked (compile ("[pulse3]\n    set 1\n")) == Set { "osc3.pw:w" });
+}
+
+TEST_CASE ("Table marks: rows after an end, rows only a release reaches, loops and repeats all count (a static scan)", "[bside-ui][table][marks]")
+{
+    // unreached: after `end` (no label leads there)
+    CHECK (marked (compile ("[wave1]\n    end\n    adsr 1 2 3 4\n")) == Set { "osc1.attack:a", "osc1.decay:a", "osc1.sustain:a", "osc1.release:a" });
+    // only the release section writes the cutoff
+    CHECK (marked (compile ("[filter]\nloop:\n    res 3\n    jump loop\nrelease:\n    cutoff 100\n    end\n"))
+           == Set { "filter.resonance:w", "filter.cutoff:w", "filter.key_follow:x", "vel.cutoff:x" });
+    // inside a loop and a repeat
+    CHECK (marked (compile ("[wave3]\ntop:\n    wave noise+gate =C8\n    repeat top 3\n    pitch +1\n    jump top\n"))
+           == Set { "osc3.wave:w", "osc3.sync:w", "osc3.ring:w", "osc3.coarse:n", "osc3.fine:n" });
+    // a row far down a long lane (64 rows)
+    std::string body = "[pulse2]\n";
+    for (int i = 0; i < 63; ++i)
+        body += "    end\n";
+    body += "    set 7\n";
+    const auto p = compile (body);
+    CHECK (marked (p) == Set { "osc2.pw:w" });
+    CHECK (prg::tableMarks (p).rowsScanned == 64);
+}
+
+TEST_CASE ("Table marks: every factory program, no crash and work bounded in rows", "[bside-ui][table][marks]")
+{
+    // Every table of the 64 factory programs (both tones): the pass looks at each row once, so the work is the number of rows of
+    // the lanes (at most kMaxRows), counted, not timed.
+    juce::ScopedJuceInitialiser_GUI init;
+    bs::BSideProcessor proc;
+    auto& pm = proc.getPresets();
+    REQUIRE (pm.bankSize() == 64);
+    int tables = 0;
+    for (int slot = 0; slot < pm.bankSize(); ++slot)
+    {
+        REQUIRE (pm.selectProgram (slot, false));
+        for (int part = 0; part < 2; ++part)
+        {
+            const auto lines = pm.currentTable (part);
+            if (lines.empty())
+                continue;
+            std::string text;
+            for (const auto& l : lines)
+                text += l + "\n";
+            const auto r = std::make_unique<prg::ReadResult> (prg::readTable (text));
+            REQUIRE (r->ok);
+            const auto t = prg::tableMarks (r->program);
+            int rows = 0;
+            for (const auto& lane : r->program.lanes)
+                rows += lane.numRows;
+            CHECK (t.rowsScanned == rows);
+            CHECK (t.rowsScanned <= prg::kMaxRows);
+            prg::MarkedControl out[prg::kMaxMarkedControls];
+            CHECK (prg::markedControls (t, out, prg::kMaxMarkedControls) <= prg::kMaxMarkedControls);
+            ++tables;
+        }
+    }
+    CHECK (tables >= 60);
+    // a corrupt program (lanes pointing past the storage, a huge command count) gives a result, never a fault
+    auto bad = prg::emptyProgram();
+    bad.lanes[prg::Filter].firstRow = static_cast<std::uint16_t> (prg::kMaxRows - 2);
+    bad.lanes[prg::Filter].numRows = 255;
+    bad.rows[prg::kMaxRows - 1].firstCmd = static_cast<std::uint16_t> (prg::kMaxCommands - 1);
+    bad.rows[prg::kMaxRows - 1].numCmds = 200;
+    const auto t = prg::tableMarks (bad);
+    CHECK (t.rowsScanned <= prg::kMaxRows);
+    // a capacity smaller than the list is respected
+    prg::MarkedControl few[2];
+    CHECK (prg::markedControls (prg::tableMarks (compile ("[filter]\n    route 123\n")), few, 2) == 2);
+}
+
+TEST_CASE ("Table marks: the caption source is the first value the display run writes, then moves, or set later", "[bside-ui][table][marks]")
+{
+    model::TableTimelineModel m;
+    model::TimelineRun r;
+    r.period = 19656;
+    r.clockHz = 985248;
+    r.authentic = true;
+    r.ticks = 32;
+    r.noteOffTick = 24;
+    eng::HostInputs host;
+    host.osc[0].enabled = true;
+    host.osc[0].waveBits = 0x40;
+    host.osc[0].semitones = 60.0;
+    host.filter.cutoff = 1024.0f;
+    host.macro.cutoffOffset = 10.0f;
+
+    // a cutoff written at step 0 and then swept: first value 600 + the offset 10, then moves
+    m.run (compile ("[filter]\n    cutoff 600\n    sweep -10 x4\n    end\n"), host, r);
+    auto c = m.captionSource (model::CaptionField::cutoff);
+    CHECK (c.state == model::CaptionSource::State::value);
+    CHECK (std::lround (c.value) == 610);
+    CHECK (c.moves);
+    // the controls' own values are not the table's: the routing and resonance it does not write
+    CHECK (m.captionSource (model::CaptionField::resonance).state == model::CaptionSource::State::setLater);
+
+    // written only after a wait: step 0 writes the host's 1024 + 10 (not the table's); the table's 300 comes at step 5
+    m.run (compile ("[filter]\n    res 0 ticks 5\n    cutoff 300\n    end\n"), host, r);
+    c = m.captionSource (model::CaptionField::cutoff);
+    CHECK (c.state == model::CaptionSource::State::value);
+    CHECK (std::lround (c.value) == 310);
+    CHECK_FALSE (c.moves);
+
+    // reached only in the release section: set later by the table
+    m.run (compile ("[filter]\nl:\n    res 1\n    jump l\nrelease:\n    cutoff 5\n    end\n"), host, r);
+    CHECK (m.captionSource (model::CaptionField::cutoff).state == model::CaptionSource::State::setLater);
+    CHECK (std::lround (m.captionSource (model::CaptionField::resonance).value) == 1);
+
+    // a sweep from the host's value: its first step is the table's value (the host's 2048 + 40)
+    m.run (compile ("[pulse1]\n    sweep +40 x3\n"), host, r);
+    c = m.captionSource (model::CaptionField::pulse1);
+    CHECK (c.state == model::CaptionSource::State::value);
+    CHECK (std::lround (c.value) == 2088);
+    CHECK (c.moves);
+
+    // firstwave owns step 0's control: the wave lane's first `wave` (at step 1) is the caption
+    m.run (compile ("[restart]\nmode classic\nfirstwave noise\n[wave1]\n    wave saw+gate\n"), host, r);
+    c = m.captionSource (model::CaptionField::control1);
+    CHECK (c.state == model::CaptionSource::State::value);
+    CHECK (std::lround (c.value) == 32); // saw (the gate is not part of the caption)
+    CHECK_FALSE (c.moves);
+
+    // an absolute pitch: the frequency register of the note (C5 = 72) at the run's clock
+    m.run (compile ("[wave1]\n    wave pulse+gate =C5\n"), host, r);
+    c = m.captionSource (model::CaptionField::frequency1);
+    REQUIRE (c.state == model::CaptionSource::State::value);
+    CHECK (std::lround (m.noteNumberOf (c.value)) == 72);
+
+    // adsr: attack/decay << 8 | sustain/release
+    m.run (compile ("[wave1]\n    adsr 1 2 3 4\n"), host, r);
+    CHECK (std::lround (m.captionSource (model::CaptionField::envelope1).value) == 0x1234);
+}
+
+TEST_CASE ("Table marks: the caption source counts table writes equal to the control's own value, and sweeps from it", "[bside-ui][table][marks]")
+{
+    model::TableTimelineModel m;
+    model::TimelineRun r;
+    r.period = 19656;
+    r.clockHz = 985248;
+    r.authentic = true;
+    r.ticks = 32;
+    r.noteOffTick = 24;
+    eng::HostInputs h;
+    h.osc[0].enabled = true;
+    h.osc[0].waveBits = 0x40; // Pulse, the control's own value
+    h.osc[0].semitones = 60.0;
+    h.filter.resonance = 0;
+    h.filter.mode = 1;
+    h.filter.routing = 7;
+    h.filter.volume = 15;
+    // a table alternating between the controls' own values and others: first the own value, then moves
+    m.run (compile ("[wave1]\nl:\n    wave pulse+gate +0\n    wave saw+gate +0\n    jump l\n[filter]\nf:\n    res 0, mode lp, route 123, volume 15\n"
+                    "    res 8, mode hp, route 1, volume 3\n    jump f\n"),
+           h, r);
+    for (const auto field : { model::CaptionField::control1, model::CaptionField::resonance, model::CaptionField::mode, model::CaptionField::routing,
+                              model::CaptionField::volume })
+    {
+        INFO ("field " << static_cast<int> (field));
+        const auto c = m.captionSource (field);
+        CHECK (c.state == model::CaptionSource::State::value);
+        CHECK (c.moves);
+    }
+    CHECK (std::lround (m.captionSource (model::CaptionField::control1).value) == 0x40);
+    CHECK (std::lround (m.captionSource (model::CaptionField::resonance).value) == 0);
+    CHECK (std::lround (m.captionSource (model::CaptionField::volume).value) == 15);
+    // the same values once, at step 0 only: the table's, not "set later"
+    m.run (compile ("[filter]\n    res 0, volume 15\n    end\n"), h, r);
+    CHECK (m.captionSource (model::CaptionField::resonance).state == model::CaptionSource::State::value);
+    CHECK_FALSE (m.captionSource (model::CaptionField::resonance).moves);
+    CHECK (m.captionSource (model::CaptionField::volume).state == model::CaptionSource::State::value);
+
+    // a pulse width and a cutoff swept from the controls' own values: the values follow the host, but every write from step 1
+    // on is the table's (the whole-register rule). `sweep +0` writes the control's own value: at step 0 that is not told apart
+    // from the control (the documented remainder), from step 1 on it is the table's.
+    h.osc[0].pulseWidth = 1000.0f;
+    h.filter.cutoff = 1024.0f;
+    m.run (compile ("[pulse1]\n    sweep +0 x2\n    sweep +25 x4\n    end\n[filter]\n    sweep +0 x2\n    sweep -16 x4\n    end\n"), h, r);
+    const auto pw = m.captionSource (model::CaptionField::pulse1);
+    CHECK (pw.state == model::CaptionSource::State::value);
+    CHECK (std::lround (pw.value) == 1000); // step 1
+    CHECK (pw.moves);
+    const auto fc = m.captionSource (model::CaptionField::cutoff);
+    CHECK (fc.state == model::CaptionSource::State::value);
+    CHECK (std::lround (fc.value) == 1024);
+    CHECK (fc.moves);
+}
