@@ -493,13 +493,32 @@ TEST_CASE ("Table marks on the pages: one source computes per part and table gen
     for (int i = 0; i < 20; ++i)
         rig.tick();
     CHECK (source.runs() == runs);
-    // an unrelated control does not recompute
+    // a control the table does not start a sweep from does not recompute (the cutoff, while the filter lane has no sweep)
     rig.set ("lower.filter.cutoff", 100.0f);
+    rig.set ("lower.osc1.coarse", 3.0f);
     settle (rig);
     CHECK (source.runs() == runs);
     REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[filter]\n    res 13\n")).isEmpty());
     settle (rig);
     CHECK (source.runs() == runs + 1);
+    // with sweeps, the controls they start from are run inputs: each of them recomputes once, an unrelated control still does not
+    REQUIRE (rig.proc.getPresets().setTable (0, linesOfText ("bside-table 1\n[pulse2]\n    pingpong 100 900 20\n[filter]\n    sweep -10 x8\n")).isEmpty());
+    settle (rig);
+    float v = 10.0f;
+    for (const char* id : { "lower.osc2.pw", "lower.filter.cutoff", "lower.filter.key_follow", "lower.vel.cutoff" })
+    {
+        INFO (id);
+        const int before = source.runs();
+        rig.set (id, v);
+        v += 0.25f;
+        settle (rig);
+        CHECK (source.runs() == before + 1);
+    }
+    const int before = source.runs();
+    rig.set ("lower.osc1.pw", 20.0f); // pulse lane 1 does not sweep
+    rig.set ("lower.osc1.coarse", 5.0f);
+    settle (rig);
+    CHECK (source.runs() == before);
 }
 
 TEST_CASE ("Table-dependent rules: a route frees the filter's controls, lanes with rows are not grey", "[bside-ui][table][marks][pages]")
@@ -688,4 +707,212 @@ TEST_CASE ("Table marks on the pages: a combined wave with Noise is named from i
             CHECK (wave == juce::String ("table: ") + c.name);
             CHECK (rig.editor->getOscillatorsPage (part).getStrip (1).waveLine->getText() == juce::String ("table: ") + c.name);
         }
+}
+
+// ---- the captions against the processor-independent voice (9.9.7's caption column, review of E8) -------------------------------
+// A separate bs::Part gets the editor's parameters for the part and the part's applied table compiled by the reader (not the timeline
+// model the marks use); after the note-on it runs to the middle of the step the caption names, and its chip's registers are read.
+
+#include "../integration/PartTestSupport.h"
+#include "bside/chip/ChipTypes.h"
+#include "bside/params/PartMappings.h"
+#include "bside/ui/models/StepSpeedText.h"
+
+#include <map>
+
+namespace
+{
+namespace chip = vs::bside::chip;
+
+struct VoiceRegs
+{
+    bool found = false;
+    std::uint8_t r[chip::reg::kWritable] {};
+    std::uint64_t inc[3] {};
+    double pw[3] {};
+    double cutoff = 0.0;
+};
+
+/** The voice of `part` for `note` at `velocity`, read in the middle of held step `step` (0: right after the note-on). */
+VoiceRegs voiceAt (bs::itest::EditorRig& rig, int part, int step, int note = 60, float velocity = 1.0f)
+{
+    bs::ui::PartParamReader reader (rig.editor->getMirror(), part);
+    const bs::PartParams params = reader.read();
+    const int clock = juce::roundToInt (rig.param ("chip.clock").getValue());
+    const auto lines = rig.proc.getPresets().currentTable (part);
+    std::string text;
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        text += (i > 0 ? "\n" : "") + lines[i];
+    const auto program = lines.empty() ? vs::bside::program::emptyProgram() : bs_part_test::compile (text);
+    bs::ui::model::StepSpeed speed;
+    speed.rate = params.tickRate;
+    speed.freeHz = static_cast<double> (params.tickFreeHz);
+    speed.mult = params.tickMult;
+    speed.sync = params.tickSync;
+    speed.clockChoice = clock;
+    speed.bpm = 120.0;
+    const auto figures = bs::ui::model::stepSpeedFigures (speed);
+    const double clockHz = static_cast<double> (bs::Part::kClockHz[static_cast<std::size_t> (clock)]);
+    const double rate = 48000.0;
+    bs_part_test::Rig pr (bs_part_test::HostConfig { rate, 2 }, params, 512, clock);
+    pr.part->setProgram (&program);
+    pr.part->setTempo (120.0);
+    pr.run (4800);
+    pr.run (1, { bs_part_test::on (0, note, velocity) }, 1);
+    const int wait = static_cast<int> (std::floor ((static_cast<double> (step) + 0.5) * static_cast<double> (figures.periodCycles) / clockHz * rate));
+    if (wait > 0)
+        pr.run (wait);
+    VoiceRegs out;
+    for (int i = 0; i < bs::Part::kVoices; ++i)
+        if (pr.part->getVoice (i).active)
+        {
+            const auto& c = pr.part->getVoice (i).chain.chip();
+            out.found = true;
+            for (int a = 0; a < chip::reg::kWritable; ++a)
+                out.r[a] = c.registerValue (static_cast<std::uint8_t> (a));
+            const bool authentic = params.chipResolution == 1;
+            for (int n = 0; n < 3; ++n)
+            {
+                out.inc[n] = c.increment (n);
+                out.pw[n] = authentic ? static_cast<double> (c.pulseWidth (n)) : static_cast<double> (c.pulseWidthSmooth (n));
+            }
+            out.cutoff = authentic ? static_cast<double> ((out.r[chip::reg::cutoffLo] & 7) | (out.r[chip::reg::cutoffHi] << 3))
+                                   : static_cast<double> (c.cutoffSmooth());
+        }
+    return out;
+}
+
+juce::String plainText (bs::itest::EditorRig& rig, const juce::String& id, double plain)
+{
+    auto& p = rig.param (id);
+    return p.getText (p.convertTo0to1 (static_cast<float> (plain)), 0);
+}
+
+/** The value text a caption must show for control `suffix` of `part`, from the voice's registers (written from 9.9.7 and the chip's
+    register map, not from the marks' code); "" when there is no expectation. */
+juce::String voiceValue (bs::itest::EditorRig& rig, int part, const std::string& suffix, const VoiceRegs& v)
+{
+    const auto pre = bs::ui::prefixOf (part);
+    const juce::String id = pre + juce::String (suffix);
+    const bool isOsc = suffix.rfind ("osc", 0) == 0;
+    const int n = isOsc ? suffix[3] - '1' : 0;
+    const std::string what = isOsc ? suffix.substr (5) : suffix;
+    const auto base = static_cast<std::size_t> (n * chip::reg::oscStride);
+    const auto ctrl = v.r[base + chip::reg::control];
+    if (what == "wave")
+    {
+        // the wave switch's names; bits no choice has are named from the bits
+        const struct { int bits; const char* name; } choices[] = { { 0x00, "Off" }, { 0x10, "Triangle" }, { 0x20, "Saw" }, { 0x40, "Pulse" },
+                                                                  { 0x80, "Noise" }, { 0x30, "Tri+Saw" }, { 0x50, "Tri+Pulse" }, { 0x60, "Saw+Pulse" },
+                                                                  { 0x70, "Tri+Saw+Pulse" } };
+        for (const auto& c : choices)
+            if (c.bits == (ctrl & 0xf0))
+                return c.name;
+        juce::String out;
+        const char* names[] = { "Tri", "Saw", "Pulse", "Noise" };
+        for (int b = 0; b < 4; ++b)
+            if ((ctrl & (0x10 << b)) != 0)
+                out << (out.isEmpty() ? "" : "+") << names[b];
+        return out;
+    }
+    if (what == "sync")
+        return plainText (rig, id, (ctrl & chip::ctrl::sync) != 0 ? 1.0 : 0.0);
+    if (what == "ring")
+        return plainText (rig, id, (ctrl & chip::ctrl::ring) != 0 ? 1.0 : 0.0);
+    if (what == "pw")
+        return plainText (rig, id, v.pw[n] * 100.0 / 4095.0);
+    if (what == "coarse" || what == "fine")
+    {
+        const int clockChoice = juce::roundToInt (rig.param ("chip.clock").getValue());
+        const double hz = static_cast<double> (v.inc[n]) / 4294967296.0 * static_cast<double> (bs::Part::kClockHz[static_cast<std::size_t> (clockChoice)]) / 16777216.0;
+        return bs::ui::TableMarkSource::noteName (static_cast<int> (std::lround (69.0 + 12.0 * std::log2 (hz / 440.0)))) + ", fixed pitch";
+    }
+    if (what == "attack" || what == "decay" || what == "sustain" || what == "release")
+    {
+        const int ad = v.r[base + chip::reg::attackDecay], sr = v.r[base + chip::reg::sustainRelease];
+        const auto o = pre + "osc" + juce::String (n + 1) + ".";
+        return "attack " + plainText (rig, o + "attack", ad >> 4) + ", decay " + plainText (rig, o + "decay", ad & 15) + ", sustain "
+               + plainText (rig, o + "sustain", sr >> 4) + ", release " + plainText (rig, o + "release", sr & 15);
+    }
+    if (what == "filter")
+        return ((v.r[chip::reg::resonanceRouting] >> n) & 1) != 0 ? "Filter" : "Direct";
+    if (what == "filter.cutoff")
+        return rig.param (id).getText (static_cast<float> (v.cutoff / 2047.0), 0);
+    if (what == "filter.resonance")
+        return plainText (rig, id, v.r[chip::reg::resonanceRouting] >> 4);
+    if (what == "filter.mode")
+    {
+        // the chip's mode bits (low 1, band 2, high 4) as the parameter's choices name them
+        const int bits = (v.r[chip::reg::modeVolume] >> 4) & 7;
+        static const char* const modes[8] = { "Off", "Low", "Band", "Low+Band", "High", "Low+High", "Band+High", "Low+Band+High" };
+        return modes[bits];
+    }
+    if (what == "chip.volume")
+        return plainText (rig, id, v.r[chip::reg::modeVolume] & 15);
+    return {};
+}
+
+/** Every mark of `part` compared with the voice at the step its caption names; returns the differences (empty: all equal). Each
+    marked control with a value is compared on its own, so a wrong value of one row shows as that row's line. */
+juce::String compareWithVoice (bs::itest::EditorRig& rig, int part, int note = 60, float velocity = 1.0f, int* compared = nullptr)
+{
+    juce::String out;
+    const auto& st = rig.editor->getOscillatorsPage (part).getServices().marks->update (part);
+    const auto prefix = bs::ui::prefixOf (part);
+    std::map<int, VoiceRegs> voices;
+    for (const auto& e : st.entries)
+    {
+        if (! e.hasValue)
+            continue;
+        const auto suffix = rig.editor->getMirror().parameter (e.paramIndex).paramID.substring (prefix.length()).toStdString();
+        if (voices.count (e.step) == 0)
+            voices[e.step] = voiceAt (rig, part, e.step, note, velocity);
+        const auto& v = voices[e.step];
+        if (! v.found)
+        {
+            out << suffix << ": no voice\n";
+            continue;
+        }
+        const auto expected = voiceValue (rig, part, suffix, v);
+        if (expected.isEmpty())
+            continue;
+        if (compared != nullptr)
+            ++*compared;
+        if (e.valueText != expected)
+            out << suffix << " (step " << e.step << "): caption '" << e.caption << "' voice '" << expected << "'\n";
+        else if (e.caption != "table: " + e.valueText + (e.moves ? ", then moves" : ""))
+            out << suffix << ": caption '" << e.caption << "' does not show its value '" << e.valueText << "'\n";
+    }
+    return out;
+}
+} // namespace
+
+TEST_CASE ("Table marks against the voice: a sweep's caption follows the control it starts from", "[bside-ui][table][marks][voice][sweep]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    bs::itest::EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+    {
+        INFO ("part " << part);
+        const auto pre = bs::ui::prefixOf (part);
+        rig.set (pre + "chip.resolution", 1.0f);
+        REQUIRE (rig.proc.getPresets().setTable (part, linesOfText ("bside-table 1\n[pulse1]\n    sweep +40 x8\n[pulse3]\n    pingpong 100 3900 300\n")).isEmpty());
+        rig.set (pre + "osc1.pw", 30.0f);
+        rig.set (pre + "osc3.pw", 40.0f);
+        settle (rig);
+        const auto& st = rig.editor->getOscillatorsPage (part).getServices().marks->update (part);
+        const auto* pw1 = bs::ui::TableMarkSource::find (st, rig.editor->getMirror().indexOf (pre + "osc1.pw"));
+        REQUIRE (pw1 != nullptr);
+        const auto before = pw1->caption;
+        CHECK (compareWithVoice (rig, part) == juce::String());
+        rig.set (pre + "osc1.pw", 70.0f);
+        rig.set (pre + "osc3.pw", 10.0f);
+        settle (rig);
+        const auto* after = bs::ui::TableMarkSource::find (rig.editor->getOscillatorsPage (part).getServices().marks->update (part),
+                                                          rig.editor->getMirror().indexOf (pre + "osc1.pw"));
+        REQUIRE (after != nullptr);
+        CHECK (after->caption != before);
+        CHECK (compareWithVoice (rig, part) == juce::String());
+        REQUIRE (rig.proc.getPresets().setTable (part, {}).isEmpty());
+    }
 }

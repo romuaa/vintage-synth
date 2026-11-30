@@ -151,6 +151,8 @@ public:
         bool hasTable = false;
         std::array<int, 3> laneRows {};
         bool hasRoute = false, hasSweep = false;
+        /** Which lanes sweep or ping-pong (pulse 1 ... 3, filter): those start from the control's own value, which then is a run input. */
+        std::array<bool, 4> sweeps {};
         std::vector<Entry> entries;
     };
 
@@ -174,7 +176,7 @@ public:
         bool playing = false;
         const float bpm = tempoInUse (feed, mirror, arpTempoIndex, playing);
         const auto now = StepSpeedInputs::read (params, clockIndex >= 0 ? mirror.value (clockIndex) : 0.0f, presets.tableGeneration (static_cast<int> (slot)), bpm, playing);
-        if (everComputed[slot] && now.sameSpeed (seenIn.speed) && runInputsSame (params, seenIn.params))
+        if (everComputed[slot] && now.sameSpeed (seenIn.speed) && runInputsSame (params, seenIn.params, st.sweeps))
             return st;
         recompute (static_cast<int> (slot), params, now);
         seenIn.speed = now;
@@ -289,15 +291,26 @@ private:
         chip.clock, the tempo only under Follow tempo, the table generation). Exactly these, because the caption shows values that
         depend on them: macro.pw_offset, macro.cutoff_offset and macro.sweep_depth (a written width, cutoff or sweep includes the
         offset and the depth), restart.policy (the first steps), chip.resolution (Authentic rounds the registers), chip.model and
-        chip.variation (the cutoff's Hz text). A change of any other control cannot change what the table owns or writes: the
-        run's owned fields do not depend on the host values (TableTimelineModel perturbs them). update() compares these once per
-        call and stores them when it recomputes, so a page that calls it after another one in the same mirror tick finds nothing
-        changed: continuous automation of one of them costs one run per part per tick at most. */
-    static bool runInputsSame (const PartParams& a, const PartParams& b) noexcept
+        chip.variation (the cutoff's Hz text); and, for a lane that sweeps or ping-pongs (`sweeps`, from TableMarks), the control
+        the sweep starts from: oscN.pw for pulse lane N, and filter.cutoff, filter.key_follow and vel.cutoff for the filter lane
+        (ProgramEngine::stepSweep and stepPingPong start from the host's pulse width and cutoff, into which hostFor folds key
+        follow and velocity). A change of any other control cannot change what the table owns or writes: a field the table sets
+        with `set`, `cutoff` and the other commands does not depend on the host values (TableTimelineModel perturbs them). update()
+        compares these once per call and stores them when it recomputes, so a page that calls it after another one in the same
+        mirror tick finds nothing changed: continuous automation of one of them costs one run per part per tick at most. */
+    static bool runInputsSame (const PartParams& a, const PartParams& b, const std::array<bool, 4>& sweeps) noexcept
     {
-        return StepSpeedInputs::sameFloat (a.macroPwOffset, b.macroPwOffset) && StepSpeedInputs::sameFloat (a.macroCutoffOffset, b.macroCutoffOffset)
-               && StepSpeedInputs::sameFloat (a.macroSweepDepth, b.macroSweepDepth) && a.restartPolicy == b.restartPolicy
-               && a.chipResolution == b.chipResolution && a.chipModel == b.chipModel && StepSpeedInputs::sameFloat (a.chipVariation, b.chipVariation);
+        using S = StepSpeedInputs;
+        const float aPw[3] { a.osc1Pw, a.osc2Pw, a.osc3Pw }, bPw[3] { b.osc1Pw, b.osc2Pw, b.osc3Pw };
+        for (std::size_t n = 0; n < 3; ++n)
+            if (sweeps[n] && ! S::sameFloat (aPw[n], bPw[n]))
+                return false;
+        if (sweeps[3]
+            && ! (S::sameFloat (a.filterCutoff, b.filterCutoff) && S::sameFloat (a.filterKeyFollow, b.filterKeyFollow) && S::sameFloat (a.velCutoff, b.velCutoff)))
+            return false;
+        return S::sameFloat (a.macroPwOffset, b.macroPwOffset) && S::sameFloat (a.macroCutoffOffset, b.macroCutoffOffset)
+               && S::sameFloat (a.macroSweepDepth, b.macroSweepDepth) && a.restartPolicy == b.restartPolicy
+               && a.chipResolution == b.chipResolution && a.chipModel == b.chipModel && S::sameFloat (a.chipVariation, b.chipVariation);
     }
 
     static vs::bside::engine::RestartPolicy policyOf (int choice) noexcept
@@ -356,6 +369,9 @@ private:
                 next.laneRows[n] = program->lanes[n].numRows;
             next.hasRoute = prg::hasRoute (marks);
             next.hasSweep = prg::hasSweep (marks);
+            for (std::size_t n = 0; n < 3; ++n)
+                next.sweeps[n] = marks.lanes[prg::Pulse1 + static_cast<int> (n)].pulseSweep || marks.lanes[prg::Pulse1 + static_cast<int> (n)].pulsePingPong;
+            next.sweeps[3] = marks.lanes[prg::Filter].cutoffSweep;
 
             model::StepSpeed speed;
             speed.rate = params.tickRate;
