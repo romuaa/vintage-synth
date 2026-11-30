@@ -802,3 +802,27 @@ TEST_CASE ("Shared pages: the Table steps line, its link, the note line and the 
 }
 
 // ---- screenshots (hidden) -------------------------------------------------------------------------------------------------------
+
+TEST_CASE ("Arp + Seq: the note line is drawn as a link (the accent colour), not in the grey of a caption", "[bside-ui][e7shared][arpseq]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    showPage (rig, 4, 0);
+    auto* note = rig.editor->getArpSeqPage().getNoteLine();
+    REQUIRE (note != nullptr);
+    const auto image = note->createComponentSnapshot (note->getLocalBounds(), true, 1.0f);
+    const auto accent = vs::ui::colour (vs::ui::Tok::AccentGlobal), grey = vs::ui::colour (vs::ui::Tok::TextSecondary);
+    const auto near = [] (juce::Colour a, juce::Colour b) {
+        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) <= 6;
+    };
+    int accentPixels = 0, greyPixels = 0;
+    for (int y = 0; y < image.getHeight(); ++y)
+        for (int x = 0; x < image.getWidth(); ++x)
+        {
+            const auto p = image.getPixelAt (x, y);
+            accentPixels += near (p, accent) ? 1 : 0;
+            greyPixels += near (p, grey) ? 1 : 0;
+        }
+    CHECK (accentPixels > 20);
+    CHECK (greyPixels == 0);
+}
