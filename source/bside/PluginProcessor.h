@@ -6,6 +6,7 @@
 #include "bside/params/ParameterLayout.h"
 #include "bside/params/StateVersion.h"
 #include "bside/program/ProgramHandover.h"
+#include "bside/ui/TableDrafts.h"
 #include "common/shell/BiTimbralProcessor.h"
 
 #include <array>
@@ -66,6 +67,13 @@ public:
         can see the part of a tail the cap hides. */
     double synthTailSeconds() const noexcept;
 
+    /** B-Side's own editor (bs::ui::BSideEditor, source/bside/ui; docs/architecture.md 9.9). Message thread. */
+    juce::AudioProcessorEditor* createEditor() override;
+
+    /** The table texts being edited (9.9.6): owned here so that they outlive an editor window; message thread only; never
+        saved and never read by the audio thread. */
+    ui::TableDrafts& getTableDrafts() noexcept { return tableDrafts; }
+
     /** The tempo the parts' Tempo tick rate used in the last block: the host's while it plays, else arp.tempo. */
     double getTickTempo() const noexcept { return tickTempo; }
 
@@ -88,6 +96,7 @@ private:
     BSideTables* tables = nullptr; // owned by the preset manager (initPresets)
     mutable std::array<bool, 2> claimOpen { false, false }; // audio thread: a beginAcquire not yet committed or aborted
     double tickTempo = 120.0;
+    ui::TableDrafts tableDrafts;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BSideProcessor)
 };

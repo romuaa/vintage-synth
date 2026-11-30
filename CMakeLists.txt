@@ -233,7 +233,26 @@ if(VS_BUILD_BSIDE)
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/chip/HalfBand.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/chip/ChipVoice.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/engine/ProgramEngine.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/engine/Part.cpp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/engine/Part.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/params/CutoffText.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/program/TableMarks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/BSideEditor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/OscillatorsPage.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/FilterChipPage.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/TablePage.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/PlayPartPanels.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/SharedPageHooks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/TableTextEditor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/TableTokeniser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/RoutingView.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/FilterModeToggles.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/TableTimelineView.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/models/ChipScopeModel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/models/ChipEnvelopeModel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/models/ChipFilterResponse.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/models/TableTimelineModel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/models/TableDraftModel.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/source/bside/ui/models/StepSpeedText.cpp)
     set(BS_PLUGIN_SOURCES ${VS_COMMON_SOURCES} ${BS_SOURCES})
     target_sources(BSide PRIVATE ${BS_PLUGIN_SOURCES})
     bs_chip_fp_rules(BSide)
@@ -246,6 +265,17 @@ if(VS_BUILD_BSIDE)
         SOURCES     ${BS_FACTORY_PRESETS})
 
     vs_configure_plugin(BSide BSideFactoryData)
+
+    # Editor data (docs/architecture.md 9.9.1): B-Side's help texts (docs/ui/bside-help-texts.md, the single source) and the
+    # embedded Inter font (as VintageUiData; resources/fonts/inter, SIL OFL 1.1).
+    juce_add_binary_data(BSideUiData
+        HEADER_NAME BSideUiData.h
+        NAMESPACE   bs_ui
+        SOURCES     ${CMAKE_CURRENT_SOURCE_DIR}/docs/ui/bside-help-texts.md
+                    ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/inter/Inter-Regular.ttf
+                    ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/inter/Inter-SemiBold.ttf)
+    set_target_properties(BSideUiData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(BSide PRIVATE BSideUiData)
 endif()
 
 if(VS_BUILD_TESTS)

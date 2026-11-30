@@ -1,9 +1,11 @@
 #include "bside/PluginProcessor.h"
 
+#include "bside/params/CutoffText.h"
 #include "bside/presets/BSidePresets.h"
 #include "bside/presets/BSideTables.h"
 #include "bside/chip/ChipTypes.h"
 #include "bside/program/TableTail.h"
+#include "bside/ui/PageList.h"
 
 #include <algorithm>
 
@@ -14,6 +16,19 @@ BSideProcessor::BSideProcessor() : Base (createParameterLayout())
     lowerBinding.bind (apvts, kLowerPrefix);
     upperBinding.bind (apvts, kUpperPrefix);
     clockBinding.bind (apvts);
+
+    // The cutoff text depends on the part's chip model and variation (9.9.5): each CutoffParameter reads its own part's
+    // raw values (per instance, never static).
+    for (const auto* prefix : { kLowerPrefix, kUpperPrefix })
+    {
+        auto* cutoff = dynamic_cast<CutoffParameter*> (apvts.getParameter (juce::String (prefix) + "filter.cutoff"));
+        auto* model = apvts.getRawParameterValue (juce::String (prefix) + "chip.model");
+        auto* variation = apvts.getRawParameterValue (juce::String (prefix) + "chip.variation");
+        jassert (cutoff != nullptr && model != nullptr && variation != nullptr);
+        if (cutoff != nullptr && model != nullptr && variation != nullptr)
+            cutoff->bind (model, variation);
+    }
+    setUiPageNames (ui::kBSidePageNames); // the session saves the editor's UI state by page name (9.1.3)
 
     // Presets (after the parameters exist: the schema's defaults are their values right now).
     auto schema = makeBSideSchema (*this);
