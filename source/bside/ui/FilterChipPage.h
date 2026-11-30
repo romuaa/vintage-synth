@@ -44,6 +44,9 @@ public:
         part's model and variation shown now: the lowest register that reaches the frequency at px (clamped to the plot). */
     float cutoffValueAtPx (float px) const;
 
+    /** Ends the open gestures of the bound controls and of the cutoff handle (a graph handle is not a bound component). */
+    void cancelInteraction() override;
+
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
 
@@ -69,7 +72,7 @@ private:
     vs::ui::SegmentedSwitch topology, chipModel, volumeClick, resolution;
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
 
-    int modeIndex = -1, modelIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
+    int modeIndex = -1, modelIndex = -1, osc1FilterIndex = -1, osc2FilterIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
     std::vector<int> curveInputs;
     bool curveDirty = false;
     double preparedRate = 0.0;

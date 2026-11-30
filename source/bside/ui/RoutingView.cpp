@@ -34,6 +34,8 @@ RoutingView::RoutingView (vs::ui::UiContext& c, int p, PageServices& s) : ctx (c
     }
     osc3Mute = std::make_unique<SegmentedSwitch> (c, prefix + "osc3.mute", "Osc 3 when direct", p, juce::StringArray { "Heard", "Silent" });
     addAndMakeVisible (*osc3Mute);
+    muteIndex = c.mirror.indexOf (prefix + "osc3.mute");
+    c.mirror.subscribe (muteIndex, this);
     modeIndex = c.mirror.indexOf (prefix + "filter.mode");
     c.mirror.subscribe (modeIndex, this);
     setSize (582, 252);
@@ -77,8 +79,11 @@ void RoutingView::refreshState()
         grey[i] = vs::ui::model::stepIndex (waveValue, waveParam.getNumSteps()) == 0 && ! laneRows[i];
         waveText[i] = waveParam.getText (waveValue, 0);
         anyFiltered = anyFiltered || filtered[i];
-        description << oscNames[n] << " " << waveText[i] << ", " << (filtered[i] ? "filtered" : "direct") << ". ";
+        description << oscNames[n] << " " << waveText[i] << ", " << (filtered[i] ? "filtered" : "direct") << (n == 2 && ! filtered[2] && vs::ui::model::stepIndex (ctx.mirror.value (muteIndex), 2) == 1 ? ", silent" : "") << ". ";
     }
+    // a direct Osc 3 that is silent is not heard: its line is grey (it still drives sync and ring)
+    muted = vs::ui::model::stepIndex (ctx.mirror.value (muteIndex), 2) == 1;
+    grey[2] = grey[2] || (! filtered[2] && muted);
     auto& modeParam = ctx.mirror.parameter (modeIndex);
     modeText = modeParam.getText (ctx.mirror.value (modeIndex), 0);
     description << "Filter passes " << modeText << ".";
@@ -118,6 +123,7 @@ void RoutingView::buildLines()
     // into the Volume box (direct); filter -> volume. Stroked once here (dashed for the direct ones): paint() fills them.
     const float x0 = kSwitchX + kSwitchW + 6.0f;
     const juce::PathStrokeType stroke (2.0f);
+    hops = 0;
     for (int n = 0; n < 3; ++n)
     {
         const auto i = static_cast<std::size_t> (n);
@@ -126,6 +132,16 @@ void RoutingView::buildLines()
         line.startNewSubPath (x0, cy);
         if (filtered[i])
         {
+            // a direct line from an oscillator above drops across this one: hop over it (a small arch), so the two never read
+            // as joined
+            for (int above = 0; above < n; ++above)
+                if (! filtered[static_cast<std::size_t> (above)])
+                {
+                    const float dropX = x0 + 14.0f + static_cast<float> (above) * 10.0f;
+                    line.lineTo (dropX - 4.0f, cy);
+                    line.quadraticTo (dropX, cy - 9.0f, dropX + 4.0f, cy);
+                    ++hops;
+                }
             line.lineTo (kFilterX, cy);
             lineFill[i].clear();
             stroke.createStrokedPath (lineFill[i], line);

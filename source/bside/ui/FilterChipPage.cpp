@@ -70,6 +70,8 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
 
     modeIndex = watch (prefixOf (p) + "filter.mode");
     modelIndex = watch (prefixOf (p) + "chip.model");
+    osc1FilterIndex = watch (prefixOf (p) + "osc1.filter");
+    osc2FilterIndex = watch (prefixOf (p) + "osc2.filter");
     osc3FilterIndex = watch (prefixOf (p) + "osc3.filter");
     topologyIndex = watch (prefixOf (p) + "filter.topology");
     cutoffIndex = ctx.mirror.indexOf (prefixOf (p) + "filter.cutoff");
@@ -93,6 +95,8 @@ FilterChipPage::FilterChipPage (UiContext& c, int p, PageServices& s)
     handle = &curveView.addHandle (std::make_unique<GraphHandle> (
         c, "Filter cutoff", p, prefixOf (p) + "filter.cutoff", [this] (float px) { return cutoffValueAtPx (px); }, prefixOf (p) + "filter.resonance", 200.0f,
         [this] { return handlePositionFor (paramsNow (false)); }));
+    handle->setDescription (handle->getDescription() + " Left and Right move the cutoff by 1 % of its range, Up and Down move the resonance (Shift: finer)."
+                                                      " The Resonance slider sets it step by step.");
     handle->onChange = [this] {
         // The dragging handle redraws from the values it just wrote; everything else follows at the next tick.
         recomputeCurve (true);
@@ -113,6 +117,12 @@ FilterChipPage::~FilterChipPage()
     curveView.cancelInteraction();
 }
 
+void FilterChipPage::cancelInteraction()
+{
+    PageBase::cancelInteraction();
+    curveView.cancelInteraction();
+}
+
 PartParams FilterChipPage::paramsNow (bool live) const
 {
     auto params = reader.read();
@@ -129,6 +139,11 @@ PartParams FilterChipPage::paramsNow (bool live) const
 
 float FilterChipPage::cutoffValueAtPx (float px) const
 {
+    // The pointer is where the dot is drawn (a vertical drag, a click, a fine drag that has not moved it half a pixel): the
+    // cutoff is what it is. The "lowest register reaching the frequency" rule below would otherwise pull it to a lower
+    // register on Model A, where several registers give one frequency, and open a second, unwanted gesture.
+    if (handle != nullptr && std::abs (px - handle->getCentre().x) < 0.5f)
+        return ctx.mirror.parameter (cutoffIndex).getValue();
     const auto& axis = curveView.frequencyAxis();
     const double hz = axis.valueAt (axis.clampPx (px));
     const auto params = reader.read();
@@ -213,10 +228,19 @@ void FilterChipPage::updateStates()
     // 9.9.3.2 (display only): the variation acts on Model A only; Osc 3 when direct matters while Osc 3 is direct. The
     // rules that read the compiled table (no oscillator through the filter and no `route`) are E8's.
     variation.setInactive (stepOf (modelIndex, 2) != 0);
+    // 9.9.3.2, the part that needs no table: while all three oscillators go direct nothing reaches the filter, so everything
+    // about it except "Filter for" has no effect. (The table's `route` command can send an oscillator through: E8.)
+    const bool nothingFiltered = stepOf (osc1FilterIndex, 2) == 0 && stepOf (osc2FilterIndex, 2) == 0 && stepOf (osc3FilterIndex, 2) == 0;
+    for (auto* control : std::initializer_list<vs::ui::BoundComponent*> { &toggles, &cutoff, &resonance, &keyFollow, &softer })
+        control->setInactive (nothingFiltered);
     // the combination's name beside the toggles: the parameter's own text for the choice shown
     passesCaption = "Passes: " + ctx.mirror.parameter (modeIndex).getText (ctx.mirror.value (modeIndex), 0);
     routing->getOsc3Mute().setInactive (stepOf (osc3FilterIndex, 2) == 1);
-    repaint();
+    // only the sentences and the caption this page draws itself (the controls and pictures repaint themselves)
+    const auto filter = filterPanel.getBounds(), chipBounds = chipPanel.getBounds();
+    repaint (juce::Rectangle<int> (filter.getX() + 294, filter.getY() + 36, 300, kSegment));
+    repaint (juce::Rectangle<int> (filter.getX() + 12, filter.getY() + 594, 582, 16));
+    repaint (juce::Rectangle<int> (chipBounds.getX() + 12, chipBounds.getY() + 92, 582, 32));
 }
 
 void FilterChipPage::resized()
@@ -247,7 +271,6 @@ void FilterChipPage::resized()
 void FilterChipPage::paintOverChildren (juce::Graphics& g)
 {
     g.setColour (colour (Tok::TextSecondary));
-    g.setFont (fonts.small);
     const auto filter = filterPanel.getBounds().toFloat(), chipBounds = chipPanel.getBounds().toFloat();
     g.setFont (fonts.text);
     drawFittedText (g, passesCaption, juce::Rectangle<float> (filter.getX() + 294.0f, filter.getY() + 36.0f, 300.0f, static_cast<float> (kSegment)), juce::Justification::centredLeft);

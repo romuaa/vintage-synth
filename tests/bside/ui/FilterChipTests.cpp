@@ -7,6 +7,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "../../support/ui/NullGraphicsContext.h"
 #include "BSideEditorRig.h"
 #include "bside/chip/Filter.h"
 #include "bside/params/PartMappings.h"
@@ -18,8 +19,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <numbers>
 #include <string>
+#include <vector>
 
 using namespace bs::itest;
 using Catch::Approx;
@@ -136,6 +139,202 @@ juce::String labelForBits (int bits)
     if ((bits & 4) != 0)
         names.add ("High");
     return names.joinIntoString ("+");
+}
+} // namespace
+
+// The sound itself (processor path), helpers: two processors, one note, harmonics of a saw with the filter and without.
+namespace
+{
+struct SoundSetting
+{
+    int model = 1;
+    float variation = 50.0f;
+    float cutoff = 1024.0f;
+    int resonance = 0;
+    int mode = 1;
+    float offset = 0.0f;
+    int resolution = 0;
+    float keyFollow = 0.0f;
+    float velCutoff = 0.0f;
+    int clock = 0;
+};
+
+void applySetting (bs::BSideProcessor& proc, const SoundSetting& s, bool filtered)
+{
+    const auto set = [&] (const juce::String& id, float plain) {
+        auto* p = dynamic_cast<juce::RangedAudioParameter*> (proc.getState().getParameter (id));
+        REQUIRE (p != nullptr);
+        p->setValueNotifyingHost (p->convertTo0to1 (plain));
+    };
+    set ("lower.osc1.wave", 2.0f);
+    set ("lower.osc2.wave", 0.0f);
+    set ("lower.osc3.wave", 0.0f);
+    set ("lower.osc1.sustain", 5.0f);
+    set ("lower.osc1.filter", filtered ? 1.0f : 0.0f);
+    set ("lower.chip.model", static_cast<float> (s.model));
+    set ("lower.chip.variation", s.variation);
+    set ("lower.filter.cutoff", s.cutoff);
+    set ("lower.filter.resonance", static_cast<float> (s.resonance));
+    set ("lower.filter.mode", static_cast<float> (s.mode));
+    set ("lower.macro.cutoff_offset", s.offset);
+    set ("lower.chip.resolution", static_cast<float> (s.resolution));
+    set ("lower.filter.key_follow", s.keyFollow);
+    set ("lower.vel.cutoff", s.velCutoff);
+    set ("chip.clock", static_cast<float> (s.clock));
+}
+
+std::vector<float> renderNoteOf (bs::BSideProcessor& proc, double rate, int samples)
+{
+    std::vector<float> out;
+    out.reserve (static_cast<std::size_t> (samples));
+    const int block = 512;
+    // settle the parameters
+    for (int i = 0; i < static_cast<int> (0.1 * rate) / block; ++i)
+    {
+        juce::AudioBuffer<float> b (2, block);
+        b.clear();
+        juce::MidiBuffer m;
+        proc.processBlock (b, m);
+    }
+    bool first = true;
+    while (static_cast<int> (out.size()) < samples)
+    {
+        juce::AudioBuffer<float> b (2, block);
+        b.clear();
+        juce::MidiBuffer m;
+        if (first)
+            m.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (127)), 0);
+        first = false;
+        proc.processBlock (b, m);
+        for (int i = 0; i < block && static_cast<int> (out.size()) < samples; ++i)
+            out.push_back (b.getSample (0, i));
+    }
+    return out;
+}
+
+std::complex<double> fitSine (const std::vector<float>& y, int start, int end, double hz, double rate)
+{
+    const double w = 2.0 * std::numbers::pi * hz / rate;
+    double ss = 0, sc = 0, cc = 0, ys = 0, yc = 0;
+    for (int n = start; n < end; ++n)
+    {
+        const double s = std::sin (w * n), c = std::cos (w * n);
+        ss += s * s;
+        sc += s * c;
+        cc += c * c;
+        ys += y[static_cast<std::size_t> (n)] * s;
+        yc += y[static_cast<std::size_t> (n)] * c;
+    }
+    const double det = ss * cc - sc * sc;
+    return { (ys * cc - yc * sc) / det, (yc * ss - ys * sc) / det };
+}
+
+double findNoteHz (const std::vector<float>& y, int start, int end, double rate)
+{
+    double lo = 261.6256 * 0.99, hi = 261.6256 * 1.01;
+    // coarse scan then golden refine
+    double best = lo, bestP = -1;
+    for (int i = 0; i <= 400; ++i)
+    {
+        const double f = lo + (hi - lo) * i / 400.0;
+        const double p = std::abs (fitSine (y, start, end, f, rate));
+        if (p > bestP)
+        {
+            bestP = p;
+            best = f;
+        }
+    }
+    double a = best - (hi - lo) / 400.0, b = best + (hi - lo) / 400.0;
+    for (int it = 0; it < 60; ++it)
+    {
+        const double m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618;
+        if (std::abs (fitSine (y, start, end, m1, rate)) > std::abs (fitSine (y, start, end, m2, rate)))
+            b = m2;
+        else
+            a = m1;
+    }
+    return 0.5 * (a + b);
+}
+
+struct SoundResult
+{
+    double worst = 0.0, worstHz = 0.0;
+    int points = 0;
+    double offset = 0.0, resid = 0.0, residHz = 0.0;
+    int residPoints = 0;
+};
+
+/** The sound: two processors (osc 1 direct and filtered), harmonics of a saw at note 60, ratio in dB, against the page's picture
+    (an editor opened on the filtered processor). */
+SoundResult compareProcessor (const SoundSetting& s, double hostRate, bool offline = false, double minDb = -40.0)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    SoundResult r;
+    bs::BSideProcessor direct, filtered;
+    for (auto* p : { &direct, &filtered })
+    {
+        p->setNonRealtime (offline);
+        p->setPlayConfigDetails (0, 2, hostRate, 512);
+        p->prepareToPlay (hostRate, 512);
+    }
+    applySetting (direct, s, false);
+    applySetting (filtered, s, true);
+    std::unique_ptr<bs::ui::BSideEditor> editor (dynamic_cast<bs::ui::BSideEditor*> (filtered.createEditor()));
+    double ms = 1000.0;
+    for (int i = 0; i < 4; ++i)
+        editor->tick (ms += 20.0);
+    const int n = static_cast<int> (0.9 * hostRate);
+    const auto yd = renderNoteOf (direct, hostRate, n);
+    const auto yf = renderNoteOf (filtered, hostRate, n);
+    const int start = static_cast<int> (0.3 * hostRate), end = n;
+    const double f0 = findNoteHz (yd, start, end, hostRate);
+    const auto& resp = editor->getFilterChipPage (0).getResponse();
+    const double top = std::min (18000.0, 0.45 * hostRate);
+    const double fund = std::abs (fitSine (yd, start, end, f0, hostRate));
+    std::vector<std::pair<double, double>> dp; // (picture, diff) at hz
+    std::vector<double> hzs;
+    for (int k = 1; k * f0 < top; ++k)
+    {
+        const double hz = k * f0;
+        const double d = std::abs (fitSine (yd, start, end, hz, hostRate));
+        const double f = std::abs (fitSine (yf, start, end, hz, hostRate));
+        if (d < fund * 0.003) // harmonic too weak to measure
+            continue;
+        const double measured = 20.0 * std::log10 (f / d);
+        if (measured < minDb)
+            continue;
+        const double picture = resp.mainDb (hz);
+        const double err = std::abs (measured - picture);
+        dp.emplace_back (picture, measured - picture);
+        hzs.push_back (hz);
+        ++r.points;
+        if (err > r.worst)
+        {
+            r.worst = err;
+            r.worstHz = hz;
+        }
+    }
+    std::vector<double> flat;
+    for (const auto& [pic, d] : dp)
+        if (pic > -12.0)
+            flat.push_back (d);
+    if (! flat.empty())
+    {
+        std::sort (flat.begin(), flat.end());
+        r.offset = flat[flat.size() / 2];
+        for (std::size_t i = 0; i < dp.size(); ++i)
+            if (dp[i].first > -30.0)
+            {
+                ++r.residPoints;
+                const double e = std::abs (dp[i].second - r.offset);
+                if (e > r.resid)
+                {
+                    r.resid = e;
+                    r.residHz = hzs[i];
+                }
+            }
+    }
+    return r;
 }
 } // namespace
 
@@ -848,6 +1047,335 @@ TEST_CASE ("Filter page: Chip variation is inactive on Model B, Osc 3 when direc
             rig.tick();
             CHECK (page.getRouting().getOsc3Mute().isInactive() == (on == 1));
         }
+    }
+}
+
+
+// =================================================================================================
+// The picture against the sound (Model B), the cutoff handle's vertical drag, host values between choices, a drag with host
+// automation, the editor closed mid-drag, the paint allocations (cases taken over from the review, E4 step)
+// =================================================================================================
+
+TEST_CASE ("Filter curve, Model B: the picture equals the processor's own sound (harmonics of a saw, filtered against direct)", "[ui][editor][filterchip][sound][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    // Tolerance 0.6 dB on every harmonic where the filter's gain is above -30 dB (and the harmonic above 0.3 % of the
+    // fundamental), against the picture's `mainDb` at that harmonic. Measured over the 17 settings below (1067 points): worst
+    // 0.49 dB; the spread is the measurement's (a weak harmonic's amplitude from a 0.6 s render), not the picture's.
+    // Below -30 dB the harmonics are too weak and too close to the note's own aliasing floor to measure to this accuracy. Model B only: it is linear, so what the sound does to a
+    // saw is the filter's response; Model A's picture against the sound is a separate matter (its linearisation point).
+    constexpr double kToleranceDb = 0.6;
+    constexpr double kMinGainDb = -30.0;
+    struct Case { SoundSetting s; double rate; };
+    std::vector<Case> cases;
+    for (int mode = 1; mode < 8; ++mode)
+        cases.push_back ({ SoundSetting { 1, 50.0f, 900.0f, 6, mode }, 48000.0 });
+    for (float c : { 200.0f, 1024.0f, 1600.0f })
+        for (int res : { 0, 15 })
+            cases.push_back ({ SoundSetting { 1, 50.0f, c, res, 1 }, 48000.0 });
+    cases.push_back ({ SoundSetting { 1, 30.0f, 700.0f, 10, 4, 12.5f, 0, 80.0f, 0.7f }, 48000.0 });  // offset, key follow, velocity
+    cases.push_back ({ SoundSetting { 1, 70.0f, 1300.4f, 4, 6, -17.3f, 1, 50.0f, 0.5f }, 48000.0 }); // negative offset, Authentic
+    cases.push_back ({ SoundSetting { 1, 50.0f, 1000.0f, 12, 3 }, 96000.0 });
+    cases.push_back ({ SoundSetting { 1, 50.0f, 1000.0f, 12, 3 }, 44100.0 });
+    double worst = 0.0;
+    int points = 0;
+    for (const auto& c : cases)
+    {
+        const auto r = compareProcessor (c.s, c.rate, false, kMinGainDb);
+        INFO ("cutoff " << c.s.cutoff << " resonance " << c.s.resonance << " mode " << c.s.mode << " rate " << c.rate << ": worst " << r.worst << " dB at " << r.worstHz << " Hz");
+        CHECK (r.points >= 5);
+        CHECK (r.worst <= kToleranceDb);
+        worst = std::max (worst, r.worst);
+        points += r.points;
+    }
+    std::printf ("Model B picture vs sound: %d points, worst %.4f dB\n", points, worst);
+    CHECK (points > 100);
+}
+
+TEST_CASE ("Filter handle: a vertical-only drag leaves the cutoff bit for bit as it was and opens one gesture (the resonance), on both models", "[ui][editor][filterchip][handle][gestures][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& page = pageOf (rig, 0);
+    auto& h = page.getHandle();
+    struct C { int model; float cutoff; float variation; };
+    int drags = 0;
+    for (const C c : { C { 1, 10.0f, 50.0f }, C { 1, 1000.0f, 50.0f }, C { 0, 384.0f, 50.0f }, C { 0, 512.0f, 50.0f }, C { 0, 1024.0f, 50.0f }, C { 0, 1536.0f, 0.0f },
+                       C { 0, 2047.0f, 50.0f } })
+        for (bool fine : { false, true })
+        {
+            rig.set ("lower.chip.model", static_cast<float> (c.model));
+            rig.set ("lower.chip.variation", c.variation);
+            rig.set ("lower.filter.cutoff", c.cutoff);
+            rig.set ("lower.filter.resonance", 4.0f);
+            rig.tick();
+            rig.tick();
+            INFO ("model " << c.model << " cutoff " << c.cutoff << (fine ? " fine" : ""));
+            const float before = rig.param ("lower.filter.cutoff").getValue();
+            const float resBefore = rig.param ("lower.filter.resonance").getValue();
+            GestureCounter host (rig.proc);
+            HandleMouse m { h, fine ? juce::ModifierKeys (juce::ModifierKeys::shiftModifier) : juce::ModifierKeys() };
+            const auto centre = h.getCentre();
+            m.down (centre);
+            m.drag ({ centre.x, centre.y - (fine ? 150.0f : 30.0f) });
+            m.drag ({ centre.x, centre.y - (fine ? 300.0f : 60.0f) });
+            CHECK (host.openCount() == 1); // the resonance only
+            CHECK (sameBits (rig.param ("lower.filter.cutoff").getValue(), before));
+            m.up ({ centre.x, centre.y - 60.0f });
+            CHECK (host.begins == 1);
+            CHECK (host.ends == 1);
+            CHECK (sameBits (rig.param ("lower.filter.cutoff").getValue(), before));
+            CHECK (rig.param ("lower.filter.resonance").getValue() > resBefore); // up = more
+            ++drags;
+        }
+    CHECK (drags == 14);
+
+    // a click without moving writes nothing; a double-click is the reset: both parameters to their defaults (and nothing when
+    // they already are)
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("lower.filter.cutoff", 1024.0f);
+    rig.set ("lower.filter.resonance", 0.0f);
+    rig.tick();
+    {
+        GestureCounter host (rig.proc);
+        HandleMouse m { h };
+        const float before = rig.param ("lower.filter.cutoff").getValue();
+        m.down (h.getCentre());
+        m.up (h.getCentre());
+        CHECK (host.begins == 0);
+        CHECK (sameBits (rig.param ("lower.filter.cutoff").getValue(), before));
+        m.doubleClick (h.getCentre());
+        CHECK (sameBits (rig.param ("lower.filter.cutoff").getValue(), before)); // already the default
+    }
+    rig.set ("lower.filter.cutoff", 1500.0f);
+    rig.set ("lower.filter.resonance", 6.0f);
+    rig.tick();
+    {
+        HandleMouse m { h };
+        m.doubleClick (h.getCentre());
+        CHECK (rig.param ("lower.filter.cutoff").convertFrom0to1 (rig.param ("lower.filter.cutoff").getValue()) == Approx (1024.0f));
+        CHECK (rig.param ("lower.filter.resonance").convertFrom0to1 (rig.param ("lower.filter.resonance").getValue()) == Approx (0.0f));
+    }
+}
+
+TEST_CASE ("Filter mode toggles: a host value between two choices shows the choice the engine reads (701 values)", "[ui][editor][filterchip][toggles][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& page = pageOf (rig, 0);
+    auto& toggles = page.getModeToggles();
+    auto& param = rig.param ("lower.filter.mode");
+    int bad = 0;
+    for (int i = 0; i <= 700; ++i)
+    {
+        hostWrite (param, static_cast<float> (i) / 700.0f);
+        rig.tick();
+        rig.tick();
+        // the engine's choice: what the processor's part reads (convertFrom0to1, sanitised like PartParamReader)
+        const int engineChoice = vs::map::sanitiseIndex (param.convertFrom0to1 (param.getValue()), 0, 7, 1);
+        bool ok = page.getPassesCaption() == juce::String ("Passes: ") + bs::kFilterModeLabels[static_cast<std::size_t> (engineChoice)];
+        for (int k = 0; k < 3; ++k)
+            ok = ok && toggles.isOn (k) == model::filterModeHasBit (engineChoice, k);
+        bad += ok ? 0 : 1;
+    }
+    CHECK (bad == 0);
+}
+
+TEST_CASE ("Filter handle: host automation during a drag, the rate changing, and the editor closed mid-drag leave no gesture open", "[ui][editor][filterchip][handle][gestures][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& page = pageOf (rig, 0);
+    auto& h = page.getHandle();
+    GestureCounter host (rig.proc);
+    const auto c = h.getCentre();
+    HandleMouse m { h };
+    m.down (c);
+    m.drag ({ c.x + 30.0f, c.y - 30.0f });
+    CHECK (host.openCount() == 2);
+    // host automation arrives during the drag: it is shown within a tick, the drag's gestures stay open
+    hostWrite (rig.param ("lower.filter.cutoff"), 0.1f);
+    rig.tick();
+    CHECK (rig.param ("lower.filter.cutoff").getValue() == Approx (0.1f).margin (1.0e-6f));
+    CHECK (host.openCount() == 2);
+    // the rate changes during the drag
+    rig.proc.getUiFeed().internalRate.store (44100.0f * 2.0f);
+    rig.set ("lower.filter.cutoff", 0.3f);
+    rig.tick();
+    CHECK (page.getResponse().rate() == Approx (88200.0));
+    m.up ({ c.x + 30.0f, c.y - 30.0f });
+    CHECK (host.openCount() == 0);
+    // and an editor closed in the middle of a drag ends its gestures
+    {
+        auto& page2 = pageOf (rig, 0);
+        HandleMouse m2 { page2.getHandle() };
+        const auto c2 = page2.getHandle().getCentre();
+        m2.down (c2);
+        m2.drag ({ c2.x - 20.0f, c2.y - 20.0f });
+        CHECK (host.openCount() == 2);
+        rig.editor.reset();
+        CHECK (host.openCount() == 0);
+        CHECK (host.begins == host.ends);
+    }
+    rig.open();
+    rig.tick();
+    rig.tick();
+    CHECK (pageOf (rig, 0).getResponse().rate() == Approx (88200.0));
+}
+
+TEST_CASE ("Filter page: nothing the page draws allocates while painting, in the states of the pictures", "[ui][editor][filterchip][paint][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+#if VS_SEQ_COUNT_ALLOCATIONS
+    EditorRig rig;
+    rig.editor->setVisible (true);
+    auto& page = pageOf (rig, 0);
+    showPage (rig, 1, 0);
+    struct St { const char* id; float v; };
+    const std::vector<std::vector<St>> states {
+        {},
+        { { "lower.filter.mode", 0.0f } },
+        { { "lower.filter.mode", 7.0f }, { "lower.chip.model", 0.0f }, { "lower.chip.variation", 0.0f }, { "lower.filter.cutoff", 2047.0f }, { "lower.filter.resonance", 15.0f } },
+        { { "lower.osc1.filter", 0.0f }, { "lower.osc2.filter", 0.0f }, { "lower.osc3.filter", 0.0f }, { "lower.osc1.wave", 0.0f }, { "lower.osc3.mute", 1.0f } },
+        { { "lower.filter.cutoff", 0.0f }, { "lower.macro.cutoff_offset", -100.0f }, { "lower.filter.mode", 3.0f } },
+    };
+    vs::itest::NullGraphicsContext context;
+    juce::Graphics g (context);
+    int si = 0, painted = 0;
+    for (const auto& st : states)
+    {
+        for (const auto& w : st)
+            rig.set (w.id, w.v);
+        for (int t = 0; t < 4; ++t)
+            rig.tick (t < 2 ? 2200.0 : 100.0); // past the markers of the writes
+        vs::itest::forEachVisible (page, [&] (juce::Component& comp) {
+            if (vs::itest::typeNameOf (comp).contains ("juce"))
+                return;
+            comp.paint (g);
+            comp.paintOverChildren (g); // warm-up
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                int n = 0;
+                {
+                    vs::seq::test::AllocationCounter counter;
+                    comp.paint (g);
+                    comp.paintOverChildren (g);
+                    n = counter.count();
+                }
+                INFO ("state " << si << " " << vs::itest::typeNameOf (comp) << " " << comp.getComponentID());
+                CHECK (n == 0);
+            }
+            ++painted;
+        });
+        ++si;
+    }
+    CHECK (painted > 5 * 20);
+#endif
+}
+
+TEST_CASE ("Filter page: with every oscillator direct the filter's controls (not 'Filter for') are inactive; one filtered, they are active", "[ui][editor][filterchip][inactive][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+    {
+        const auto p = bs::ui::prefixOf (part);
+        const auto inactive = [&] (const char* suffix) { return static_cast<const ui::BoundComponent*> (primaryOf (rig.editor->getRegistry(), p + suffix)->view)->isInactive(); };
+        for (int mask = 0; mask < 8; ++mask) // bit n: oscillator n+1 goes through the filter
+        {
+            for (int n = 0; n < 3; ++n)
+                rig.set (p + "osc" + juce::String (n + 1) + ".filter", ((mask >> n) & 1) != 0 ? 1.0f : 0.0f);
+            rig.tick();
+            INFO ("part " << part << " mask " << mask);
+            const bool none = mask == 0;
+            for (const char* suffix : { "filter.mode", "filter.cutoff", "filter.resonance", "filter.key_follow", "vel.cutoff" })
+                CHECK (inactive (suffix) == none);
+            CHECK (! inactive ("filter.topology"));
+            CHECK (! inactive ("chip.model"));
+            CHECK (! inactive ("chip.volume"));
+        }
+        rig.set (p + "osc1.filter", 1.0f);
+        rig.set (p + "osc2.filter", 1.0f);
+        rig.set (p + "osc3.filter", 1.0f);
+        rig.tick();
+    }
+}
+
+TEST_CASE ("Filter mode toggles: a held Space or Return flips once, again only after the key went up", "[ui][editor][filterchip][toggles][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& toggles = pageOf (rig, 0).getModeToggles();
+    auto& param = rig.param ("lower.filter.mode");
+    rig.set ("lower.filter.mode", 1.0f);
+    rig.tick();
+    auto& low = toggles.button (0);
+    for (int key : { static_cast<int> (juce::KeyPress::spaceKey), static_cast<int> (juce::KeyPress::returnKey) })
+    {
+        rig.set ("lower.filter.mode", 1.0f);
+        rig.tick();
+        for (int repeat = 0; repeat < 4; ++repeat)
+            CHECK (low.keyPressed (juce::KeyPress (key))); // the auto-repeat of a held key
+        CHECK (param.getText (param.getValue(), 0) == "Off"); // one flip
+        low.keyStateChanged (false);                         // released
+        CHECK (low.keyPressed (juce::KeyPress (key)));
+        CHECK (param.getText (param.getValue(), 0) == "Low");
+        low.keyStateChanged (false);
+    }
+}
+
+TEST_CASE ("Routing view: a bridge where a direct line drops across a filtered one, a silent direct Osc 3 draws no live line", "[ui][editor][filterchip][routing][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    auto& routing = pageOf (rig, 0).getRouting();
+    rig.set ("lower.osc3.wave", 2.0f);
+    rig.set ("lower.osc1.filter", 0.0f); // Osc 1 direct: its line drops across the lines of Osc 2 and Osc 3
+    rig.set ("lower.osc2.filter", 1.0f);
+    rig.set ("lower.osc3.filter", 1.0f);
+    rig.tick();
+    CHECK (routing.throughFilter (1));
+    CHECK (routing.throughFilter (2));
+    CHECK (! routing.throughFilter (0));
+    CHECK (routing.crossingsDrawn() == 2); // two hops: over Osc 2's and over Osc 3's line
+    rig.set ("lower.osc1.filter", 1.0f);
+    rig.tick();
+    CHECK (routing.crossingsDrawn() == 0);
+    // Osc 3 direct and heard: live line; direct and Silent: grey; through the filter: Silent does not matter
+    rig.set ("lower.osc3.filter", 0.0f);
+    rig.set ("lower.osc3.mute", 0.0f);
+    rig.tick();
+    CHECK (! routing.lineIsGrey (2));
+    rig.set ("lower.osc3.mute", 1.0f);
+    rig.tick();
+    CHECK (routing.lineIsGrey (2));
+    CHECK (routing.summary().contains ("Osc 3 Saw, direct, silent"));
+    rig.set ("lower.osc3.filter", 1.0f);
+    rig.tick();
+    CHECK (! routing.lineIsGrey (2));
+}
+
+
+TEST_CASE ("Filter handle: leaving the page in the middle of a drag ends the drag's gestures", "[ui][editor][filterchip][handle][gestures][bside-ui]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    for (int part = 0; part < 2; ++part)
+    {
+        showPage (rig, 1, part);
+        auto& page = pageOf (rig, part);
+        GestureCounter host (rig.proc);
+        HandleMouse m { page.getHandle() };
+        const auto c = page.getHandle().getCentre();
+        m.down (c);
+        m.drag ({ c.x + 25.0f, c.y - 25.0f });
+        CHECK (host.openCount() == 2);
+        showPage (rig, 0, part); // another page, through the editor as the rail does
+        rig.tick();
+        INFO ("part " << part);
+        CHECK (host.openCount() == 0);
+        CHECK (host.begins == host.ends);
+        CHECK (! page.getHandle().getModel().isInGesture());
     }
 }
 

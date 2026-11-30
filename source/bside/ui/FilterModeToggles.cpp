@@ -82,7 +82,12 @@ public:
         const int code = k.getKeyCode();
         if (code == juce::KeyPress::spaceKey || code == juce::KeyPress::returnKey)
         {
-            owner.flip (bit);
+            // a held key repeats keyPressed: one flip per press, the next one only after the key went up
+            if (heldKey != code)
+            {
+                heldKey = code;
+                owner.flip (bit);
+            }
             return true;
         }
         if (code == juce::KeyPress::rightKey || code == juce::KeyPress::leftKey)
@@ -93,8 +98,18 @@ public:
         }
         return false;
     }
+    bool keyStateChanged (bool) override
+    {
+        if (heldKey != 0 && ! juce::KeyPress::isKeyCurrentlyDown (heldKey))
+            heldKey = 0;
+        return false;
+    }
     void focusGained (FocusChangeType) override { repaint(); }
-    void focusLost (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override
+    {
+        heldKey = 0;
+        repaint();
+    }
 
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
     {
@@ -111,6 +126,7 @@ public:
 private:
     FilterModeToggles& owner;
     int bit;
+    int heldKey = 0;
     vs::ui::PreparedText regular, bold;
 };
 
