@@ -243,8 +243,11 @@ void FilterChipPage::recomputeCurve (bool live)
         // what the picture shows now, for a screen reader: the passes, the cutoff in the parameter's own text, the resonance, the model
         const auto modeText = ctx.mirror.parameter (modeIndex).getText (ctx.mirror.parameter (modeIndex).convertTo0to1 (static_cast<float> (params.filterMode)), 0);
         auto& cutoffParam = ctx.mirror.parameter (cutoffIndex);
+        // the cutoff the curve is drawn at: the parameter's with the cutoff offset (effectiveCutoff), in the parameter's own text
+        const bool offset = std::abs (params.macroCutoffOffset) > 0.0f;
         curveView.setDescription ((params.filterMode == 0 ? juce::String ("Nothing passes") : "Passes " + modeText) + ", cutoff "
-                                  + cutoffParam.getText (cutoffParam.convertTo0to1 (params.filterCutoff), 0) + ", resonance " + juce::String (params.filterResonance) + ", "
+                                  + cutoffParam.getText (vs::ui::model::clamp01 (static_cast<float> (reg / static_cast<double> (bs::map::kCutoffMax))), 0)
+                                  + (offset ? juce::String (" (with the Cutoff offset)") : juce::String()) + ", resonance " + juce::String (params.filterResonance) + ", "
                                   + (params.chipModel == 0 ? "Model A, variation " + juce::String (juce::roundToInt (params.chipVariation)) + " %" : juce::String ("Model B")));
         const bool a = params.chipModel == 0;
         mainLabel = a ? "Model A, variation " + juce::String (juce::roundToInt (params.chipVariation)) + " %" : juce::String ("Model B");

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "BSideEditorRig.h"
+#include "bside/params/PartMappings.h"
 #include "bside/ui/FilterChipPage.h"
 #include "bside/ui/OscillatorsPage.h"
 #include "bside/ui/RoutingView.h"
@@ -279,6 +280,20 @@ TEST_CASE ("Accessibility: each picture says what it shows now, with its part an
         rig.tick();
     CHECK (lower.getDescription().startsWith ("Nothing passes, cutoff "));
     CHECK (lower.getDescription().contains ("resonance 11"));
+    // the cutoff it names is the one drawn: with the cutoff offset (the parameter's own text of cutoff + offset)
+    rig.set ("lower.filter.cutoff", 1000.0f);
+    rig.set ("lower.macro.cutoff_offset", 5.0f); // 5 % of the range: + 102.35 registers (bs::map::cutoffOffsetRegister)
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    auto& cutoffParam = rig.param ("lower.filter.cutoff");
+    const auto drawn = cutoffParam.getText ((1000.0f + bs::map::cutoffOffsetRegister (5.0f)) / 2047.0f, 0), own = cutoffParam.getText (1000.0f / 2047.0f, 0);
+    INFO (lower.getDescription() << " / drawn " << drawn << " / own " << own);
+    CHECK (lower.getDescription().contains ("cutoff " + drawn + " (with the Cutoff offset)"));
+    CHECK_FALSE (lower.getDescription().contains (own));
+    rig.set ("lower.macro.cutoff_offset", 0.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    CHECK (lower.getDescription().contains ("cutoff " + own + ", resonance"));
 
     // the routing picture and the timeline
     CHECK (rig.editor->getFilterChipPage (0).getRouting().getTitle().startsWith ("Lower"));
