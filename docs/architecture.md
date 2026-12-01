@@ -4015,9 +4015,9 @@ Columns as 9.3. `<p>` = edited part; N = 1, 2, 3; M = the source of N (3 for 1, 
 | | Waveform | `<p>.oscN.wave` | segmented, rows 5 + 4 | the choice labels |
 | | Coarse tune (semitones) | `<p>.oscN.coarse` | bipolar slider, stepped | |
 | | Fine tune | `<p>.oscN.fine` | bipolar slider | |
-| | Pulse width | `<p>.oscN.pw` | slider | inactive unless the wave contains Pulse (Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse) |
+| | Pulse width | `<p>.oscN.pw` | slider | inactive unless the wave contains Pulse (Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse), or the table's wave lane writes a wave with Pulse (9.9.7) |
 | | Sync to Osc M | `<p>.oscN.sync` | toggle | |
-| | Ring by Osc M | `<p>.oscN.ring` | toggle | inactive unless the wave contains Triangle (Triangle, Tri+Saw, Tri+Pulse, Tri+Saw+Pulse) |
+| | Ring by Osc M | `<p>.oscN.ring` | toggle | inactive unless the wave contains Triangle (Triangle, Tri+Saw, Tri+Pulse, Tri+Saw+Pulse), or the table's wave lane writes a wave with Triangle (9.9.7) |
 | Loudness envelope | Attack, Decay, Sustain, Release | `<p>.oscN.attack` `.decay` `.sustain` `.release` | 4 stepped sliders | `EnvelopeView` with `ChipEnvelopeModel` (9.9.4.2); all inactive while the wave is Off and the compiled table's `lanes[N-1].numRows` is 0 |
 
 Envelope handles (secondary bindings, 9.3.2's geometry): Peak x = attack; Sustain start x = decay, y =
@@ -4373,7 +4373,7 @@ compiled table whenever `tableGeneration (part)` changes; editor only.
 |---|---|---|
 | wave lane N: `wave` | `<p>.oscN.wave`, `.sync`, `.ring` | the written waveform ("table: Saw"; a combination the switch does not offer is named from its bits in the switch's order and spelling, "table: Pulse+Noise", never "Off"); sync and ring share one caption ("table: sync on, ring off") |
 | wave lane N: `adsr` | `<p>.oscN.attack`, `.decay`, `.sustain`, `.release` | one caption for the four, under the envelope picture: "table: attack …, decay …, sustain …, release …" |
-| wave lane N: `wave` or `pitch` with an absolute pitch (`=note`) | `<p>.oscN.coarse`, `.fine` | the note name ("table: C5, fixed pitch": bend, glide, vibrato and unison detune do not apply to it, `ProgramEngine::effFrequency`); a relative pitch adds to them: no mark |
+| wave lane N: `wave` or `pitch` with an absolute pitch (`=note`) | `<p>.oscN.coarse`, `.fine` | the note name ("table: C5, fixed pitch": bend, glide, vibrato and unison detune do not apply to it, `ProgramEngine::effFrequency`), from the first held step with an absolute pitch; ", then moves" when a later held step has another absolute pitch; ", then follows the key" when a later held step has a relative pitch (whatever frequency that gives at the display run's note). A lane with only relative pitches adds to the controls: no mark |
 | pulse lane N: `set`, `sweep` or `pingpong` | `<p>.oscN.pw` | the written width, which includes the PW offset |
 | filter lane: `cutoff` or `sweep` | `<p>.filter.cutoff` | the written cutoff (with the cutoff offset), from the first held step at which the table owns it. When the lane's first write to the cutoff is a sweep or ping-pong step, the table starts from the host cutoff: "the table moves it from here" (badge "MOVED BY TABLE") |
 | filter lane: `cutoff`, and the display run's cutoff is the table's from the note-on step (a `cutoff` command runs at step 0 before any sweep step) | `<p>.filter.key_follow`, `<p>.vel.cutoff` | "no effect: the table sets the cutoff" (badge "NO EFFECT"): `effCutoff` stops reading the host cutoff, into which `hostFor` folds them (owner decision F25). Otherwise not marked: a sweep starts from that host cutoff (`stepSweep`), and before a later `cutoff` command the host cutoff sounds |
@@ -4384,8 +4384,11 @@ compiled table whenever `tableGeneration (part)` changes; editor only.
   control write (`ProgramEngine.cpp`, `firstWave[n]`), which is not ownership (8.6.2).
 - **Caption value:** the first value the display run (9.9.4.4, the page's run) writes to that register
   after the note-on, in the parameter's own text (the note name for absolute pitches), followed by ",
-  then moves" when the run writes more than one distinct value before the note-off; "set later by the
-  table" when the lane has the command but the run does not reach it (rows reached only later, or never:
+  then moves" when the run writes more than one distinct value **of that control's own field** before
+  the note-off (the waveform bits, the sync bit and the ring bit of the control register are three
+  fields; each envelope stage is one). When that first write comes after step 0, the control's own value
+  sounds until then and the caption says from when: "table from step 41: 14.3 kHz (2000)" (steps counted
+  from 1). "set later by the table" when the lane has the command but the run does not reach it (rows reached only later, or never:
   a static scan cannot tell, and the caption says so).
 - **Run inputs:** a caption is computed again when a value its run starts from changes: the oscillator's
   pulse width for a pulse lane that sweeps or ping-pongs; the cutoff, key follow and velocity to cutoff
@@ -4394,8 +4397,9 @@ compiled table whenever `tableGeneration (part)` changes; editor only.
   control's label ("SET BY TABLE", or "TABLE" where that does not fit), left of the value text, which
   stays readable; a toggle or an unlabelled switch draws no badge of its own. The caption is a separate
   line under the control (`MarkLine`), reserved in the layout so that a mark moves no control, with a
-  shorter wording where the long one does not fit. Help `ui.table_owned` on the badge, the caption line
-  and in the control's description; spoken as "set by the table: <value>". Display only: the control
+  shorter wording where the long one does not fit. Help on the badge, the caption line and in the control's
+  description: `ui.table_owned` for a value the table sets, `ui.table_moved` for "the table moves it
+  from here", `ui.table_no_effect` for the "no effect" marks; spoken as "set by the table: <value>". Display only: the control
   stays editable.
 - **Secondary bindings and pictures:** the envelope picture's dots and the filter curve's dot are drawn
   dimmed while the table sets their values (not for a cutoff the table only sweeps) and stay draggable.
