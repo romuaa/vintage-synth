@@ -11,24 +11,41 @@ Publishing a release is outward-facing: **confirm with the user before tagging o
 
 ## How a release is made today (no signing, no installers; owner decision 2026-11-19)
 
-Contract: `docs/architecture.md` section 10. A release is one zip per platform (plain `.vst3`
-bundle, `LICENSE.txt`, `THIRD-PARTY.txt`, `SOURCE.txt`, `INSTALL.txt`), Vintage only.
+Contract: `docs/architecture.md` section 10. One release holds both plugins (from 0.10.0; 0.9.0 was
+Vintage only): **six zips**, one per plugin and platform, and `SHA256SUMS.txt` (seven assets). A zip
+is `Exitium-Vintage-Synth-<v>-<macOS|Windows|Linux>.zip` or `Exitium-B-Side-<v>-<...>.zip` and holds
+one plugin: a plain `.vst3` bundle, `LICENSE.txt`, `THIRD-PARTY.txt`, `SOURCE.txt`, `INSTALL.txt`.
+B-Side is marked a beta (its `INSTALL.txt` and the release notes say so). A plugin's identity (class
+IDs, bundle identifier) is frozen once released: `resources/release/IDENTITY.txt` (Vintage, frozen
+since 0.9.0) and `IDENTITY-BSIDE.txt` (frozen when 0.10.0 is published) are what the packer holds
+every bundle against, and the packer refuses a zip that carries the other plugin's identifiers.
 
 1. **Version and notes:** `project(VERSION x.y.z)` in `CMakeLists.txt`, the version string in
    `scripts/dev-host.sh`, and a section `## [x.y.z]` in `CHANGELOG.md` (its text becomes the
    release notes). Merge through a pull request; the local gate must pass.
 2. **Release run** (the orchestrator, with the owner's go-ahead):
    `gh workflow run build.yml --ref main -f targets=all -f release=true`. It builds and tests
-   all five targets, packs the zips (`scripts/package-release.sh`), unpacks and loads each on a
-   clean runner, and creates a **draft** release `vx.y.z` with `SHA256SUMS.txt`. It refuses to
-   run if the tag or a published release exists, or if the repository is not public.
+   all five targets for both plugins (a release run validates exactly what a normal run does),
+   packs the six zips (`scripts/package-release.sh pack --product vintage|bside ...`), verifies each,
+   unpacks both zips of macOS, Windows x64 and Linux x86_64 on clean runners and loads each plugin
+   (`host_smoke --profile vintage|bside`), and creates a **draft** release `vx.y.z` with the six zips
+   and `SHA256SUMS.txt`. The text of the draft is `resources/release/RELEASE-NOTES-HEADER.md` and the
+   `CHANGELOG.md` section. It refuses to run if the tag or a published release exists, or if the
+   repository is not public.
 3. **Check the draft:** download the zips, `shasum -a 256 -c SHA256SUMS.txt`,
-   `scripts/package-release.sh verify --license LICENSE <zip>`.
-4. **Owner:** installs from a zip following only its `INSTALL.txt`, then publishes the draft
+   `scripts/package-release.sh verify --license LICENSE <zip>` for each (the product is read from the
+   zip's top-level folder).
+4. **Owner:** installs both plugins from the zips following only their `INSTALL.txt`, then publishes the draft
    (publishing creates the tag). A defect that needs a code change: delete the draft, fix, run
    step 2 again.
 5. **After publishing:** update `README.md` (status box, Platforms, Roadmap), `SECURITY.md`
    (supported versions), the changelog header and `docs/status.md`.
+
+The texts of the zips are templates in `resources/release/` (`@PRODUCT@`, `@BUNDLE@`, `@SLUG@` and the
+other placeholders, one set for both plugins; the B-Side beta paragraph is `BETA-NOTE-BSIDE.txt` and
+B-Side's third-party remark is a marked block in `THIRD-PARTY.txt`). The local gate (`scripts/preflight.sh`,
+step `mac`) packs both bundles and runs the verifier's self-test for each, so the packer is exercised on
+every full gate.
 
 ## Later: signing and installers
 

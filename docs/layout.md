@@ -78,7 +78,8 @@ docs/ui-test-checklist.md  manual checks in the plugin host
 scripts/dev-host.sh  builds plugin + JUCE AudioPluginHost and opens the synth in it (-DVS_BUILD_DEV_HOST)
 scripts/preflight.sh  the local gate: every check this Mac can run (see "Verification is local-first")
 scripts/linux-check.sh  GCC build + tests (or sanitizers) in a Linux ARM64 container (a preflight step)
-scripts/package-release.sh  packs and verifies the release zips (contract 10); texts in resources/release/
+scripts/package-release.sh  packs and verifies the release zips of both plugins (contract 10); texts and the
+                  identity files (IDENTITY.txt, IDENTITY-BSIDE.txt) in resources/release/
 docs/engineering-notes.md  lessons learned (traps, causes, rules); read before starting a milestone
 README.md        public overview, build and test instructions
 CHANGELOG.md     what was done, per milestone (update it with every milestone/infra change)
