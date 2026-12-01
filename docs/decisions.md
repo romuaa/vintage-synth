@@ -156,6 +156,9 @@ dated log below has the reasons.
 - The pitch caption starts at the first held step with an absolute pitch and says "then moves" when a later step has another frequency.
 - A picture's point counts as the table's when the table sets the cutoff or the resonance, not when it only sweeps from the cutoff. It is dimmed and stays draggable.
 - Spoken: "set by the table: X"; "set by the table: X, then the table moves it"; "set by the table later in the note".
+- After the second review: a fixed pitch followed by a relative step reads "…, fixed pitch, then follows the key"; "then moves" is decided per field (waveform, sync, ring, each envelope stage); a value the table first writes after step 1 reads "table from step N: …"; the three kinds of mark have their own help text (`ui.table_owned`, `ui.table_moved`, `ui.table_no_effect`); the test bit is named ("Saw+Test").
+- The help text of `ui.table_owned` was shortened from the orchestrator's wording to keep the help texts' own limit (two sentences, 170 characters).
+- Left as they are, known: "the table moves it from here" also at sweep depth 0 %; a hard set that follows a sweep is not mentioned; Pulse width is not dimmed when only the table's waves lack Pulse; at the cutoff offset's ends every table caption shows the clamped value.
 - The Browser line's accessibility event (title changed) has no test: the framework gives a component no accessibility handler while it is off the desktop.
 
 ## B-Side editor steps E2 to E7: judgement calls (2026-11-30, all review)

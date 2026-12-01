@@ -67,11 +67,13 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   table sets the cutoff from the start of the note. When the table only sweeps the cutoff, it starts from the Cutoff
   control ("the table moves it from here") and the two controls keep working, so they are not marked. This corrects
   the first reading of owner decision F25, which marked them for sweeps as well.
+- A caption says what is true over the whole note: "table from step 41: …" when the table writes the value only
+  later (the control is heard until then), "…, fixed pitch, then follows the key" for a fixed-pitch hit followed by
+  the played note, and "then moves" only for the value that really changes.
 - A table wave that the waveform switch does not offer is named from its parts ("Pulse+Noise"). Pulse width and Ring
   stay active when the table's waves use them. Under a picture whose settings the table changes stands "The table
   changes this while a note plays."; the draggable points of such a picture are dimmed.
-- Every caption value is compared with a real voice: per kind of mark on both parts, and over all 64 factory programs
-  (627 captions).
+- Every caption value is compared with a real voice: per kind of mark on both parts, and over all 64 factory programs.
 - Also: arrow keys move a stepped point of a picture by one step; the Browser's extra line and the mistake list's
   rows are readable by a screen reader; the note on Arp + Seq is underlined as a link; a help text for every new
   element, with a test that fails for an unused one; a B-Side section in `docs/ui-test-checklist.md`; pictures of
