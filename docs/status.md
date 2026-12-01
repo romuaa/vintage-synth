@@ -87,8 +87,10 @@ first when resuming.
     table text in a macOS host (F27: the build setting is the same as Vintage's, where
     typing works; "on" only if it fails); press the space bar after a click in the
     plugin (does the host's transport still start).
-  - **Step 5, packaging for both plugins (2026-12-01): built, reviewed, in its pull
-    request** (branch `bside/packaging`). Six zips and the checksum file (F28), both
+  - **Step 5, packaging for both plugins (2026-12-01): merged** (pull request 60, the
+    owner's "dispatch, merge when green"; CI run 46653666651 on `39cab0f`,
+    `targets=no-macos`: every job green at the first attempt; the three release jobs
+    do not run in a normal run). Six zips and the checksum file (F28), both
     plugins a public beta in the texts (F29); contract `docs/architecture.md` section 10.
     Implementer (sonnet), independent review (opus), one fix round. The review's one
     must-fix: the uninstall text told users to delete `Documents/Exitium`, which would
