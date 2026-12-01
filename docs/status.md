@@ -113,8 +113,11 @@ first when resuming.
     identity freezes at that publication.
   - **Confirmed by the owner (2026-12-01, F30):** the sentence of B-Side's
     `THIRD-PARTY.txt` that its chip tables and reference data are the project's own.
-  - **Step 6 started (2026-12-01, the owner's "go"):** the version is 0.10.0 (branch
-    `release/0.10.0`); then the rehearsal release run on `main`, which creates a draft.
+  - **Step 6 started (2026-12-01, the owner's "go"):** the version is 0.10.0 (pull
+    request 61, merged; CI run 46731014925 on `828cafd`, `targets=no-macos`: every job
+    green at the first attempt). **Next:** the rehearsal release run on `main`
+    (`targets=all`, `release=true`), which creates a draft; I check the draft's seven
+    assets; the owner installs from the zips and publishes.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it
