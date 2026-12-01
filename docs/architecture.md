@@ -4532,66 +4532,84 @@ command exists), `docs/ui/bside-help-texts.md`. The judgement calls are in `docs
 **Owner review points:** (1) end of E1c: the clickable frame with stub pages and B-Side's name; (2) end of
 E2–E7: every page, the cutoff in Hz in a host; (3) end of E8: hands-on in hosts before 0.10.0 (F2).
 
-## 10. M8 — first release of Exitium Vintage Synth: packaging (owner decisions, 2026-11-19)
+## 10. Packaging and the release run (M8, owner decisions 2026-11-19; both plugins from 0.10.0)
 
 The first release has **no code signing and no installers**. A release is one zip per platform
-that the user unpacks and copies into the VST3 folder. B-Side is not part of it.
+that the user unpacks and copies into the VST3 folder.
 
-**This section is the contract of 0.9.0.** Version 0.10.0 includes B-Side (owner decision F2,
-2026-11-27); the packaging contract of that step will amend 10.1 to 10.3 before the step starts.
+**Amended for version 0.10.0 (2026-12-01; owner decision F2, 2026-11-27): one release holds both
+plugins.** Version 0.9.0 was Vintage only, built with `-DVS_BUILD_BSIDE=OFF`. From 0.10.0 a release
+run builds, validates and packs both plugins, each in its own zip per platform; the build keeps one
+version number. **B-Side's identity (class IDs, bundle identifier, plugin code) is frozen when
+0.10.0 is published.** "Product" below is one of: `vintage` ("Exitium Vintage Synth", file prefix
+`Exitium-Vintage-Synth`) and `bside` ("Exitium B-Side", file prefix `Exitium-B-Side`).
 
 ### 10.1 Release assets
 
 | Asset | Bundle inside | Marked |
 |---|---|---|
-| `Exitium-Vintage-Synth-<version>-macOS.zip` | universal (`arm64` + `x86_64`), min macOS 11 | |
-| `Exitium-Vintage-Synth-<version>-Windows.zip` | `Contents/x86_64-win` + `Contents/arm64-win` | ARM64 experimental |
-| `Exitium-Vintage-Synth-<version>-Linux.zip` | `Contents/x86_64-linux` + `Contents/aarch64-linux` | ARM64 experimental |
+| `<prefix>-<version>-macOS.zip` | universal (`arm64` + `x86_64`), min macOS 11 | |
+| `<prefix>-<version>-Windows.zip` | `Contents/x86_64-win` + `Contents/arm64-win` | ARM64 experimental |
+| `<prefix>-<version>-Linux.zip` | `Contents/x86_64-linux` + `Contents/aarch64-linux` | ARM64 experimental |
 | `SHA256SUMS.txt` | one line per zip, `shasum -a 256` format | |
 
-`<version>` is `project(VERSION)` of `CMakeLists.txt`, the only place a version number is
-written by hand. Every zip has one top-level folder `Exitium Vintage Synth <version>/` with:
+Three zips per product: six zips and the checksum file (seven assets). A zip holds exactly one
+product; nobody has to install both.
 
-- `Exitium Vintage Synth.vst3/` — the bundle exactly as built and validated (the macOS bundle
+`<version>` is `project(VERSION)` of `CMakeLists.txt`, the only place a version number is
+written by hand. Every zip has one top-level folder `<product name> <version>/` (`Exitium Vintage
+Synth 0.10.0/`, `Exitium B-Side 0.10.0/`) with:
+
+- `<product name>.vst3/` — the bundle exactly as built and validated (the macOS bundle
   keeps its ad-hoc signature: it is packed with a tool that preserves it, never re-created);
 - `INSTALL.txt` — for this platform only: where to copy the bundle (per-user and system-wide
   folder), how to get past the unsigned-plugin warning (macOS: the download quarantine; Windows:
   the downloaded-file block), how to uninstall, the minimum system (macOS 11; Windows 10;
   glibc 2.35), and that the ARM64 build of Windows and Linux is experimental (built and
-  unit-tested, not validated by pluginval, not performance-tuned);
+  unit-tested, not validated by pluginval, not performance-tuned). **B-Side's text also says
+  that B-Side is a beta in its first release:** its parameters and saved state can still change
+  before 1.0.0, so a session saved now may not load unchanged later (the same statement Vintage
+  0.9.0 carried);
 - `LICENSE.txt` — the project's licence (AGPLv3), a copy of `LICENSE`;
 - `SOURCE.txt` — where the complete corresponding source is: the repository URL, the release
   tag and the full commit hash the binaries were built from (AGPLv3 section 6);
 - `THIRD-PARTY.txt` — every third-party component that is linked into or embedded in the
   binary, with its licence name and where its licence text is; the font licence
   `resources/fonts/inter/OFL.txt` is included in full (the OFL requires it to accompany the
-  font). Derived from what the build really links, not from memory.
+  font). Derived from what the build really links, not from memory, **per product** (B-Side's list
+  is checked against B-Side's link line and embedded data; the generated reference data of
+  B-Side's chip model is the project's own and no third-party component).
 
 Text files in the Windows zip use CRLF line endings; the others LF. No file in a zip names a
 third-party brand beyond the components credited in `THIRD-PARTY.txt` and the operating systems.
 
 ### 10.2 The release build
 
-- Configured with `-DVS_BUILD_BSIDE=OFF`: no B-Side target is built, uploaded or packed. With
-  that option the Vintage plugin binary must be byte-identical in behaviour to the default
-  build (same sources, same flags); the packer fails if a bundle contains the string of the
-  B-Side plugin code or bundle identifier.
+- Configured like a normal build: both plugins are built, validated (pluginval where a normal run
+  does, the VST3 validator, the bundle and dependency checks, the distro checks), merged per
+  platform and uploaded. The option `VS_BUILD_BSIDE` stays for developers (default ON) and is not
+  used by any workflow; every `RELEASE_BUILD` condition that skipped B-Side in `build.yml` is
+  removed, so a release run and a normal run validate the same things.
+- **One product per zip, checked both ways:** the packer fails if a bundle carries the other
+  product's bundle identifier or class IDs, or (where the built binaries allow it, see 10.3) its
+  product name.
 - Built by `build.yml` only, from a manual dispatch with the input `release: true` (default
   false) and `targets: all`. No other trigger exists (CLAUDE.md, "CI stays manual-only").
   With `release: true` every validation step of a normal run still runs and must pass before
   anything is packed.
 - Three final jobs, as built (the first draft of this contract had one):
   - `pack` (macOS runner, read-only; needs every build, bundle-merge, distro and sanitizer job)
-    packs the three zips and the checksum file with `scripts/package-release.sh`, verifies each
-    zip with `verify`, runs the script's self-test and uploads one workflow artifact
-    `release-<version>`. All three zips are packed on macOS: the macOS zip needs `ditto`,
+    packs the six zips and the checksum file with `scripts/package-release.sh`, verifies each
+    zip with `verify`, runs the script's self-test on one zip of each product and uploads one
+    workflow artifact `release-<version>`. All zips are packed on macOS: the macOS zip needs `ditto`,
     `lipo` and `codesign`, and one packer run gives one set of checksums.
-  - `zip-smoke` (macOS, Windows x64, Linux x86_64) unpacks the platform's zip and loads the
-    bundle from it with `host_smoke`.
+  - `zip-smoke` (macOS, Windows x64, Linux x86_64) unpacks both of the platform's zips and loads
+    each bundle from its zip (`host_smoke` for Vintage, `host_smoke_bside` for B-Side).
   - `package` (needs `pack` and `zip-smoke`; **the only job with `contents: write`**, a rule
     `docs-check.sh` enforces) creates a **draft** GitHub release `v<version>` targeting the
-    built commit with the four assets. Its text is `resources/release/RELEASE-NOTES-HEADER.md`
-    (not signed with a developer certificate, ARM64 builds experimental) followed by the
+    built commit with the seven assets. Its text is `resources/release/RELEASE-NOTES-HEADER.md`
+    (not signed with a developer certificate, ARM64 builds experimental, which zip is which
+    plugin, **B-Side marked as a beta**) followed by the
     matching `CHANGELOG.md` section. Nothing is published and no tag exists until the owner
     publishes the draft. A second run for the same version replaces the draft's assets; it
     refuses to touch a release that is already published and re-reads the draft state right
@@ -4611,23 +4629,31 @@ third-party brand beyond the components credited in `THIRD-PARTY.txt` and the op
 One script, used by CI and by the local gate, bash 3.2 compatible, no dependencies beyond the
 base system of each runner (the Windows job runs it in Git Bash).
 
-- `package-release.sh pack --platform macos|windows|linux --bundle <path to .vst3> --version <v>
-  --commit <sha> --out <dir>` writes the zip and prints its path. It checks before packing: the
+- `package-release.sh pack --product vintage|bside --platform macos|windows|linux --bundle <path
+  to .vst3> --version <v> --commit <sha> --out <dir>` writes the zip and prints its path.
+  `--product` is required (no default: a forgotten argument must not pack the wrong identity). It checks before packing: the
   bundle's `moduleinfo.json` reports the same version; the expected architecture slices are
   present (`lipo` on macOS; the `Contents/<arch>-<os>` folders with one binary each elsewhere);
-  the B-Side check (below); every text file of 10.1 was produced.
-- `package-release.sh verify <zip>` unpacks into a temporary folder and repeats the checks from
+  the identity and other-product check (below); every text file of 10.1 was produced.
+- `package-release.sh verify <zip>` takes the product from the zip's top-level folder name (an
+  unknown name is refused), unpacks into a temporary folder and repeats the checks from
   the zip alone (layout, files, version, slices, on macOS `codesign --verify` of the unpacked
   bundle), and that the zip holds no symlink pointing outside the folder and no macOS metadata
   files.
 - `package-release.sh sums <dir>` writes `SHA256SUMS.txt`.
-- **Identity and the B-Side check, as built:** `resources/release/IDENTITY.txt` holds the class
-  IDs and the bundle identifier of Exitium Vintage Synth (`docs-check.sh` holds it against
-  `CMakeLists.txt`, the `mac` step against the built bundle). `pack` and `verify` require
-  exactly those class IDs in `moduleinfo.json` and, on macOS, that bundle identifier in
-  `Info.plist`, and they search every file and the four texts for B-Side's bundle identifier
-  and product name (any letter case, also as UTF-16). The four-character plugin code is not
-  searched in binaries: a pattern that short matches by chance.
+- **Identity and the other-product check:** `resources/release/IDENTITY.txt` holds the class
+  IDs and the bundle identifier of Exitium Vintage Synth, and
+  `resources/release/IDENTITY-BSIDE.txt` those of Exitium B-Side in the same format
+  (`docs-check.sh` holds each against `CMakeLists.txt`, the `mac` step against the built
+  bundle). **The Vintage file does not change:** its identity is frozen since 0.9.0. `pack` and
+  `verify` require exactly the product's class IDs in `moduleinfo.json` and, on macOS, its
+  bundle identifier in `Info.plist`, and they search every file and the four texts for the
+  OTHER product's bundle identifier and class IDs (any letter case, also as UTF-16). The other
+  product's NAME is searched as well wherever the built binaries do not legitimately contain
+  it; the implementer establishes this from real builds of both products on macOS and Linux and
+  records the result here (a Vintage bundle never contained "B-Side" in 0.9.0, and that check
+  stays as strict as it was). The four-character plugin code is not searched in binaries: a
+  pattern that short matches by chance.
 - **`verify` refuses before unpacking:** any symlink, any entry not written by a Unix host, a
   name that is not plain ASCII or contains a backslash, `//`, a `.` or `..` component or a
   component ending in a dot or space, duplicate names (also by letter case), a damaged zip, and
@@ -4636,15 +4662,25 @@ base system of each runner (the Windows job runs it in Git Bash).
 - `package-release.sh changelog <version>`, `tag-check <version> <sha>` and `repo-public` are
   the workflow's precondition checks; `selftest <zip>` proves each refusal.
 - The text files come from templates under `resources/release/` with the placeholders
-  `@VERSION@`, `@COMMIT@`, `@TAG@`, `@REPOSITORY_URL@`; an unreplaced placeholder is an error.
+  `@VERSION@`, `@COMMIT@`, `@TAG@`, `@REPOSITORY_URL@`, `@PRODUCT@` (the product name) and
+  `@BUNDLE@` (the bundle's file name); an unreplaced placeholder is an error. One set of
+  templates serves both products where the text is the same; a text that differs per product
+  (B-Side's beta paragraph, the third-party list if it differs) has its own template or a marked
+  block, never a copy of the whole file that can drift.
+- **Vintage's zips stay what they were:** for the same bundle, version and commit, the entry
+  list and the four texts of a Vintage zip are byte for byte what the 0.9.0 packer wrote (shown
+  once by packing with the old and the new script and comparing; the comparison's output goes
+  into the step's report).
 
 ### 10.4 Gates
 
-- Local gate: the `mac` step of `scripts/preflight.sh` packs the bundle it just validated and
-  verifies the zip (so the packer runs on every full gate); a self-test proves `verify` fails
-  for a zip with a missing file, a wrong version, a missing slice and a B-Side string.
+- Local gate: the `mac` step of `scripts/preflight.sh` packs both bundles it just validated and
+  verifies both zips (so the packer runs on every full gate); a self-test proves, for each
+  product, that `verify` fails for a zip with a missing file, a wrong version, a missing slice,
+  the other product's identity, and a bundle packed under the wrong `--product`.
 - CI: a dispatched `release: true` run is green on all five targets, and the unpacked zips
-  load in a host (`host_smoke` against the bundle taken from the zip, on macOS, Windows x64
-  and Linux x86_64).
-- Owner gate: the owner installs from the zips on the machines they have, following only
-  `INSTALL.txt`, before publishing the draft.
+  load in a host (each product's bundle taken from its zip, on macOS, Windows x64 and Linux
+  x86_64). The release path of the workflow runs only in a release run: its first real test is
+  the rehearsal of 0.10.0, whose draft is deleted or replaced before the real run.
+- Owner gate: the owner installs both plugins from the zips on the machines they have, following
+  only `INSTALL.txt`, before publishing the draft.

@@ -138,6 +138,15 @@ dated log below has the reasons.
 - Stub signatures fixed beyond the contract's wording: `stepSpeedSentence`, `stepSpeedPlayLine`, `stepSpeedBrowserLine`; `ChipFilterResponse` as prepare, update once, then read 321 points; `PartParamReader` (a part's parameters from the mirror, equal to the processor's own read).
 - The editor-destroyed-during-a-gesture test checks that no gesture stays open; it cannot tell the editor's own cancel calls from the controls' (both end the gesture).
 
+## Packaging for 0.10.0: judgement calls (2026-12-01, all review)
+
+**Orchestrator**
+- F2 ("one repository release with zips for both plugins") is read as one zip per plugin and platform: six zips and the checksum file. Nobody has to install both, and a Vintage zip stays what it was in 0.9.0. The other reading, one zip per platform holding both bundles, was not taken.
+- The release run builds like a normal run (both plugins); the option that left B-Side out stays for developers only.
+- B-Side's `INSTALL.txt` and the release notes call B-Side a beta, with the same sentence about parameters and saved state that Vintage 0.9.0 carried.
+- Vintage's identity file is not touched; B-Side gets its own, checked the same way. Each zip is searched for the other product's identity.
+- The workflow's release path cannot be run before the version is 0.10.0 (a run for the published 0.9.0 stops in its first job): its test is the rehearsal in the release step.
+
 ## B-Side editor step E8: judgement calls (2026-12-01, all review)
 
 **Orchestrator**
