@@ -7,8 +7,10 @@
 //
 // File names: <page>[_lower|_upper]_<scene>_<percent>.png; the scenes are arp, drum, pad, mistakes and, for the "set by table"
 // marks on the Oscillators and the Filter + Chip page (9.9.7): cutoff (a filter lane with `cutoff` and sweeps, a pulse sweep and ring
-// on Lower; another filter table on Upper), sweep (a filter lane that only sweeps) and lanes (a hand-written table that writes every
-// lane, with combined waves, on Lower; the drum's table on Upper).
+// on Lower; another filter table on Upper), sweep (a filter lane that only sweeps), lanes (a hand-written table that writes every
+// lane, with combined waves, on Lower; the drum's table on Upper), later (values the table first sets at step 41, a fixed pitch
+// that then follows the key and a wave with the test bit on Lower; sync and ring bits that move alone, a moving waveform beside a
+// still sync and ring, a sweep from step 3 on Upper) and both (sync and ring both moving on Upper: the short wording).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -161,6 +163,27 @@ TEST_CASE ("B-Side UI shots: every page and part at 75, 100 and 200 % with an ar
     for (int i = 0; i < 4; ++i)
         rig.tick();
     everyScale ("lanes");
+    // marks the second review asked for (9.9.7): values the table first sets at step 41 ("from step N"), a fixed pitch that then
+    // follows the key, a wave with the test bit (Lower); a sync bit that moves alone, a ring bit that moves alone and both, a
+    // waveform that moves while sync and ring do not (Upper)
+    REQUIRE (rig.proc.getPresets()
+                 .setTable (0, { "bside-table 1", "[wave1]", "    gate on ticks 40", "    adsr 1 2 3 4, wave saw+gate =72", "    wave saw+gate +0",
+                                 "[wave2]", "    wave tri+saw+pulse+test+gate =C#5", "[pulse1]", "    jump p ticks 40", "p:", "    set 100", "[filter]",
+                                 "    res 3 ticks 40", "    cutoff 2000, res 12, mode lp+bp+hp, route 13, volume 9", "    sweep -4 x60" })
+                 .isEmpty());
+    REQUIRE (rig.proc.getPresets()
+                 .setTable (1, { "bside-table 1", "[wave1]", "l:", "    wave saw+gate", "    wave saw+sync+gate", "    jump l", "[wave2]", "m:",
+                                 "    wave tri+gate", "    wave tri+ring+gate", "    jump m", "[wave3]", "    adsr 0 9 a 9, wave noise+pulse+gate =60",
+                                 "    wave pulse+gate +0", "    adsr 0 9 a 8", "[filter]", "    res 3 ticks 2", "    sweep -10 x4" })
+                 .isEmpty());
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    everyScale ("later");
+    // both bits moving: the short wording of the sync and ring line
+    REQUIRE (rig.proc.getPresets().setTable (1, { "bside-table 1", "[wave1]", "l:", "    wave tri+gate", "    wave tri+sync+ring+gate", "    jump l" }).isEmpty());
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    everyScale ("both");
 }
 
 // Hidden "[.uibudgets]" (docs/architecture.md 9.9.9): the editor's costs, best of several runs, printed for the status record.

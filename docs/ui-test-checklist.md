@@ -27,6 +27,14 @@ Lines marked **(host)** can only be checked by a person in a host; the rest are 
   "SET BY TABLE table: sync off, ring off" under the Sync and Ring buttons; the line under each control names the table's value
   (Pulse width: "table: 25.0 %"), and the control's own value stays visible. The controls stay editable. Load an Init program:
   the marks go.
+- Type and apply on the Table page `[wave1]` / `    gate on ticks 40` / `    wave saw+gate =72` / `    wave saw+gate +0`: under
+  Waveform "table from step 41: Saw", under the tuning "table from step 41: C5, fixed pitch, then follows the key". Play C4 and
+  C5: the first 40 steps follow the key at the control's tuning, then one step is C5 for both keys, then they follow the key.
+- A table that toggles only sync (`l:` / `    wave saw+gate` / `    wave saw+sync+gate` / `    jump l`): Waveform says "table: Saw"
+  with no "moves", the sync and ring line "table: sync off, then moves; ring off".
+- Hover each kind of badge and its line: a value the table sets says "The table sets this value ..."; a cutoff the table only
+  sweeps says "The table moves this value ..."; Key follow and Playing softer with a `cutoff` at the table's start say "This
+  control has no effect now ...". Press and drag on a badge: the slider moves as when dragged beside it.
 - Marks with different tables on both parts: load "Short Kick", then load the tone of "Major Steps" into Upper (Browser): Lower
   and Upper each show their own table's marks; switch parts with the part switch and check both. Load another tone: they follow.
 - No mark covers a value, a button or another mark at 75 %, 100 % and 200 %, on Oscillators and Filter + Chip.
