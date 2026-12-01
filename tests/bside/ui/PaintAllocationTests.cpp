@@ -1,7 +1,8 @@
 // Paint allocations of B-Side's whole editor (docs/architecture.md 9.5, 9.9.10): every component of every page, both parts,
 // painted through a context that draws nothing, allocates nothing of our own. The walk covers a component added by a later
 // step without anyone remembering to add it; JUCE's own widgets (buttons, labels, text editors, and the code editor of the
-// Table text, E6) are listed and not asserted: their drawing is the look-and-feel's (or JUCE's, by type name).
+// Table text, E6) are listed and not asserted: their drawing is the look-and-feel's (or JUCE's, by type name). The marks of 9.9.7
+// (MarkLine, the badge's hover area) are measured with a table on both parts.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -127,6 +128,18 @@ TEST_CASE ("Paint allocations: no component of any B-Side page builds a string, 
     rig.set ("arp.mode", 2.0f);
     sweep ("busy, sequencer");
 
+    // Marks showing on both parts (9.9.7): a table that writes every lane, so every mark line, badge and badge hover area is drawn,
+    // with values the table first sets later ("from step N"), a fixed pitch that then follows the key and a sync bit that moves.
+    for (int part = 0; part < 2; ++part)
+        REQUIRE (rig.proc.getPresets()
+                     .setTable (part, { "bside-table 1", "[wave1]", "    adsr 0 9 a 9, wave noise+pulse+gate =C#5", "    wave pulse+gate +0",
+                                        "[wave2]", "l:", "    wave saw+gate", "    wave saw+sync+gate", "    jump l",
+                                        "[wave3]", "    gate on ticks 4", "    wave tri+saw+pulse+test+ring+gate =D5", "    adsr f f f f",
+                                        "[pulse1]", "    sweep +40 x8", "[pulse2]", "    pingpong 100 900 20", "[pulse3]", "    set 2048",
+                                        "[filter]", "    cutoff 2047, res 12, mode lp+bp+hp, route 13, volume 9", "    sweep -4 x60" })
+                     .isEmpty());
+    sweep ("marks on both parts");
+
     // The popover, the hover help and the help bubble are on top of the page: measured over every page.
     {
         auto& frame = rig.editor->getFrame();
@@ -148,7 +161,7 @@ TEST_CASE ("Paint allocations: no component of any B-Side page builds a string, 
 
     for (const char* name : { "Slider", "SegmentedSwitch", "Toggle", "Panel", "KeyboardStrip", "StepGrid", "ProgramGrid", "ChipStrip", "PageRail", "ProductBlock",
                               "PartSwitch", "OutputMeter", "HelpLine", "HelpBubble", "OutputPopover", "OscillatorsPage", "FilterChipPage",
-                              "TablePage", "BSidePlayPage", "PlayPartPanels", "PianoRollView" })
+                              "TablePage", "BSidePlayPage", "PlayPartPanels", "PianoRollView", "MarkLine", "MarkHover" })
     {
         bool found = false;
         for (const auto& t : walked.types)
