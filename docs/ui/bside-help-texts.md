@@ -154,7 +154,9 @@ Format (one entry per line, nothing else on the line):
 - `ui.table_clear`: Empties the text. After Apply the part has no table and follows its controls only.
 - `ui.table_errors`: What is wrong in the text: line, column, the mistake and what was expected. Click a message to jump there.
 - `ui.table_timeline`: What the table plays for a held note and after the key is released, one block per step. The lines on top are the song's beats.
-- `ui.table_owned`: The table sets this value while a note plays, or moves it from here. To change it, edit the table on the Table page; its Cutoff and Pulse width offsets shift it.
+- `ui.table_owned`: The table sets this value while a note plays; you can still change the control, heard whenever the table does not set it. Edit the table on the Table page.
+- `ui.table_moved`: The table moves this value while a note plays, starting from where the control stands. Change the control to move the whole sweep.
+- `ui.table_no_effect`: This control has no effect now: the table sets the cutoff from the start of each note. Edit the table on the Table page to change that.
 - `ui.table_steps`: The step speed of this part's table (Fixed rate, Free rate or Follow tempo). Click this line, or press Enter, to open the Table page and change it.
 - `ui.browser_steps`: How fast the table of the selected program steps: Fixed rate, Free rate or Follow tempo. You can change it on the Table page after loading.
 

@@ -286,7 +286,7 @@ TableTimelineModel::CutoffStart TableTimelineModel::cutoffStart() const noexcept
     return CutoffStart::setLater;
 }
 
-CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexcept
+CaptionSource TableTimelineModel::captionSource (CaptionField field, std::uint32_t movesMask) const noexcept
 {
     CaptionSource out;
     const int fi = static_cast<int> (field);
@@ -321,9 +321,10 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
 
     if (field >= CaptionField::frequency1 && field <= CaptionField::frequency3)
     {
-        // a pitch: the table sets it from the first held step with an absolute pitch (a relative pitch adds to the controls); a later
-        // step at another frequency, absolute or relative (`pitch =C5` then `pitch +7`), moves it. A relative step does not give the
-        // pitch back for good, so the "owned at every step from k0" rule of the other fields does not apply.
+        // a pitch: the table sets it from the first held step with an absolute pitch (a relative pitch adds to the controls). A
+        // later held step with another absolute pitch moves it; a later held step with a relative pitch makes it follow the key,
+        // whatever frequency that gives at the run's note (`=60` then `+0` sounds the same at note 60 only). A relative step does
+        // not give the pitch back for good, so the "owned at every step from k0" rule of the other fields does not apply.
         for (int k = 0; k < end; ++k)
         {
             if (! (*columns)[static_cast<std::size_t> (k)].absolutePitch[osc])
@@ -332,8 +333,13 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
             out.step = k;
             out.value = fieldOf ((*columns)[static_cast<std::size_t> (k)].regs);
             for (int j = k + 1; j < end; ++j)
-                if (! sameValue (fieldOf ((*columns)[static_cast<std::size_t> (j)].regs), out.value))
+            {
+                const auto& col = (*columns)[static_cast<std::size_t> (j)];
+                if (! col.absolutePitch[osc])
+                    out.followsKey = out.followsKey || col.regs.freq[osc] > 0.0;
+                else if (! sameValue (fieldOf (col.regs), out.value))
                     out.moves = true;
+            }
             return out;
         }
         return out; // never absolute in the held steps: set later by the table
@@ -380,8 +386,12 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
     out.state = CaptionSource::State::value;
     out.step = k0;
     out.value = fieldOf ((*columns)[static_cast<std::size_t> (k0)].regs);
+    // "then moves" over the bits of the mask only (a whole-number field; pulse width and cutoff are compared whole)
+    const bool whole = wholeRegister (field);
+    const auto bitsOf = [&] (double v) { return whole ? v : static_cast<double> (static_cast<std::uint32_t> (v) & movesMask); };
+    const double first = bitsOf (out.value);
     for (int k = k0 + 1; k < end; ++k)
-        if (! sameValue (fieldOf ((*columns)[static_cast<std::size_t> (k)].regs), out.value))
+        if (! sameValue (bitsOf (fieldOf ((*columns)[static_cast<std::size_t> (k)].regs)), first))
             out.moves = true;
     return out;
 }

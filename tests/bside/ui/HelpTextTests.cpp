@@ -108,12 +108,13 @@ TEST_CASE ("Help texts: every help id the editor uses exists, on every page and 
     }
     CHECK (controls > 250);
     // and every ui.* id of the file is used by some component: the ones shown only in some states (the marks' lines and badges with a
-    // table that marks every lane, hidden lines, the output settings) are counted too, visible or not
-    for (int part = 0; part < 2; ++part)
-        REQUIRE (rig.proc.getPresets()
-                     .setTable (part, { "bside-table 1", "[wave1]", "    adsr 0 9 a 9, wave pulse+gate =C5", "[pulse1]", "    set 100", "[filter]",
-                                        "    cutoff 600, res 12, mode lp, route 1, volume 9" })
-                     .isEmpty());
+    // table that marks every lane, hidden lines, the output settings) are counted too, visible or not. Lower's table sets the cutoff
+    // from the note-on (ui.table_owned, ui.table_no_effect); Upper's only sweeps it from the control (ui.table_moved).
+    REQUIRE (rig.proc.getPresets()
+                 .setTable (0, { "bside-table 1", "[wave1]", "    adsr 0 9 a 9, wave pulse+gate =C5", "[pulse1]", "    set 100", "[filter]",
+                                 "    cutoff 600, res 12, mode lp, route 1, volume 9" })
+                 .isEmpty());
+    REQUIRE (rig.proc.getPresets().setTable (1, { "bside-table 1", "[wave1]", "    wave pulse+gate", "[filter]", "    sweep -9 x9" }).isEmpty());
     std::function<void (juce::Component&)> walkAll = [&] (juce::Component& c) {
         if (c.getProperties().contains (vs::ui::helpIdProperty()))
             used.insert (c.getProperties()[vs::ui::helpIdProperty()].toString().toStdString());
@@ -136,6 +137,12 @@ TEST_CASE ("Help texts: every help id the editor uses exists, on every page and 
     CHECK (used.count ("lower.osc1.wave") == 1);
     CHECK (used.count ("chip.clock") == 1);
     CHECK (used.count ("ui.part") == 1);
+    for (const char* id : { "ui.table_owned", "ui.table_moved", "ui.table_no_effect" })
+    {
+        INFO (id);
+        CHECK (help.countOf (id) == 1);
+        CHECK (used.count (id) == 1);
+    }
 }
 
 TEST_CASE ("Help texts: the page hints exist in the file and are what the help line shows on each page", "[ui][help][bside-ui]")

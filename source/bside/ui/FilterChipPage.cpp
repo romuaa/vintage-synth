@@ -283,7 +283,7 @@ void FilterChipPage::showMarks (const TableMarkSource::PartState& st)
 {
     // the mode toggles draw no badge: the line under them has it
     if (const auto* e = TableMarkSource::find (st, toggles.getParamIndex()))
-        modeLine.set (e->caption, e->shortCaption, e->badge);
+        modeLine.set (e->caption, e->shortCaption, e->badge, e->helpId);
     else
         modeLine.set ({});
     TableMarkSource::showPictureNote (st, { &cutoff, &resonance, &toggles }, curveLine); // the curve draws the controls' values

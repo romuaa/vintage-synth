@@ -81,7 +81,8 @@ struct CaptionSource
     enum class State : std::uint8_t { setLater, value };
     State state = State::setLater;    // setLater: the run does not reach the table's write before the note-off
     double value = 0.0;               // the first value written (register units, or the field's value)
-    bool moves = false;               // more than one distinct value before the note-off
+    bool moves = false;               // more than one distinct value before the note-off (of the bits in the moves mask)
+    bool followsKey = false;          // a pitch only: a later held step has a relative pitch (it then follows the key)
     int step = -1;                    // the held step whose value `value` is (value only)
 };
 
@@ -128,12 +129,18 @@ public:
     /** The caption source of `field` (9.9.7), decided step by step over the held steps (a value written and overwritten within
         one step never sounds): the field's value at the first step from which the table owns it (its value does not follow the
         host in the perturbed runs; for pulse width and cutoff also any write from step 1 on), "then moves" when it holds another
-        value at a later held step, "set later by the table" when the table owns it at no held step. This counts table writes that
+        value at a later held step, "set later by the table" when the table owns it at no held step. `movesMask` limits "then
+        moves" to some bits of a field that is a whole number (control, envelope, resonance, routing, mode, volume): the control
+        register's waveform bits (with the test bit, 0xf8), its sync bit (0x02) or its ring bit (0x04), and one envelope stage
+        (0xf000 attack ... 0x000f release) are fields of their own (9.9.7); ownership is decided on the whole register, which
+        the engine always writes whole. A pitch: from the first held step with an absolute pitch; "then moves" when a later held
+        step has another absolute pitch, `followsKey` when a later held step has a relative pitch (whatever frequency that gives
+        at the run's note). This counts table writes that
         equal the control's own value. What remains: firstwave's step-0 control is not the table's (9.9.7); a sweep or ping-pong
         that starts at step 0 from the control's own value and does not move it there (sweep depth 0, or the value already at a
         limit) is the table's from step 1 on; and with an offset that clamps every value of a field to one limit (pulse width or
         cutoff offset near its end) the table and the control write the same clamped value, which then counts as the table's. */
-    CaptionSource captionSource (CaptionField field) const noexcept;
+    CaptionSource captionSource (CaptionField field, std::uint32_t movesMask = 0xffffffffu) const noexcept;
 
     /** How the table takes the cutoff register over in the held steps (9.9.7, the cutoff rows). ProgramEngine::effCutoff uses the
         host's cutoff (into which hostFor folds key follow and velocity) until the filter lane first writes the cutoff; a `cutoff`

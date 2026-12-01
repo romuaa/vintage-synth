@@ -12,7 +12,8 @@
 // BoundComponent; a control without a label row, a toggle, gets its badge on the page's line instead), and the caption on its own
 // line UNDER the control or the group (MarkLine), the whole width, never cut: a shorter wording when the long one does not fit.
 // The pages reserve those lines, so a mark appearing moves nothing. A screen reader hears one plain phrase per control
-// ("set by the table: 25.0 %") with the help of `ui.table_owned`.
+// ("set by the table: 25.0 %") with the help of its kind of mark: `ui.table_owned` (the table sets the value), `ui.table_moved`
+// (the table's sweep starts from the control) or `ui.table_no_effect` (key follow and velocity while the table owns the cutoff).
 
 #include "bside/engine/HostMapping.h"
 #include "bside/engine/Part.h"
@@ -35,8 +36,8 @@ namespace bs::ui
 {
 /** One line under a control or a group that the table sets (9.9.7): an optional outlined badge (for controls that draw none
     themselves), then the caption in small text, the whole width of the line. The long wording when it fits, else the short one
-    (never cut with an ellipsis when one of them fits). Hidden while empty. Hovering it shows the help `ui.table_owned`; a screen
-    reader reads it as static text. Message thread; paint() only draws what set() and resized() prepared. */
+    (never cut with an ellipsis when one of them fits). Hidden while empty. Hovering it shows the help of its kind of mark (set()'s
+    `helpId`, `ui.table_owned` by default); a screen reader reads it as static text. Message thread; paint() only draws what set() and resized() prepared. */
 class MarkLine final : public juce::Component
 {
 public:
@@ -48,14 +49,22 @@ public:
         setVisible (false);
     }
 
-    /** Shows `text` (or `shortText` when `text` does not fit), after `badge` when not empty; empty `text` hides the line. */
-    void set (const juce::String& text, const juce::String& shortText = {}, const juce::String& badge = {})
+    /** Shows `text` (or `shortText` when `text` does not fit), after `badge` when not empty; when neither fits after `badge`, the
+        short wording after `shortBadge` (if given). Empty `text` hides the line. Hovering shows the help `helpId`. */
+    void set (const juce::String& text, const juce::String& shortText = {}, const juce::String& badge = {},
+              const juce::String& helpId = "ui.table_owned", const juce::String& shortBadge = {})
     {
-        if (text == longText && shortText == shortWording && badge == badgeText)
+        if (helpId != help)
+        {
+            help = helpId;
+            vs::ui::setHelp (*this, help, "Set by table", ctx.help);
+        }
+        if (text == longText && shortText == shortWording && badge == badgeText && shortBadge == shortBadgeText)
             return;
         longText = text;
         shortWording = shortText;
         badgeText = badge;
+        shortBadgeText = shortBadge;
         layout();
         setVisible (text.isNotEmpty());
         repaint();
@@ -63,6 +72,8 @@ public:
     /** The wording drawn now (long or short; empty when hidden). */
     const juce::String& getText() const noexcept { return drawnText; }
     const juce::String& getBadge() const noexcept { return badgeText; }
+    /** The badge drawn now (the long or the short one; empty when none). */
+    const juce::String& getDrawnBadge() const noexcept { return drawnBadge; }
     /** Whether the drawn wording fits the line whole (tests: never cut). */
     bool fits() const noexcept { return textFits; }
     juce::Rectangle<float> getBadgeArea() const noexcept { return badgeArea; }
@@ -89,38 +100,56 @@ public:
     }
 
 private:
-    void layout()
+    /** Places `badge` (none when empty) at the left and the text area after it. */
+    void placeBadge (const juce::String& badge)
     {
         const auto r = getLocalBounds().toFloat();
-        const auto& fonts = ctx.theme.fonts();
         badgeArea = {};
-        badgePrepared.clear();
         float x = r.getX();
-        if (badgeText.isNotEmpty())
+        if (badge.isNotEmpty())
         {
-            const float w = vs::ui::PreparedText::widthOf (badgeText, fonts.badgeBold) + 10.0f;
+            const float w = vs::ui::PreparedText::widthOf (badge, ctx.theme.fonts().badgeBold) + 10.0f;
             badgeArea = { x, r.getCentreY() - 7.0f, w, 14.0f };
-            badgePrepared.setLine (badgeText, fonts.badgeBold, badgeArea, juce::Justification::centred);
             x += w + 6.0f;
         }
         textArea = r.withLeft (x);
+        drawnBadge = badge;
+    }
+    bool fitsNow (const juce::String& text) const { return vs::ui::PreparedText::widthOf (text, ctx.theme.fonts().small) <= textArea.getWidth(); }
+
+    void layout()
+    {
+        const auto& fonts = ctx.theme.fonts();
+        // the long wording after the badge; else the short wording after it; else the short wording after the short badge
+        placeBadge (badgeText);
         drawnText = longText;
-        textFits = vs::ui::PreparedText::widthOf (longText, fonts.small) <= textArea.getWidth();
+        textFits = fitsNow (longText);
         if (! textFits && shortWording.isNotEmpty())
         {
             drawnText = shortWording;
-            textFits = vs::ui::PreparedText::widthOf (shortWording, fonts.small) <= textArea.getWidth();
+            textFits = fitsNow (shortWording);
         }
+        if (! textFits && shortBadgeText.isNotEmpty() && badgeText.isNotEmpty())
+        {
+            placeBadge (shortBadgeText);
+            drawnText = shortWording.isNotEmpty() ? shortWording : longText;
+            textFits = fitsNow (drawnText);
+        }
+        if (drawnBadge.isNotEmpty())
+            badgePrepared.setLine (drawnBadge, fonts.badgeBold, badgeArea, juce::Justification::centred);
+        else
+            badgePrepared.clear();
         if (drawnText.isNotEmpty())
             textPrepared.setLine (drawnText, fonts.small, textArea, juce::Justification::centredLeft);
         else
             textPrepared.clear();
-        setTitle (badgeText.isNotEmpty() ? badgeText.substring (0, 1) + badgeText.substring (1).toLowerCase() + ": " + drawnText : drawnText);
+        setTitle (drawnBadge.isNotEmpty() ? drawnBadge.substring (0, 1) + drawnBadge.substring (1).toLowerCase() + ": " + drawnText : drawnText);
     }
 
     vs::ui::UiContext& ctx;
     int part;
-    juce::String longText, shortWording, badgeText, drawnText;
+    juce::String help { "ui.table_owned" };
+    juce::String longText, shortWording, badgeText, shortBadgeText, drawnText, drawnBadge;
     juce::Rectangle<float> badgeArea, textArea;
     vs::ui::PreparedText badgePrepared, textPrepared;
     bool textFits = true;
@@ -138,10 +167,12 @@ public:
         juce::String caption, shortCaption;
         juce::String spoken;                            // "set by the table: 25.0 %"
         juce::String badge { "SET BY TABLE" }, shortBadge { "TABLE" };
+        juce::String helpId { "ui.table_owned" };       // the help of this kind of mark (ui.table_owned, ui.table_moved, ui.table_no_effect)
         bool hasValue = false;                          // false: "set later by the table" (or no value: no effect)
-        int step = -1;                                  // the held step whose value the caption names (-1: none)
+        int step = -1;                                  // the held step whose value the caption names (-1: none); after 0: "from step N"
         double value = 0.0;                             // that value (register units or the field's bits)
-        bool moves = false;
+        bool moves = false;                             // of this control's own field (9.9.7)
+        bool followsKey = false;                        // a fixed pitch that a later relative step makes follow the key
         juce::String valueText;                         // the value in the parameter's own text ("25.0 %", "C5")
     };
 
@@ -192,8 +223,8 @@ public:
     /** How many display runs were made (tests: the marks are recomputed per generation, not per tick). */
     int runs() const noexcept { return runCount; }
 
-    /** Applies `st` to the bound controls in `targets` (page order): the marked ones get their mark (badge, spoken phrase, help
-        `ui.table_owned`), the others lose theirs. */
+    /** Applies `st` to the bound controls in `targets` (page order): the marked ones get their mark (badge, spoken phrase, the help
+        of their kind of mark), the others lose theirs. */
     static void apply (const PartState& st, const std::vector<vs::ui::BoundComponent*>& targets)
     {
         for (auto* c : targets)
@@ -205,7 +236,7 @@ public:
                     c->clearOverrideMark();
             }
             else
-                c->setOverrideMark (hit->spoken, hit->badge, hit->shortBadge, "ui.table_owned");
+                c->setOverrideMark (hit->spoken, hit->badge, hit->shortBadge, hit->helpId);
         }
     }
 
@@ -237,13 +268,18 @@ public:
         static const juce::String note ("The table changes this while a note plays.");
         return note;
     }
-    /** Shows pictureNote() on `line` when any of `controls` is marked, else hides it. */
+    /** Shows pictureNote() on `line` when any of `controls` is marked, else hides it. Its help: `ui.table_moved` when every marked
+        one is only moved from the control (a sweep), else `ui.table_owned`. */
     static void showPictureNote (const PartState& st, std::initializer_list<const vs::ui::BoundComponent*> controls, MarkLine& line)
     {
-        bool any = false;
+        bool any = false, allMoved = true;
         for (const auto* c : controls)
-            any = any || find (st, c->getParamIndex()) != nullptr;
-        line.set (any ? pictureNote() : juce::String());
+            if (const Entry* e = find (st, c->getParamIndex()))
+            {
+                any = true;
+                allMoved = allMoved && e->helpId == "ui.table_moved";
+            }
+        line.set (any ? pictureNote() : juce::String(), {}, {}, any && allMoved ? "ui.table_moved" : "ui.table_owned");
     }
 
     /** Shows the caption of `c`'s entry on `line` (hidden when `c` is not marked). */
@@ -253,17 +289,25 @@ public:
         if (e == nullptr)
             line.set ({});
         else
-            line.set (e->caption, e->shortCaption);
+            line.set (e->caption, e->shortCaption, {}, e->helpId);
     }
 
     /** One line for a group of toggles or switches that draw no badge themselves (sync and ring; the three routings): the badge
-        first, then "table: " and each marked control's `name` with its value (the parameter's own text, in lower case when
-        `lower`), once; ", then moves" when any of them moves. Hidden when none is marked. */
+        first, then "table: " (or "table from step N: " when the table first sets them after step 0) and each marked control's
+        `name` with its value (the parameter's own text, in lower case when `lower`), once; ", then moves" after each member whose
+        own field moves (9.9.7: the sync bit and the ring bit are fields of their own), the members then parted by "; " so that
+        it reads per member ("table: sync on, then moves; ring off"). Hidden when none is marked. */
     static void showGroup (const PartState& st, const std::vector<std::pair<const vs::ui::BoundComponent*, juce::String>>& members, bool lower,
                            MarkLine& line)
     {
-        juce::String text, shortText;
-        bool moves = false, later = false, any = false;
+        struct Item
+        {
+            juce::String nameAndValue;
+            bool moves;
+            int step;
+        };
+        std::vector<Item> items;
+        bool anyMoves = false, later = false, any = false;
         for (const auto& [c, name] : members)
         {
             const Entry* e = find (st, c->getParamIndex());
@@ -275,22 +319,62 @@ public:
                 later = true;
                 continue;
             }
-            moves = moves || e->moves;
-            const auto v = lower ? e->valueText.toLowerCase() : e->valueText;
-            text << (text.isEmpty() ? "table: " : ", ") << name << " " << v;
+            anyMoves = anyMoves || e->moves;
+            items.push_back ({ name + " " + (lower ? e->valueText.toLowerCase() : e->valueText), e->moves, e->step });
         }
         if (! any)
         {
             line.set ({});
             return;
         }
-        if (text.isEmpty())
-            text = "set later by the table";
-        else if (moves)
-            text << ", then moves";
-        else if (later)
+        if (items.empty())
+        {
+            line.set ("set later by the table", {}, "SET BY TABLE");
+            return;
+        }
+        // one step for all (they share a register): in the prefix; otherwise each member says its own
+        bool oneStep = true;
+        for (const auto& i : items)
+            oneStep = oneStep && i.step == items.front().step;
+        // the short wording leaves "table" to the badge, and says "both move" / "all move" when every member moves
+        const int first = items.front().step;
+        const juce::String prefix = oneStep ? captionPrefix (first) : juce::String ("table: ");
+        const juce::String shortPrefix = oneStep && first > 0 ? "from step " + juce::String (first + 1) + ": " : juce::String();
+        bool allMove = items.size() > 1;
+        for (const auto& i : items)
+            allMove = allMove && i.moves;
+        juce::String text (prefix), shortText (shortPrefix);
+        const juce::String separator (anyMoves ? "; " : ", ");
+        for (std::size_t k = 0; k < items.size(); ++k)
+        {
+            const auto& i = items[k];
+            const juce::String from = ! oneStep && i.step > 0 ? " from step " + juce::String (i.step + 1) : juce::String();
+            text << (k > 0 ? separator : juce::String()) << i.nameAndValue << from << (i.moves ? ", then moves" : "");
+            if (allMove)
+                shortText << (k > 0 ? ", " : "") << i.nameAndValue << from;
+            else
+                shortText << (k > 0 ? separator : juce::String()) << i.nameAndValue << from << (i.moves ? ", moves" : "");
+        }
+        if (allMove)
+            shortText << (items.size() == 2 ? ", both move" : ", all move");
+        if (later)
+        {
             text << "; the rest later";
-        line.set (text, shortText, "SET BY TABLE");
+            shortText << "; rest later";
+        }
+        line.set (text, shortText, "SET BY TABLE", "ui.table_owned", "TABLE");
+    }
+
+    /** "table: " for a value the table sets from the note-on step, "table from step N: " (steps counted from 1) when it first sets
+        it at held step `step` > 0: the control's own value sounds until then (9.9.7). */
+    static juce::String captionPrefix (int step)
+    {
+        return step > 0 ? "table from step " + juce::String (step + 1) + ": " : juce::String ("table: ");
+    }
+    /** The spoken form of captionPrefix(). */
+    static juce::String spokenPrefix (int step)
+    {
+        return step > 0 ? "set by the table from step " + juce::String (step + 1) + ": " : juce::String ("set by the table: ");
     }
 
     /** Every bound control below `root`, with a param index. */
@@ -451,19 +535,26 @@ private:
 
     /** The waveform of control register value `v` in the wave switch's words: the switch's choice when the bits are one of its
         nine, else the name built from the bits in the switch's order and spelling (Tri, Saw, Pulse, Noise: "Pulse+Noise"), which a
-        table can write (noise with another wave) though no choice has it. */
+        table can write (noise with another wave) though no choice has it. The chip's test bit (0x08), which holds the oscillator,
+        is named after the wave ("Saw+Test"; "Test" alone with no wave bits). */
     juce::String waveName (int index, int v) const
     {
         const int bits = v & 0xf0;
-        for (int k = 0; k < 9; ++k)
-            if (vs::bside::engine::hostmap_detail::kWaveBits[static_cast<std::size_t> (k)] == bits)
-                return textOf (index, k);
-        static const char* const names[4] = { "Tri", "Saw", "Pulse", "Noise" };
+        const bool test = (v & 0x08) != 0;
+        if (bits == 0 && test)
+            return "Test";
         juce::String out;
-        for (int b = 0; b < 4; ++b)
-            if ((bits & (0x10 << b)) != 0)
-                out << (out.isEmpty() ? "" : "+") << names[b];
-        return out;
+        for (int k = 0; k < 9 && out.isEmpty(); ++k)
+            if (vs::bside::engine::hostmap_detail::kWaveBits[static_cast<std::size_t> (k)] == bits)
+                out = textOf (index, k);
+        if (out.isEmpty())
+        {
+            static const char* const names[4] = { "Tri", "Saw", "Pulse", "Noise" };
+            for (int b = 0; b < 4; ++b)
+                if ((bits & (0x10 << b)) != 0)
+                    out << (out.isEmpty() ? "" : "+") << names[b];
+        }
+        return test ? out + "+Test" : out;
     }
 
     /** The step from which `src`'s value is the table's (the caption source's first owned step), for the tests' voice comparison. */
@@ -483,16 +574,20 @@ private:
             e.spoken = "set by the table later in the note";
             return true;
         };
+        // "table: <value>" or "table from step N: <value>", then ", then moves" (another value of this control's own field later)
+        // or, for a fixed pitch, ", then follows the key" (a later relative step; "moves" wins when both happen)
         const auto written = [&] (const Src& src, const juce::String& valueText, const juce::String& shortValue = {}) {
             e.hasValue = true;
             e.step = stepOf (src);
             e.value = src.value;
             e.moves = src.moves;
+            e.followsKey = src.followsKey && ! src.moves;
             e.valueText = valueText;
-            e.caption = "table: " + valueText + (src.moves ? ", then moves" : "");
+            const juce::String tail = e.moves ? ", then moves" : (e.followsKey ? ", then follows the key" : "");
+            e.caption = captionPrefix (e.step) + valueText + tail;
             if (shortValue.isNotEmpty())
-                e.shortCaption = "table: " + shortValue + (src.moves ? ", moves" : "");
-            e.spoken = "set by the table: " + valueText + (src.moves ? ", then the table moves it" : "");
+                e.shortCaption = captionPrefix (e.step) + shortValue + (e.moves ? ", moves" : (e.followsKey ? ", follows the key" : ""));
+            e.spoken = spokenPrefix (e.step) + valueText + (e.moves ? ", then the table moves it" : (e.followsKey ? ", then follows the key" : ""));
             return true;
         };
         using Start = model::TableTimelineModel::CutoffStart;
@@ -506,6 +601,7 @@ private:
             e.spoken = e.caption;
             e.badge = "NO EFFECT";
             e.shortBadge = {};
+            e.helpId = "ui.table_no_effect";
             return true;
         }
         const std::string suffix (m.suffix);
@@ -513,7 +609,7 @@ private:
         const int n = isOsc ? suffix[3] - '1' : 0;
         const std::string what = isOsc ? suffix.substr (5) : suffix;
         const auto osc = [n] (F first) { return static_cast<F> (static_cast<int> (first) + n); };
-        const auto source = [&] (F f) { return timeline->captionSource (f); };
+        const auto source = [&] (F f, std::uint32_t movesMask = 0xffffffffu) { return timeline->captionSource (f, movesMask); };
         if (m.caption == MarkCaption::notePitch)
         {
             const auto src = source (osc (F::frequency1));
@@ -533,22 +629,29 @@ private:
                 return i < 0 ? juce::String (value) : textOf (i, value);
             };
             const auto a = stage ("attack", (v >> 12) & 15), d = stage ("decay", (v >> 8) & 15), s = stage ("sustain", (v >> 4) & 15), r = stage ("release", v & 15);
+            // the one caption under the envelope: ", then moves" when any stage moves
             written (src, "attack " + a + ", decay " + d + ", sustain " + s + ", release " + r, "A " + a + ", D " + d + ", S " + s + ", R " + r);
-            // the control's own stage, for the screen reader
-            const auto own = what == "attack" ? a : (what == "decay" ? d : (what == "sustain" ? s : r));
-            e.spoken = "set by the table: " + own + (src.moves ? ", then the table moves it" : "");
+            // the control's own stage, for the screen reader: it moves only when that stage does (each stage is a field, 9.9.7)
+            const bool isA = what == "attack", isD = what == "decay", isS = what == "sustain";
+            const std::uint32_t mask = isA ? 0xf000u : (isD ? 0x0f00u : (isS ? 0x00f0u : 0x000fu));
+            e.moves = source (osc (F::envelope1), mask).moves;
+            const auto own = isA ? a : (isD ? d : (isS ? s : r));
+            e.spoken = spokenPrefix (e.step) + own + (e.moves ? ", then the table moves it" : "");
             return true;
         }
         // writtenValue
         if (what == "wave" || what == "sync" || what == "ring")
         {
-            const auto src = source (osc (F::control1));
+            // three fields of one register (9.9.7): the waveform bits (with the test bit), the sync bit, the ring bit; each moves on
+            // its own
+            const bool isSync = what == "sync", isRing = what == "ring";
+            const auto src = source (osc (F::control1), isSync ? 0x02u : (isRing ? 0x04u : 0xf8u));
             if (src.state != Src::State::value)
                 return setLater();
             const int v = static_cast<int> (src.value);
-            if (what == "sync")
+            if (isSync)
                 return written (src, textOf (index, (v >> 1) & 1));
-            if (what == "ring")
+            if (isRing)
                 return written (src, textOf (index, (v >> 2) & 1));
             return written (src, waveName (index, v));
         }
@@ -567,6 +670,7 @@ private:
                 e.badge = "MOVED BY TABLE";
                 e.caption = "the table moves it from here";
                 e.spoken = "the table moves it from here while a note plays";
+                e.helpId = "ui.table_moved";
                 return true;
             }
             const auto src = source (F::cutoff);
