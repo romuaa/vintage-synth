@@ -26,53 +26,53 @@ Editor 0 0 1360 784
   Help 0 760 1360 24
   oscillators.lower 112 48 1248 712
     Oscillator 1 12 12 400 688
-      Lower Oscillator 1 wave 12 52 376 84
-      lower.osc1.wave 12 144 376 78
-      lower.osc1.coarse 12 232 376 40
-      lower.osc1.fine 12 278 376 40
-      lower.osc1.pw 12 324 376 40
-      lower.osc1.sync 12 374 182 32
-      lower.osc1.ring 206 374 182 32
-      Lower Oscillator 1 envelope shape 12 448 376 130
+      Lower Oscillator 1 wave 12 48 376 62
+      lower.osc1.wave 12 130 376 78
+      lower.osc1.coarse 12 226 376 40
+      lower.osc1.fine 12 268 376 40
+      lower.osc1.pw 12 326 376 40
+      lower.osc1.sync 12 384 182 32
+      lower.osc1.ring 206 384 182 32
+      Lower Oscillator 1 envelope shape 12 454 376 108
         Oscillator 1 envelope attack 9 0 28 28
         Oscillator 1 envelope decay and sustain 19 0 28 28
         Oscillator 1 envelope sustain level 88 0 28 28
-        Oscillator 1 envelope release 131 70 28 28
-      lower.osc1.attack 12 590 182 40
-      lower.osc1.decay 206 590 182 40
-      lower.osc1.sustain 12 636 182 40
-      lower.osc1.release 206 636 182 40
+        Oscillator 1 envelope release 131 48 28 28
+      lower.osc1.attack 12 584 182 40
+      lower.osc1.decay 206 584 182 40
+      lower.osc1.sustain 12 630 182 40
+      lower.osc1.release 206 630 182 40
     Oscillator 2 424 12 400 688
-      Lower Oscillator 2 wave 12 52 376 84
-      lower.osc2.wave 12 144 376 78
-      lower.osc2.coarse 12 232 376 40
-      lower.osc2.fine 12 278 376 40
-      lower.osc2.pw 12 324 376 40
-      lower.osc2.sync 12 374 182 32
-      lower.osc2.ring 206 374 182 32
-      Lower Oscillator 2 envelope shape 12 448 376 130
+      Lower Oscillator 2 wave 12 48 376 62
+      lower.osc2.wave 12 130 376 78
+      lower.osc2.coarse 12 226 376 40
+      lower.osc2.fine 12 268 376 40
+      lower.osc2.pw 12 326 376 40
+      lower.osc2.sync 12 384 182 32
+      lower.osc2.ring 206 384 182 32
+      Lower Oscillator 2 envelope shape 12 454 376 108
         Oscillator 2 envelope attack 9 0 28 28
         Oscillator 2 envelope decay and sustain 19 0 28 28
         Oscillator 2 envelope sustain level 88 0 28 28
-        Oscillator 2 envelope release 131 70 28 28
-      lower.osc2.attack 12 590 182 40
-      lower.osc2.decay 206 590 182 40
-      lower.osc2.sustain 12 636 182 40
-      lower.osc2.release 206 636 182 40
+        Oscillator 2 envelope release 131 48 28 28
+      lower.osc2.attack 12 584 182 40
+      lower.osc2.decay 206 584 182 40
+      lower.osc2.sustain 12 630 182 40
+      lower.osc2.release 206 630 182 40
     Oscillator 3 836 12 400 688
-      Lower Oscillator 3 wave 12 52 376 84
-      lower.osc3.wave 12 144 376 78
-      lower.osc3.coarse 12 232 376 40
-      lower.osc3.fine 12 278 376 40
-      lower.osc3.pw 12 324 376 40
-      lower.osc3.sync 12 374 182 32
-      lower.osc3.ring 206 374 182 32
-      Lower Oscillator 3 envelope shape 12 448 376 130
+      Lower Oscillator 3 wave 12 48 376 62
+      lower.osc3.wave 12 130 376 78
+      lower.osc3.coarse 12 226 376 40
+      lower.osc3.fine 12 268 376 40
+      lower.osc3.pw 12 326 376 40
+      lower.osc3.sync 12 384 182 32
+      lower.osc3.ring 206 384 182 32
+      Lower Oscillator 3 envelope shape 12 454 376 108
         Oscillator 3 envelope attack 9 0 28 28
         Oscillator 3 envelope decay and sustain 19 0 28 28
         Oscillator 3 envelope sustain level 88 0 28 28
-        Oscillator 3 envelope release 131 70 28 28
-      lower.osc3.attack 12 590 182 40
-      lower.osc3.decay 206 590 182 40
-      lower.osc3.sustain 12 636 182 40
-      lower.osc3.release 206 636 182 40
+        Oscillator 3 envelope release 131 48 28 28
+      lower.osc3.attack 12 584 182 40
+      lower.osc3.decay 206 584 182 40
+      lower.osc3.sustain 12 630 182 40
+      lower.osc3.release 206 630 182 40

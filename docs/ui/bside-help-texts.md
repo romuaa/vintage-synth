@@ -63,12 +63,12 @@ Format (one entry per line, nothing else on the line):
 
 ## Filter (per part)
 
-- `<part>.filter.cutoff`: Where the filter starts to cut: lower is darker. Shown in Hz for the chosen chip model, with the chip's own number (0 to 2047) after it.
+- `<part>.filter.cutoff`: Where the filter starts to cut, in Hz and as the chip's number; lower is darker. Type 2.4k, 800 Hz or 1100: for Hz it picks the lowest number that gives it.
 - `<part>.filter.resonance`: Boosts the sound right at the cutoff, from 0 to 15. High settings whistle and make filter sweeps sound vocal.
-- `<part>.filter.mode`: What the filter lets through: Low (darker), Band (thin and nasal), High (thin and bright), or a mix. With none, filtered oscillators go quiet.
-- `<part>.filter.key_follow`: Opens the filter more on higher keys and closes it on lower keys, counted from middle C.
+- `<part>.filter.mode`: Three toggles: Low (darker), Band (thin and nasal) and High (thin and bright). Switch on any mix; with none on, filtered oscillators go quiet.
+- `<part>.filter.key_follow`: Opens the filter more on higher keys and closes it on lower keys, from middle C. No effect when the table's cutoff command sets the cutoff at the note's start.
 - `<part>.filter.topology`: Per note: every note has its own filter. Shared: all notes of this part go through one filter, as on the chip, so notes colour each other.
-- `<part>.vel.cutoff`: How much softer playing lowers the cutoff, so soft notes sound darker. At 0 the filter does not react to how hard you play.
+- `<part>.vel.cutoff`: How much softer playing lowers the cutoff, so soft notes sound darker; 0 means no change. No effect when the table's cutoff command sets the cutoff at the start.
 
 ## Chip (per part, and the clock for both)
 
@@ -77,17 +77,17 @@ Format (one entry per line, nothing else on the line):
 - `<part>.chip.volume`: The chip's own volume, from 0 to 15. On Model A it also changes the distortion; to balance parts, use Level on the Play page.
 - `<part>.chip.volume_dc`: On: changing the chip volume clicks, as on the chip (loudest on Model A), and a table can play these clicks. Off: no click.
 - `<part>.chip.resolution`: Smooth: pitch, pulse width and cutoff move smoothly. Authentic: they move in the chip's own small steps.
-- `chip.clock`: The chip clock of the two kinds of original machine, for both parts. It sets the fixed step rate: about 50 or 60 steps a second.
+- `chip.clock`: The chip's speed on the two kinds of original machine, for both parts. One gives about 50 table steps a second, the other about 60.
 
 ## Table: step speed, offsets and note start (per part)
 
 - `<part>.tick.rate`: How fast this sound's table steps: Fixed rate (about 50 or 60 a second, as on the chip), Follow tempo (with the song), or Free rate (you choose).
-- `<part>.tick.sync`: How many table steps fit in one beat when the step speed follows the tempo. 12 per beat at 120 bpm is 24 steps a second.
-- `<part>.tick.free_hz`: The number of table steps per second when the step speed is Free rate, from 10 to 400. The song tempo does not change it.
+- `<part>.tick.sync`: How many table steps fit in one beat under Follow tempo (dimmed otherwise). 12 per beat at 120 bpm is 24 steps a second.
+- `<part>.tick.free_hz`: The table steps per second under Free rate, from 10 to 400 (dimmed otherwise). The song tempo does not change it.
 - `<part>.tick.mult`: Multiplies the step speed in all three modes: x2 runs the table twice as fast.
 - `<part>.macro.pw_offset`: Moves every pulse width of this part up or down, also the ones the table sets. Good for live changes and automation.
 - `<part>.macro.cutoff_offset`: Moves the cutoff of this part up or down, also the one the table sets. Good for live filter sweeps and automation.
-- `<part>.macro.sweep_depth`: Scales every sweep in the table: 100 % plays it as written, 0 % stops the movement, 200 % moves twice as far.
+- `<part>.macro.sweep_depth`: Scales every sweep in the table: 100 % plays it as written, 0 % stops it. Dimmed while the table has no sweep.
 - `<part>.restart.policy`: How each note starts. Clean: at once, every time; Precondition: a voice reused at once can start late, as on the chip; Authentic: only the table.
 
 ## Playing (per part)
@@ -144,26 +144,28 @@ Format (one entry per line, nothing else on the line):
 - `seq.stepNN.velocity`: How hard this step is played. What that changes depends on the part's velocity settings.
 - `ui.arp_preview`: What the arpeggiator will play for the keys you hold, or an example chord. Each block is one note: its length follows Gate, and Swing shifts every second one.
 - `ui.seq_grid`: Drag a top bar for pitch, a lower bar for velocity; R rests a step, T ties it. Drag across steps to paint them, and drag the flag to set the length.
-- `ui.table_arp_note`: This page plays the keys you hold. Arpeggios that are part of a sound come from its table: their step speed is on the Table page.
+- `ui.table_arp_note`: This page plays the keys you hold. Arpeggios inside a sound come from its table: click this line to open the Table page, where their step speed is.
 
 ## The table (not parameters)
 
-- `ui.table_text`: This part's table as text. Edit it and press Apply; it is saved with the program and in tone files.
-- `ui.table_apply`: Uses the text as this part's table. If the text has mistakes nothing changes: the list below the text says where they are.
+- `ui.table_text`: This part's table as text. Tab puts in spaces; Shift+Tab or Esc leaves the text; unapplied text is kept when the window closes, but not saved with the session.
+- `ui.table_apply`: Uses the text as this part's table (Cmd or Ctrl+Return). If it has mistakes nothing changes: the list below shows where.
 - `ui.table_revert`: Brings back the table you hear now and drops the edits you have not applied.
 - `ui.table_clear`: Empties the text. After Apply the part has no table and follows its controls only.
 - `ui.table_errors`: What is wrong in the text: line, column, the mistake and what was expected. Click a message to jump there.
 - `ui.table_timeline`: What the table plays for a held note and after the key is released, one block per step. The lines on top are the song's beats.
-- `ui.table_owned`: This sound's table writes this value at every note, so the control changes little while a note plays. The Table page shows what the table does.
-- `ui.table_steps`: The step speed of this part's table (Fixed rate, Free rate or Follow tempo). Click to open the Table page and change it.
+- `ui.table_owned`: The table sets this value while a note plays; you can still change the control, heard whenever the table does not set it. Edit the table on the Table page.
+- `ui.table_moved`: The table moves this value while a note plays, starting from where the control stands. Change the control to move the whole sweep.
+- `ui.table_no_effect`: This control has no effect now: the table sets the cutoff from the start of each note. Edit the table on the Table page to change that.
+- `ui.table_steps`: The step speed of this part's table (Fixed rate, Free rate or Follow tempo). Click this line, or press Enter, to open the Table page and change it.
 - `ui.browser_steps`: How fast the table of the selected program steps: Fixed rate, Free rate or Follow tempo. You can change it on the Table page after loading.
 
 ## Pictures (not parameters)
 
 - `ui.osc_scope`: The wave of this oscillator over two cycles, drawn from the chip's own wave shapes and the pulse width.
 - `ui.env_graph`: The loudness of this oscillator over time. Drag the dots: they move the same values as the sliders below.
-- `ui.filter_curve`: How the filter changes each frequency, for the chosen chip model. Drag the dot: cutoff left and right, resonance up and down.
-- `ui.routing`: Which oscillators go through the filter. Direct oscillators skip it and go straight to the volume.
+- `ui.filter_curve`: How loud each frequency comes out of the filter. On Model A it shows one held note: loud sounds and chords in the Shared filter can differ.
+- `ui.routing`: Which oscillators go through the filter; Direct ones skip it. A table can change this while a note plays.
 
 ## Interface items that are not parameters
 

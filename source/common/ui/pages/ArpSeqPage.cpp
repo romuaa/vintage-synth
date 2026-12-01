@@ -63,7 +63,7 @@ const char* sentenceFor (int mode)
 }
 } // namespace
 
-// The instrument's note line (setNoteLine): one line of text that is a link to another page.
+// The instrument's note line (setNoteLine): one line of text that is a link to another page (underlined, brighter under the pointer).
 class ArpSeqPage::NoteLine final : public juce::Component
 {
 public:
@@ -84,16 +84,23 @@ public:
     {
         const auto r = getLocalBounds().toFloat();
         box = r.reduced (1.0f);
-        prepared.setLine (text, font, box.reduced (10.0f, 0.0f), juce::Justification::centredLeft);
+        const auto textArea = box.reduced (10.0f, 0.0f);
+        prepared.setLine (text, font, textArea, juce::Justification::centredLeft);
+        // the underline that makes it read as a link: under the text's baseline, as wide as the text (never wider than the box)
+        const float w = juce::jmin (textArea.getWidth(), PreparedText::widthOf (text, font));
+        underline = { std::round (textArea.getX()), std::round (textArea.getCentreY() + font.getAscent() * 0.5f + 2.0f), std::round (w), 1.0f }; // whole pixels: crisp
     }
+
     void paint (juce::Graphics& g) override
     {
         g.setColour (colour (Tok::BgWindow));
         g.fillRoundedRectangle (box, kRadiusControl);
         g.setColour (colour (Tok::BgTrack));
         g.drawRoundedRectangle (box.reduced (0.5f), kRadiusControl, 1.0f);
-        g.setColour (isMouseOver (true) ? colour (Tok::TextPrimary) : colour (Tok::TextSecondary));
+        // drawn as a link, like the Play page's "Table page >": the accent colour, white under the pointer
+        g.setColour (isMouseOver (true) ? colour (Tok::TextPrimary) : colour (Tok::AccentGlobal));
         prepared.draw (g);
+        g.fillRect (underline); // underlined: its colour alone is close to a caption's grey
         if (hasKeyboardFocus (false))
             drawFocusRing (g, box, kRadiusControl);
     }
@@ -130,7 +137,7 @@ private:
     juce::Font font;
     juce::String text;
     std::function<void()> onOpen;
-    juce::Rectangle<float> box;
+    juce::Rectangle<float> box, underline;
     PreparedText prepared;
 };
 

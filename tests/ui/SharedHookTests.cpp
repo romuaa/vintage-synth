@@ -150,11 +150,14 @@ TEST_CASE ("Shared hooks: the Browser's extra line is made only when set, follow
     auto* line = page.getExtraLine();
     REQUIRE (line != nullptr);
     CHECK (countChildren (page) == before + 1);
-    CHECK (line->getTitle() == "Caption");
+    const auto help = line->getDescription();
+    CHECK (help.isNotEmpty()); // the help text of "ui.program_cell", set by setHelp
+    CHECK (line->getTitle() == "Caption: Slot " + juce::String (page.selectedSlot()));
     CHECK (page.extraLineText() == "Slot " + juce::String (page.selectedSlot()));
     page.selectSlot (5);
     CHECK (page.extraLineText() == "Slot 5");
-    CHECK (line->getDescription() == "Slot 5");
+    CHECK (line->getTitle() == "Caption: Slot 5"); // the text is exposed in the name
+    CHECK (line->getDescription() == help);        // and the help survives a setText
 
     // Every control of the selected-program panel stays inside it, and none overlaps another.
     auto* panel = line->getParentComponent();
@@ -224,6 +227,55 @@ TEST_CASE ("Shared hooks: the override mark is display only and its description 
     probe.paintOverChildren (g);
     CHECK (counter.count() == 0);
 #endif
+}
+
+namespace
+{
+/** A bound control that records the mouse calls it receives (in its own coordinates). */
+class MouseProbe final : public ui::BoundComponent
+{
+public:
+    MouseProbe (ui::UiContext& c, const juce::String& id) : ui::BoundComponent (c, id, "Probe", -1, "Probe") {}
+    int downs = 0, drags = 0, ups = 0;
+    juce::Point<float> lastDown, lastDrag;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        ++downs;
+        lastDown = e.position;
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        ++drags;
+        lastDrag = e.position;
+    }
+    void mouseUp (const juce::MouseEvent&) override { ++ups; }
+};
+} // namespace
+
+TEST_CASE ("Shared hooks: a press, a drag and a release on the override mark's badge reach the control, in its coordinates", "[ui][hooks]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    OwnContext own (rig);
+    MouseProbe probe (own.ctx, "mix.balance");
+    probe.setSize (300, 40);
+    probe.setVisible (true); // getComponentAt looks at visible components only
+    probe.setOverrideMark ("table: 40 %", "SET BY TABLE", {}, "ui.part"); // a help id: the badge gets its hover area
+    REQUIRE (probe.getDrawnOverrideBadge().isNotEmpty());
+    const auto centre = probe.getOverrideBadgeArea().getCentre();
+    auto* hover = probe.getComponentAt (centre.roundToInt());
+    REQUIRE (hover != nullptr);
+    REQUIRE (hover != &probe); // the badge's hover area is on top
+    const auto local = centre - hover->getPosition().toFloat();
+    hover->mouseDown (mouseAt (*hover, local));
+    CHECK (probe.downs == 1);
+    CHECK (near (probe.lastDown.x, centre.x));
+    CHECK (near (probe.lastDown.y, centre.y));
+    hover->mouseDrag (mouseAt (*hover, local + juce::Point<float> (-30.0f, 5.0f)));
+    CHECK (probe.drags == 1);
+    CHECK (near (probe.lastDrag.x, centre.x - 30.0f));
+    hover->mouseUp (mouseAt (*hover, local));
+    CHECK (probe.ups == 1);
 }
 
 TEST_CASE ("Shared hooks: a text dependency refreshes the control when the other parameter changes", "[ui][hooks]")

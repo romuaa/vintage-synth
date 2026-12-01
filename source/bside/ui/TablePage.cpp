@@ -88,10 +88,10 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
       services (s),
       fonts (c.theme),
       reader (c.mirror, p),
-      speedPanel (c.theme, "Step speed: how fast the table runs", p),
-      shapePanel (c.theme, "Shape the table (live, automatable)", p),
-      playsPanel (c.theme, "What the table plays (a held note, then the key released)", p),
-      textPanel (c.theme, juce::String ("Table text (") + (p == 0 ? "Lower" : "Upper") + " part)", p),
+      speedPanel (c.theme, "Step speed", p),
+      shapePanel (c.theme, "Shape the table", p),
+      playsPanel (c.theme, "What the table plays", p),
+      textPanel (c.theme, "Table text", p),
       rate (c, prefixOf (p) + "tick.rate", "Step speed", p, { "Fixed rate", "Free rate", "Follow tempo" }),
       clock (c, "chip.clock", "Fixed rate (chip clock, both parts)", -1, { "50 per second", "60 per second" },
              p == 0 ? Placement::Primary : Placement::Secondary), // one parameter, a switch on each part's page: Lower's is its primary
@@ -122,6 +122,7 @@ TablePage::TablePage (UiContext& c, int p, PageServices& s)
         shapePanel.addAndMakeVisible (*child);
     playsPanel.addAndMakeVisible (timeline);
     textPanel.addAndMakeVisible (text);
+    textPanel.setTitle (vs::ui::partPrefix (p) + "table text"); // the part is named in the accessible name; the top bar shows it on screen
 
     rateIndex = watch (prefixOf (p) + "tick.rate");
     restartIndex = watch (prefixOf (p) + "restart.policy");
@@ -158,25 +159,13 @@ void TablePage::applyDimming()
     repaint();
 }
 
-float TablePage::tempoInUse (bool& hostPlays) const noexcept
-{
-    hostPlays = services.feed.hostPlaying.load (std::memory_order_relaxed);
-    if (hostPlays || arpTempoIndex < 0)
-        return services.feed.hostBpm.load (std::memory_order_relaxed);
-    return ctx.mirror.parameter (arpTempoIndex).convertFrom0to1 (ctx.mirror.value (arpTempoIndex));
-}
-
 bool TablePage::inputsChanged()
 {
     const PartParams params = reader.read();
-    const float clockValue = clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f;
-    const std::uint32_t gen = services.presets.tableGeneration (part);
     bool playing = false;
-    const float bpm = tempoInUse (playing);
-    const bool changed = ! everComputed || std::memcmp (&params, &seenParams, sizeof (PartParams)) != 0
-                         || std::memcmp (&clockValue, &seenClock, sizeof (float)) != 0 || gen != seenGeneration
-                         || std::memcmp (&bpm, &seenBpm, sizeof (float)) != 0 || playing != seenPlaying;
-    return changed;
+    const float bpm = tempoInUse (services.feed, ctx.mirror, arpTempoIndex, playing);
+    const auto now = StepSpeedInputs::read (params, clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f, services.presets.tableGeneration (part), bpm, playing);
+    return ! everComputed || std::memcmp (&params, &seenParams, sizeof (PartParams)) != 0 || ! now.sameSpeedAndTempo (seen);
 }
 
 void TablePage::mirrorIdle (double)
@@ -245,7 +234,7 @@ void TablePage::recompute()
     const PartParams params = reader.read();
     const float clockValue = clockIndex >= 0 ? ctx.mirror.value (clockIndex) : 0.0f;
     bool playing = false;
-    const float bpm = tempoInUse (playing);
+    const float bpm = tempoInUse (services.feed, ctx.mirror, arpTempoIndex, playing);
 
     refreshTable();
 
@@ -290,18 +279,15 @@ void TablePage::recompute()
     }
     timeline.setPicture (picture);
 
-    seenGeneration = compiledGeneration;
     seenParams = params;
-    seenClock = clockValue;
-    seenBpm = bpm;
-    seenPlaying = playing;
+    seen = StepSpeedInputs::read (params, clockValue, compiledGeneration, bpm, playing);
     everComputed = true;
     applyDimming();
 }
 
 void TablePage::resized()
 {
-    // left column: step speed, then shape; right column: what the table plays, then the table text (E6)
+    // left column: step speed, then shape; right column: what the table plays, then the table text
     speedPanel.setBounds (12, 12, 400, 380);
     shapePanel.setBounds (12, 404, 400, 296);
     playsPanel.setBounds (424, 12, 812, 324);

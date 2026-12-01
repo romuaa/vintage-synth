@@ -624,7 +624,8 @@ TEST_CASE ("Browser: the step speed line of every stored program of the factory 
     showPage (rig, 6, 0);
     auto& browser = rig.editor->getBrowserPage();
     REQUIRE (browser.getExtraLine() != nullptr);
-    CHECK (browser.getExtraLine()->getTitle() == "Step speed (table)");
+    CHECK (browser.getExtraLine()->getTitle().startsWith ("Step speed (table)")); // the name carries the line and what it shows
+    CHECK (browser.getExtraLine()->getDescription().isNotEmpty());                 // the description stays the help text
     CHECK (browser.getExtraLine()->getProperties()["vsHelpId"].toString() == "ui.browser_steps");
     auto& pm = rig.proc.getPresets();
     REQUIRE (pm.bankStatus() == vs::presets::BankStatus::Factory);
@@ -802,72 +803,37 @@ TEST_CASE ("Shared pages: the Table steps line, its link, the note line and the 
 
 // ---- screenshots (hidden) -------------------------------------------------------------------------------------------------------
 
-TEST_CASE ("Shared pages shots: Play in the three step speeds, Arp + Seq, Browser", "[.uishots]")
+TEST_CASE ("Arp + Seq: the note line is drawn as a link (the accent colour), not in the grey of a caption", "[bside-ui][e7shared][arpseq]")
 {
-    const auto dir = juce::SystemStats::getEnvironmentVariable ("VS_UISHOT_DIR", {});
-    if (dir.isEmpty())
-        SKIP ("VS_UISHOT_DIR not set");
-    const juce::File out (dir);
-    REQUIRE (out.createDirectory());
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     EditorRig rig;
-    const auto shoot = [&] (const juce::String& name, int page, int part, int scale) {
-        rig.editor->setSizePercent (scale);
-        showPage (rig, page, part);
-        rig.tick();
-        const auto image = rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
-        const auto file = out.getChildFile ("e7_" + name + "_" + juce::String (scale) + ".png");
-        file.deleteFile();
-        juce::FileOutputStream stream (file);
-        REQUIRE (stream.openedOk());
-        REQUIRE (juce::PNGImageFormat().writeImageToStream (image, stream));
+    showPage (rig, 4, 0);
+    auto* note = rig.editor->getArpSeqPage().getNoteLine();
+    REQUIRE (note != nullptr);
+    // the text's solid pixels are its colour (the edges blend with the background through other greys): the brightest pixel is it
+    const auto image = note->createComponentSnapshot (note->getLocalBounds(), true, 1.0f);
+    juce::Colour brightest;
+    for (int y = 0; y < image.getHeight(); ++y)
+        for (int x = 0; x < image.getWidth(); ++x)
+            if (image.getPixelAt (x, y).getBrightness() > brightest.getBrightness())
+                brightest = image.getPixelAt (x, y);
+    const auto accent = vs::ui::colour (vs::ui::Tok::AccentGlobal), grey = vs::ui::colour (vs::ui::Tok::TextSecondary);
+    const auto distance = [] (juce::Colour a, juce::Colour b) {
+        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue());
     };
-    // Lower: an arpeggio program; Upper: a sound without a table
-    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
-    clearTable (rig, 1);
-    rig.set ("key.mode", 1.0f);
-    rig.set ("arp.tempo", 128.0f);
-    for (int mode = 0; mode < 3; ++mode)
+    // thin glyphs (Linux) may not reach their full colour: the brightest pixel is nearer to the accent than to the caption grey
+    CHECK (distance (brightest, accent) < distance (brightest, grey));
+    // and it is underlined: one row holds a long unbroken run of the link's colour under the text (glyph rows have short runs)
+    int longest = 0;
+    for (int y = 0; y < image.getHeight(); ++y)
     {
-        rig.set ("lower.tick.rate", static_cast<float> (mode));
-        rig.set ("lower.tick.free_hz", 30.0f);
-        rig.set ("lower.tick.sync", 1.0f);
-        rig.tick();
-        const juce::String name = juce::String ("play_") + (mode == 0 ? "fixed" : mode == 1 ? "free" : "tempo");
-        shoot (name, 3, 0, 100);
-        if (mode == 0)
+        int run = 0;
+        for (int x = 0; x < image.getWidth(); ++x)
         {
-            shoot (name, 3, 0, 75);
-            shoot (name, 3, 0, 200);
+            run = distance (image.getPixelAt (x, y), accent) < 60 ? run + 1 : 0;
+            longest = std::max (longest, run);
         }
     }
-    // the longest text, and both parts with a table
-    setTable (rig, 1, bst::kArpeggio);
-    rig.set ("lower.tick.mult", 8.0f);
-    rig.set ("lower.tick.sync", 3.0f);
-    rig.set ("arp.tempo", 127.5f);
-    rig.set ("upper.tick.rate", 2.0f);
-    rig.tick();
-    shoot ("play_longest", 3, 0, 100);
-    shoot ("play_longest", 3, 0, 75);
-    shoot ("arpseq", 4, 0, 100);
-    rig.set ("arp.mode", 1.0f);
-    shoot ("arpseq_arp", 4, 0, 100);
-    shoot ("effects", 5, 0, 100);
-    // Browser: a program with a table, one without
-    auto& browser = rig.editor->getBrowserPage();
-    browser.selectSlot (slotOf (rig.proc, "Major Steps"));
-    shoot ("browser_table", 6, 0, 100);
-    browser.selectSlot (slotOf (rig.proc, "Slow Saw Pad"));
-    shoot ("browser_no_table", 6, 0, 100);
-    // a program with both tones shown and a table on Upper
-    auto& pm = rig.proc.getPresets();
-    for (int slot = 0; slot < pm.bankSize(); ++slot)
-        if (pm.slotHasTable (slot, 0) && pm.slotHasTable (slot, 1))
-        {
-            browser.selectSlot (slot);
-            shoot ("browser_two_tables", 6, 0, 100);
-            break;
-        }
-    browser.selectSlot (slotOf (rig.proc, "Major Steps"));
-    shoot ("browser_table", 6, 0, 75);
+    INFO ("longest run of the link colour in one row: " << longest << " of " << image.getWidth() << " px");
+    CHECK (longest > image.getWidth() / 4);
 }

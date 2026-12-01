@@ -5,6 +5,7 @@
 #include "bside/ui/OscillatorsPage.h"
 #include "bside/ui/PlayPartPanels.h"
 #include "bside/ui/SharedPageHooks.h"
+#include "bside/ui/TableMarkSource.h"
 #include "bside/ui/TablePage.h"
 #include "common/ui/pages/ArpSeqPage.h"
 #include "common/ui/pages/BrowserPage.h"
@@ -59,7 +60,8 @@ BSideEditor::BSideEditor (BSideProcessor& p)
       help (vs::ui::HelpTexts::parse (std::string_view (bs_ui::bsidehelptexts_md, static_cast<size_t> (bs_ui::bsidehelptexts_mdSize)))),
       mirror (p),
       ctx { mirror, theme, registry, help },
-      services { p.getPresets(), p.getTableDrafts(), p.getUiFeed(), {} },
+      tableMarks (std::make_unique<TableMarkSource> (p.getPresets(), mirror, p.getUiFeed())),
+      services { p.getPresets(), p.getTableDrafts(), p.getUiFeed(), {}, tableMarks.get() },
       bar (p.getPresets()),
       frame (ctx, bsidePages(), bar, vs::ui::ProductName::make (p.getName(), JucePlugin_VersionString)),
       vblank (this, [this] { onVBlank(); })
@@ -159,7 +161,7 @@ void BSideEditor::buildPages()
     browser = std::make_unique<vs::ui::BrowserPage> (ctx, owner.getPresets(), [this] { return frame.getPart(); });
     frame.addPageComponent (static_cast<int> (BSidePage::Browser), -1, *browser);
 
-    installSharedPageHooks (*arpSeq, *browser, services); // B-Side's note and line on two shared pages (E7)
+    installSharedPageHooks (*arpSeq, *browser, services); // B-Side's note and line on two shared pages
     registry.setContext ("frame", -1);
 }
 

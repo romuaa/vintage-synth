@@ -5,12 +5,13 @@
 // response for the part's model and variation, the cutoff offset included, Model A at the operating point of a note held at
 // rest, the other model dashed), with the cutoff handle
 // (cutoff left and right, resonance up and down: secondary bindings). The three mode toggles (FilterModeToggles) and the routing
-// picture (RoutingView, which holds the four oscN.filter / osc3.mute switches) are E4's too. The table-dependent rules (the
-// "no oscillator goes through the filter" dimming and the SET BY TABLE marks) are E8's.
+// picture (RoutingView, which holds the four oscN.filter / osc3.mute switches) belong to this page too. The table-dependent rules (no `route` in the
+// "no oscillator goes through the filter" dimming, the lanes that have rows) and the SET BY TABLE marks come from TableMarkSource.
 
 #include "bside/ui/FilterModeToggles.h"
 #include "bside/ui/PageSupport.h"
 #include "bside/ui/RoutingView.h"
+#include "bside/ui/TableMarkSource.h"
 #include "bside/ui/models/ChipFilterResponse.h"
 #include "common/ui/controls/SegmentedSwitch.h"
 #include "common/ui/controls/Slider.h"
@@ -55,6 +56,8 @@ private:
     void updateStates() override;
     void mirrorChanged (int index, bool valueChanged) override;
     void mirrorIdle (double nowMs) override;
+    void readTable();
+    void showMarks (const TableMarkSource::PartState& st);
     /** The part's parameters as the mirror shows them; with `live`, the cutoff and resonance as the parameters hold them now
         (a drag writes them before the next tick). */
     PartParams paramsNow (bool live) const;
@@ -72,9 +75,16 @@ private:
     std::unique_ptr<RoutingView> routing;
     vs::ui::SegmentedSwitch topology, chipModel, volumeClick, resolution;
     vs::ui::Slider cutoff, resonance, keyFollow, softer, variation, volume;
+    std::unique_ptr<juce::Component> modelANote; // "On Model A a higher number can give a lower Hz."; visible on Model A only
+    /** The marks' lines (9.9.7), reserved under the controls: the mode toggles (with the badge: the buttons draw none), under the
+        curve, the cutoff, the resonance, key follow, velocity to cutoff and the chip volume. The routing's is the routing view's. */
+    MarkLine modeLine, curveLine, cutoffLine, resonanceLine, keyFollowLine, softerLine, volumeLine;
 
     int modeIndex = -1, modelIndex = -1, osc1FilterIndex = -1, osc2FilterIndex = -1, osc3FilterIndex = -1, topologyIndex = -1, cutoffIndex = -1, resonanceIndex = -1;
     std::vector<int> curveInputs;
+    std::vector<vs::ui::BoundComponent*> markTargets; // every bound control of the page: where the table's marks go (9.9.7)
+    std::uint32_t marksVersion = 0;
+    bool marksRead = false, tableRoute = false;
     bool curveDirty = false;
     double preparedRate = 0.0;
     struct Inputs

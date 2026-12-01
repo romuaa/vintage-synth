@@ -21,6 +21,7 @@ struct LaneMarks
     bool wave = false;          // a `wave` command (wave lanes)
     bool adsr = false;          // an `adsr` command (wave lanes)
     bool absolutePitch = false; // a `wave` or `pitch` command with an absolute pitch (=note) (wave lanes)
+    std::uint8_t waveBits = 0;  // the waveform bits (0x10 tri ... 0x80 noise) of every `wave` command, or-ed (wave lanes)
     bool pulseSet = false, pulseSweep = false, pulsePingPong = false; // `set`, `sweep`, `pingpong` (pulse lanes)
     bool cutoff = false, cutoffSweep = false;                         // `cutoff`, `sweep` (filter lane)
     bool res = false, mode = false, route = false, volume = false;    // filter lane
@@ -49,7 +50,7 @@ enum class MarkCaption : std::uint8_t
     writtenValue, // the value the table writes (the waveform, sync, ring, pulse width, cutoff, resonance, mode, routing, volume)
     adsr,         // "Table at each note: A ..., D ..., S ..., R ..."
     notePitch,    // the note name of an absolute pitch: "table: C5, fixed pitch"
-    noEffect      // "no effect: the table sets the cutoff" (key follow, velocity to cutoff; F25)
+    noEffect      // "no effect: the table sets the cutoff" (key follow, velocity to cutoff, with a `cutoff` command; F25)
 };
 
 /** One control the table owns: the parameter ID without the part prefix ("osc1.wave"), the lane that owns it and the caption. */

@@ -25,6 +25,7 @@ TableMarks tableMarks (const Program& p) noexcept
                         {
                             m.wave = true;
                             m.absolutePitch = m.absolutePitch || absolute;
+                            m.waveBits = static_cast<std::uint8_t> (m.waveBits | (cmd.u0 & 0xf0));
                         }
                         break;
                     case Op::pitch:
@@ -112,9 +113,12 @@ int markedControls (const TableMarks& marks, MarkedControl* out, int capacity) n
     }
     const LaneMarks& f = marks.lanes[Filter];
     if (f.cutoff || f.cutoffSweep)
-    {
         w.add ("filter.cutoff", Filter, MarkCaption::writtenValue);
-        // effCutoff replaces the host cutoff, into which hostFor folds key follow and velocity (owner decision F25)
+    if (f.cutoff)
+    {
+        // a `cutoff` command makes effCutoff replace the host cutoff, into which hostFor folds key follow and velocity (owner
+        // decision F25); a sweep alone starts from that host cutoff, so they still act. Whether the command owns the cutoff from the
+        // note-on is the display run's to say (TableTimelineModel::cutoffStart): the editor drops these marks when it does not.
         w.add ("filter.key_follow", Filter, MarkCaption::noEffect);
         w.add ("vel.cutoff", Filter, MarkCaption::noEffect);
     }

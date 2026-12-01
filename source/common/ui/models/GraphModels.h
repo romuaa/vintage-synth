@@ -126,7 +126,8 @@ public:
                 writeOnce (*a.target, a.target->defaultValue());
     }
 
-    /** Arrow keys on a focused handle: dx moves x, dy moves y, by 1 % (0.1 % fine) of the range. */
+    /** Arrow keys on a focused handle: dx moves x, dy moves y, by 1 % (0.1 % fine) of the range; a stepped parameter moves one
+        step (a nudge of 1 % would snap back to the same step). */
     void nudge (int dx, int dy, bool fine, double nowMs)
     {
         if (dragging)
@@ -139,7 +140,9 @@ public:
             if (d == 0 || a.target == nullptr)
                 continue;
             a.timed.touch (*a.target, nowMs);
-            a.target->setValue (snap (a.target->value() + static_cast<float> (d) * stepSize, a.target->numSteps()));
+            const int steps = a.target->numSteps();
+            const float delta = steps >= 2 ? 1.0f / static_cast<float> (steps - 1) : stepSize;
+            a.target->setValue (snap (a.target->value() + static_cast<float> (d) * delta, steps));
         }
     }
     void idle (double nowMs)

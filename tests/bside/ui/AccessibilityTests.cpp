@@ -6,6 +6,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "BSideEditorRig.h"
+#include "bside/params/PartMappings.h"
+#include "bside/ui/FilterChipPage.h"
+#include "bside/ui/OscillatorsPage.h"
+#include "bside/ui/RoutingView.h"
 
 #include <set>
 
@@ -71,6 +75,10 @@ const Allowed kAllowList[] {
     //     scroll bars are JUCE's and mouse-only: the keys scroll the text (arrows, Page Up/Down, Home, End).
     { "TableTextEditor", Kind::Container, true, "E6: the editor panel; the code editor and the Apply, Revert and Clear buttons are the checked targets" },
     { "ScrollBar", Kind::Alternative, false, "E6: JUCE's scroll bars inside the code editor: mouse only, the keyboard scrolls the same text" },
+    // E8: the "set by table" marks (9.9.7). The caption line under a control is static text (role and name required); the area over
+    //     a control's badge only shows the mark's help on hover and passes clicks on to the control, whose description carries the mark.
+    { "MarkLine", Kind::Display, false, "E8: a mark's caption line (static text with a name, help on hover); nothing to operate" },
+    { "MarkHover", Kind::Alternative, false, "E8: the hover area over a mark's badge (help for the mouse); the control's own description has the mark" },
 };
 
 const Allowed* allowedFor (const juce::Component& c)
@@ -227,4 +235,101 @@ TEST_CASE ("Accessibility: every parameter's primary control has the parameter's
         ++checked;
     }
     CHECK (checked == 204);
+}
+
+TEST_CASE ("Accessibility: each picture says what it shows now, with its part and the values", "[bside-ui][accessibility][descriptions]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    rig.set ("lower.osc1.wave", 3.0f);
+    rig.set ("lower.osc1.pw", 30.0f);
+    rig.set ("lower.osc1.attack", 4.0f);
+    rig.set ("lower.osc1.release", 9.0f);
+    rig.set ("lower.filter.resonance", 6.0f);
+    rig.set ("lower.filter.mode", 1.0f);
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("upper.chip.model", 1.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+
+    // the scope: the wave and its width; the envelope: the four values
+    auto& osc = rig.editor->getOscillatorsPage (0);
+    CHECK (osc.getStrip (0).scope->getTitle() == "Lower Oscillator 1 wave");
+    CHECK (osc.getStrip (0).scope->getDescription().startsWith ("Pulse, width 30"));
+    const auto env = osc.getStrip (0).envelope->getDescription();
+    CHECK (env.contains ("Attack"));
+    CHECK (env.contains ("decay"));
+    CHECK (env.contains ("sustain"));
+    CHECK (env.contains ("release"));
+    CHECK (osc.getStrip (0).envelope->getTitle().startsWith ("Lower"));
+
+    // the filter curve: the passes, the cutoff in Hz, the resonance and the model, per part
+    auto& lower = rig.editor->getFilterChipPage (0).getCurveView();
+    CHECK (lower.getTitle() == "Lower Filter response");
+    const auto d = lower.getDescription();
+    CHECK (d.startsWith ("Passes Low, cutoff "));
+    CHECK (d.contains ("Hz"));
+    CHECK (d.contains ("resonance 6"));
+    CHECK (d.endsWith ("Model A, variation 50 %"));
+    CHECK (rig.editor->getFilterChipPage (1).getCurveView().getTitle() == "Upper Filter response");
+    CHECK (rig.editor->getFilterChipPage (1).getCurveView().getDescription().endsWith ("Model B"));
+    // it follows a change
+    rig.set ("lower.filter.resonance", 11.0f);
+    rig.set ("lower.filter.mode", 0.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    CHECK (lower.getDescription().startsWith ("Nothing passes, cutoff "));
+    CHECK (lower.getDescription().contains ("resonance 11"));
+    // the cutoff it names is the one drawn: with the cutoff offset (the parameter's own text of cutoff + offset)
+    rig.set ("lower.filter.cutoff", 1000.0f);
+    rig.set ("lower.macro.cutoff_offset", 5.0f); // 5 % of the range: + 102.35 registers (bs::map::cutoffOffsetRegister)
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    auto& cutoffParam = rig.param ("lower.filter.cutoff");
+    const auto drawn = cutoffParam.getText ((1000.0f + bs::map::cutoffOffsetRegister (5.0f)) / 2047.0f, 0), own = cutoffParam.getText (1000.0f / 2047.0f, 0);
+    INFO (lower.getDescription() << " / drawn " << drawn << " / own " << own);
+    CHECK (lower.getDescription().contains ("cutoff " + drawn + " (with the Cutoff offset)"));
+    CHECK_FALSE (lower.getDescription().contains (own));
+    rig.set ("lower.macro.cutoff_offset", 0.0f);
+    for (int i = 0; i < 4; ++i)
+        rig.tick();
+    CHECK (lower.getDescription().contains ("cutoff " + own + ", resonance"));
+
+    // the routing picture and the timeline
+    CHECK (rig.editor->getFilterChipPage (0).getRouting().getTitle().startsWith ("Lower"));
+    CHECK (rig.editor->getFilterChipPage (0).getRouting().summary().contains ("Filter passes"));
+}
+
+TEST_CASE ("Filter + Chip: the Model A note under the Cutoff is static text and shows on Model A only", "[bside-ui][accessibility][descriptions]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    const auto find = [&] (int part) -> juce::Component* {
+        juce::Component* hit = nullptr;
+        for (auto* c : rig.editor->getFilterChipPage (part).getChildren())
+            for (auto* d : c->getChildren())
+                if (d->getTitle() == "On Model A a higher number can give a lower Hz.")
+                    hit = d;
+        return hit;
+    };
+    rig.set ("lower.chip.model", 0.0f);
+    rig.set ("upper.chip.model", 1.0f);
+    for (int i = 0; i < 3; ++i)
+        rig.tick();
+    auto* a = find (0);
+    auto* b = find (1);
+    REQUIRE (a != nullptr);
+    REQUIRE (b != nullptr);
+    CHECK (a->isVisible());
+    CHECK_FALSE (b->isVisible());
+    const auto handler = a->createAccessibilityHandler();
+    REQUIRE (handler != nullptr);
+    CHECK (handler->getRole() == juce::AccessibilityRole::staticText);
+    bool onThis = true, onKids = true;
+    a->getInterceptsMouseClicks (onThis, onKids);
+    CHECK_FALSE (onThis);
+    rig.set ("lower.chip.model", 1.0f);
+    rig.tick();
+    rig.tick();
+    CHECK_FALSE (a->isVisible());
 }

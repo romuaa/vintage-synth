@@ -585,11 +585,13 @@ public:
         if (t == text)
             return;
         text = t;
-        setDescription (text);
+        // the name says what the line is and what it shows; the description stays the help text that setHelp stored
+        setTitle (text.isEmpty() ? caption : caption + ": " + text);
         layoutText();
         repaint();
+        // the text is in the name, so a screen reader is told that the name changed (the line has no value)
         if (auto* h = getAccessibilityHandler())
-            h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::titleChanged);
     }
     const juce::String& getText() const noexcept { return text; }
     void resized() override { layoutText(); }

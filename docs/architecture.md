@@ -4015,9 +4015,9 @@ Columns as 9.3. `<p>` = edited part; N = 1, 2, 3; M = the source of N (3 for 1, 
 | | Waveform | `<p>.oscN.wave` | segmented, rows 5 + 4 | the choice labels |
 | | Coarse tune (semitones) | `<p>.oscN.coarse` | bipolar slider, stepped | |
 | | Fine tune | `<p>.oscN.fine` | bipolar slider | |
-| | Pulse width | `<p>.oscN.pw` | slider | inactive unless the wave contains Pulse (Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse) |
+| | Pulse width | `<p>.oscN.pw` | slider | inactive unless the wave contains Pulse (Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse), or the table's wave lane writes a wave with Pulse (9.9.7) |
 | | Sync to Osc M | `<p>.oscN.sync` | toggle | |
-| | Ring by Osc M | `<p>.oscN.ring` | toggle | inactive unless the wave contains Triangle (Triangle, Tri+Saw, Tri+Pulse, Tri+Saw+Pulse) |
+| | Ring by Osc M | `<p>.oscN.ring` | toggle | inactive unless the wave contains Triangle (Triangle, Tri+Saw, Tri+Pulse, Tri+Saw+Pulse), or the table's wave lane writes a wave with Triangle (9.9.7) |
 | Loudness envelope | Attack, Decay, Sustain, Release | `<p>.oscN.attack` `.decay` `.sustain` `.release` | 4 stepped sliders | `EnvelopeView` with `ChipEnvelopeModel` (9.9.4.2); all inactive while the wave is Off and the compiled table's `lanes[N-1].numRows` is 0 |
 
 Envelope handles (secondary bindings, 9.3.2's geometry): Peak x = attack; Sustain start x = decay, y =
@@ -4371,24 +4371,45 @@ compiled table whenever `tableGeneration (part)` changes; editor only.
 
 | The lane contains | Marked controls (primary and their secondary bindings) | Caption |
 |---|---|---|
-| wave lane N: `wave` | `<p>.oscN.wave`, `.sync`, `.ring` | the written waveform, sync, ring |
-| wave lane N: `adsr` | `<p>.oscN.attack`, `.decay`, `.sustain`, `.release` | "Table at each note: A …, D …, S …, R …" |
-| wave lane N: `wave` or `pitch` with an absolute pitch (`=note`) | `<p>.oscN.coarse`, `.fine` | the note name ("table: C5, fixed pitch": bend, glide, vibrato and unison detune do not apply to it, `ProgramEngine::effFrequency`); a relative pitch adds to them: no mark |
+| wave lane N: `wave` | `<p>.oscN.wave`, `.sync`, `.ring` | the written waveform ("table: Saw"; a combination the switch does not offer is named from its bits in the switch's order and spelling, "table: Pulse+Noise", never "Off"); sync and ring share one caption ("table: sync on, ring off") |
+| wave lane N: `adsr` | `<p>.oscN.attack`, `.decay`, `.sustain`, `.release` | one caption for the four, under the envelope picture: "table: attack …, decay …, sustain …, release …" |
+| wave lane N: `wave` or `pitch` with an absolute pitch (`=note`) | `<p>.oscN.coarse`, `.fine` | the note name ("table: C5, fixed pitch": bend, glide, vibrato and unison detune do not apply to it, `ProgramEngine::effFrequency`), from the first held step with an absolute pitch; ", then moves" when a later held step has another absolute pitch; ", then follows the key" when a later held step has a relative pitch (whatever frequency that gives at the display run's note). A lane with only relative pitches adds to the controls: no mark |
 | pulse lane N: `set`, `sweep` or `pingpong` | `<p>.oscN.pw` | the written width, which includes the PW offset |
-| filter lane: `cutoff` or `sweep` | `<p>.filter.cutoff` | the written cutoff (with the cutoff offset) |
-| filter lane: `cutoff` or `sweep` | `<p>.filter.key_follow`, `<p>.vel.cutoff` | "no effect: the table sets the cutoff" (`effCutoff` replaces the host cutoff into which `hostFor` folds them) (owner decision F25) |
-| filter lane: `res` / `mode` / `route` / `volume` | `<p>.filter.resonance` / `<p>.filter.mode` / `<p>.osc1.filter` `.osc2.filter` `.osc3.filter` / `<p>.chip.volume` | the written value |
+| filter lane: `cutoff` or `sweep` | `<p>.filter.cutoff` | the written cutoff (with the cutoff offset), from the first held step at which the table owns it. When the lane's first write to the cutoff is a sweep or ping-pong step, the table starts from the host cutoff: "the table moves it from here" (badge "MOVED BY TABLE") |
+| filter lane: `cutoff`, and the display run's cutoff is the table's from the note-on step (a `cutoff` command runs at step 0 before any sweep step) | `<p>.filter.key_follow`, `<p>.vel.cutoff` | "no effect: the table sets the cutoff" (badge "NO EFFECT"): `effCutoff` stops reading the host cutoff, into which `hostFor` folds them (owner decision F25). Otherwise not marked: a sweep starts from that host cutoff (`stepSweep`), and before a later `cutoff` command the host cutoff sounds |
+| filter lane: `res` / `mode` / `route` / `volume` | `<p>.filter.resonance` / `<p>.filter.mode` / `<p>.osc1.filter` `.osc2.filter` `.osc3.filter` / `<p>.chip.volume` | the written value (the routing in the switch's own words, "Filter" / "Direct") |
 
 - `gate on`, `gate off` and flow commands mark nothing. **The restart section's `firstwave` marks
   nothing:** it writes the control of every active oscillator only until tick 1 or the lane's first
   control write (`ProgramEngine.cpp`, `firstWave[n]`), which is not ownership (8.6.2).
 - **Caption value:** the first value the display run (9.9.4.4, the page's run) writes to that register
   after the note-on, in the parameter's own text (the note name for absolute pitches), followed by ",
-  then moves" when the run writes more than one distinct value before the note-off; "set later by the
-  table" when the lane has the command but the run does not reach it (rows reached only later, or never:
+  then moves" when the run writes more than one distinct value **of that control's own field** before
+  the note-off (the waveform bits, the sync bit and the ring bit of the control register are three
+  fields; each envelope stage is one). When that first write comes after step 0, the control's own value
+  sounds until then and the caption says from when: "table from step 41: 14.3 kHz (2000)" (steps counted
+  from 1). On a line shared by several controls (sync and ring), ", then moves" follows each member whose own
+  field moves, the members then parted by "; "; where the line is narrow the wording may leave "table"
+  to the badge and say "both move". A wave written with the chip's test bit is named with it
+  ("Saw+Test"). "set later by the table" when the lane has the command but the run does not reach it (rows reached only later, or never:
   a static scan cannot tell, and the caption says so).
-- Shown as `BoundComponent::setOverrideMark`; help `ui.table_owned`. Display only: the control stays
-  editable.
+- **Run inputs:** a caption is computed again when a value its run starts from changes: the oscillator's
+  pulse width for a pulse lane that sweeps or ping-pongs; the cutoff, key follow and velocity to cutoff
+  for a filter lane that sweeps; the Table page's offsets.
+- **Shown** as `BoundComponent::setOverrideMark`: a small badge outlined in the part's colour after the
+  control's label ("SET BY TABLE", or "TABLE" where that does not fit), left of the value text, which
+  stays readable; a toggle or an unlabelled switch draws no badge of its own. The caption is a separate
+  line under the control (`MarkLine`), reserved in the layout so that a mark moves no control, with a
+  shorter wording where the long one does not fit. Help on the badge, the caption line and in the control's
+  description: `ui.table_owned` for a value the table sets, `ui.table_moved` for "the table moves it
+  from here", `ui.table_no_effect` for the "no effect" marks; spoken as "set by the table: <value>". Display only: the control
+  stays editable.
+- **Secondary bindings and pictures:** the envelope picture's dots and the filter curve's dot are drawn
+  dimmed while the table sets their values (not for a cutoff the table only sweeps) and stay draggable.
+  The pictures keep drawing the controls' own values; under a picture whose inputs are marked stands
+  "The table changes this while a note plays."
+- **Dimming follows the table:** Pulse width and Ring stay active while the table's wave lane writes a
+  wave that uses them, whatever the control's own waveform is.
 
 #### 9.9.8 Step speed (F8, F17, F18, F22)
 - **Captions:** "Fixed rate", "Free rate", "Follow tempo" in the editor; the parameter keeps "Frame",
@@ -4499,6 +4520,14 @@ graph handle's secondary binding is not a component; the no-table dimming of `ti
 text case uses whole registers), `source/bside/chip/Filter.*` (`linearPartAt`, read-only, 9.9.4.3),
 `source/bside/params/ParameterLayout.cpp` (a comment). The judgement calls are in `docs/decisions.md`, "B-Side editor
 steps E2 to E7".
+
+**As built, E8 (2026-12-01).** Files changed beyond E8's column, each granted by the orchestrator and gated by the
+Vintage-unchanged comparison: `source/common/ui/controls/BoundComponent.*` (where the override mark is drawn: a badge
+after the label; 9.9.7), `source/common/ui/models/GraphModels.h` (a stepped handle moves by whole steps from the
+keyboard; no Vintage handle is stepped), `source/common/ui/pages/ArpSeqPage.cpp` and `BrowserPage.cpp` (the note line
+reads as a link; the extra line has a title and a description), `tests/ui/SharedHookTests.cpp` (the Browser's extra
+line: its text is in the name, its help in the description), `source/bside/program/TableMarks.*` (per lane: the wave bits written, whether a `cutoff`
+command exists), `docs/ui/bside-help-texts.md`. The judgement calls are in `docs/decisions.md`, "B-Side editor step E8".
 
 **Owner review points:** (1) end of E1c: the clickable frame with stub pages and B-Side's name; (2) end of
 E2–E7: every page, the cutoff in Hz in a host; (3) end of E8: hands-on in hosts before 0.10.0 (F2).

@@ -97,13 +97,21 @@ public:
     virtual void cancelInteraction() {}
 
     /** A display-only mark (docs/architecture.md 9.9.1, 9.9.7): something other than this control decides the
-        value the sound uses (B-Side: the sound's table). Draws a small `badge` and the `caption` over the top
-        right of the control (where its value text is) and adds the caption to the accessibility description;
-        the control stays editable. Never set: nothing is drawn and nothing changes. Message thread. */
-    void setOverrideMark (const juce::String& caption, const juce::String& badge = "SET BY TABLE");
+        value the sound uses (B-Side: the sound's table). Draws a small `badge`, outlined in the control's accent,
+        beside the control's label (after the label's text, never over the value text); when the badge does not fit
+        there, `shortBadge` (if given); when neither fits, or the control has no label row (a toggle), no badge is
+        drawn on the control and the page shows it. The control's own value stays visible. `caption` is the plain
+        phrase a screen reader hears (it is added to the accessibility description, with the help text of `helpId`
+        when given); the page draws any visible caption itself. Hovering the badge shows the help of `helpId`.
+        The control stays editable. Never set: nothing is drawn and nothing changes. Message thread. */
+    void setOverrideMark (const juce::String& caption, const juce::String& badge = "SET BY TABLE", const juce::String& shortBadge = {},
+                          const juce::String& helpId = {});
     void clearOverrideMark();
     bool hasOverrideMark() const noexcept { return overrideMarked; }
     const juce::String& getOverrideCaption() const noexcept { return overrideCaption; }
+    /** The badge as drawn now (empty when the control draws none) and where (component coordinates). */
+    const juce::String& getDrawnOverrideBadge() const noexcept { return drawnBadge; }
+    juce::Rectangle<float> getOverrideBadgeArea() const noexcept { return markBadgeArea; }
 
     /** Also refreshes the value text when parameter `paramIndex` (a mirror index) changes: for a text that
         depends on another parameter (B-Side: the cutoff in Hz depends on the chip model). None by default.
@@ -137,16 +145,24 @@ protected:
     juce::Colour accentColour;
     std::unique_ptr<juce::TextEditor> entry;
 
+    /** Where the override mark's badge may go (component coordinates); the badge is drawn at the left of it, or at the
+        right for the default. Default: after the label's text on the top label row for a labelled slider or segmented
+        switch (left of the widest value text of a slider), nothing for a toggle or an unlabelled switch, else the top row. */
+    virtual juce::Rectangle<float> overrideBadgeSpace() const;
+
 private:
     class MarkLayout;
+    class MarkHover;
     void layoutOverrideMark();
     void describeOverrideMark();
 
+    juce::String controlKind; // the registry's control type ("Slider", "Toggle", ...): the default badge place
     bool overrideMarked = false;
-    juce::String overrideCaption, overrideBadge;
-    juce::Rectangle<float> markBadgeArea, markBackArea;
-    PreparedText markBadgeText, markCaptionText;
+    juce::String overrideCaption, overrideBadge, overrideShortBadge, overrideHelpId, drawnBadge, appliedMarkSuffix;
+    juce::Rectangle<float> markBadgeArea;
+    PreparedText markBadgeText;
     std::unique_ptr<MarkLayout> markLayout; // made by the first setOverrideMark: lays the mark out on resize
+    std::unique_ptr<MarkHover> markHover;   // over the badge: its help on hover (made when a help id is given)
     std::vector<int> textDependencies;      // addTextDependency (mirror indices)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BoundComponent)

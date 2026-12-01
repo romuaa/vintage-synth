@@ -2,7 +2,7 @@
 // filter's own response by a path the picture does not use, the cutoff the picture takes against the one the processor's voice
 // filter gets, the three mode toggles over all 8 x 3 flips, the cutoff handle's mapping in both directions and its gestures,
 // the routing picture, the layout of the cutoff control, and the picture's follow rules. Goldens: golden/filter_*.
-// Hidden: "[.filtershots]" writes the page at 75, 100 and 200 % for human review ($VS_UISHOT_DIR).
+// The page's pictures for human review are written by the one hidden "[.uishots]" case (UiShots.cpp).
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -1115,6 +1115,25 @@ TEST_CASE ("Filter handle: a drag writes cutoff and resonance in host gestures, 
         CHECK (plain ("lower.filter.cutoff") == Approx (1024.0f));
         CHECK (plain ("lower.filter.resonance") == Approx (0.0f));
     }
+    // Up and Down move the stepped resonance by one step (16 steps: a nudge of 1 % would snap back to the same step); the fine
+    // modifier does the same, and the ends hold
+    {
+        rig.set ("lower.filter.resonance", 5.0f);
+        rig.tick();
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::upKey)));
+        CHECK (plain ("lower.filter.resonance") == Approx (6.0f));
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+        CHECK (plain ("lower.filter.resonance") == Approx (4.0f));
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys (juce::ModifierKeys::shiftModifier), 0)));
+        CHECK (plain ("lower.filter.resonance") == Approx (5.0f));
+        rig.set ("lower.filter.resonance", 15.0f);
+        rig.tick();
+        CHECK (h.keyPressed (juce::KeyPress (juce::KeyPress::upKey)));
+        CHECK (plain ("lower.filter.resonance") == Approx (15.0f));
+        h.getModel().cancel();
+        CHECK (host.openCount() == 0);
+    }
     // the handle's accessible text names its parameters
     CHECK (h.getTitle() == "Lower Filter cutoff");
     CHECK (h.getWantsKeyboardFocus());
@@ -1172,7 +1191,7 @@ TEST_CASE ("Routing view: the switches live inside it, lines follow the routing 
         hostWrite (rig.param (p + "osc3.wave"), 0.0f);
         rig.tick();
         CHECK (routing.lineIsGrey (2));
-        routing.setLaneHasRows (2, true); // E8: a table lane drives the oscillator
+        routing.setLaneHasRows (2, true); // a table lane drives the oscillator
         CHECK (! routing.lineIsGrey (2));
         routing.setLaneHasRows (2, false);
         CHECK (routing.lineIsGrey (2));
@@ -1735,86 +1754,4 @@ TEST_CASE ("Filter curve cost: one update (both models, Model A's operating poin
             }
     WARN ("filter curves, update + 2 x 321 points: mean " << sum / settings << " us, worst setting " << worstBest << " us over " << settings << " settings (budget 1000 us)");
     CHECK (worstBest < 1000.0);
-}
-
-
-TEST_CASE ("Filter page shots: Model A and Model B, modes combined, 75 / 100 / 200 %", "[.filtershots]")
-{
-    const auto dir = juce::SystemStats::getEnvironmentVariable ("VS_UISHOT_DIR", {});
-    if (dir.isEmpty())
-        SKIP ("VS_UISHOT_DIR not set");
-    const juce::File out (dir);
-    REQUIRE (out.createDirectory());
-    EditorRig rig;
-    // Lower: Model B, Low, resonance 8, Osc 2 direct. Upper: Model A at variation 30 %, Low+Band, resonance 11, a cutoff offset, the
-    // cutoff near the top of the plot.
-    rig.set ("lower.filter.resonance", 8.0f);
-    rig.set ("lower.filter.cutoff", 1100.0f);
-    rig.set ("lower.osc1.wave", 2.0f);
-    rig.set ("lower.osc2.wave", 6.0f);
-    rig.set ("lower.osc2.filter", 0.0f);
-    rig.set ("upper.chip.model", 0.0f);
-    rig.set ("upper.chip.variation", 30.0f);
-    rig.set ("upper.filter.mode", 4.0f);
-    rig.set ("upper.filter.resonance", 11.0f);
-    rig.set ("upper.filter.cutoff", 1500.0f);
-    rig.set ("upper.macro.cutoff_offset", 10.0f);
-    rig.set ("upper.osc1.wave", 2.0f);
-    rig.tick();
-    for (int scale : { 75, 100, 200 })
-    {
-        rig.editor->setSizePercent (scale);
-        for (int part = 0; part < 2; ++part)
-        {
-            rig.editor->selectPage (1, part);
-            rig.tick();
-            const auto image = rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
-            const auto file = out.getChildFile ("filter_" + juce::String (part == 0 ? "lower" : "upper") + "_" + juce::String (scale) + ".png");
-            file.deleteFile();
-            juce::FileOutputStream stream (file);
-            REQUIRE (stream.openedOk());
-            REQUIRE (juce::PNGImageFormat().writeImageToStream (image, stream));
-        }
-    }
-}
-
-TEST_CASE ("Filter page shots: Model A Band and Low+High at its operating point, 100 %", "[.filtershots]")
-{
-    const auto dir = juce::SystemStats::getEnvironmentVariable ("VS_UISHOT_DIR", {});
-    if (dir.isEmpty())
-        SKIP ("VS_UISHOT_DIR not set");
-    const juce::File out (dir);
-    REQUIRE (out.createDirectory());
-    EditorRig rig;
-    // Lower: Model A, Band, cutoff 900, resonance 6 (the review's setting). Upper: Model A, Low+High, Authentic, cutoff 1300.4
-    // with a -17.3 % offset, variation 70 %. Both with osc 1 a saw at sustain 5 through the filter.
-    for (const char* part : { "lower", "upper" })
-    {
-        const juce::String pre (part);
-        rig.set (pre + ".chip.model", 0.0f);
-        rig.set (pre + ".osc1.wave", 2.0f);
-        rig.set (pre + ".osc1.sustain", 5.0f);
-    }
-    rig.set ("lower.filter.mode", 2.0f);
-    rig.set ("lower.filter.cutoff", 900.0f);
-    rig.set ("lower.filter.resonance", 6.0f);
-    rig.set ("upper.filter.mode", 6.0f);
-    rig.set ("upper.chip.variation", 70.0f);
-    rig.set ("upper.chip.resolution", 1.0f);
-    rig.set ("upper.filter.cutoff", 1300.4f);
-    rig.set ("upper.filter.resonance", 4.0f);
-    rig.set ("upper.macro.cutoff_offset", -17.3f);
-    rig.tick();
-    rig.editor->setSizePercent (100);
-    for (int part = 0; part < 2; ++part)
-    {
-        rig.editor->selectPage (1, part);
-        rig.tick();
-        const auto image = rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
-        const auto file = out.getChildFile (part == 0 ? "filter_modelA_band_100.png" : "filter_modelA_lowhigh_100.png");
-        file.deleteFile();
-        juce::FileOutputStream stream (file);
-        REQUIRE (stream.openedOk());
-        REQUIRE (juce::PNGImageFormat().writeImageToStream (image, stream));
-    }
 }

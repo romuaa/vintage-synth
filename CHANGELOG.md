@@ -57,6 +57,31 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
     are byte-identical before and after each step. One read-only function was added to the chip's filter
     (`Filter::linearPartAt`).
 
+### B-Side editor: the "set by table" marks and the polish step (2026-12-01)
+- **A control whose value the part's table sets shows it.** A small outlined badge stands after the control's label
+  ("SET BY TABLE") and a line under the control says what the table does: "table: Saw", "table: 3.45 kHz (600), then
+  moves", "table: attack 2 ms, decay 750 ms, sustain 10, release 750 ms". The control's own value stays readable and
+  the control stays editable. Marked: waveform, sync and ring, tuning (for a fixed pitch), pulse width, the envelope,
+  cutoff, resonance, the filter's passes, the routing switches and the chip volume.
+- **Key follow and "Playing softer closes the filter by" say "no effect: the table sets the cutoff"** only while the
+  table sets the cutoff from the start of the note. When the table only sweeps the cutoff, it starts from the Cutoff
+  control ("the table moves it from here") and the two controls keep working, so they are not marked. This corrects
+  the first reading of owner decision F25, which marked them for sweeps as well.
+- A caption says what is true over the whole note: "table from step 41: …" when the table writes the value only
+  later (the control is heard until then), "…, fixed pitch, then follows the key" for a fixed-pitch hit followed by
+  the played note, and "then moves" only for the value that really changes.
+- A table wave that the waveform switch does not offer is named from its parts ("Pulse+Noise"). Pulse width and Ring
+  stay active when the table's waves use them. Under a picture whose settings the table changes stands "The table
+  changes this while a note plays."; the draggable points of such a picture are dimmed.
+- Every caption value is compared with a real voice: per kind of mark on both parts, and over all 64 factory programs.
+- Also: arrow keys move a stepped point of a picture by one step; the Browser's extra line and the mistake list's
+  rows are readable by a screen reader; the note on Arp + Seq is underlined as a link; a help text for every new
+  element, with a test that fails for an unused one; a B-Side section in `docs/ui-test-checklist.md`; pictures of
+  B-Side's pages in `docs/images/`.
+- The sound is unchanged: B-Side's 166 raw render files and Vintage's screenshots, renders and state are
+  byte-identical before and after. Shared editor code changed in where a mark is drawn (`BoundComponent`); Vintage
+  draws no such mark differently (its screenshots are identical).
+
 ### B-Side: the reported tail covers what sounds (2026-11-28)
 - **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release
   parameter; 14 factory programs still sounded 0.02 to 0.38 s after it (A6 and A7 among them), and a table could make

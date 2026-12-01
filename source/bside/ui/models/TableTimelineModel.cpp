@@ -256,7 +256,37 @@ bool wholeRegister (CaptionField f) noexcept
 }
 } // namespace
 
-CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexcept
+TableTimelineModel::CutoffStart TableTimelineModel::cutoffStart() const noexcept
+{
+    const int end = std::min (static_cast<int> (offTick), ticksRun); // the held steps
+    const auto agree = [this] (int k) {
+        const auto ku = static_cast<std::size_t> (k);
+        const double v = (*columns)[ku].regs.cutoff;
+        return sameValue (v, (*perturbed)[0][ku].cutoff) && sameValue (v, (*perturbed)[1][ku].cutoff);
+    };
+    if (end <= 0)
+        return CutoffStart::setLater;
+    if (agree (0))
+        return CutoffStart::setAtNoteOn;
+    // the first held step at which the table writes the cutoff: at step 0 a value other than the controls' own, later any write
+    // (the host values do not change during the run, so the engine writes the cutoff for the controls at step 0 only)
+    std::array<bool, kMaxTicks> wrote {};
+    for (int i = 0; i < writeCount; ++i)
+    {
+        const TimelineWrite& w = writeBuffer[static_cast<std::size_t> (i)];
+        if (w.kind == TimelineWrite::Kind::cutoff && w.slot >= 0 && w.slot < end)
+            wrote[static_cast<std::size_t> (w.slot)] = true;
+    }
+    for (int k = 0; k < end; ++k)
+    {
+        const bool tableWrite = k == 0 ? ! sameValue ((*columns)[0].regs.cutoff, hostRegs.cutoff) : wrote[static_cast<std::size_t> (k)];
+        if (tableWrite)
+            return agree (k) ? CutoffStart::setLater : CutoffStart::sweptFromControl;
+    }
+    return CutoffStart::setLater;
+}
+
+CaptionSource TableTimelineModel::captionSource (CaptionField field, std::uint32_t movesMask) const noexcept
 {
     CaptionSource out;
     const int fi = static_cast<int> (field);
@@ -288,6 +318,32 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
     const int end = std::min (static_cast<int> (offTick), ticksRun); // the held steps
     if (end <= 0)
         return out;
+
+    if (field >= CaptionField::frequency1 && field <= CaptionField::frequency3)
+    {
+        // a pitch: the table sets it from the first held step with an absolute pitch (a relative pitch adds to the controls). A
+        // later held step with another absolute pitch moves it; a later held step with a relative pitch makes it follow the key,
+        // whatever frequency that gives at the run's note (`=60` then `+0` sounds the same at note 60 only). A relative step does
+        // not give the pitch back for good, so the "owned at every step from k0" rule of the other fields does not apply.
+        for (int k = 0; k < end; ++k)
+        {
+            if (! (*columns)[static_cast<std::size_t> (k)].absolutePitch[osc])
+                continue;
+            out.state = CaptionSource::State::value;
+            out.step = k;
+            out.value = fieldOf ((*columns)[static_cast<std::size_t> (k)].regs);
+            for (int j = k + 1; j < end; ++j)
+            {
+                const auto& col = (*columns)[static_cast<std::size_t> (j)];
+                if (! col.absolutePitch[osc])
+                    out.followsKey = out.followsKey || col.regs.freq[osc] > 0.0;
+                else if (! sameValue (fieldOf (col.regs), out.value))
+                    out.moves = true;
+            }
+            return out;
+        }
+        return out; // never absolute in the held steps: set later by the table
+    }
 
     // the steps at which the main run writes this field's register (for the whole-register rule)
     std::array<bool, kMaxTicks> wrote {};
@@ -328,9 +384,14 @@ CaptionSource TableTimelineModel::captionSource (CaptionField field) const noexc
     if (k0 >= end)
         return out; // set later by the table (or never)
     out.state = CaptionSource::State::value;
+    out.step = k0;
     out.value = fieldOf ((*columns)[static_cast<std::size_t> (k0)].regs);
+    // "then moves" over the bits of the mask only (a whole-number field; pulse width and cutoff are compared whole)
+    const bool whole = wholeRegister (field);
+    const auto bitsOf = [&] (double v) { return whole ? v : static_cast<double> (static_cast<std::uint32_t> (v) & movesMask); };
+    const double first = bitsOf (out.value);
     for (int k = k0 + 1; k < end; ++k)
-        if (! sameValue (fieldOf ((*columns)[static_cast<std::size_t> (k)].regs), out.value))
+        if (! sameValue (bitsOf (fieldOf ((*columns)[static_cast<std::size_t> (k)].regs)), first))
             out.moves = true;
     return out;
 }

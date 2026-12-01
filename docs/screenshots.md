@@ -55,3 +55,47 @@ The 64 factory programs in a grid, with categories, search, and loading the soun
 only.
 
 ![Browser page](images/browser.png)
+
+# Exitium B-Side
+
+The editor of Exitium B-Side (a chip synth, not part of 0.9.0), seven pages. Pictures taken on macOS at
+100 % size from the hidden test case `BSideTests "[.uishots]"` (2026-12-01): the arpeggio program "Major Steps"
+on Lower, "Ring Bass" on the Filter + Chip page.
+
+## Oscillators
+
+Three oscillators of the edited part: live wave, waveform, tuning, pulse width, sync and ring, and the loudness
+envelope (drag the dots). A small "set by table" badge beside a label marks a value the sound's table writes; the
+line under the control names the table's value.
+
+![B-Side Oscillators page](images/bside-oscillators.png)
+
+## Filter + Chip
+
+The filter curve for the chip model (drag the dot), what goes through the filter, and the chip model. Here the
+table sets the cutoff, resonance, passes and routing, so Key follow and Playing softer have no effect.
+
+![B-Side Filter + Chip page](images/bside-filter-chip.png)
+
+## Table
+
+How fast the table steps, what it plays for one held note, and the table text with its mistake list.
+
+![B-Side Table page](images/bside-table.png)
+
+## Play
+
+The keyboard layout and the keys, and how each part is played, with the table's step speed.
+
+![B-Side Play page](images/bside-play.png)
+
+## Arp + Seq, Effects, Browser
+
+The shared pages: the arpeggiator and step sequencer, the effects, and the program browser (with the table's
+step speed of the selected program).
+
+![B-Side Arp + Seq page](images/bside-arp-seq.png)
+
+![B-Side Effects page](images/bside-effects.png)
+
+![B-Side Browser page](images/bside-browser.png)

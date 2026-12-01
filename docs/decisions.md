@@ -138,6 +138,29 @@ dated log below has the reasons.
 - Stub signatures fixed beyond the contract's wording: `stepSpeedSentence`, `stepSpeedPlayLine`, `stepSpeedBrowserLine`; `ChipFilterResponse` as prepare, update once, then read 321 points; `PartParamReader` (a part's parameters from the mirror, equal to the processor's own read).
 - The editor-destroyed-during-a-gesture test checks that no gesture stays open; it cannot tell the editor's own cancel calls from the controls' (both end the gesture).
 
+## B-Side editor step E8: judgement calls (2026-12-01, all review)
+
+**Orchestrator**
+- F25 is applied only when the table owns the cutoff from the note-on step (see the F25 row). A `cutoff` command that comes later marks the Cutoff only, because the host cutoff sounds until then.
+- Where a mark shows: the caption on its own line under the control, the control's own value kept readable; the badge outlined in the part's colour after the label, not a filled red one that reads as an error; one caption for the envelope's four values; one line for sync and ring. Lines are reserved in the layout, so a mark moves nothing; the wave and envelope pictures are a little lower for it.
+- The pictures keep drawing the controls' own values, with the line "The table changes this while a note plays." A picture of what the table plays is on the Table page.
+- E8 changed files outside its column (listed in `docs/architecture.md` 9.9.12, "As built, E8"), among them shared editor code; each is gated by Vintage's byte-identical screenshots.
+- The first E8 round (sonnet) was not mergeable after its independent review: marks covered controls and some captions were false. The fix round went to opus, as the escalation rule says.
+
+**Step author (fix round)**
+- A combined wave is named in the switch's order and spelling: "Pulse+Noise", like "Saw+Pulse".
+- Badges: "SET BY TABLE" (short "TABLE"), "NO EFFECT" on key follow and velocity to cutoff, "MOVED BY TABLE" for a cutoff the table only sweeps.
+- The badge's place follows the control type inside `BoundComponent`: after the label for sliders and labelled switches; none on toggles and unlabelled switches (their caption line carries it). It is drawn in `paintOverChildren`; a transparent area over it shows the help and passes the mouse to the control.
+- The sync and ring caption shares its line with the ring note. The routing caption replaces the routing note while the table routes, and uses the switch's words "Filter" and "Direct".
+- Pulse width keeps a value caption for sweeps ("table: 51.0 %, then moves"); only the cutoff has "the table moves it from here".
+- The pitch caption starts at the first held step with an absolute pitch and says "then moves" when a later step has another frequency.
+- A picture's point counts as the table's when the table sets the cutoff or the resonance, not when it only sweeps from the cutoff. It is dimmed and stays draggable.
+- Spoken: "set by the table: X"; "set by the table: X, then the table moves it"; "set by the table later in the note".
+- After the second review: a fixed pitch followed by a relative step reads "…, fixed pitch, then follows the key"; "then moves" is decided per field (waveform, sync, ring, each envelope stage); a value the table first writes after step 1 reads "table from step N: …"; the three kinds of mark have their own help text (`ui.table_owned`, `ui.table_moved`, `ui.table_no_effect`); the test bit is named ("Saw+Test").
+- The help text of `ui.table_owned` was shortened from the orchestrator's wording to keep the help texts' own limit (two sentences, 170 characters).
+- Left as they are, known: "the table moves it from here" also at sweep depth 0 %; a hard set that follows a sweep is not mentioned; Pulse width is not dimmed when only the table's waves lack Pulse; at the cutoff offset's ends every table caption shows the clamped value.
+- The Browser line's accessibility event (title changed) has no test: the framework gives a component no accessibility handler while it is off the desktop.
+
 ## B-Side editor steps E2 to E7: judgement calls (2026-11-30, all review)
 
 **Orchestrator**
@@ -270,7 +293,7 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F22 | Where the chip clock is shown. | **On the Table page**, next to the Fixed rate it sets. |
 | F23 | Typed Hz and the filter handle on Model A, where one frequency has several cutoff numbers (`docs/architecture.md` 9.9.5). | **Decided 2026-11-30, as recommended:** the lowest cutoff number that reaches the frequency (the handle never jumps back; a few numbers are reachable only with the slider). The other option: the number whose frequency is closest (exact, but the handle can jump between distant numbers). |
 | F24 | What hosts show after a change of chip model or variation (9.9.5). | **Decided 2026-11-30, as recommended:** hosts may show the previous Hz until they redraw, and automation lanes show every point with the current model's Hz; documented in the help and the README. The other option: tell the host after every change (some hosts then rescan every parameter). |
-| F25 | Marks when the table sets the cutoff (9.9.7). | **Decided 2026-11-30, as recommended:** "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. |
+| F25 | Marks when the table sets the cutoff (9.9.7). | **Decided 2026-11-30, as recommended:** "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. **Corrected reading (2026-12-01, orchestrator, review):** the two are marked only while the table sets the cutoff from the note-on (a `cutoff` command). A table that only sweeps starts from the Cutoff control, so key follow and velocity still act (measured on a voice); there the Cutoff says "the table moves it from here" and the two are not marked. |
 | F26 | How the editor steps come in. | **One pull request** for E1c to E7 (branch `bside/pages`), one CI run; "dispatch when ready, merge when green" (2026-11-30). |
 | F27 | Typing into text fields inside the plugin window on macOS. A reading of the framework's source said a VST3 host does not deliver plain keys while the editor is built with "does not want keyboard focus" (both plugins are). | **Fact from the owner (2026-11-30): in Vintage 0.9.0, typing a slider's value and searching in the Browser work properly on macOS.** So the source reading does not hold in the owner's host. The owner's answers were "on" for B-Side and "leave" for Vintage, given before this fact was weighed. Orchestrator (review): B-Side keeps the same setting as Vintage (off) until the owner has tried the table text in the host; "on" (with its cost: the space bar and single-key host shortcuts can stop reacting after a click in the plugin) is switched in only if typing fails there. |
 

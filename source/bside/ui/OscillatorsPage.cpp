@@ -26,7 +26,12 @@ using namespace vs::ui::metrics;
 namespace
 {
 constexpr int kStripW = 400, kStripGap = 12, kStripH = 688;
-constexpr int kCaptionY = 36, kScopeY = 52, kScopeH = 84, kEnvelopeY = 448, kEnvelopeH = 130;
+// The strip from the top (panel coordinates). Each control the table can mark has a line reserved under it (kLine high) for the
+// mark's caption, so a mark appearing moves nothing; the scope and the envelope picture are shorter than before for them.
+constexpr int kLine = 14;
+constexpr int kCaptionY = 32, kScopeY = 48, kScopeH = 62, kScopeLineY = 112, kWaveY = 130, kWaveLineY = 209, kCoarseY = 226, kFineY = 268,
+              kTuneLineY = 309, kPwY = 326, kPwLineY = 367, kToggleY = 384, kToggleLineY = 418, kEnvelopeHeaderY = 436, kEnvelopeY = 454,
+              kEnvelopeH = 108, kEnvelopeLineY = 564, kAttackY = 584, kSustainY = 630;
 
 /** Waves that contain Pulse (9.9.3.1): Pulse, Tri+Pulse, Saw+Pulse, Tri+Saw+Pulse. */
 bool hasPulse (int wave) { return wave == 3 || wave == 6 || wave == 7 || wave == 8; }
@@ -84,12 +89,21 @@ OscillatorsPage::OscillatorsPage (UiContext& c, int p, PageServices& s) : PageBa
         st.decay = std::make_unique<Slider> (c, pre + osc + "decay", "Decay", p);
         st.sustain = std::make_unique<Slider> (c, pre + osc + "sustain", "Sustain", p);
         st.release = std::make_unique<Slider> (c, pre + osc + "release", "Release", p);
+        const auto lineId = pre + osc + "mark.";
+        st.scopeLine = std::make_unique<MarkLine> (c, p, lineId + "scope");
+        st.waveLine = std::make_unique<MarkLine> (c, p, lineId + "wave");
+        st.tuneLine = std::make_unique<MarkLine> (c, p, lineId + "tune");
+        st.pwLine = std::make_unique<MarkLine> (c, p, lineId + "pw");
+        st.syncRingLine = std::make_unique<MarkLine> (c, p, lineId + "sync_ring");
+        st.envelopeLine = std::make_unique<MarkLine> (c, p, lineId + "envelope");
 
         addAndMakeVisible (*st.panel);
         for (auto* child : std::initializer_list<juce::Component*> { st.scope.get(), st.wave.get(), st.coarse.get(), st.fine.get(), st.pulseWidth.get(),
                                                                      st.sync.get(), st.ring.get(), st.envelope.get(), st.attack.get(), st.decay.get(),
                                                                      st.sustain.get(), st.release.get() })
             st.panel->addAndMakeVisible (*child);
+        for (auto* line : { st.scopeLine.get(), st.waveLine.get(), st.tuneLine.get(), st.pwLine.get(), st.syncRingLine.get(), st.envelopeLine.get() })
+            st.panel->addChildComponent (*line); // shown while it has a caption
         st.waveIndex = watch (pre + osc + "wave");
         st.filterIndex = watch (pre + osc + "filter");
     }
@@ -115,6 +129,7 @@ OscillatorsPage::OscillatorsPage (UiContext& c, int p, PageServices& s) : PageBa
     }
     c.mirror.addIdleClient (this);
 
+    TableMarkSource::collect (*this, markTargets);
     readTableLanes();
     recomputeScopes();
     updateStates();
@@ -187,26 +202,34 @@ void OscillatorsPage::cancelInteraction()
 
 void OscillatorsPage::readTableLanes()
 {
-    // The compiled applied table (9.9 terms): readTable of its lines joined with LF; none for an empty table.
-    std::uint32_t gen = 0;
-    const auto lines = services.presets.currentTable (part, gen);
-    tableGen = gen;
+    // The compiled applied table's rows per wave lane and its marks come from the one shared source (TableMarkSource: once per
+    // part and table generation); this page only takes what it shows from it.
+    const auto& st = services.marks->update (part);
     tableRead = true;
-    laneRows = {};
-    if (lines.empty())
-        return;
-    std::string text;
-    for (size_t k = 0; k < lines.size(); ++k)
+    marksVersion = st.version;
+    laneRows = st.laneRows;
+    tableWaveBits = st.tableWaveBits;
+    TableMarkSource::apply (st, markTargets);
+    showMarks (st);
+}
+
+void OscillatorsPage::showMarks (const TableMarkSource::PartState& st)
+{
+    for (auto& s : strips)
     {
-        if (k > 0)
-            text += '\n';
-        text += lines[k];
+        TableMarkSource::showPictureNote (st, { s.wave.get(), s.pulseWidth.get() }, *s.scopeLine); // the scope draws the controls' values
+        TableMarkSource::showCaption (st, *s.wave, *s.waveLine);
+        TableMarkSource::showCaption (st, *s.coarse, *s.tuneLine); // coarse and fine have the same caption (the note name)
+        if (! s.tuneLine->isVisible())
+            TableMarkSource::showCaption (st, *s.fine, *s.tuneLine);
+        TableMarkSource::showCaption (st, *s.pulseWidth, *s.pwLine);
+        TableMarkSource::showGroup (st, { { s.sync.get(), "sync" }, { s.ring.get(), "ring" } }, true, *s.syncRingLine);
+        TableMarkSource::showCaption (st, *s.attack, *s.envelopeLine); // one caption for the whole envelope, under its picture
+        // the envelope's handles are secondary bindings of the four sliders: the table's while `adsr` marks them
+        const bool owned = TableMarkSource::find (st, s.attack->getParamIndex()) != nullptr;
+        for (int h = 0; h < s.envelope->numHandles(); ++h)
+            TableMarkSource::markHandle (s.envelope->getHandle (h), part, owned);
     }
-    const auto compiled = vs::bside::program::readTable (text);
-    if (! compiled.ok)
-        return;
-    for (size_t n = 0; n < 3; ++n)
-        laneRows[n] = compiled.program.lanes[n].numRows;
 }
 
 void OscillatorsPage::mirrorChanged (int index, bool valueChanged)
@@ -221,7 +244,7 @@ void OscillatorsPage::mirrorChanged (int index, bool valueChanged)
 
 void OscillatorsPage::mirrorIdle (double)
 {
-    if (! tableRead || services.presets.tableGeneration (part) != tableGen)
+    if (! tableRead || services.marks->update (part).version != marksVersion)
     {
         readTableLanes();
         updateStates();
@@ -239,14 +262,15 @@ void OscillatorsPage::mirrorIdle (double)
 
 void OscillatorsPage::updateStates()
 {
-    // 9.9.3.1 (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle; the loudness envelope has
-    // no effect while the wave is Off and the compiled table has no rows in this oscillator's wave lane.
+    // 9.9.3.1 (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle, the control's or one the table's wave
+    // lane writes (the control's width is heard when the table plays a pulse wave and its pulse lane does not set the width); the
+    // loudness envelope has no effect while the wave is Off and the compiled table has no rows in this oscillator's wave lane.
     for (size_t n = 0; n < strips.size(); ++n)
     {
         auto& st = strips[n];
         const int wave = stepOf (st.waveIndex, 9);
-        st.pulseWidth->setInactive (! hasPulse (wave));
-        st.ring->setInactive (! hasTriangle (wave));
+        st.pulseWidth->setInactive (! hasPulse (wave) && (tableWaveBits[n] & 0x40) == 0);
+        st.ring->setInactive (! hasTriangle (wave) && (tableWaveBits[n] & 0x10) == 0);
         st.envelopeActive = wave != kOscWaveOff || laneRows[n] > 0;
         for (auto* s : { st.attack.get(), st.decay.get(), st.sustain.get(), st.release.get() })
             s->setInactive (! st.envelopeActive);
@@ -262,17 +286,25 @@ void OscillatorsPage::resized()
         auto& st = strips[static_cast<size_t> (i)];
         st.panel->setBounds (12 + i * (kStripW + kStripGap), 12, kStripW, kStripH);
         st.scope->setBounds (12, kScopeY, 376, kScopeH);
-        st.wave->setBounds (12, 144, 376, kLabelRow + 2 * kSegment + 4);
-        st.coarse->setBounds (12, 232, 376, 40);
-        st.fine->setBounds (12, 278, 376, 40);
-        st.pulseWidth->setBounds (12, 324, 376, 40);
-        st.sync->setBounds (12, 374, 182, kRow);
-        st.ring->setBounds (206, 374, 182, kRow);
+        st.scopeLine->setBounds (12, kScopeLineY, 376, kLine);
+        st.wave->setBounds (12, kWaveY, 376, kLabelRow + 2 * kSegment + 4);
+        st.waveLine->setBounds (12, kWaveLineY, 376, kLine);
+        st.coarse->setBounds (12, kCoarseY, 376, 40);
+        st.fine->setBounds (12, kFineY, 376, 40);
+        st.tuneLine->setBounds (12, kTuneLineY, 376, kLine);
+        st.pulseWidth->setBounds (12, kPwY, 376, 40);
+        st.pwLine->setBounds (12, kPwLineY, 376, kLine);
+        st.sync->setBounds (12, kToggleY, 182, kRow);
+        st.ring->setBounds (206, kToggleY, 182, kRow);
+        // the sync and ring caption shares its line with the ring note (right): it gets the rest of the width
+        const int noteW = juce::roundToInt (vs::ui::PreparedText::widthOf (ringNote, ctx.theme.fonts().small)) + 2;
+        st.syncRingLine->setBounds (12, kToggleLineY, 376 - noteW - 8, kLine);
         st.envelope->setBounds (12, kEnvelopeY, 376, kEnvelopeH);
-        st.attack->setBounds (12, 590, 182, 40);
-        st.decay->setBounds (206, 590, 182, 40);
-        st.sustain->setBounds (12, 636, 182, 40);
-        st.release->setBounds (206, 636, 182, 40);
+        st.envelopeLine->setBounds (12, kEnvelopeLineY, 376, kLine);
+        st.attack->setBounds (12, kAttackY, 182, 40);
+        st.decay->setBounds (206, kAttackY, 182, 40);
+        st.sustain->setBounds (12, kSustainY, 182, 40);
+        st.release->setBounds (206, kSustainY, 182, 40);
     }
 }
 
@@ -291,9 +323,11 @@ void OscillatorsPage::paintOverChildren (juce::Graphics& g)
         // picture it would cross the wave's top.
         drawFittedText (g, st.scopeCaption, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + static_cast<float> (kCaptionY), 376.0f, 14.0f),
                         juce::Justification::centredLeft);
-        drawFittedText (g, ringNote, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + 408.0f, 376.0f, 16.0f), juce::Justification::centredRight);
+        drawFittedText (g, ringNote, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + static_cast<float> (kToggleLineY), 376.0f, static_cast<float> (kLine)),
+                        juce::Justification::centredRight);
         g.setFont (fonts.smallBold);
-        drawFittedText (g, envelopeHeader, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + 428.0f, 376.0f, 16.0f), juce::Justification::centredLeft);
+        drawFittedText (g, envelopeHeader, juce::Rectangle<float> (panel.getX() + 12.0f, panel.getY() + static_cast<float> (kEnvelopeHeaderY), 376.0f, 16.0f),
+                        juce::Justification::centredLeft);
     }
 }
 } // namespace bs::ui

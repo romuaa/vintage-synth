@@ -10,10 +10,12 @@
 // macro.pw_offset, chip.model, chip.resolution, chip.clock); each envelope by its view when one of its four values
 // moved. Inactive rules (display only): Pulse width needs a wave with Pulse, Ring a wave with Triangle, and the four
 // envelope sliders (and the picture, dimmed) need the wave on or rows in the compiled table's wave lane N (read again
-// when the part's table generation changes). The "set by table" marks are E5's summary and E8's wiring: every bound
-// control here keeps BoundComponent::setOverrideMark for them.
+// when the part's table generation changes). The "set by table" marks (TableMarkSource) are set on the bound controls of the page
+// (BoundComponent::setOverrideMark: the badge beside the label) and their captions are shown on lines reserved under the controls
+// (MarkLine: waveform, tuning, pulse width, sync and ring together, the envelope under its picture), so a mark moves nothing.
 
 #include "bside/ui/PageSupport.h"
+#include "bside/ui/TableMarkSource.h"
 #include "bside/ui/models/ChipEnvelopeModel.h"
 #include "bside/ui/models/ChipScopeModel.h"
 #include "common/ui/controls/SegmentedSwitch.h"
@@ -40,6 +42,9 @@ public:
         std::unique_ptr<vs::ui::SegmentedSwitch> wave;
         std::unique_ptr<vs::ui::Slider> coarse, fine, pulseWidth, attack, decay, sustain, release;
         std::unique_ptr<vs::ui::Toggle> sync, ring;
+        /** The marks' lines (9.9.7): under the scope, the waveform, the tuning (coarse and fine share one caption), the pulse width,
+            the sync and ring pair (with the badge: the toggles draw none) and the envelope picture. */
+        std::unique_ptr<MarkLine> scopeLine, waveLine, tuneLine, pwLine, syncRingLine, envelopeLine;
         model::ChipScopeModel scopeModel;
         model::ChipEnvelopeModel envelopeModel;
         juce::String scopeCaption; // wave name (and the width for waves with Pulse), or the Off sentence; made on recompute
@@ -73,6 +78,7 @@ private:
     void recomputeScopes();
     void updateCaptions();
     void readTableLanes();
+    void showMarks (const TableMarkSource::PartState& st);
     vs::ui::model::EnvelopeShape envelopeShape (int osc, const vs::ui::model::EnvelopeValues& v);
 
     PageServices& services;
@@ -84,11 +90,13 @@ private:
     int clockIndex = -1;
     bool scopesDirty = true;
     int scopeCount = 0;
-    std::uint32_t tableGen = 0;
+    std::uint32_t marksVersion = 0;
     bool tableRead = false;
+    std::vector<vs::ui::BoundComponent*> markTargets; // every bound control of the page: where the table's marks go (9.9.7)
     std::array<int, 3> laneRows {};
+    std::array<std::uint8_t, 3> tableWaveBits {}; // the waves the table's wave lanes write (TableMarkSource)
     // Captions made once (a literal converted to a juce::String in paint() allocates, 9.5).
-    const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only" },
+    const juce::String filtered { "goes through the filter" }, direct { "goes direct (not filtered)" }, ringNote { "Ring: waves with Triangle only." },
         envelopeHeader { "LOUDNESS ENVELOPE" };
     std::array<juce::String, 3> syncNames, ringNames;
 };

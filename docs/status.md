@@ -64,21 +64,31 @@ first when resuming.
     Esc (E6), and tests that could not fail (E3, E6).
   - **Vintage's screenshots, renders and state and B-Side's 166 raw render files are
     byte-identical before and after every step.**
-  - Pull request 58. The orchestrator's full gate passed on `afb93c3`. **First CI run
-    (46495675734) failed on Windows only:** two MSVC-only warnings in four places (a local
-    named like an outer class's member; a `return` straight after `FAIL` in three test
-    helpers). Every other job passed (Linux x86_64 and ARM64, the sanitizers, the seven
-    distro checks). Fixed. **Next:** a second CI run, merge when green (the owner's word).
-    **Not verified until that run:** Windows.
-  - **For the owner after the merge:** try typing in the table text in a macOS host
-    (F27: the build setting is the same as Vintage's, where typing works; "on" only if it
-    fails), and look at the pages.
-  - **Then E8 (polish):** the "set by table" marks on the other pages (from E5's
-    summary), the table's `route` part of the filter's inactive rule, one shared helper
-    for the tempo rule, the Browser line's screen-reader text (a shared file), arrow keys
-    on a stepped graph handle (shared), per-row accessibility of the mistake list, "about"
-    in the fixed-rate captions, the help texts for F24 and Tab in the table text, the
-    checklist, README and pictures.
+  - **Merged** (pull request 58, merge commit `859b3fc`, 2026-11-30, the owner's "merge
+    when green"). The first CI run (46495675734) failed on Windows only: two MSVC-only
+    warnings in four places (a local named like an outer class's member; a `return`
+    straight after `FAIL` in three test helpers). Fixed; the second run (46506369054 on
+    `3b1db47`, `targets=no-macos`) passed in every job. The branch is deleted.
+  - **E8 (polish) is merged** (pull request 59, 2026-12-01, the owner's "dispatch, merge
+    when green"): the "set by table" marks on the
+    Oscillators and Filter + Chip pages, the remaining inactive rules, accessibility of
+    the Browser line and the mistake list, arrow keys on a stepped picture point, help
+    texts, the checklist, README and pictures. The first round (sonnet) was not mergeable
+    after its independent review (marks covered controls; some captions were false; value
+    tests could not fail); the fix round (opus) rebuilt the mark's layout and compares
+    every caption with a real voice. F25 is now applied only when the table sets the
+    cutoff from the note-on (see `docs/decisions.md`). A second review found two more
+    false captions and three test gaps; a second fix round closed them. CI run 46615825245
+    on `c5b31b5` (`targets=no-macos`): every job green after two reruns of jobs that had
+    failed on the download of the plugin validator (Linux x86_64 once, with the seven
+    distro checks that need its build; one distro check once more); no job failed in our
+    code. **Step 4, the editor build, is complete.**
+  - **Open with the owner:** look at the pages ("editor ok" or changes); type in the
+    table text in a macOS host (F27: the build setting is the same as Vintage's, where
+    typing works; "on" only if it fails); press the space bar after a click in the
+    plugin (does the host's transport still start).
+  - **Next:** step 5, packaging (the contract of `docs/architecture.md` 10.1 to 10.3
+    is amended first), then step 6, release 0.10.0.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

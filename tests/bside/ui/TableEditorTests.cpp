@@ -818,6 +818,25 @@ TEST_CASE ("Table editor: opens on the applied table; typing makes a draft in th
     CHECK (ed.getMistakeRowText (0) == "line 7, column 5: unknown command 'pich' (expected one of wave, pitch, gate, adsr, jump, repeat, end)");
     CHECK (ed.getMistakeRowText (1).contains ("; expected a number of ticks from 0 to 255 (at most 3 digits)"));
     CHECK_FALSE (ed.getMistakeRowText (1).contains ("(expected"));
+
+    // each visible row is an accessible item: its message as the name and, as the row has a place in the text, a press action
+    // that jumps there
+    auto& list = ed.getMistakeList();
+    int items = 0;
+    for (auto* child : list.getChildren())
+    {
+        if (! child->isVisible())
+            continue;
+        const auto owned = child->createAccessibilityHandler(); // the editor is not on screen: no window, so no cached handler
+        const auto* handler = owned.get();
+        REQUIRE (handler != nullptr);
+        CHECK (handler->getRole() == juce::AccessibilityRole::button);
+        CHECK (handler->getTitle() == ed.getMistakeRowText (items));
+        CHECK (handler->getActions().invoke (juce::AccessibilityActionType::press));
+        CHECK (code.getCaretPos().getLineNumber() == (items == 0 ? 6 : 9));
+        ++items;
+    }
+    CHECK (items == 2);
 }
 
 TEST_CASE ("Table editor: Apply changes the engine's table; our own Apply keeps the text, caret and undo; the modified marker and the host",
@@ -1342,73 +1361,6 @@ TEST_CASE ("Table editor: the draft check of a maximal text, timed", "[.bench]")
                           << " ms, max " << ms.back() << " ms");
 }
 
-TEST_CASE ("Table editor shots: applied, two mistakes, the new-table bar, empty, a long table, the red bar", "[.uishots]")
-{
-    const auto dir = juce::SystemStats::getEnvironmentVariable ("VS_UISHOT_DIR", {});
-    if (dir.isEmpty())
-        SKIP ("VS_UISHOT_DIR not set");
-    const juce::File out (dir);
-    REQUIRE (out.createDirectory());
-    EditorRig rig;
-    auto& pm = rig.proc.getPresets();
-    const auto shoot = [&] (const juce::String& name, int part, int scale) {
-        rig.editor->setSizePercent (scale);
-        showPage (rig, 2, part);
-        rig.tick();
-        // the code component retokenises its visible lines on an async update (the message loop of a real window runs it at
-        // once); the rig has no message loop, so the layout pass that does the same work runs here
-        rig.editor->getTablePage (part).getTextEditor().getCodeEditor().resized();
-        const auto image = rig.editor->createComponentSnapshot (rig.editor->getLocalBounds(), true, 1.0f);
-        const auto file = out.getChildFile ("e6_" + name + "_" + juce::String (scale) + ".png");
-        file.deleteFile();
-        juce::FileOutputStream stream (file);
-        REQUIRE (stream.openedOk());
-        REQUIRE (juce::PNGImageFormat().writeImageToStream (image, stream));
-    };
-    REQUIRE (pm.selectProgram (slotOf (rig.proc, "Major Steps")));
-    rig.tick();
-    shoot ("applied", 0, 100);
-    shoot ("applied", 0, 75);
-    shoot ("applied", 0, 200);
-    auto& ed = textEditor (rig, 0);
-    auto lines = pm.currentTable (0);
-    // two mistakes typed in, as the wireframe: a misspelt command and a delay out of range
-    for (auto& l : lines)
-        if (l.find ("pitch") != std::string::npos)
-        {
-            l.replace (l.find ("pitch"), 5, "pich");
-            break;
-        }
-    for (auto it = lines.rbegin(); it != lines.rend(); ++it)
-        if (it->find ("pitch") != std::string::npos)
-        {
-            *it += " ticks 300";
-            break;
-        }
-    paste (ed, textOf (lines));
-    settle (rig);
-    shoot ("two_mistakes", 0, 100);
-    shoot ("two_mistakes", 0, 75);
-    shoot ("two_mistakes", 0, 200);
-    REQUIRE (pm.selectProgram (slotOf (rig.proc, "Short Kick")));
-    rig.tick();
-    shoot ("new_table_bar", 0, 100);
-    ed.showNewTable();
-    ed.clearText();
-    REQUIRE (ed.applyNow());
-    shoot ("empty", 0, 100);
-    std::vector<std::string> longTable { "bside-table 1", "[wave1]", "    wave pulse+gate +0 ticks 0", "loop:" };
-    for (int i = 0; i < 60; ++i)
-        longTable.push_back ("    pitch +" + std::to_string (i % 12) + " ticks 2   # step " + std::to_string (i + 1) + " of a long climb up and down the scale");
-    longTable.push_back ("    jump loop");
-    paste (ed, textOf (longTable));
-    settle (rig);
-    shoot ("long", 0, 100);
-    shoot ("long_upper_applied", 1, 100);
-    const auto broken = stateWithBrokenLowerTable (rig.proc);
-    rig.proc.setStateInformation (broken.getData(), static_cast<int> (broken.getSize()));
-    shoot ("session_error", 0, 100);
-}
 
 // ==== After the review (E6 review items 2 to 8) =================================================================================
 
@@ -1661,4 +1613,27 @@ TEST_CASE ("Table tokeniser: a 32 000-character line costs a bounded number of s
         CHECK (lookups <= 4 * static_cast<std::int64_t> (tokens));
         CHECK (last == 1); // the final token is the line end
     }
+}
+
+TEST_CASE ("Table editor: a mistake row whose message changes keeps its accessibility handler (a screen reader keeps its place)", "[bside-ui][table-editor][a11y]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    EditorRig rig;
+    REQUIRE (rig.proc.getPresets().selectProgram (slotOf (rig.proc, "Major Steps")));
+    rig.tick();
+    auto& ed = textEditor (rig, 0);
+    paste (ed, textOf (kTwoMistakes));
+    settle (rig);
+    REQUIRE (ed.getMistakeRows() == 2);
+    const int resets = ed.getMistakeItemHandlerResets();
+    CHECK (resets >= 1); // the rows became jumpable: a new role, a new handler
+    const auto first = ed.getMistakeRowText (0);
+    // other mistakes at other places: the messages change, every row is still jumpable
+    juce::String moved (kTwoMistakes);
+    moved = moved.replace ("    pich +7", "    pitch +7\n    pich +9").replace ("    set 25%", "    set 26%");
+    paste (ed, moved);
+    settle (rig);
+    REQUIRE (ed.getMistakeRows() == 2);
+    CHECK (ed.getMistakeRowText (0) != first);
+    CHECK (ed.getMistakeItemHandlerResets() == resets);
 }
