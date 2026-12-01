@@ -1,9 +1,49 @@
 # Changelog
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9.0 (a public beta).
+versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9.0 (a public beta); 0.10.0 is prepared.
 
 ## [Unreleased]
+
+## [0.10.0] - 2026-12-01
+
+First release of Exitium B-Side, a public beta, next to Exitium Vintage Synth. Each plugin has its own download per
+platform; you do not need both.
+
+### New: Exitium B-Side
+- A chip synth in VST3 format, modelled on a classic 3-voice sound chip from early-1980s home computers: two parts
+  (Lower and Upper) of 16 chip voices each, played as Whole, Dual or Split.
+- Per voice: three oscillators (triangle, saw, pulse, noise and their combined waveforms) with sync and ring
+  modulation, each with its own loudness envelope, and the chip's filter. Two chip models, Model A and Model B, with
+  variations.
+- A table per sound: steps that change waveform, pitch, pulse width, envelope and filter while a note plays, written
+  as text on the Table page, which shows mistakes as you type.
+- The arpeggiator, 16-step sequencer, chorus, delay, reverb and limiter it shares with Exitium Vintage Synth.
+- 64 factory programs; your own programs and banks.
+- Its own editor with seven pages: Oscillators, Filter + Chip, Table, Play, Arp + Seq, Effects and Browser. A control
+  whose value the table sets says so beside its label.
+
+### Exitium Vintage Synth
+- The editor shows the plugin's name and version at the bottom of the page rail.
+- No change to its sound, its parameters or its saved state: sessions and programs from 0.9.0 load as before.
+- `INSTALL.txt`: the uninstall advice now names the plugin's own folder of saved sounds
+  (`Documents/Exitium/Vintage Synth`). Do not delete the folder `Exitium` itself; it can hold B-Side's sounds too.
+
+### Platforms
+- macOS 11 or newer (Apple silicon and Intel), Windows 10 or newer (x64), Linux with glibc 2.35 or
+  newer (x86_64).
+- Experimental: Windows ARM64 and Linux ARM64 (in the same downloads).
+
+### Known limits of this beta
+- Neither plugin is signed with a developer certificate and there is no installer: unpack the zip
+  and copy the plugin into your VST3 folder; `INSTALL.txt` in each zip explains the system warning.
+- **Parameter IDs and the saved-state format are not frozen before 1.0.0:** a session or program
+  saved with this beta may not load unchanged in a later version.
+- Not tested with a screen reader.
+- B-Side: after you change the chip model or its variation, a host may show the cutoff's old value in Hz until it
+  redraws.
+
+## Development history between 0.9.0 and 0.10.0
 
 ### B-Side editor: design, contract and the shared groundwork (2026-11-30)
 - **B-Side's editor is designed and approved** (owner decisions F15 to F25): seven pages (Oscillators, Filter + Chip,

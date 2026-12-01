@@ -83,10 +83,10 @@ first when resuming.
     failed on the download of the plugin validator (Linux x86_64 once, with the seven
     distro checks that need its build; one distro check once more); no job failed in our
     code. **Step 4, the editor build, is complete.**
-  - **Open with the owner:** look at the pages ("editor ok" or changes); type in the
-    table text in a macOS host (F27: the build setting is the same as Vintage's, where
-    typing works; "on" only if it fails); press the space bar after a click in the
-    plugin (does the host's transport still start).
+  - **The owner's trial (2026-12-01):** "Editor ok"; typing in the table text works in
+    the owner's macOS host (F27 stays as built: no keyboard-focus setting changed).
+    **Still open:** whether the host's transport starts on the space bar after a click
+    in the plugin (the owner tries it from an installed build).
   - **Step 5, packaging for both plugins (2026-12-01): merged** (pull request 60, the
     owner's "dispatch, merge when green"; CI run 46653666651 on `39cab0f`,
     `targets=no-macos`: every job green at the first attempt; the three release jobs
@@ -110,9 +110,10 @@ first when resuming.
     `scripts/dev-host.sh`, the changelog heading), the rehearsal release run on the
     owner's go-ahead, the owner's install from the zips, the owner publishes. B-Side's
     identity freezes at that publication.
-  - **For the owner's review before the release:** B-Side's `THIRD-PARTY.txt` says its
-    chip tables and reference data are the project's own and no third-party component
-    (they are own fits to data produced with the developer tool outside the repository).
+  - **Confirmed by the owner (2026-12-01, F30):** the sentence of B-Side's
+    `THIRD-PARTY.txt` that its chip tables and reference data are the project's own.
+  - **Step 6 started (2026-12-01, the owner's "go"):** the version is 0.10.0 (branch
+    `release/0.10.0`); then the rehearsal release run on `main`, which creates a draft.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it
