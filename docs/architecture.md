@@ -4566,10 +4566,13 @@ Synth 0.10.0/`, `Exitium B-Side 0.10.0/`) with:
   folder), how to get past the unsigned-plugin warning (macOS: the download quarantine; Windows:
   the downloaded-file block), how to uninstall, the minimum system (macOS 11; Windows 10;
   glibc 2.35), and that the ARM64 build of Windows and Linux is experimental (built and
-  unit-tested, not validated by pluginval, not performance-tuned). **B-Side's text also says
-  that B-Side is a beta in its first release:** its parameters and saved state can still change
-  before 1.0.0, so a session saved now may not load unchanged later (the same statement Vintage
-  0.9.0 carried);
+  unit-tested, not validated by pluginval, not performance-tuned). **Both products' texts say
+  that the plugin is a public beta** (owner decision F29): its parameters and saved state can
+  still change before 1.0.0, so a session or sound saved now may not load unchanged later. The
+  wording names no release ("a public beta", not "in this first release"), so it stays true in
+  later versions. **Uninstalling** names the product's own folder of saved sounds
+  (`Documents/Exitium/Vintage Synth`, `Documents/Exitium/B-Side`), never the shared `Exitium`
+  folder, which holds the other plugin's sounds too;
 - `LICENSE.txt` — the project's licence (AGPLv3), a copy of `LICENSE`;
 - `SOURCE.txt` — where the complete corresponding source is: the repository URL, the release
   tag and the full commit hash the binaries were built from (AGPLv3 section 6);
@@ -4604,12 +4607,12 @@ third-party brand beyond the components credited in `THIRD-PARTY.txt` and the op
     workflow artifact `release-<version>`. All zips are packed on macOS: the macOS zip needs `ditto`,
     `lipo` and `codesign`, and one packer run gives one set of checksums.
   - `zip-smoke` (macOS, Windows x64, Linux x86_64) unpacks both of the platform's zips and loads
-    each bundle from its zip (`host_smoke` for Vintage, `host_smoke_bside` for B-Side).
+    each bundle from its zip (`host_smoke --profile vintage` and `--profile bside`).
   - `package` (needs `pack` and `zip-smoke`; **the only job with `contents: write`**, a rule
     `docs-check.sh` enforces) creates a **draft** GitHub release `v<version>` targeting the
     built commit with the seven assets. Its text is `resources/release/RELEASE-NOTES-HEADER.md`
     (not signed with a developer certificate, ARM64 builds experimental, which zip is which
-    plugin, **B-Side marked as a beta**) followed by the
+    plugin, **both plugins a public beta**, F29; no wording tied to one version) followed by the
     matching `CHANGELOG.md` section. Nothing is published and no tag exists until the owner
     publishes the draft. A second run for the same version replaces the draft's assets; it
     refuses to touch a release that is already published and re-reads the draft state right
@@ -4648,11 +4651,13 @@ base system of each runner (the Windows job runs it in Git Bash).
   bundle). **The Vintage file does not change:** its identity is frozen since 0.9.0. `pack` and
   `verify` require exactly the product's class IDs in `moduleinfo.json` and, on macOS, its
   bundle identifier in `Info.plist`, and they search every file and the four texts for the
-  OTHER product's bundle identifier and class IDs (any letter case, also as UTF-16). The other
-  product's NAME is searched as well wherever the built binaries do not legitimately contain
-  it; the implementer establishes this from real builds of both products on macOS and Linux and
-  records the result here (a Vintage bundle never contained "B-Side" in 0.9.0, and that check
-  stays as strict as it was). The four-character plugin code is not searched in binaries: a
+  OTHER product's bundle identifier and class IDs (any letter case, also as UTF-16, in the
+  bundle's files and in the four texts alike). The other product's full NAME (company word
+  included) is searched the same way in every file of both products. As established from real
+  builds (macOS universal and Linux aarch64, 2026-12-01): neither built binary contains the
+  other product's full name, bundle identifier or class IDs; B-Side's embedded help text
+  contains the lowercase words "vintage synth" and "vintage", so "Vintage" alone is never
+  searched. Windows and Linux x86_64 binaries are scanned for the first time in the rehearsal. The four-character plugin code is not searched in binaries: a
   pattern that short matches by chance.
 - **`verify` refuses before unpacking:** any symlink, any entry not written by a Unix host, a
   name that is not plain ASCII or contains a backslash, `//`, a `.` or `..` component or a
@@ -4662,15 +4667,26 @@ base system of each runner (the Windows job runs it in Git Bash).
 - `package-release.sh changelog <version>`, `tag-check <version> <sha>` and `repo-public` are
   the workflow's precondition checks; `selftest <zip>` proves each refusal.
 - The text files come from templates under `resources/release/` with the placeholders
-  `@VERSION@`, `@COMMIT@`, `@TAG@`, `@REPOSITORY_URL@`, `@PRODUCT@` (the product name) and
-  `@BUNDLE@` (the bundle's file name); an unreplaced placeholder is an error. One set of
+  `@VERSION@`, `@COMMIT@`, `@TAG@`, `@REPOSITORY_URL@`, `@PRODUCT@` (the product name),
+  `@BUNDLE@` (the bundle's file name), `@SLUG@` (the folder name of a source clone) and the
+  product's folder of saved sounds; `@BEGIN_<PRODUCT>@` / `@END_<PRODUCT>@` mark text for one
+  product. An unreplaced or half-written placeholder or marker (any `@` word left in a rendered
+  text) is an error. One set of
   templates serves both products where the text is the same; a text that differs per product
   (B-Side's beta paragraph, the third-party list if it differs) has its own template or a marked
   block, never a copy of the whole file that can drift.
-- **Vintage's zips stay what they were:** for the same bundle, version and commit, the entry
-  list and the four texts of a Vintage zip are byte for byte what the 0.9.0 packer wrote (shown
-  once by packing with the old and the new script and comparing; the comparison's output goes
-  into the step's report).
+- **Vintage's zips stay what they were, except two passages of `INSTALL.txt`:** for the same
+  bundle, version and commit, the entry list, the modes, `LICENSE.txt`, `SOURCE.txt` and
+  `THIRD-PARTY.txt` of a Vintage zip are byte for byte what the 0.9.0 packer wrote, and
+  `INSTALL.txt` differs only by the added beta paragraph (F29) and the uninstall sentence's
+  folder (10.1). Shown once by packing with the old and the new script and comparing; the
+  comparison's output, with the `INSTALL.txt` diff, goes into the step's report.
+- **`selftest` proves every refusal:** for each check of `pack` and `verify`, removing the check
+  makes `selftest` fail. That includes the zip's file name against the product of its top-level
+  folder, the folder's version against the file name's, the beta paragraph, the uninstall
+  folder, `codesign --verify` and the minimum macOS on macOS, CRLF in the Windows texts, the
+  content of `THIRD-PARTY.txt` (B-Side's block present in B-Side's, absent in Vintage's), the
+  UTF-16 search of the texts (LE and BE), and `pack`'s own placeholder refusal.
 
 ### 10.4 Gates
 
