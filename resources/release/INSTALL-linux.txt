@@ -1,8 +1,8 @@
-Exitium Vintage Synth @VERSION@ for Linux
+@PRODUCT@ @VERSION@ for Linux
 @UL@
 
 What is in this folder
-  Exitium Vintage Synth.vst3   the plugin (VST3 format; a folder with x86_64 and
+  @BUNDLE@@BUNDLE_PAD@the plugin (VST3 format; a folder with x86_64 and
                                aarch64 builds inside)
   LICENSE.txt                  the licence of this software (AGPLv3)
   SOURCE.txt                   where to get the complete source code
@@ -17,13 +17,14 @@ The ARM64 (aarch64) build is experimental: it is built, unit-tested and run thro
 VST3 validator, but not through pluginval, and it is not tuned for speed on small
 boards. The x86_64 build is the one that is fully checked.
 
+@BETA_NOTE@
 Install
   1. Quit your host.
-  2. Copy the whole folder "Exitium Vintage Synth.vst3" into one of these folders:
+  2. Copy the whole folder "@BUNDLE@" into one of these folders:
        Only for you:      ~/.vst3
        For every user:    /usr/local/lib/vst3   (or /usr/lib/vst3)
      For example, from the unpacked folder:
-       mkdir -p ~/.vst3 && cp -r "Exitium Vintage Synth.vst3" ~/.vst3/
+       mkdir -p ~/.vst3 && cp -r "@BUNDLE@" ~/.vst3/
      The system-wide folders need administrator rights (sudo).
   3. Start your host and rescan its plugins.
 
@@ -33,7 +34,7 @@ than the minimum above.
 There is no signing step on Linux; nothing else has to be unblocked.
 
 Uninstall
-  Delete the folder "Exitium Vintage Synth.vst3" from where you copied it. Sounds you
+  Delete the folder "@BUNDLE@" from where you copied it. Sounds you
   saved yourself stay in your Documents folder, under Exitium; delete that folder
   too if you want them gone.
 

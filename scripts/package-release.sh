@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Packs, verifies and checksums the release zips of Exitium Vintage Synth (docs/architecture.md
-# section 10). One script for CI and for the local gate. Bash 3.2 compatible (macOS system bash).
+# Packs, verifies and checksums the release zips of Exitium Vintage Synth and Exitium B-Side
+# (docs/architecture.md section 10). One script for CI and for the local gate. Bash 3.2 compatible
+# (macOS system bash).
 #
-#   package-release.sh pack --platform macos|windows|linux --bundle <path to .vst3> --version <v>
-#                           --commit <40-hex sha> --out <dir> [--repository-url <url>]
-#       checks the bundle, writes <dir>/Exitium-Vintage-Synth-<v>-<macOS|Windows|Linux>.zip and
-#       prints its path
+#   package-release.sh pack --product vintage|bside --platform macos|windows|linux --bundle <path to .vst3>
+#                           --version <v> --commit <40-hex sha> --out <dir> [--repository-url <url>]
+#       checks the bundle, writes <dir>/<Exitium-Vintage-Synth|Exitium-B-Side>-<v>-<macOS|Windows|Linux>.zip
+#       and prints its path. --product is required: there is no default that could pack the wrong identity
 #   package-release.sh verify [--license <LICENSE file>] <zip>
-#       unpacks into a temporary folder and checks everything from the zip alone; exit 1 with one
-#       "verify: FAIL:" line per problem
+#       unpacks into a temporary folder and checks everything from the zip alone (the product is taken
+#       from the zip's top-level folder name); exit 1 with one "verify: FAIL:" line per problem
 #   package-release.sh sums <dir> [--check]
 #       writes <dir>/SHA256SUMS.txt (one "<sha256>  <zip>" line per zip), or with --check verifies it
 #   package-release.sh changelog <version> [CHANGELOG.md]
@@ -17,8 +18,10 @@
 #   package-release.sh tag-check <version> <sha> | repo-public
 #       gh checks of the release workflow (tag v<version> absent or at <sha>; repository public)
 #   package-release.sh selftest <good zip>
-#       proves that `verify` rejects a missing file, a wrong version, a missing slice and a
-#       B-Side string (plus a metadata entry, an unreplaced placeholder and an escaping symlink)
+#       proves that `verify` rejects a missing file, a wrong version, a missing slice and the OTHER
+#       product's identity or name (plus a metadata entry, an unreplaced placeholder and an escaping
+#       symlink), and that `pack` refuses a bundle given under the wrong --product; the product is
+#       the one of the good zip
 #
 # Tools: unzip, shasum or sha256sum, od, grep, sed, awk. macOS zips need ditto, lipo, codesign
 # (so the macOS zip is packed on macOS); the Windows and Linux zips need zip (Info-ZIP) and can be
@@ -33,17 +36,46 @@ here=$(cd -P "$(dirname "$0")" && pwd)
 repo=$(cd -P "$here/.." && pwd)
 tpl=$repo/resources/release
 
-PLUGIN="Exitium Vintage Synth"
-BUNDLE="$PLUGIN.vst3"
 DEFAULT_REPO_URL="https://github.com/romuaa/vintage-synth"
-# What must never be in a Vintage release: the B-Side plugin code and bundle identifier (and name).
-# The plugin code "Bsy1" is only looked for in names and text files: in a binary a 4-character code matches
-# random bytes (about 2 % of the time in an 18 MB binary), so a binary is judged by the class IDs of
-# moduleinfo.json and the bundle identifier instead (resources/release/IDENTITY.txt). The two long identifiers
-# are searched in all bytes: 14+ characters never match by chance (about 1e-23 per binary).
-BSIDE_STRINGS=("Bsy1" "com.exitium.bside" "Exitium B-Side")
-BSIDE_LONG=("com.exitium.bside" "Exitium B-Side")
-IDENTITY=$tpl/IDENTITY.txt
+# One release holds one product (docs/architecture.md section 10). set_product <vintage|bside> sets the
+# product's name, bundle and file prefix, its identity file and the strings of the OTHER product, which
+# must not be anywhere in the zip:
+#   OTHER_LONG   searched in the bytes of every file, in any letter case and also as UTF-16: the other
+#                product's bundle identifier, its two class IDs and its full name;
+#                14+ characters never match by chance (about 1e-23 per binary)
+#   OTHER_NAMES_AND_TEXTS  searched only in file names and in the four texts: the above plus the plugin
+#                code ("Bsy1", "Vsy1"); in a binary a 4-character code matches random bytes (about 2 % of
+#                the time in an 18 MB binary), so a binary is judged by the class IDs of moduleinfo.json
+#                and the bundle identifier instead (resources/release/IDENTITY*.txt)
+# The other product's full NAME ("Exitium B-Side", "Exitium Vintage Synth") is searched in the bytes of every
+# file, plugin binaries included, for both products: neither built binary contains the other's full name
+# (macOS universal and Linux aarch64 builds, searched in ASCII and UTF-16, any case). Parts of it do occur: the
+# embedded help text of B-Side says "vintage synth" in a sentence, which is why the search is for the full name
+# with its company word, never for "Vintage" or "B-Side" alone in a binary.
+set_product() {
+  case $1 in
+    vintage)
+      PRODUCT=vintage; PLUGIN="Exitium Vintage Synth"; PREFIX=Exitium-Vintage-Synth; SLUG=exitium-vintage-synth
+      IDENTITY=$tpl/IDENTITY.txt; OTHER_IDENTITY=$tpl/IDENTITY-BSIDE.txt
+      OTHER_NAME="Exitium B-Side"; OTHER_CODE="Bsy1" ;;
+    bside)
+      PRODUCT=bside; PLUGIN="Exitium B-Side"; PREFIX=Exitium-B-Side; SLUG=exitium-b-side
+      IDENTITY=$tpl/IDENTITY-BSIDE.txt; OTHER_IDENTITY=$tpl/IDENTITY.txt
+      OTHER_NAME="Exitium Vintage Synth"; OTHER_CODE="Vsy1" ;;
+    *) die "--product must be vintage or bside (got '${1:-}')" ;;
+  esac
+  BUNDLE="$PLUGIN.vst3"
+  [[ -f $IDENTITY && -f $OTHER_IDENTITY ]] || die "identity file missing under $tpl"
+  OTHER_LONG=("$(sed -n 's/^bundle-id=//p' "$OTHER_IDENTITY")")
+  local c
+  while IFS= read -r c; do OTHER_LONG+=("$c"); done < <(sed -n 's/^cid=//p' "$OTHER_IDENTITY")
+  [[ ${#OTHER_LONG[@]} -eq 3 && -n ${OTHER_LONG[0]} ]] || die "$OTHER_IDENTITY must hold one bundle-id and two cid lines"
+  OTHER_LONG+=("$OTHER_NAME")
+  # File names and the four texts: the other product's code, name, bundle identifier and class IDs.
+  OTHER_NAMES_AND_TEXTS=("$OTHER_CODE" "$OTHER_NAME" "${OTHER_LONG[@]:0:3}")
+}
+# product_of_name <name>: "vintage" or "bside" for a product name, else nothing.
+product_of_name() { case $1 in "Exitium Vintage Synth") echo vintage ;; "Exitium B-Side") echo bside ;; esac; }
 MAC_MIN_OS="11.0"
 
 die() { echo "package-release: $*" >&2; exit 2; }
@@ -122,9 +154,9 @@ check_bundle() {
   else
     v=$(moduleinfo_version "$info")
     [[ $v == "$ver" ]] || problem "version mismatch: moduleinfo.json says '${v:-none}', the release is '$ver'"
-    # The plugin's identity: exactly Vintage's class IDs (a B-Side build has other ones).
+    # The plugin's identity: exactly this product's class IDs (the other product has other ones).
     v=$(moduleinfo_cids "$info"); n=$(identity_values cid | sort | tr '\n' ' ' | sed 's/ $//')
-    [[ $v == "$n" ]] || problem "class IDs in moduleinfo.json are '${v:-none}', expected '$n' (Vintage)"
+    [[ $v == "$n" ]] || problem "class IDs in moduleinfo.json are '${v:-none}', expected '$n' ($PLUGIN)"
   fi
   if [[ $plat == macos && -f $b/Contents/Info.plist ]]; then
     v=$(awk '/<key>CFBundleIdentifier<\/key>/ { getline; gsub(/<[^>]*>|[ \t]/, ""); print; exit }' "$b/Contents/Info.plist")
@@ -199,22 +231,22 @@ check_bundle() {
       ;;
   esac
 
-  # B-Side must not be in a Vintage release: no file name and no byte of any file may carry its
-  # strings, in any case. NUL bytes are removed first, so the UTF-16 forms (every other byte NUL)
+  # The other product must not be in this product's release: no file name and no byte of any file may carry
+  # its identifiers, in any case. NUL bytes are removed first, so the UTF-16 forms (every other byte NUL)
   # are found too. A file that cannot be read or searched is a failure, never a pass.
-  for a in "${BSIDE_STRINGS[@]}"; do
+  for a in "${OTHER_NAMES_AND_TEXTS[@]}"; do
     n=$(find "$b" -iname "*$a*" | head -n 3 | sed -e "s|^$b/||" | tr '\n' ' ' || true)
-    [[ -z $n ]] || problem "B-Side name '$a' in a file name: $n"
+    [[ -z $n ]] || problem "other product's string '$a' in a file name: $n"
   done
   while IFS= read -r -d '' f; do
-    if [[ ! -r $f ]]; then problem "cannot read ${f#"$b/"} (B-Side scan)"; continue; fi
-    if ! LC_ALL=C tr -d '\0' < "$f" > "$cw/stripped" 2>/dev/null; then problem "cannot read ${f#"$b/"} (B-Side scan)"; continue; fi
-    for a in "${BSIDE_LONG[@]}"; do
+    if [[ ! -r $f ]]; then problem "cannot read ${f#"$b/"} (other-product scan)"; continue; fi
+    if ! LC_ALL=C tr -d '\0' < "$f" > "$cw/stripped" 2>/dev/null; then problem "cannot read ${f#"$b/"} (other-product scan)"; continue; fi
+    for a in "${OTHER_LONG[@]}"; do
       rc=0; LC_ALL=C grep -aiqF -e "$a" "$cw/stripped" 2>/dev/null || rc=$?
       case $rc in
-        0) problem "B-Side string '$a' found in: ${f#"$b/"}" ;;
+        0) problem "other product's string '$a' found in: ${f#"$b/"}" ;;
         1) ;;
-        *) problem "the B-Side scan of ${f#"$b/"} failed (grep exit $rc)" ;;
+        *) problem "the other-product scan of ${f#"$b/"} failed (grep exit $rc)" ;;
       esac
     done
   done < <(find "$b" -type f -print0)
@@ -239,8 +271,26 @@ render_text() {
   # shellcheck disable=SC1003  # the backslash is meant literally
   case "$ver$commit$tag$url" in *'|'*|*'\'*|*'&'*) die "a placeholder value contains | \\ or &" ;; esac
   # A line holding only @SUBMODULES@ becomes the contents of $SUBMODULES_FILE (set by pack).
-  awk -v f="${SUBMODULES_FILE:-/dev/null}" '$0 == "@SUBMODULES@" { while ((getline l < f) > 0) print l; close(f); next } { print }' "$src" > "$out.sub"
-  sed -e "s|@VERSION@|$ver|g" -e "s|@COMMIT@|$commit|g" -e "s|@TAG@|$tag|g" -e "s|@REPOSITORY_URL@|$url|g" "$out.sub" > "$out.tmp"
+  # A line holding only @BETA_NOTE@ becomes the contents of BETA-NOTE-BSIDE.txt for B-Side and is dropped for
+  # Vintage; the lines between @BEGIN_BSIDE@ and @END_BSIDE@ (or @BEGIN_VINTAGE@ and @END_VINTAGE@) stay
+  # for that product only (the marker lines themselves never stay). A block left open puts a placeholder
+  # into the text, which fails the check below.
+  local beta=/dev/null pad width=29 padlen
+  [[ $PRODUCT == bside ]] && beta=$tpl/BETA-NOTE-BSIDE.txt
+  [[ -e $beta ]] || die "template missing: $beta"
+  # The file list of INSTALL.txt is a table: the description starts in column 31 whatever the bundle's name is.
+  padlen=$((width - ${#BUNDLE})); [[ $padlen -ge 1 ]] || padlen=1
+  pad=$(printf '%*s' "$padlen" '')
+  awk -v f="${SUBMODULES_FILE:-/dev/null}" -v beta="$beta" -v prod="$PRODUCT" '
+    $0 == "@SUBMODULES@" { while ((getline l < f) > 0) print l; close(f); next }
+    $0 == "@BETA_NOTE@" { while ((getline l < beta) > 0) print l; close(beta); next }
+    $0 == "@BEGIN_BSIDE@" || $0 == "@BEGIN_VINTAGE@" { skip = ($0 != "@BEGIN_" toupper(prod) "@"); inblk = 1; next }
+    $0 == "@END_BSIDE@" || $0 == "@END_VINTAGE@" { skip = 0; inblk = 0; next }
+    skip { next }
+    { print }
+    END { if (inblk) print "@UNCLOSED_BLOCK@" }' "$src" > "$out.sub"
+  sed -e "s|@VERSION@|$ver|g" -e "s|@COMMIT@|$commit|g" -e "s|@TAG@|$tag|g" -e "s|@REPOSITORY_URL@|$url|g" \
+      -e "s|@PRODUCT@|$PLUGIN|g" -e "s|@BUNDLE@@BUNDLE_PAD@|$BUNDLE$pad|g" -e "s|@BUNDLE@|$BUNDLE|g" -e "s|@SLUG@|$SLUG|g" "$out.sub" > "$out.tmp"
   rm -f "$out.sub"
   # A line holding only @UL@ becomes a row of dashes as long as the line above it (a heading's underline),
   # measured after the version is in.
@@ -287,9 +337,10 @@ unzip_to() {
 
 # ---- pack ------------------------------------------------------------------------------------------
 cmd_pack() {
-  local plat="" bundle="" ver="" commit="" out="" url=$DEFAULT_REPO_URL
+  local product="" plat="" bundle="" ver="" commit="" out="" url=$DEFAULT_REPO_URL
   while [[ $# -gt 0 ]]; do
     case $1 in
+      --product) [[ $# -ge 2 ]] || die "--product needs a value"; product=$2; shift 2 ;;
       --platform) [[ $# -ge 2 ]] || die "--platform needs a value"; plat=$2; shift 2 ;;
       --bundle) [[ $# -ge 2 ]] || die "--bundle needs a value"; bundle=$2; shift 2 ;;
       --version) [[ $# -ge 2 ]] || die "--version needs a value"; ver=$2; shift 2 ;;
@@ -299,12 +350,14 @@ cmd_pack() {
       *) die "pack: unknown option '$1'" ;;
     esac
   done
+  [[ -n $product ]] || die "pack needs --product vintage|bside (there is no default: a forgotten argument must not pack the wrong identity)"
   [[ -n $plat && -n $bundle && -n $ver && -n $commit && -n $out ]] \
     || die "pack needs --platform, --bundle, --version, --commit and --out"
+  set_product "$product"
   local label; label=$(platform_label "$plat")
   [[ $ver =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$ ]] || die "version '$ver' is not x.y.z"
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "--commit must be a full 40-digit lower-case hash"
-  [[ $(basename "$bundle") == "$BUNDLE" && -d $bundle ]] || die "--bundle must be the folder '$BUNDLE'"
+  [[ $(basename "$bundle") == "$BUNDLE" && -d $bundle ]] || die "--bundle must be the folder '$BUNDLE' for --product $product (a bundle of another product is refused)"
   mkdir -p "$out" || die "cannot create $out"
   out=$(cd -P "$out" && pwd)
 
@@ -368,7 +421,7 @@ cmd_pack() {
   local rel
   while IFS= read -r rel; do chmod 755 "$stage/$BUNDLE/$rel"; done < <(binary_files "$plat")
 
-  zipf=$out/Exitium-Vintage-Synth-$ver-$label.zip
+  zipf=$out/$PREFIX-$ver-$label.zip
   zip_folder "$plat" "$tmp" "$folder" "$zipf"
   [[ -s $zipf ]] || die "the zip was not written"
   echo "$zipf"
@@ -414,14 +467,14 @@ cmd_verify() {
   need unzip "needed to list and unpack the zip"
   problems=0
 
-  # Name: Exitium-Vintage-Synth-<version>-<macOS|Windows|Linux>.zip
-  if [[ $name =~ ^Exitium-Vintage-Synth-(.+)-(macOS|Windows|Linux)\.zip$ ]]; then
-    ver=${BASH_REMATCH[1]}; label=${BASH_REMATCH[2]}
+  # Name: <Exitium-Vintage-Synth|Exitium-B-Side>-<version>-<macOS|Windows|Linux>.zip. The product itself is
+  # taken from the top-level folder below, and the name must agree with it.
+  if [[ $name =~ ^(Exitium-Vintage-Synth|Exitium-B-Side)-(.+)-(macOS|Windows|Linux)\.zip$ ]]; then
+    ver=${BASH_REMATCH[2]}; label=${BASH_REMATCH[3]}
   else
-    die "the file name '$name' is not Exitium-Vintage-Synth-<version>-<macOS|Windows|Linux>.zip"
+    die "the file name '$name' is not <Exitium-Vintage-Synth|Exitium-B-Side>-<version>-<macOS|Windows|Linux>.zip"
   fi
   case $label in macOS) plat=macos ;; Windows) plat=windows ;; Linux) plat=linux ;; esac
-  folder="$PLUGIN $ver"
 
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/vs-verify.XXXXXX")
   # shellcheck disable=SC2064
@@ -460,8 +513,18 @@ cmd_verify() {
   done
   n=$(grep -E '(^|/)(__MACOSX|\.DS_Store|\._[^/]*)(/|$)' "$tmp/list" | head -n 3 | tr '\n' ' ' || true)
   [[ -z $n ]] || problem "the zip holds macOS metadata entries (__MACOSX, .DS_Store, ._*): $n"
+  # The product comes from the one top-level folder "<product name> <version>"; any other name is refused.
   top=$(sed 's|/.*||' "$tmp/list" | sort -u)
-  [[ $top == "$folder" ]] || problem "the zip must have the one top-level folder '$folder' (found: $(echo "$top" | tr '\n' '|'))"
+  local top_re='^(Exitium Vintage Synth|Exitium B-Side) (.+)$'
+  if [[ $top != *$'\n'* && $top =~ $top_re ]]; then
+    set_product "$(product_of_name "${BASH_REMATCH[1]}")"
+    folder=$top
+    [[ ${BASH_REMATCH[2]} == "$ver" ]] || problem "the top-level folder '$top' names another version than the file name '$name' ($ver)"
+    [[ $name == "$PREFIX-$ver-$label.zip" ]] || problem "the file name '$name' is not the one of $PLUGIN ($PREFIX-$ver-$label.zip)"
+  else
+    problem "the zip's top-level folder must be '<Exitium Vintage Synth|Exitium B-Side> <version>' (found: $(echo "$top" | tr '\n' '|')): unknown product, refused"
+    return_summary
+  fi
 
   # Duplicate entries, also ones that differ only by case (they collide on macOS and Windows).
   sed 's|/$||' "$tmp/list" | sort | uniq -d > "$tmp/dups"
@@ -535,13 +598,15 @@ cmd_verify() {
   }
   if [[ -f $root/INSTALL.txt ]]; then
     f=$(head -n 1 "$root/INSTALL.txt" | tr -d '\r')
-    [[ $f == "Exitium Vintage Synth $ver for $label" ]] || problem "INSTALL.txt is not the one for $label (first line: '$f')"
+    [[ $f == "$PLUGIN $ver for $label" ]] || problem "INSTALL.txt is not the one for $label (first line: '$f')"
     # shellcheck disable=SC2088  # the tilde is literal text of the install notes
     case $plat in
       macos) text_needs INSTALL.txt 25 "com.apple.quarantine" '~/Library/Audio/Plug-Ins/VST3' ;;
       windows) text_needs INSTALL.txt 25 "Unblock-File" 'Common Files\VST3' "experimental" ;;
       linux) text_needs INSTALL.txt 25 '~/.vst3' "glibc 2.35" "experimental" ;;
     esac
+    # B-Side's first release is a beta (docs/architecture.md 10.1): its INSTALL.txt says so.
+    if [[ $PRODUCT == bside ]]; then text_needs INSTALL.txt 25 "beta" "1.0.0"; fi
   fi
   text_needs SOURCE.txt 15 "Release tag: v$ver" "git submodule update --init --recursive" "external/JUCE" "external/Catch2"
   if [[ -f $root/SOURCE.txt ]]; then
@@ -555,12 +620,12 @@ cmd_verify() {
     tr -d '\r' < "$license" > "$tmp/lic.expected"; tr -d '\r' < "$root/LICENSE.txt" > "$tmp/lic.actual"
     cmp -s "$tmp/lic.expected" "$tmp/lic.actual" || problem "LICENSE.txt differs from $license"
   fi
-  # The B-Side identifiers must not be in the texts either (any letter case).
+  # The other product's identifiers must not be in the texts either (any letter case).
   for t in INSTALL.txt LICENSE.txt SOURCE.txt THIRD-PARTY.txt; do
     [[ -f $root/$t ]] || continue
-    for a in "${BSIDE_STRINGS[@]}"; do
+    for a in "${OTHER_NAMES_AND_TEXTS[@]}"; do
       rc=0; grep -aiqF -e "$a" "$root/$t" 2>/dev/null || rc=$?
-      case $rc in 0) problem "B-Side string '$a' found in: $t" ;; 1) ;; *) problem "the B-Side scan of $t failed (grep exit $rc)" ;; esac
+      case $rc in 0) problem "other product's string '$a' found in: $t" ;; 1) ;; *) problem "the other-product scan of $t failed (grep exit $rc)" ;; esac
     done
   done
   # Nothing else at the top level.
@@ -671,10 +736,13 @@ cmd_selftest() {
   local good name label plat ver folder tmp
   good=$(cd -P "$(dirname "$1")" && pwd)/$(basename "$1")
   name=$(basename "$good")
-  if [[ $name =~ ^Exitium-Vintage-Synth-(.+)-(macOS|Windows|Linux)\.zip$ ]]; then ver=${BASH_REMATCH[1]}; label=${BASH_REMATCH[2]}
+  if [[ $name =~ ^(Exitium-Vintage-Synth|Exitium-B-Side)-(.+)-(macOS|Windows|Linux)\.zip$ ]]; then
+    case ${BASH_REMATCH[1]} in Exitium-Vintage-Synth) set_product vintage ;; *) set_product bside ;; esac
+    ver=${BASH_REMATCH[2]}; label=${BASH_REMATCH[3]}
   else die "the file name '$name' is not a release zip name"; fi
   case $label in macOS) plat=macos ;; Windows) plat=windows ;; Linux) plat=linux ;; esac
   folder="$PLUGIN $ver"
+  echo "selftest: product $PRODUCT ($PLUGIN), platform $plat"
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/vs-selftest.XXXXXX")
   # shellcheck disable=SC2064
   trap "rm -rf '$tmp'" EXIT
@@ -735,9 +803,9 @@ STUB
       bad "$1 was not rejected as expected (exit $rc, wanted '$3')"; sed 's/^/    /' "$tmp/out"
     fi
   }
-  # expect_pack_reject <case name> <bundle dir> <message>: the packer's own check of a bundle refuses it
+  # expect_pack_reject <case name> <bundle dir> <message> [product]: the packer's own check of a bundle refuses it
   expect_pack_reject() {
-    rc=0; "$0" pack --platform "$plat" --bundle "$2" --version "$ver" --commit "$(printf '%040d' 1)" --out "$tmp/pack-rej" >"$tmp/out" 2>&1 </dev/null || rc=$?
+    rc=0; "$0" pack --product "${4:-$PRODUCT}" --platform "$plat" --bundle "$2" --version "$ver" --commit "$(printf '%040d' 1)" --out "$tmp/pack-rej" >"$tmp/out" 2>&1 </dev/null || rc=$?
     if [[ $rc -ne 0 ]] && grep -qF -- "$3" "$tmp/out"; then ok "$1 rejected by pack ($(grep -m1 -F -- "$3" "$tmp/out" | sed 's/^verify: FAIL: //' | cut -c1-100))"
     else bad "$1 was not rejected by pack as expected (exit $rc, wanted '$3')"; sed 's/^/    /' "$tmp/out"; fi
   }
@@ -769,35 +837,61 @@ STUB
   esac
   expect_reject "missing slice" "$(rezip missing-slice)" 'missing slice'
 
-  d=$(mutate_tree bside)
-  printf '\ncom.exitium.bside\n' >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
-  expect_reject "B-Side bundle identifier in a file" "$(rezip bside)" "B-Side string 'com.exitium.bside'"
+  # The other product's identity and name (docs/architecture.md 10.3): every one of them is refused.
+  local o_prod o_plugin o_bundle o_bid m_bid o_cid o_code m_code i
+  if [[ $PRODUCT == vintage ]]; then o_prod=bside; else o_prod=vintage; fi
+  o_plugin=$OTHER_NAME; o_bundle="$OTHER_NAME.vst3"
+  o_bid=${OTHER_LONG[0]}; o_cid=${OTHER_LONG[1]}; m_bid=$(identity_values bundle-id)
+  o_code=${o_cid: -16}; m_code=$(identity_values cid | head -n 1); m_code=${m_code: -16}
+  d=$(mutate_tree other-bid)
+  printf '\n%s\n' "$o_bid" >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
+  expect_reject "the other product's bundle identifier in a file" "$(rezip other-bid)" "other product's string '$o_bid'"
 
   # The plugin code is judged by the class IDs of moduleinfo.json (never by a 4-character search in binaries).
-  d=$(mutate_tree bside-cid)
-  sed -i.bak 's/56737931/42737931/g' "$d/$BUNDLE/Contents/Resources/moduleinfo.json"; rm -f "${d:?}/$BUNDLE/Contents/Resources/moduleinfo.json.bak"
-  expect_reject "B-Side class IDs in moduleinfo.json" "$(rezip bside-cid)" "class IDs in moduleinfo.json"
+  d=$(mutate_tree other-cid)
+  sed -i.bak "s/$m_code/$o_code/g" "$d/$BUNDLE/Contents/Resources/moduleinfo.json"; rm -f "${d:?}/$BUNDLE/Contents/Resources/moduleinfo.json.bak"
+  expect_reject "the other product's class IDs in moduleinfo.json" "$(rezip other-cid)" "class IDs in moduleinfo.json"
+  d=$(mutate_tree other-cid-text)
+  printf '\n%s\n' "$(echo "$o_cid" | tr 'A-F' 'a-f')" >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
+  expect_reject "the other product's class ID (lower case) in a file" "$(rezip other-cid-text)" "other product's string '$o_cid'"
   if [[ $plat == macos ]]; then
-    d=$(mutate_tree bside-bundle-id)
-    sed -i.bak 's/com.exitium.vintagesynth/com.exitium.other/' "$d/$BUNDLE/Contents/Info.plist"; rm -f "${d:?}/$BUNDLE/Contents/Info.plist.bak"
-    expect_reject "wrong bundle identifier in Info.plist" "$(rezip bside-bundle-id)" "bundle identifier in Info.plist"
+    d=$(mutate_tree other-bundle-id)
+    sed -i.bak "s/$m_bid/$o_bid/" "$d/$BUNDLE/Contents/Info.plist"; rm -f "${d:?}/$BUNDLE/Contents/Info.plist.bak"
+    expect_reject "the other product's bundle identifier in Info.plist" "$(rezip other-bundle-id)" "bundle identifier in Info.plist"
+    d=$(mutate_tree wrong-bundle-id)
+    sed -i.bak "s/$m_bid/com.exitium.other/" "$d/$BUNDLE/Contents/Info.plist"; rm -f "${d:?}/$BUNDLE/Contents/Info.plist.bak"
+    expect_reject "wrong bundle identifier in Info.plist" "$(rezip wrong-bundle-id)" "bundle identifier in Info.plist"
   fi
-  d=$(mutate_tree bside-text); printf 'see also Exitium B-Side\n' >> "$d/INSTALL.txt"
-  expect_reject "B-Side name in a text file" "$(rezip bside-text)" "B-Side string 'Exitium B-Side' found in: INSTALL.txt"
+  d=$(mutate_tree other-text); printf 'see also %s\n' "$o_plugin" >> "$d/INSTALL.txt"
+  expect_reject "the other product's name in a text file" "$(rezip other-text)" "other product's string '$o_plugin' found in: INSTALL.txt"
 
   # The same identifiers in UTF-16LE and in other letter case, inside a binary-looking file.
-  d=$(mutate_tree bside-utf16)
-  { head -c 64 /dev/zero; printf 'c\0o\0m\0.\0e\0x\0i\0t\0i\0u\0m\0.\0b\0s\0i\0d\0e\0'; } >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
-  expect_reject "B-Side string in UTF-16LE" "$(rezip bside-utf16)" "B-Side string 'com.exitium.bside'"
-  d=$(mutate_tree bside-case)
-  printf '\nEXITIUM B-SIDE\n' >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
-  expect_reject "B-Side string in capitals" "$(rezip bside-case)" "B-Side string 'Exitium B-Side'"
+  d=$(mutate_tree other-utf16)
+  { head -c 64 /dev/zero; for ((i = 0; i < ${#o_bid}; i++)); do printf '%s\0' "${o_bid:$i:1}"; done; } >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
+  expect_reject "the other product's bundle identifier in UTF-16LE" "$(rezip other-utf16)" "other product's string '$o_bid'"
+  d=$(mutate_tree other-name-utf16)
+  { head -c 64 /dev/zero; for ((i = 0; i < ${#o_plugin}; i++)); do printf '%s\0' "${o_plugin:$i:1}"; done; } >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
+  expect_reject "the other product's name in UTF-16LE" "$(rezip other-name-utf16)" "other product's string '$o_plugin'"
+  d=$(mutate_tree other-case)
+  printf '\n%s\n' "$(echo "$o_plugin" | tr 'a-z' 'A-Z')" >> "$d/$BUNDLE/Contents/Resources/moduleinfo.json"
+  expect_reject "the other product's name in capitals" "$(rezip other-case)" "other product's string '$o_plugin'"
   # Names and stray files: the zip's entry list refuses them before unpacking, and the packer's bundle check
   # (what pack runs on the build output) names them too.
-  d=$(mutate_tree bside-name)
-  printf 'x\n' > "$d/$BUNDLE/Contents/Resources/exitium b-side.txt"
-  expect_reject "B-Side name in a file name (zip)" "$(rezip bside-name)" "unexpected entries in the zip"
-  expect_pack_reject "B-Side name in a file name (bundle)" "$d/$BUNDLE" "B-Side name 'Exitium B-Side' in a file name"
+  d=$(mutate_tree other-name)
+  printf 'x\n' > "$d/$BUNDLE/Contents/Resources/$(echo "$o_plugin" | tr 'A-Z' 'a-z').txt"
+  expect_reject "the other product's name in a file name (zip)" "$(rezip other-name)" "unexpected entries in the zip"
+  expect_pack_reject "the other product's name in a file name (bundle)" "$d/$BUNDLE" "other product's string '$o_plugin' in a file name"
+
+  # A bundle given to pack under the wrong --product: refused by the folder name, and, when the folder is
+  # renamed to the other product's, by its class IDs and bundle identifier.
+  d=$(mutate_tree wrong-product)
+  expect_pack_reject "a bundle packed under the wrong --product" "$d/$BUNDLE" "--bundle must be the folder '$o_bundle'" "$o_prod"
+  mkdir -p "$tmp/wrong-product-renamed"; rm -rf "${tmp:?}/wrong-product-renamed/$o_bundle"
+  cp -Rp "$d/$BUNDLE" "$tmp/wrong-product-renamed/$o_bundle"
+  expect_pack_reject "a bundle renamed to the other product's and packed under its --product" "$tmp/wrong-product-renamed/$o_bundle" "class IDs in moduleinfo.json" "$o_prod"
+  rc=0; "$0" pack --platform "$plat" --bundle "$d/$BUNDLE" --version "$ver" --commit "$(printf '%040d' 1)" --out "$tmp/pack-rej" >"$tmp/out" 2>&1 </dev/null || rc=$?
+  if [[ $rc -ne 0 ]] && grep -qF -- 'pack needs --product' "$tmp/out"; then ok "pack without --product is refused ($(grep -m1 -F -- 'pack needs --product' "$tmp/out" | cut -c1-80))"
+  else bad "pack without --product was not refused (exit $rc)"; sed 's/^/    /' "$tmp/out"; fi
 
   d=$(mutate_tree metadata); mkdir -p "$d/../__MACOSX"; echo x > "$d/../__MACOSX/._junk"
   rm -f "${tmp:?}/metadata/$name"; (cd "$tmp/metadata" && zip -q -r -y -X "$tmp/metadata/$name" "$folder" __MACOSX)
@@ -822,7 +916,7 @@ STUB
   expect_reject "INSTALL.txt with almost no content" "$(rezip short-install)" 'INSTALL.txt'
   d=$(mutate_tree other-install)
   case $plat in macos) other=Windows ;; *) other=macOS ;; esac
-  { printf 'Exitium Vintage Synth %s for %s\n' "$ver" "$other"; tail -n +2 "$d/INSTALL.txt"; } > "$d/INSTALL.txt.new"; mv "$d/INSTALL.txt.new" "$d/INSTALL.txt"
+  { printf '%s %s for %s\n' "$PLUGIN" "$ver" "$other"; tail -n +2 "$d/INSTALL.txt"; } > "$d/INSTALL.txt.new"; mv "$d/INSTALL.txt.new" "$d/INSTALL.txt"
   expect_reject "INSTALL.txt of another platform" "$(rezip other-install)" 'is not the one for'
   d=$(mutate_tree license); echo "extra line" >> "$d/LICENSE.txt"
   expect_reject "modified LICENSE.txt" "$(rezip license)" 'LICENSE.txt differs'
@@ -838,7 +932,7 @@ STUB
   if [[ -n $head_sha ]]; then
     d=$(mutate_tree repack)
     chmod 644 "$d/$binrel"
-    if z=$("$0" pack --platform "$plat" --bundle "$d/$BUNDLE" --version "$ver" --commit "$head_sha" --out "$tmp/repack-out" 2>"$tmp/pack.err"); then
+    if z=$("$0" pack --product "$PRODUCT" --platform "$plat" --bundle "$d/$BUNDLE" --version "$ver" --commit "$head_sha" --out "$tmp/repack-out" 2>"$tmp/pack.err"); then
       run_verify "$z"
       if [[ $rc -eq 0 ]]; then ok "pack repairs a 644 binary (the repacked zip verifies, incl. codesign on macOS)"; else bad "the repacked zip is rejected"; cat "$tmp/out"; fi
     else bad "pack failed on the 644 bundle: $(cat "$tmp/pack.err")"; fi
@@ -854,17 +948,17 @@ STUB
   if command -v python3 >/dev/null 2>&1; then
     for want in dup casedup unreadable vms dotslash dblslash backslash nonascii trailingdot emptydir lie flip; do
       mkdir -p "$tmp/py-$want"
-      python3 -I - "$good" "$tmp/py-$want/$name" "$want" <<'PY'
+      python3 -I - "$good" "$tmp/py-$want/$name" "$want" "$BUNDLE" "$OTHER_NAME" <<'PY'
 import sys, zipfile, warnings
 warnings.simplefilter('ignore')
-good, out, case = sys.argv[1:4]
+good, out, case, bundle, other = sys.argv[1:6]
 zin = zipfile.ZipFile(good)
 zo = zipfile.ZipFile(out, 'w')
 top = zin.infolist()[0].filename.split('/')[0]
 for i in zin.infolist():
     data = zin.read(i.filename)
     if case == 'unreadable' and i.filename.endswith('moduleinfo.json'):
-        data += b'\nExitium B-Side\n'; i.external_attr = 0o100000 << 16   # mode 000
+        data += b'\n' + other.encode() + b'\n'; i.external_attr = 0o100000 << 16   # mode 000
     zo.writestr(i, data)
 def info(n, mode):
     zi = zipfile.ZipInfo(n, date_time=(2026, 1, 1, 0, 0, 0)); zi.create_system = 3
@@ -880,13 +974,13 @@ elif case == 'dotslash':
 elif case == 'dblslash':
     zo.writestr(info(top + '//INSTALL.txt', 0o100644), b'x')
 elif case == 'backslash':
-    zo.writestr(info(top + '/Exitium Vintage Synth.vst3\\Contents\\x', 0o100644), b'x')
+    zo.writestr(info(top + '/' + bundle + '\\Contents\\x', 0o100644), b'x')
 elif case == 'nonascii':
     zo.writestr(info(top + '/caf\u00e9.txt', 0o100644), b'x')
 elif case == 'trailingdot':
     zo.writestr(info(top + '/INSTALL.txt.', 0o100644), b'x')
 elif case == 'emptydir':
-    zo.writestr(info(top + '/Exitium Vintage Synth.vst3/Contents/empty/', 0o40755), b'')
+    zo.writestr(info(top + '/' + bundle + '/Contents/empty/', 0o40755), b'')
 zo.close()
 if case == 'lie':
     # a 3 MB entry whose header sizes say 100 bytes
@@ -912,7 +1006,7 @@ PY
     if [[ $rc -ne 0 ]] && grep -qE "real content is above the limit|the zip is damaged" "$tmp/out"; then ok "a zip whose headers understate its size is refused before unpacking ($(grep -m1 -oE 'real content is above the limit|the zip is damaged' "$tmp/out"))"; else bad "the lying size headers were not caught"; sed 's/^/    /' "$tmp/out"; fi
     expect_reject "duplicate entries" "$tmp/py-dup/$name" 'duplicate entries'
     expect_reject "entries differing only by case" "$tmp/py-casedup/$name" 'differ only by letter case'
-    expect_reject "B-Side string in a file of mode 000" "$tmp/py-unreadable/$name" "B-Side string 'Exitium B-Side'"
+    expect_reject "the other product's name in a file of mode 000" "$tmp/py-unreadable/$name" "other product's string '$o_plugin'"
   else
     echo "selftest: skip: duplicate, case-colliding and mode-000 entries (python3 not found)"
   fi

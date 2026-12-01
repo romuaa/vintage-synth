@@ -1,7 +1,7 @@
-Exitium Vintage Synth @VERSION@: source code
+@PRODUCT@ @VERSION@: source code
 @UL@
 
-Exitium Vintage Synth is licensed under the GNU Affero General Public License,
+@PRODUCT@ is licensed under the GNU Affero General Public License,
 version 3 (LICENSE.txt). The complete corresponding source code of the binaries in
 this package is the tagged repository below together with the pinned third-party
 submodules named further down:
@@ -12,8 +12,8 @@ submodules named further down:
 
 To get exactly this source (the submodules are not optional):
 
-  git clone @REPOSITORY_URL@.git exitium-vintage-synth
-  cd exitium-vintage-synth
+  git clone @REPOSITORY_URL@.git @SLUG@
+  cd @SLUG@
   git checkout @COMMIT@
   git submodule update --init --recursive
 

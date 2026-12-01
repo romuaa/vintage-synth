@@ -1,8 +1,8 @@
-Exitium Vintage Synth @VERSION@ for Windows
+@PRODUCT@ @VERSION@ for Windows
 @UL@
 
 What is in this folder
-  Exitium Vintage Synth.vst3   the plugin (VST3 format; a folder with x64 and
+  @BUNDLE@@BUNDLE_PAD@the plugin (VST3 format; a folder with x64 and
                                ARM64 builds inside)
   LICENSE.txt                  the licence of this software (AGPLv3)
   SOURCE.txt                   where to get the complete source code
@@ -15,10 +15,11 @@ The ARM64 build (Windows on ARM) is experimental: it is built, unit-tested and l
 the host smoke test, but it has not been run through pluginval or the VST3 validator,
 and it is not tuned for speed. The x64 build is the one that is fully checked.
 
+@BETA_NOTE@
 Install
   1. Unblock the download first (next section), then unpack the zip.
   2. Quit your host.
-  3. Copy the whole folder "Exitium Vintage Synth.vst3" into one of these folders:
+  3. Copy the whole folder "@BUNDLE@" into one of these folders:
        Only for you:      %LOCALAPPDATA%\Programs\Common\VST3
        For every user:    C:\Program Files\Common Files\VST3
      Paste the first path into the Explorer address bar to open it. Create the
@@ -39,7 +40,7 @@ If a SmartScreen or antivirus message appears when your host loads the plugin, i
 because the file has no signature (see SOURCE.txt for the source code).
 
 Uninstall
-  Delete the folder "Exitium Vintage Synth.vst3" from where you copied it. Sounds you
+  Delete the folder "@BUNDLE@" from where you copied it. Sounds you
   saved yourself stay in your Documents folder, under Exitium; delete that folder
   too if you want them gone.
 
