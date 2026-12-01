@@ -143,9 +143,20 @@ dated log below has the reasons.
 **Orchestrator**
 - Confirmed by the owner as F28: F2 ("one repository release with zips for both plugins") is read as one zip per plugin and platform: six zips and the checksum file. Nobody has to install both, and a Vintage zip stays what it was in 0.9.0. The other reading, one zip per platform holding both bundles, was not taken.
 - The release run builds like a normal run (both plugins); the option that left B-Side out stays for developers only.
-- B-Side's `INSTALL.txt` and the release notes call B-Side a beta, with the same sentence about parameters and saved state that Vintage 0.9.0 carried.
+- Confirmed by the owner as F29: both plugins' `INSTALL.txt` and the release notes say "public beta" with the same weight, from one shared text (`BETA-NOTE.txt`), with no wording tied to a version.
+- The uninstall text names the plugin's own sounds folder and says to leave `Documents/Exitium` alone. This changes Vintage's `INSTALL.txt` against 0.9.0; the old sentence would delete the other plugin's sounds.
+- The folder is written `Exitium/B-Side` with a forward slash in the Windows text too.
 - Vintage's identity file is not touched; B-Side gets its own, checked the same way. Each zip is searched for the other product's identity.
 - The workflow's release path cannot be run before the version is 0.10.0 (a run for the published 0.9.0 stops in its first job): its test is the rehearsal in the release step.
+
+**Implementer (sonnet)**
+- The templates are shared by both products: placeholders `@PRODUCT@`, `@BUNDLE@`, `@SLUG@`, `@SOUNDS@`, and blocks between `@BEGIN_<PRODUCT>@` and `@END_<PRODUCT>@` that only that product keeps. Any `@WORD` left in a rendered text is refused.
+- `host_smoke` gets `--profile vintage|bside` for the zip smoke test.
+- The `pack` job's time limit is 30 minutes. The draft's title is "Exitium Vintage Synth and Exitium B-Side <version>".
+- B-Side's `THIRD-PARTY.txt` is Vintage's list plus one paragraph: the same list holds, and the chip tables and reference data are the project's own. `verify` recognises the paragraph by its first sentence.
+- Test hooks, not user options: `VS_PACKAGE_TEMPLATES`, `VS_PACKAGE_SOURCE_REPO`, `VS_PACKAGE_LICENSE`, `VS_PACKAGE_OFL`, `VS_SELFTEST_FAILFAST`.
+- The gate's rule against leaving B-Side out of a release run reads the workflow as text and YAML: it refuses any `VS_BUILD_BSIDE` or `RELEASE_BUILD` in a workflow, and a B-Side step whose `if:` reads `inputs.release`. A skip written another way (a shell test, a matrix exclude) is not caught.
+- Three checks of `verify` stay although the self-test cannot reach them (an earlier check always fires first); they are kept as guards.
 
 ## B-Side editor step E8: judgement calls (2026-12-01, all review)
 
