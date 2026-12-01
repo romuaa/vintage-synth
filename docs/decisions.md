@@ -141,7 +141,7 @@ dated log below has the reasons.
 ## Packaging for 0.10.0: judgement calls (2026-12-01, all review)
 
 **Orchestrator**
-- F2 ("one repository release with zips for both plugins") is read as one zip per plugin and platform: six zips and the checksum file. Nobody has to install both, and a Vintage zip stays what it was in 0.9.0. The other reading, one zip per platform holding both bundles, was not taken.
+- Confirmed by the owner as F28: F2 ("one repository release with zips for both plugins") is read as one zip per plugin and platform: six zips and the checksum file. Nobody has to install both, and a Vintage zip stays what it was in 0.9.0. The other reading, one zip per platform holding both bundles, was not taken.
 - The release run builds like a normal run (both plugins); the option that left B-Side out stays for developers only.
 - B-Side's `INSTALL.txt` and the release notes call B-Side a beta, with the same sentence about parameters and saved state that Vintage 0.9.0 carried.
 - Vintage's identity file is not touched; B-Side gets its own, checked the same way. Each zip is searched for the other product's identity.
@@ -305,6 +305,8 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F25 | Marks when the table sets the cutoff (9.9.7). | **Decided 2026-11-30, as recommended:** "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. **Corrected reading (2026-12-01, orchestrator, review):** the two are marked only while the table sets the cutoff from the note-on (a `cutoff` command). A table that only sweeps starts from the Cutoff control, so key follow and velocity still act (measured on a voice); there the Cutoff says "the table moves it from here" and the two are not marked. |
 | F26 | How the editor steps come in. | **One pull request** for E1c to E7 (branch `bside/pages`), one CI run; "dispatch when ready, merge when green" (2026-11-30). |
 | F27 | Typing into text fields inside the plugin window on macOS. A reading of the framework's source said a VST3 host does not deliver plain keys while the editor is built with "does not want keyboard focus" (both plugins are). | **Fact from the owner (2026-11-30): in Vintage 0.9.0, typing a slider's value and searching in the Browser work properly on macOS.** So the source reading does not hold in the owner's host. The owner's answers were "on" for B-Side and "leave" for Vintage, given before this fact was weighed. Orchestrator (review): B-Side keeps the same setting as Vintage (off) until the owner has tried the table text in the host; "on" (with its cost: the space bar and single-key host shortcuts can stop reacting after a click in the plugin) is switched in only if typing fails there. |
+| F28 | The zips of a release with both plugins (the reading of F2). | **"Six zips"** (2026-12-01): one zip per plugin and platform, plus the checksum file. |
+| F29 | What the release says about maturity. | **Both plugins are a public beta** (2026-12-01): the release notes and each plugin's install text say so; parameters and saved state can still change before 1.0.0. |
 
 Orchestrator's calls, all **(review)**:
 
