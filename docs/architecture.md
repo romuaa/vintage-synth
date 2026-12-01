@@ -4388,7 +4388,10 @@ compiled table whenever `tableGeneration (part)` changes; editor only.
   the note-off (the waveform bits, the sync bit and the ring bit of the control register are three
   fields; each envelope stage is one). When that first write comes after step 0, the control's own value
   sounds until then and the caption says from when: "table from step 41: 14.3 kHz (2000)" (steps counted
-  from 1). "set later by the table" when the lane has the command but the run does not reach it (rows reached only later, or never:
+  from 1). On a line shared by several controls (sync and ring), ", then moves" follows each member whose own
+  field moves, the members then parted by "; "; where the line is narrow the wording may leave "table"
+  to the badge and say "both move". A wave written with the chip's test bit is named with it
+  ("Saw+Test"). "set later by the table" when the lane has the command but the run does not reach it (rows reached only later, or never:
   a static scan cannot tell, and the caption says so).
 - **Run inputs:** a caption is computed again when a value its run starts from changes: the oscillator's
   pulse width for a pulse lane that sweeps or ping-pongs; the cutoff, key follow and velocity to cutoff
