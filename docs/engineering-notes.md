@@ -3,6 +3,19 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## Packaging for both plugins (2026-12-01)
+
+| Problem | Cause | Fix / rule |
+|---|---|---|
+| The uninstall text of 0.9.0 would have deleted the other plugin's saved sounds once two plugins ship. | It named the shared parent folder `Documents/Exitium`. | A text about user data names the product's own folder; the gate compares it with the code's `kPresetProductFolder`. |
+| Nine checks could be removed from the packer and its self-test still passed (review); a full run found 32 of 97. | The self-test had a case per idea, not per refusal. | A checker's self-test is proven by a mutation run over every refusal: disable each one, and the self-test must fail. Survivors are fixed or justified by name. |
+| A gate rule comparing the two identity files could never fail on macOS. | `sed 's/a\|b//'`: BSD sed has no `\|` in basic expressions, so nothing matched and two empty lists were "different enough". | Use `sed -E` with `(a|b)`. A rule that compares extracted values first checks that it extracted any. |
+| The search for the other product's name skipped UTF-16 in the text files. | Only the bundle scan stripped NUL bytes. | One search routine for every file of a zip. |
+| A mutation of a `die` in an option-parsing loop hung the run. | Without the exit the loop never consumed its argument. | Mutation runners use a timeout per mutant and count a hang as caught. |
+| `v=$(cmd \| grep -o ...)` ended the script silently when nothing matched. | `set -e` with `pipefail`: grep's exit 1 is the pipeline's. | Add `\|\| true` where "no match" is a valid result. |
+| The script passed here and could have failed on a stock Mac. | Homebrew's bash 5 is first in `PATH`; macOS ships bash 3.2. | Run shell scripts meant for macOS once under `/bin/bash` before handing over. |
+| A refusal of `pack` was "proven" by a case that failed for another reason. | The case used an invalid commit, so a later check rejected it whatever the bundle looked like. | A negative case makes exactly one thing wrong and asserts the message of the refusal it is for. |
+
 ## B-Side: the reported tail (2026-11-28)
 
 - **Diagnose before writing the rule.** The contract first named "table releases are not counted" as the cause. The

@@ -87,8 +87,32 @@ first when resuming.
     table text in a macOS host (F27: the build setting is the same as Vintage's, where
     typing works; "on" only if it fails); press the space bar after a click in the
     plugin (does the host's transport still start).
-  - **Next:** step 5, packaging (the contract of `docs/architecture.md` 10.1 to 10.3
-    is amended first), then step 6, release 0.10.0.
+  - **Step 5, packaging for both plugins (2026-12-01): merged** (pull request 60, the
+    owner's "dispatch, merge when green"; CI run 46653666651 on `39cab0f`,
+    `targets=no-macos`: every job green at the first attempt; the three release jobs
+    do not run in a normal run). Six zips and the checksum file (F28), both
+    plugins a public beta in the texts (F29); contract `docs/architecture.md` section 10.
+    Implementer (sonnet), independent review (opus), one fix round. The review's one
+    must-fix: the uninstall text told users to delete `Documents/Exitium`, which would
+    have deleted the other plugin's sounds; each text now names its own folder. The
+    self-test's mutation run: 97 checks of `pack` and `verify` disabled one at a time, 94
+    caught, 3 survive because an earlier check always fires first ("the zip is empty"
+    after "cannot read the zip"; "unexpected top-level entries" and "missing file:
+    bundle" after the entry-list comparison). The mutation run does not cover `sums`,
+    `changelog`, `tag-check` and `repo-public`.
+    **Not verified, and not verifiable before the version bump:** the release path of
+    `build.yml` (jobs `pack`, `zip-smoke`, `package`) has never run; a release run for the
+    published 0.9.0 stops in its first job. Windows and Linux zips were checked locally
+    with synthetic bundles only (real headers and `moduleinfo.json`, no real binary), so
+    the search for the other plugin's name has not seen real Windows or Linux x86_64
+    binaries. Both are proven by the rehearsal run of step 6.
+  - **Next:** step 6, release 0.10.0: version bump (`project(VERSION)`,
+    `scripts/dev-host.sh`, the changelog heading), the rehearsal release run on the
+    owner's go-ahead, the owner's install from the zips, the owner publishes. B-Side's
+    identity freezes at that publication.
+  - **For the owner's review before the release:** B-Side's `THIRD-PARTY.txt` says its
+    chip tables and reference data are the project's own and no third-party component
+    (they are own fits to data produced with the developer tool outside the repository).
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

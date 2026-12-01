@@ -138,6 +138,26 @@ dated log below has the reasons.
 - Stub signatures fixed beyond the contract's wording: `stepSpeedSentence`, `stepSpeedPlayLine`, `stepSpeedBrowserLine`; `ChipFilterResponse` as prepare, update once, then read 321 points; `PartParamReader` (a part's parameters from the mirror, equal to the processor's own read).
 - The editor-destroyed-during-a-gesture test checks that no gesture stays open; it cannot tell the editor's own cancel calls from the controls' (both end the gesture).
 
+## Packaging for 0.10.0: judgement calls (2026-12-01, all review)
+
+**Orchestrator**
+- Confirmed by the owner as F28: F2 ("one repository release with zips for both plugins") is read as one zip per plugin and platform: six zips and the checksum file. Nobody has to install both, and a Vintage zip stays what it was in 0.9.0. The other reading, one zip per platform holding both bundles, was not taken.
+- The release run builds like a normal run (both plugins); the option that left B-Side out stays for developers only.
+- Confirmed by the owner as F29: both plugins' `INSTALL.txt` and the release notes say "public beta" with the same weight, from one shared text (`BETA-NOTE.txt`), with no wording tied to a version.
+- The uninstall text names the plugin's own sounds folder and says to leave `Documents/Exitium` alone. This changes Vintage's `INSTALL.txt` against 0.9.0; the old sentence would delete the other plugin's sounds.
+- The folder is written `Exitium/B-Side` with a forward slash in the Windows text too.
+- Vintage's identity file is not touched; B-Side gets its own, checked the same way. Each zip is searched for the other product's identity.
+- The workflow's release path cannot be run before the version is 0.10.0 (a run for the published 0.9.0 stops in its first job): its test is the rehearsal in the release step.
+
+**Implementer (sonnet)**
+- The templates are shared by both products: placeholders `@PRODUCT@`, `@BUNDLE@`, `@SLUG@`, `@SOUNDS@`, and blocks between `@BEGIN_<PRODUCT>@` and `@END_<PRODUCT>@` that only that product keeps. Any `@WORD` left in a rendered text is refused.
+- `host_smoke` gets `--profile vintage|bside` for the zip smoke test.
+- The `pack` job's time limit is 30 minutes. The draft's title is "Exitium Vintage Synth and Exitium B-Side <version>".
+- B-Side's `THIRD-PARTY.txt` is Vintage's list plus one paragraph: the same list holds, and the chip tables and reference data are the project's own. `verify` recognises the paragraph by its first sentence.
+- Test hooks, not user options: `VS_PACKAGE_TEMPLATES`, `VS_PACKAGE_SOURCE_REPO`, `VS_PACKAGE_LICENSE`, `VS_PACKAGE_OFL`, `VS_SELFTEST_FAILFAST`.
+- The gate's rule against leaving B-Side out of a release run reads the workflow as text and YAML: it refuses any `VS_BUILD_BSIDE` or `RELEASE_BUILD` in a workflow, and a B-Side step whose `if:` reads `inputs.release`. A skip written another way (a shell test, a matrix exclude) is not caught.
+- Three checks of `verify` stay although the self-test cannot reach them (an earlier check always fires first); they are kept as guards.
+
 ## B-Side editor step E8: judgement calls (2026-12-01, all review)
 
 **Orchestrator**
@@ -296,6 +316,8 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F25 | Marks when the table sets the cutoff (9.9.7). | **Decided 2026-11-30, as recommended:** "Key follow" and "Playing softer closes the filter by" are also marked as having no effect. The other option: mark only Cutoff. **Corrected reading (2026-12-01, orchestrator, review):** the two are marked only while the table sets the cutoff from the note-on (a `cutoff` command). A table that only sweeps starts from the Cutoff control, so key follow and velocity still act (measured on a voice); there the Cutoff says "the table moves it from here" and the two are not marked. |
 | F26 | How the editor steps come in. | **One pull request** for E1c to E7 (branch `bside/pages`), one CI run; "dispatch when ready, merge when green" (2026-11-30). |
 | F27 | Typing into text fields inside the plugin window on macOS. A reading of the framework's source said a VST3 host does not deliver plain keys while the editor is built with "does not want keyboard focus" (both plugins are). | **Fact from the owner (2026-11-30): in Vintage 0.9.0, typing a slider's value and searching in the Browser work properly on macOS.** So the source reading does not hold in the owner's host. The owner's answers were "on" for B-Side and "leave" for Vintage, given before this fact was weighed. Orchestrator (review): B-Side keeps the same setting as Vintage (off) until the owner has tried the table text in the host; "on" (with its cost: the space bar and single-key host shortcuts can stop reacting after a click in the plugin) is switched in only if typing fails there. |
+| F28 | The zips of a release with both plugins (the reading of F2). | **"Six zips"** (2026-12-01): one zip per plugin and platform, plus the checksum file. |
+| F29 | What the release says about maturity. | **Both plugins are a public beta** (2026-12-01): the release notes and each plugin's install text say so; parameters and saved state can still change before 1.0.0. |
 
 Orchestrator's calls, all **(review)**:
 

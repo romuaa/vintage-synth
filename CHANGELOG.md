@@ -82,6 +82,28 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   byte-identical before and after. Shared editor code changed in where a mark is drawn (`BoundComponent`); Vintage
   draws no such mark differently (its screenshots are identical).
 
+### Packaging for both plugins (2026-12-01)
+- **A release now holds six zips,** one per plugin and platform (`Exitium-Vintage-Synth-<version>-<OS>.zip`,
+  `Exitium-B-Side-<version>-<OS>.zip`), and `SHA256SUMS.txt` (owner decision F28). The release run builds both
+  plugins, packs and verifies each zip, loads each in a host on macOS, Windows x64 and Linux x86_64, and creates a
+  draft release. Nothing is published by this change, and the version is still 0.9.0.
+- **The packer knows two products** (`scripts/package-release.sh pack --product vintage|bside`). B-Side has its own
+  frozen identity file (`resources/release/IDENTITY-BSIDE.txt`); Vintage's is untouched. Every zip is searched for
+  the other plugin's identifiers and full name (bundle and texts, also as UTF-16), and refused if one is found.
+- **Both plugins are called a public beta** in every `INSTALL.txt` and in the release notes (owner decision F29).
+- **Uninstall advice names the plugin's own folder** (`Documents/Exitium/Vintage Synth`, `Documents/Exitium/B-Side`)
+  and says to leave `Exitium` itself alone. The 0.9.0 text told users to delete `Exitium`, which with two plugins
+  would have deleted the other plugin's saved sounds.
+- **A Vintage zip is what 0.9.0 shipped** except for those two passages of `INSTALL.txt` (same entries, modes and
+  dates; `LICENSE`, `SOURCE` and `THIRD-PARTY` byte-identical; compared with the packer on `main`).
+- **The packer's self-test proves its refusals:** removing any one of the 97 checks of `pack` and `verify` makes the
+  self-test fail, except three that an earlier check always covers (listed in `docs/status.md`).
+- **The local gate** packs and verifies both macOS zips, holds both identity files against `CMakeLists.txt`
+  (class IDs compared whole), checks the uninstall folders against the code's preset folders, and refuses a
+  workflow that leaves B-Side out of a release run.
+- **Not proven yet:** the release path of the workflow cannot run before the version is 0.10.0. Its first run is
+  the rehearsal of the release step. The name search has not seen real Windows or Linux x86_64 binaries.
+
 ### B-Side: the reported tail covers what sounds (2026-11-28)
 - **The tail B-Side reports to the host is no longer shorter than the sound.** It was 3 times the longest release
   parameter; 14 factory programs still sounded 0.02 to 0.38 s after it (A6 and A7 among them), and a table could make

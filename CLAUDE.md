@@ -46,8 +46,8 @@ never assumed: ask the owner, then record the answer there.
 - **Identity:** company "Exitium"; Vintage `com.exitium.vintagesynth`, codes `Exit` / `Vsy1`;
   B-Side `com.exitium.bside`, code `Bsy1`. **Never change these after the first release.**
 - **Version 0.9.0 is a public beta:** parameter IDs and the state format freeze at 1.0.0.
-- **Releases:** one unsigned zip per platform, no installers, B-Side excluded
-  (`docs/architecture.md` section 10; skill `release`).
+- **Releases:** one unsigned zip per plugin and platform, no installers; both plugins are a
+  public beta (`docs/architecture.md` section 10; skill `release`).
 - **Budget:** 32 voices at 2× oversampling under 15 % of one core at 48 kHz, effects included.
 - **B-Side reference emulator:** a developer tool outside the repository; never linked, shipped
   or named here. Only generated reference data is committed.
