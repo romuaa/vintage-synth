@@ -12,6 +12,8 @@
 #      tier into the run summary, so the `if:` conditions and the docs cannot drift apart; and build.yml's use of
 #      the tier is read as text: one always-run -LE slow step and one -L slow step with if: tests == full per build
 #      row, the sanitizer job takes the tier from the plan.
+#      resources/release/IDENTITY.txt and IDENTITY-BSIDE.txt agree with CMakeLists.txt (bundle identifier, class
+#      IDs from the manufacturer and plugin code) and share nothing; no workflow turns B-Side off in a release run.
 #   4. Source layout: source/common includes nothing from an instrument directory; the JUCE-free
 #      directories include no JUCE header; no two files differ only by case; no Python bytecode
 #      (`__pycache__/`, `*.pyc`, `*.pyo`) is tracked; no tracked file, text or binary, contains an
@@ -211,19 +213,40 @@ if command -v ruby >/dev/null 2>&1; then
   fi
 fi
 
-# resources/release/IDENTITY.txt (what the release packer expects of a bundle) must agree with CMakeLists.txt:
-# the bundle identifier, and the manufacturer and plugin code that JUCE turns into the class IDs' last 8 bytes.
-mcode=$(sed -n 's/^[[:space:]]*PLUGIN_MANUFACTURER_CODE[[:space:]]*\([A-Za-z0-9]*\).*/\1/p' CMakeLists.txt | head -n 1)
-pcode=$(sed -n 's/^[[:space:]]*PLUGIN_CODE[[:space:]]*\([A-Za-z0-9]*\).*/\1/p' CMakeLists.txt | head -n 1)
-bid=$(sed -n 's/^[[:space:]]*BUNDLE_ID[[:space:]]*"\([^"]*\)".*/\1/p' CMakeLists.txt | head -n 1)
-hex=$(printf '%s%s' "$mcode" "$pcode" | od -An -tx1 | tr -d ' \n' | tr 'a-f' 'A-F')
-id_ok=1
-[[ -n $hex && $(sed -n 's/^bundle-id=//p' resources/release/IDENTITY.txt) == "$bid" ]] || id_ok=0
-cid_n=0
-while IFS= read -r c; do cid_n=$((cid_n + 1)); [[ ${c: -16} == "$hex" ]] || id_ok=0; done < <(sed -n 's/^cid=//p' resources/release/IDENTITY.txt)
-[[ $cid_n -eq 2 ]] || id_ok=0
-if [[ $id_ok -eq 1 ]]; then ok "resources/release/IDENTITY.txt agrees with CMakeLists.txt (bundle id $bid, plugin code $mcode$pcode)"
-else fail "resources/release/IDENTITY.txt disagrees with CMakeLists.txt (bundle id '$bid', codes '$mcode$pcode' = $hex)"; fi
+# resources/release/IDENTITY.txt and IDENTITY-BSIDE.txt (what the release packer expects of a bundle of each
+# product) must agree with the juce_add_plugin block of the product in CMakeLists.txt: the bundle identifier,
+# and the manufacturer and plugin code that JUCE turns into the class IDs' last 8 bytes. Each file holds the
+# bundle identifier and exactly two class IDs.
+check_identity() { # <identity file> <CMake target of the plugin>
+  local file=$1 target=$2 block mcode pcode bid hex id_ok=1 cid_n=0 c
+  block=$(awk -v t="juce_add_plugin($target" 'index($0, t) { f = 1 } f { print } f && /\)[[:space:]]*$/ { exit }' CMakeLists.txt)
+  mcode=$(printf '%s\n' "$block" | sed -n 's/^[[:space:]]*PLUGIN_MANUFACTURER_CODE[[:space:]]*\([A-Za-z0-9]*\).*/\1/p' | head -n 1)
+  pcode=$(printf '%s\n' "$block" | sed -n 's/^[[:space:]]*PLUGIN_CODE[[:space:]]*\([A-Za-z0-9]*\).*/\1/p' | head -n 1)
+  bid=$(printf '%s\n' "$block" | sed -n 's/^[[:space:]]*BUNDLE_ID[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  hex=$(printf '%s%s' "$mcode" "$pcode" | od -An -tx1 | tr -d ' \n' | tr 'a-f' 'A-F')
+  [[ -f $file && -n $bid && ${#hex} -eq 16 ]] || id_ok=0
+  [[ $id_ok -eq 1 && $(sed -n 's/^bundle-id=//p' "$file") == "$bid" ]] || id_ok=0
+  if [[ $id_ok -eq 1 ]]; then
+    while IFS= read -r c; do cid_n=$((cid_n + 1)); [[ ${#c} -eq 32 && ${c: -16} == "$hex" ]] || id_ok=0; done < <(sed -n 's/^cid=//p' "$file")
+    [[ $cid_n -eq 2 ]] || id_ok=0
+  fi
+  if [[ $id_ok -eq 1 ]]; then ok "$file agrees with CMakeLists.txt ($target: bundle id $bid, plugin code $mcode$pcode)"
+  else fail "$file disagrees with CMakeLists.txt ($target: bundle id '$bid', codes '$mcode$pcode' = $hex, $cid_n class ID(s))"; fi
+}
+check_identity resources/release/IDENTITY.txt VintageSynth
+check_identity resources/release/IDENTITY-BSIDE.txt BSide
+# The two products must not share an identity.
+if [[ -f resources/release/IDENTITY.txt && -f resources/release/IDENTITY-BSIDE.txt ]]; then
+  shared=$(sed -n 's/^\(bundle-id\|cid\)=//p' resources/release/IDENTITY.txt resources/release/IDENTITY-BSIDE.txt | sort | uniq -d)
+  if [[ -z $shared ]]; then ok "the two identity files share no bundle identifier and no class ID"
+  else fail "the two identity files share: $shared"; fi
+fi
+
+# A release run builds both plugins (docs/architecture.md 10.2): no workflow switches B-Side off and no condition
+# of build.yml skips a per-plugin step in a release run.
+bad=$(grep -n -E 'VS_BUILD_BSIDE=OFF|RELEASE_BUILD' .github/workflows/*.yml || true)
+if [[ -z $bad ]]; then ok "no workflow turns B-Side off (VS_BUILD_BSIDE=OFF) or skips a step in a release run (RELEASE_BUILD)"
+else fail "a workflow still skips B-Side in a release run: $(echo "$bad" | head -n 3 | tr '\n' '|')"; fi
 
 # 4. Source layout -----------------------------------------------------------------------------
 # source/common/ is shared by every instrument and must not depend on one: no include of
