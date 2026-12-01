@@ -85,8 +85,9 @@ first when resuming.
     code. **Step 4, the editor build, is complete.**
   - **The owner's trial (2026-12-01):** "Editor ok"; typing in the table text works in
     the owner's macOS host (F27 stays as built: no keyboard-focus setting changed).
-    **Still open:** whether the host's transport starts on the space bar after a click
-    in the plugin (the owner tries it from an installed build).
+    The host's transport still starts on the space bar while the plugin window is
+    active; only while the table text has the focus does the space bar type a space.
+    The owner: "ok for now". Nothing is open from the trial.
   - **Step 5, packaging for both plugins (2026-12-01): merged** (pull request 60, the
     owner's "dispatch, merge when green"; CI run 46653666651 on `39cab0f`,
     `targets=no-macos`: every job green at the first attempt; the three release jobs
