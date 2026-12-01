@@ -246,6 +246,15 @@ if [[ -f resources/release/IDENTITY.txt && -f resources/release/IDENTITY-BSIDE.t
   else fail "the two identity files share: $shared"; fi
 fi
 
+# The folder of saved sounds that each INSTALL.txt names for uninstalling (SOUNDS in set_product of the packer)
+# is the product's own kPresetProductFolder (<Documents>/Exitium/<folder>).
+v_hdr=$(sed -n 's/.*kPresetProductFolder = "\([^"]*\)".*/\1/p' source/vintage/presets/VintagePresets.h)
+b_hdr=$(sed -n 's/.*kPresetProductFolder = "\([^"]*\)".*/\1/p' source/bside/presets/BSidePresets.h)
+pk_all=$(sed -n 's/^[[:space:]]*SOUNDS="\([^"]*\)"; OTHER_SOUNDS=.*/\1/p' scripts/package-release.sh)
+v_pk=$(printf '%s\n' "$pk_all" | sed -n 1p); b_pk=$(printf '%s\n' "$pk_all" | sed -n 2p)
+if [[ -n $v_hdr && -n $b_hdr && $v_pk == "$v_hdr" && $b_pk == "$b_hdr" ]]; then ok "the uninstall folders of the INSTALL texts (Exitium/$v_hdr, Exitium/$b_hdr) are the products' kPresetProductFolder"
+else fail "the uninstall folders in scripts/package-release.sh ('$v_pk', '$b_pk') differ from kPresetProductFolder ('$v_hdr', '$b_hdr')"; fi
+
 # A release run builds both plugins (docs/architecture.md 10.2). What this checks, exactly: no workflow file
 # contains the text VS_BUILD_BSIDE or RELEASE_BUILD at all, and no step or job whose own text (name, uses, with,
 # run, env; for a job also its name and needs) mentions B-Side (bside, B-Side, BUNDLE_BSIDE) has an `if:` that
