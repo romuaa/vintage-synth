@@ -218,7 +218,7 @@ fi
 # and the manufacturer and plugin code that JUCE turns into the class IDs' last 8 bytes. Each file holds the
 # bundle identifier and exactly two class IDs.
 check_identity() { # <identity file> <CMake target of the plugin>
-  local file=$1 target=$2 block mcode pcode bid hex id_ok=1 cid_n=0 c
+  local file=$1 target=$2 block mcode pcode bid hex id_ok=1 cid_n=0 got want
   block=$(awk -v t="juce_add_plugin($target" 'index($0, t) { f = 1 } f { print } f && /\)[[:space:]]*$/ { exit }' CMakeLists.txt)
   mcode=$(printf '%s\n' "$block" | sed -n 's/^[[:space:]]*PLUGIN_MANUFACTURER_CODE[[:space:]]*\([A-Za-z0-9]*\).*/\1/p' | head -n 1)
   pcode=$(printf '%s\n' "$block" | sed -n 's/^[[:space:]]*PLUGIN_CODE[[:space:]]*\([A-Za-z0-9]*\).*/\1/p' | head -n 1)
@@ -227,8 +227,12 @@ check_identity() { # <identity file> <CMake target of the plugin>
   [[ -f $file && -n $bid && ${#hex} -eq 16 ]] || id_ok=0
   [[ $id_ok -eq 1 && $(sed -n 's/^bundle-id=//p' "$file") == "$bid" ]] || id_ok=0
   if [[ $id_ok -eq 1 ]]; then
-    while IFS= read -r c; do cid_n=$((cid_n + 1)); [[ ${#c} -eq 32 && ${c: -16} == "$hex" ]] || id_ok=0; done < <(sed -n 's/^cid=//p' "$file")
-    [[ $cid_n -eq 2 ]] || id_ok=0
+    # The whole class IDs: JUCE's two fixed first halves (processor, controller; as in every built moduleinfo.json)
+    # followed by the manufacturer and plugin code.
+    got=$(sed -n 's/^cid=//p' "$file" | sort | tr '\n' ' ')
+    want=$(printf '%s\n' "ABCDEF019182FAEB$hex" "ABCDEF011234ABCD$hex" | sort | tr '\n' ' ')
+    cid_n=$(sed -n 's/^cid=//p' "$file" | grep -c '' || true)
+    [[ $got == "$want" ]] || id_ok=0
   fi
   if [[ $id_ok -eq 1 ]]; then ok "$file agrees with CMakeLists.txt ($target: bundle id $bid, plugin code $mcode$pcode)"
   else fail "$file disagrees with CMakeLists.txt ($target: bundle id '$bid', codes '$mcode$pcode' = $hex, $cid_n class ID(s))"; fi
@@ -237,16 +241,37 @@ check_identity resources/release/IDENTITY.txt VintageSynth
 check_identity resources/release/IDENTITY-BSIDE.txt BSide
 # The two products must not share an identity.
 if [[ -f resources/release/IDENTITY.txt && -f resources/release/IDENTITY-BSIDE.txt ]]; then
-  shared=$(sed -n 's/^\(bundle-id\|cid\)=//p' resources/release/IDENTITY.txt resources/release/IDENTITY-BSIDE.txt | sort | uniq -d)
+  shared=$(sed -n -E 's/^(bundle-id|cid)=//p' resources/release/IDENTITY.txt resources/release/IDENTITY-BSIDE.txt | sort | uniq -d)
   if [[ -z $shared ]]; then ok "the two identity files share no bundle identifier and no class ID"
   else fail "the two identity files share: $shared"; fi
 fi
 
-# A release run builds both plugins (docs/architecture.md 10.2): no workflow switches B-Side off and no condition
-# of build.yml skips a per-plugin step in a release run.
-bad=$(grep -n -E 'VS_BUILD_BSIDE=OFF|RELEASE_BUILD' .github/workflows/*.yml || true)
-if [[ -z $bad ]]; then ok "no workflow turns B-Side off (VS_BUILD_BSIDE=OFF) or skips a step in a release run (RELEASE_BUILD)"
-else fail "a workflow still skips B-Side in a release run: $(echo "$bad" | head -n 3 | tr '\n' '|')"; fi
+# A release run builds both plugins (docs/architecture.md 10.2). What this checks, exactly: no workflow file
+# contains the text VS_BUILD_BSIDE or RELEASE_BUILD at all, and no step or job whose own text (name, uses, with,
+# run, env; for a job also its name and needs) mentions B-Side (bside, B-Side, BUNDLE_BSIDE) has an `if:` that
+# reads `inputs.release`. What it does NOT catch: a skip written another way (a shell test inside `run:`, a
+# matrix exclude, a condition on needs.plan.outputs.release), or an `if:` on a step that treats both plugins in
+# one loop; the self-review of the workflow against 10.2 covers those.
+bad=$(grep -n -E 'VS_BUILD_BSIDE|RELEASE_BUILD' .github/workflows/*.yml || true)
+if [[ -z $bad ]]; then ok "no workflow mentions VS_BUILD_BSIDE or RELEASE_BUILD"
+else fail "a workflow still switches B-Side off or skips a step in a release run: $(echo "$bad" | head -n 3 | tr '\n' '|')"; fi
+if command -v ruby >/dev/null 2>&1; then
+  skip_report=$(ruby -ryaml -e '
+    bad = []
+    Dir[".github/workflows/*.yml"].sort.each do |f|
+      (YAML.load_file(f)["jobs"] || {}).each do |jn, j|
+        if j["if"].to_s.include?("inputs.release") && (jn + j.reject { |k, _| k == "steps" }.to_s).match?(/bside|b-side/i)
+          bad << "#{f}: job #{jn}"
+        end
+        (j["steps"] || []).each do |st|
+          bad << "#{f}: job #{jn}, step #{st["name"] || st["uses"]}" if st["if"].to_s.include?("inputs.release") && st.to_s.match?(/bside|b-side/i)
+        end
+      end
+    end
+    puts bad' 2>&1)
+  if [[ -z $skip_report ]]; then ok "no step or job that mentions B-Side has an if: on inputs.release"
+  else fail "release-only condition on a B-Side step: $skip_report"; fi
+fi
 
 # 4. Source layout -----------------------------------------------------------------------------
 # source/common/ is shared by every instrument and must not depend on one: no include of

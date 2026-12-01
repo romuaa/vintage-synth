@@ -1,6 +1,6 @@
 **Two plugins, one zip per plugin and platform.** `Exitium-Vintage-Synth-<version>-<platform>.zip` holds Exitium Vintage Synth, and `Exitium-B-Side-<version>-<platform>.zip` holds Exitium B-Side (a chip synth). Take the zip for your platform (macOS, Windows or Linux) of the plugin you want; you do not need both plugins. `SHA256SUMS.txt` lists the checksum of every zip.
 
-**Exitium B-Side is a beta in this, its first release.** Its parameters and its saved state can still change before 1.0.0, so a session saved now may not load unchanged in a later version. Exitium Vintage Synth is a public beta as well: its parameter IDs and state format also freeze only at 1.0.0.
+**Both plugins are a public beta.** Their parameters and their saved state can still change before 1.0.0, so a session or a sound you save now may not load unchanged in a later version.
 
 **No installers, no developer signature.** These builds are not signed with a developer certificate and not notarised (the macOS bundles carry only a local ad-hoc signature). Unpack the zip for your platform and follow its `INSTALL.txt`; it explains the one-time step that this needs on macOS and Windows.
 

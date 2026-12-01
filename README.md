@@ -70,8 +70,8 @@ Download the zip for your platform from the [releases page](https://github.com/r
 or build from source. Until v1.0 the parameter set and the saved-state
 format may still change.
 
-A release is one zip per platform (macOS, Windows, Linux) that you unpack and copy into
-your VST3 folder; there are no installers and no code signing yet. Each zip carries an `INSTALL.txt`
+A release holds one zip per plugin and platform (macOS, Windows, Linux) that you unpack and copy into
+your VST3 folder (0.9.0 holds Exitium Vintage Synth only); there are no installers and no code signing yet. Each zip carries an `INSTALL.txt`
 for its platform (folders, the unsigned-plugin warning, uninstall), the licence, a `SOURCE.txt` that
 names the exact commit, and `THIRD-PARTY.txt`. The Windows ARM64 and Linux ARM64 parts of the merged
 bundles are experimental: built and unit-tested, but not run through pluginval and not tuned.
@@ -81,7 +81,7 @@ How the zips are made and checked: [docs/architecture.md](docs/architecture.md) 
 release that the owner publishes. 0.9.0 was built with Vintage only (`-DVS_BUILD_BSIDE=OFF`); from 0.10.0
 on a release run builds both plugins and packs six zips, one per plugin and platform
 (`Exitium-Vintage-Synth-<version>-<platform>.zip` and `Exitium-B-Side-<version>-<platform>.zip`,
-B-Side marked as a beta), plus `SHA256SUMS.txt`.
+both plugins a public beta), plus `SHA256SUMS.txt`.
 
 ## Building
 
@@ -210,8 +210,8 @@ VS_RENDER_DIR=/some/dir build/mac/tests/VintageSynthTests "[.render]"   # auditi
   host smoke test; pluginval on macOS, Windows x64 and Linux x86_64; the VST3 validator; merged
   Windows and Linux bundles; load tests of the Linux x86_64 build in several distributions; a Linux
   job that runs the tests under AddressSanitizer and UBSan. Ninja and a compiler cache keep it fast.
-  With the input `release=true` (and `targets=all`) it builds Vintage only, then packs and verifies
-  the release zips, loads them in a host and creates a draft release; only that last job can write
+  With the input `release=true` (and `targets=all`) it builds and validates both plugins, then packs and verifies
+  the six release zips (three per plugin), loads each in a host and creates a draft release; only that last job can write
   to the repository's releases, and it never publishes.
 - `security` workflow: [Trivy](https://trivy.dev) scans the repository for vulnerable dependencies,
   committed secrets and misconfigurations on every push to `main`, on pull requests and weekly.
@@ -287,7 +287,7 @@ label and a line under it with the table's value, for a note at middle C played 
 sweeps says "the table moves it from here". The cutoff is shown in Hz for the chosen chip model; a host may
 show the old Hz until it redraws after you change the model or variation. On Model A a higher number can give a lower Hz.
 It has no release yet: **B-Side is not part of 0.9.0.** The release run is set up to pack it as a zip of its own per
-platform from 0.10.0 on (a beta; nothing is published until the owner publishes the draft). Pictures: [`docs/screenshots.md`](docs/screenshots.md).
+platform from 0.10.0 on (as a public beta; nothing is published until the owner publishes the draft). Pictures: [`docs/screenshots.md`](docs/screenshots.md).
 
 | B-Side step | Scope | Status |
 |---|---|---|

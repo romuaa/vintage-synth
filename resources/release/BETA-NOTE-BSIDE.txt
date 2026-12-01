@@ -1,5 +1,0 @@
-This is a beta
-  Exitium B-Side is a beta in this first release. Its parameters and its saved state
-  can still change before version 1.0.0, so a session or a program you save now may not
-  load unchanged in a later version.
-

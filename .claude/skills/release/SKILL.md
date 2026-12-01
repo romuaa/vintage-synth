@@ -15,7 +15,7 @@ Contract: `docs/architecture.md` section 10. One release holds both plugins (fro
 Vintage only): **six zips**, one per plugin and platform, and `SHA256SUMS.txt` (seven assets). A zip
 is `Exitium-Vintage-Synth-<v>-<macOS|Windows|Linux>.zip` or `Exitium-B-Side-<v>-<...>.zip` and holds
 one plugin: a plain `.vst3` bundle, `LICENSE.txt`, `THIRD-PARTY.txt`, `SOURCE.txt`, `INSTALL.txt`.
-B-Side is marked a beta (its `INSTALL.txt` and the release notes say so). A plugin's identity (class
+Both plugins are a public beta (each `INSTALL.txt` and the release notes say so, in words that name no release). A plugin's identity (class
 IDs, bundle identifier) is frozen once released: `resources/release/IDENTITY.txt` (Vintage, frozen
 since 0.9.0) and `IDENTITY-BSIDE.txt` (frozen when 0.10.0 is published) are what the packer holds
 every bundle against, and the packer refuses a zip that carries the other plugin's identifiers.
@@ -42,7 +42,7 @@ every bundle against, and the packer refuses a zip that carries the other plugin
    (supported versions), the changelog header and `docs/status.md`.
 
 The texts of the zips are templates in `resources/release/` (`@PRODUCT@`, `@BUNDLE@`, `@SLUG@` and the
-other placeholders, one set for both plugins; the B-Side beta paragraph is `BETA-NOTE-BSIDE.txt` and
+other placeholders, one set for both plugins; the public-beta paragraph of both plugins is `BETA-NOTE.txt`, the uninstall sentence names the plugin's own folder of saved sounds (`@SOUNDS@`) and
 B-Side's third-party remark is a marked block in `THIRD-PARTY.txt`). The local gate (`scripts/preflight.sh`,
 step `mac`) packs both bundles and runs the verifier's self-test for each, so the packer is exercised on
 every full gate.

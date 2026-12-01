@@ -41,8 +41,9 @@ because the file has no signature (see SOURCE.txt for the source code).
 
 Uninstall
   Delete the folder "@BUNDLE@" from where you copied it. Sounds you
-  saved yourself stay in your Documents folder, under Exitium; delete that folder
-  too if you want them gone.
+  saved yourself stay in your Documents folder, in Exitium/@SOUNDS@; delete that
+  folder too if you want them gone. Leave the folder Exitium itself alone: it may hold
+  the sounds of other Exitium plugins.
 
 Source code and licence
   This software is free software under the GNU Affero General Public License,
