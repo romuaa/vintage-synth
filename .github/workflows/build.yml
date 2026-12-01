@@ -34,12 +34,12 @@ name: build
 #  - Every job has a timeout, so a hung test can't burn hours. The security workflow (cheap,
 #    Linux only) is separate and keeps its own triggers.
 #  - Release (docs/architecture.md section 10): `-f release=true -f targets=all` runs everything above
-#    with Vintage only (-DVS_BUILD_BSIDE=OFF: B-Side is not built, validated, uploaded or merged),
-#    then the jobs pack (three zips + SHA256SUMS.txt, scripts/package-release.sh), zip-smoke
-#    (host_smoke against the bundle unpacked from each zip) and package (a DRAFT GitHub release
-#    v<version>; the only job with contents: write). Nothing is published and no tag is created:
-#    the owner publishes the draft by hand. It refuses a version that already has a published
-#    release and a CHANGELOG.md without a section for the version.
+#    for both plugins (a release run builds, validates and merges exactly what a normal run does),
+#    then the jobs pack (six zips, three per plugin, + SHA256SUMS.txt, scripts/package-release.sh),
+#    zip-smoke (host_smoke against each plugin's bundle unpacked from its zip) and package (a DRAFT
+#    GitHub release v<version> with seven assets; the only job with contents: write). Nothing is
+#    published and no tag is created: the owner publishes the draft by hand. It refuses a version
+#    that already has a published release and a CHANGELOG.md without a section for the version.
 on:
   workflow_dispatch:
     inputs:
@@ -54,7 +54,7 @@ on:
         options: [full, smoke]
         default: full
       release:
-        description: "Release run: Vintage only, then pack the zips and create a DRAFT release (needs targets=all and tests=full)"
+        description: "Release run: both plugins, then pack the six zips and create a DRAFT release (needs targets=all and tests=full)"
         type: boolean
         default: false
 
@@ -82,8 +82,6 @@ env:
   # the VST3 validator, the architecture and dependency checks, the artifact and the bundle merge run per plugin.
   BUNDLE_VINTAGE: Exitium Vintage Synth.vst3
   BUNDLE_BSIDE: Exitium B-Side.vst3
-  # "true" in a release run: Vintage only (every per-plugin step below skips B-Side).
-  RELEASE_BUILD: ${{ inputs.release && 'true' || 'false' }}
   # Steinberg VST3 SDK, built only for its `validator` tool (MIT; not linked into the plugin).
   # Pinned by commit SHA; the tag is for humans. Bump both together, deliberately.
   VST3_SDK_TAG: v3.8.1_build_84
@@ -201,7 +199,7 @@ jobs:
           # An existing tag v<version> must point at this commit (the draft is created for it).
           bash scripts/package-release.sh tag-check "$version" "$GITHUB_SHA"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "- release run for version \`$version\` (Vintage only; draft release v$version)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- release run for version \`$version\` (both plugins, six zips; draft release v$version)" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: ${{ matrix.name }}
@@ -316,7 +314,6 @@ jobs:
           -DCMAKE_C_COMPILER_LAUNCHER=${{ matrix.cache }}
           -DCMAKE_CXX_COMPILER_LAUNCHER=${{ matrix.cache }}
           ${{ runner.os == 'Windows' && '-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl' || '' }}
-          ${{ inputs.release && '-DVS_BUILD_BSIDE=OFF' || '' }}
           ${VS_VST3_VALIDATOR:+-DVS_VST3_VALIDATOR="$VS_VST3_VALIDATOR"}
 
       - name: Build
@@ -350,8 +347,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          pairs=("VintageSynth|Exitium Vintage Synth")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("BSide|Exitium B-Side")
+          pairs=("VintageSynth|Exitium Vintage Synth" "BSide|Exitium B-Side")
           for pair in "${pairs[@]}"; do
             target=${pair%%|*}; name=${pair#*|}
             archs=$(lipo -archs "build/${target}_artefacts/Release/VST3/$name.vst3/Contents/MacOS/$name")
@@ -367,8 +363,7 @@ jobs:
           curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
           echo "$PLUGINVAL_SHA256_MACOS  pv.zip" | shasum -a 256 -c -
           unzip -q pv.zip
-          pairs=("VintageSynth|$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("BSide|$BUNDLE_BSIDE")
+          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
           for pair in "${pairs[@]}"; do
             pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process \
               --skip-gui-tests "build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}"
@@ -382,8 +377,7 @@ jobs:
           curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip"
           echo "$PLUGINVAL_SHA256_WINDOWS  pv.zip" | sha256sum -c -
           unzip -q pv.zip
-          pairs=("VintageSynth|$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("BSide|$BUNDLE_BSIDE")
+          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
           for pair in "${pairs[@]}"; do
             ./pluginval.exe --strictness-level 10 --validate-in-process \
               --skip-gui-tests "build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}"
@@ -396,8 +390,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pairs=("VintageSynth|$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("BSide|$BUNDLE_BSIDE")
+          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
           for pair in "${pairs[@]}"; do
             dir="build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}/Contents/${{ matrix.arch_dir }}"
             echo "=== ${pair#*|}"
@@ -432,8 +425,7 @@ jobs:
           # upstream in JUCE 04e167d646); the wrapper runs it under gdb and accepts that one signature
           # only. Delete it when a pluginval Linux build with JUCE 9.0.2 or newer runs on glibc 2.35.
           command -v gdb >/dev/null || sudo apt-get install -y -qq gdb
-          pairs=("VintageSynth|$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("BSide|$BUNDLE_BSIDE")
+          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
           for pair in "${pairs[@]}"; do
             xvfb-run -a sh scripts/linux-check/pluginval-run.sh ./pluginval --strictness-level 10 --validate-in-process \
               --skip-gui-tests "build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}"
@@ -446,7 +438,6 @@ jobs:
           path: build/VintageSynth_artefacts/Release/VST3/${{ env.BUNDLE_VINTAGE }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.RELEASE_BUILD != 'true'
         with:
           name: vst3-bside-${{ matrix.name }}
           retention-days: 7
@@ -455,7 +446,7 @@ jobs:
       # Release runs: the host_smoke program of the three rows whose zips are loaded in a host
       # (the zip-smoke job runs it against the bundle unpacked from the zip, contract 10.4).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.RELEASE_BUILD == 'true' && contains(fromJSON('["macos-universal","windows-x64","linux-x64"]'), matrix.name)
+        if: inputs.release && contains(fromJSON('["macos-universal","windows-x64","linux-x64"]'), matrix.name)
         with:
           name: host-smoke-${{ matrix.name }}
           retention-days: 7
@@ -543,7 +534,6 @@ jobs:
           path: ${{ env.BUNDLE_VINTAGE }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.RELEASE_BUILD != 'true'
         with:
           name: vst3-bside-linux-x64
           path: ${{ env.BUNDLE_BSIDE }}
@@ -560,8 +550,7 @@ jobs:
           start=$(date +%s)
           docker pull -q "${{ matrix.image }}" >/dev/null
           rc=0
-          bundles=("/w/$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || bundles+=("/w/$BUNDLE_BSIDE")
+          bundles=("/w/$BUNDLE_VINTAGE" "/w/$BUNDLE_BSIDE")
           docker run --rm -v "$PWD":/w -w /w "${{ matrix.image }}" \
             sh /w/scripts/linux-check/distro-check.sh "${{ matrix.pm }}" "${{ matrix.expect }}" "${{ matrix.pkgs }}" \
             "${bundles[@]}" || rc=$?
@@ -581,15 +570,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: vst3-vintage-windows-arm64, path: vintage-arm64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.RELEASE_BUILD != 'true'
         with: { name: vst3-bside-windows-x64, path: bside-x64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.RELEASE_BUILD != 'true'
         with: { name: vst3-bside-windows-arm64, path: bside-arm64 }
       - name: Merge
         run: |
-          pairs=("vintage|$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("bside|$BUNDLE_BSIDE")
+          pairs=("vintage|$BUNDLE_VINTAGE" "bside|$BUNDLE_BSIDE")
           for pair in "${pairs[@]}"; do
             plugin=${pair%%|*}; bundle=${pair#*|}
             mkdir -p "merged-$plugin/$bundle"
@@ -604,7 +590,6 @@ jobs:
           retention-days: 7
           path: merged-vintage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.RELEASE_BUILD != 'true'
         with:
           name: vst3-bside-windows-universal
           retention-days: 7
@@ -623,15 +608,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: vst3-vintage-linux-arm64, path: vintage-arm64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.RELEASE_BUILD != 'true'
         with: { name: vst3-bside-linux-x64, path: bside-x64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.RELEASE_BUILD != 'true'
         with: { name: vst3-bside-linux-arm64, path: bside-arm64 }
       - name: Merge
         run: |
-          pairs=("vintage|$BUNDLE_VINTAGE")
-          [[ "$RELEASE_BUILD" == true ]] || pairs+=("bside|$BUNDLE_BSIDE")
+          pairs=("vintage|$BUNDLE_VINTAGE" "bside|$BUNDLE_BSIDE")
           for pair in "${pairs[@]}"; do
             plugin=${pair%%|*}; bundle=${pair#*|}
             mkdir -p "merged-$plugin/$bundle"
@@ -646,7 +628,6 @@ jobs:
           retention-days: 7
           path: merged-vintage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.RELEASE_BUILD != 'true'
         with:
           name: vst3-bside-linux-universal
           retention-days: 7
@@ -722,14 +703,14 @@ jobs:
 
   # ---- Release (docs/architecture.md section 10): only when the run was dispatched with release=true ----
 
-  # Pack the three zips from the validated bundles and verify each zip from the zip alone. Runs on macOS
-  # because the macOS zip needs ditto, lipo and codesign; the Windows and Linux zips need only `zip`.
+  # Pack the six zips (three per plugin) from the validated bundles and verify each zip from the zip alone.
+  # Runs on macOS because the macOS zips need ditto, lipo and codesign; the Windows and Linux zips need only `zip`.
   pack:
     name: pack release zips
     needs: [plan, build, windows-bundle, linux-bundle, linux-distros, linux-sanitizers]
     if: ${{ needs.plan.outputs.release == 'true' }}
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
@@ -737,28 +718,43 @@ jobs:
         with:
           persist-credentials: false
 
+      # Per plugin: the macOS bundle (the artifact is the bundle itself) and the merged Windows and Linux
+      # bundles (the artifact holds "<bundle>.vst3/").
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: vst3-vintage-macos-universal, path: "in/macos/Exitium Vintage Synth.vst3" }
+        with: { name: vst3-vintage-macos-universal, path: "in/vintage/macos/Exitium Vintage Synth.vst3" }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: vst3-vintage-windows-universal, path: in/windows }
+        with: { name: vst3-vintage-windows-universal, path: in/vintage/windows }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: vst3-vintage-linux-universal, path: in/linux }
+        with: { name: vst3-vintage-linux-universal, path: in/vintage/linux }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: vst3-bside-macos-universal, path: "in/bside/macos/Exitium B-Side.vst3" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: vst3-bside-windows-universal, path: in/bside/windows }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: vst3-bside-linux-universal, path: in/bside/linux }
 
       - name: Pack
         run: |
           set -euo pipefail
-          for plat in macos windows linux; do
-            bash scripts/package-release.sh pack --platform "$plat" --bundle "in/$plat/$BUNDLE_VINTAGE" \
-              --version "$VERSION" --commit "$GITHUB_SHA" --out release \
-              --repository-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          for pair in "vintage|$BUNDLE_VINTAGE" "bside|$BUNDLE_BSIDE"; do
+            product=${pair%%|*}; bundle=${pair#*|}
+            for plat in macos windows linux; do
+              bash scripts/package-release.sh pack --product "$product" --platform "$plat" --bundle "in/$product/$plat/$bundle" \
+                --version "$VERSION" --commit "$GITHUB_SHA" --out release \
+                --repository-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            done
           done
           ls -l release
+          # Three zips per plugin, nothing else.
+          [[ $(find release -maxdepth 1 -name '*.zip' | wc -l | tr -d ' ') -eq 6 ]] || { echo "expected six zips in release/" >&2; exit 1; }
 
       - name: Verify every zip, self-test the verifier, write the checksums
         run: |
           set -euo pipefail
           for z in release/*.zip; do bash scripts/package-release.sh verify --license LICENSE "$z"; done
+          # The self-test of each plugin, on its macOS zip (it rebuilds bad zips of that product's identity).
           bash scripts/package-release.sh selftest "release/Exitium-Vintage-Synth-$VERSION-macOS.zip"
+          bash scripts/package-release.sh selftest "release/Exitium-B-Side-$VERSION-macOS.zip"
           bash scripts/package-release.sh sums release
           bash scripts/package-release.sh sums release --check
           {
@@ -774,8 +770,9 @@ jobs:
           retention-days: 14
           path: release
 
-  # The unpacked zips load in a host (host_smoke against the bundle taken from the zip), on the three
-  # platforms with a validated host: macOS, Windows x64 and Linux x86_64.
+  # The unpacked zips load in a host (host_smoke against each plugin's bundle taken from its zip: the
+  # profile vintage for Exitium Vintage Synth, bside for Exitium B-Side, the two ctest tests host_smoke and
+  # host_smoke_bside), on the three platforms with a validated host: macOS, Windows x64 and Linux x86_64.
   zip-smoke:
     name: zip smoke (${{ matrix.zip }})
     needs: [plan, pack]
@@ -805,42 +802,50 @@ jobs:
           sudo apt-get install -y --no-install-recommends libasound2 libfreetype6 libfontconfig1 libx11-6 libxext6 \
             libxrandr2 libxinerama1 libxcursor1 libxrender1 libxcomposite1 libxi6 xvfb xauth
 
-      - name: Unpack the zip (Windows)
+      # Both zips of the platform, each into its own top-level folder of "unpacked".
+      - name: Unpack both zips (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Expand-Archive -Path "release/Exitium-Vintage-Synth-$env:VERSION-$env:ZIP.zip" -DestinationPath unpacked
+        run: |
+          foreach ($prefix in 'Exitium-Vintage-Synth', 'Exitium-B-Side') {
+            Expand-Archive -Path "release/$prefix-$env:VERSION-$env:ZIP.zip" -DestinationPath unpacked
+          }
 
-      - name: Unpack the zip (macOS, Linux)
+      - name: Unpack both zips (macOS, Linux)
         if: runner.os != 'Windows'
         run: |
           set -euo pipefail
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            ditto -x -k "release/Exitium-Vintage-Synth-$VERSION-$ZIP.zip" unpacked
-          else
-            unzip -q "release/Exitium-Vintage-Synth-$VERSION-$ZIP.zip" -d unpacked
-          fi
+          for prefix in Exitium-Vintage-Synth Exitium-B-Side; do
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              ditto -x -k "release/$prefix-$VERSION-$ZIP.zip" unpacked
+            else
+              unzip -q "release/$prefix-$VERSION-$ZIP.zip" -d unpacked
+            fi
+          done
 
-      - name: host_smoke against the unpacked bundle
+      - name: host_smoke against each unpacked bundle
         shell: bash
         run: |
           set -euo pipefail
           # Absolute native paths on every platform (pwd -W gives C:/... in Git Bash).
           if [[ "$RUNNER_OS" == Windows ]]; then root=$(pwd -W); else root=$(pwd); fi
-          bundle="$root/unpacked/Exitium Vintage Synth $VERSION/Exitium Vintage Synth.vst3"
-          test -d "$bundle"
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            "$root/smoke/host_smoke.exe" --profile vintage "$bundle"
-          else
-            chmod +x "$root/smoke/host_smoke"
-            if [[ "$RUNNER_OS" == Linux ]]; then
-              xvfb-run -a "$root/smoke/host_smoke" --profile vintage "$bundle"
+          [[ "$RUNNER_OS" == Windows ]] || chmod +x "$root/smoke/host_smoke"
+          for pair in "vintage|Exitium Vintage Synth" "bside|Exitium B-Side"; do
+            profile=${pair%%|*}; name=${pair#*|}
+            bundle="$root/unpacked/$name $VERSION/$name.vst3"
+            test -d "$bundle"
+            echo "=== $name ($profile profile): $bundle"
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              "$root/smoke/host_smoke.exe" --profile "$profile" "$bundle"
+            elif [[ "$RUNNER_OS" == Linux ]]; then
+              xvfb-run -a "$root/smoke/host_smoke" --profile "$profile" "$bundle"
             else
-              "$root/smoke/host_smoke" --profile vintage "$bundle"
+              "$root/smoke/host_smoke" --profile "$profile" "$bundle"
             fi
-          fi
+          done
 
-  # The ONLY job with write access. Creates (or replaces) the DRAFT release v<version> with the zips,
-  # the checksums and the CHANGELOG section as its text. Nothing is published and no tag is created
+  # The ONLY job with write access. Creates (or replaces) the DRAFT release v<version> with the six zips,
+  # the checksums (seven assets) and the CHANGELOG section as its text. Nothing is published and no tag is created
   # until the owner publishes the draft. Refuses a version that already has a published release.
   package:
     name: package (draft release)
@@ -865,13 +870,15 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$VERSION"
-          # The files must be the ones the pack job verified.
+          # The files must be the ones the pack job verified: six zips (three per plugin) and the checksum file.
+          [[ $(find release -maxdepth 1 -name '*.zip' | wc -l | tr -d ' ') -eq 6 ]] || { echo "expected six zips in release/" >&2; exit 1; }
           bash scripts/package-release.sh sums release --check
           # SOURCE.txt promises a reachable source: no draft for a private repository. The tag must be absent
           # or point at this commit.
           bash scripts/package-release.sh repo-public
           bash scripts/package-release.sh tag-check "$VERSION" "$GITHUB_SHA"
-          # The release text: a fixed header (unsigned, experimental ARM64 builds) and the CHANGELOG section.
+          # The release text: a fixed header (which zip is which plugin, B-Side a beta, unsigned, experimental ARM64
+          # builds) and the CHANGELOG section.
           { cat resources/release/RELEASE-NOTES-HEADER.md; bash scripts/package-release.sh changelog "$VERSION" CHANGELOG.md; } > release-notes.md
           # Existing releases with this tag: a published one stops the run; a draft is replaced (deleted and
           # created again, so its assets and target are exactly this run's).
@@ -890,5 +897,5 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done < existing.txt
           gh release create "$tag" release/*.zip release/SHA256SUMS.txt \
-            --draft --target "$GITHUB_SHA" --title "Exitium Vintage Synth $VERSION" --notes-file release-notes.md
+            --draft --target "$GITHUB_SHA" --title "Exitium Vintage Synth and Exitium B-Side $VERSION" --notes-file release-notes.md
           echo "Draft release $tag created for commit $GITHUB_SHA. Publish it by hand when the owner gate is passed." >> "$GITHUB_STEP_SUMMARY"

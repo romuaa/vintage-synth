@@ -1,0 +1,5 @@
+This is a public beta
+  @PRODUCT@ is a public beta. Its parameters and its saved state can still change
+  before version 1.0.0, so a session or a sound you save now may not load unchanged in
+  a later version.
+
