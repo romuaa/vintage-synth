@@ -4,9 +4,47 @@ Where the project is, what is parked, what comes next, and the history of what w
 The orchestrator keeps this file current; `CLAUDE.md` links here. Read "Where the project is"
 first when resuming.
 
-## Where the project is (2026-11-27) — read this first when resuming
+## Where the project is (2026-12-02) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-11-29).**
+**RESUME EXACTLY HERE (written 2026-12-02): release 0.10.0 is a draft, waiting for the owner.**
+- **State.** `main` is at `1497c88` with version 0.10.0. Steps 1 to 5 of the plan below are
+  merged. The rehearsal release run (46739528702 on `1497c88`, `targets=all`,
+  `release=true`) is green and created the **draft** release "Exitium Vintage Synth and
+  Exitium B-Side 0.10.0" with seven assets (six zips and `SHA256SUMS.txt`). The draft
+  targets commit `1497c88`, so later commits on `main` do not move the tag. No tag
+  `v0.10.0` exists; publishing creates it. Nothing is public yet.
+- **What the run proved.** The release path of `build.yml` ran for the first time: pack
+  and verify on real binaries of all five targets, the zip smoke test of both plugins on
+  macOS, Windows x64 and Linux x86_64, the draft. The first attempt's pack job was
+  cancelled after 15 minutes without a step ("not acquired by Runner of type hosted",
+  macOS runner capacity); `gh run rerun --failed` ran the three release jobs green.
+- **The orchestrator's check of the draft (2026-12-02).** All seven assets downloaded:
+  `shasum -a 256 -c SHA256SUMS.txt` OK for six zips; `scripts/package-release.sh verify
+  --license LICENSE <zip>` "ok" for each; each `SOURCE.txt` names `1497c88`. A copy of
+  the assets is in the developer folder of `docs/bside-oracle-adapter.md`, subfolder
+  `release-0.10.0-draft` (outside the repository).
+- **Waiting for the owner, in this order:**
+  1. Install both plugins from the draft's macOS zips, following only each `INSTALL.txt`
+     (this replaces the developer builds installed on 2026-12-01); check that both load
+     in the host and that a Vintage session or program saved with 0.9.0 still loads.
+  2. Read the release text on the draft page; wording changes go into the `## [0.10.0]`
+     section of `CHANGELOG.md` and into the draft.
+  3. Publish: the owner presses "Publish release", or says "publish". Publishing is the
+     owner's act each time; it freezes B-Side's identity (`IDENTITY-BSIDE.txt`). A defect
+     that needs a code change: delete the draft, fix through a pull request, run the
+     release run again.
+- **After publishing (one pull request):** `README.md` (status box, download text, the
+  Roadmap and the B-Side paragraph that says "no release yet"), `SECURITY.md` (supported
+  versions), the changelog header ("Released so far"), `CLAUDE.md` (the lines "in
+  development, not yet released" and "Version 0.9.0 is a public beta"),
+  `docs/screenshots.md` ("not part of 0.9.0"), this file. Check with `git ls-remote
+  --tags origin` that `v0.10.0` points at `1497c88`.
+- **Then:** S5 (owner decision F1). Also open: the pictures of Vintage in `docs/images/`
+  predate the product-name block.
+- **The owner's standing choices for the orchestrator:** its own branch lives in the
+  repository root, agents in worktrees; the root returns to `main` after each merge.
+
+**The resume point of 2026-11-29 follows (history: steps 1 to 6 as they went).**
 - **The bank of 64 is merged** (pull request 52, merge commit `494f1d6`, 2026-11-28, the
   owner's "merge when green"): 64 factory programs, twelve render goldens. The owner
   auditioned it (F9 to F12 in `docs/decisions.md`): all 48 new programs "ok", the kit
@@ -115,9 +153,7 @@ first when resuming.
     `THIRD-PARTY.txt` that its chip tables and reference data are the project's own.
   - **Step 6 started (2026-12-01, the owner's "go"):** the version is 0.10.0 (pull
     request 61, merged; CI run 46731014925 on `828cafd`, `targets=no-macos`: every job
-    green at the first attempt). **Next:** the rehearsal release run on `main`
-    (`targets=all`, `release=true`), which creates a draft; I check the draft's seven
-    assets; the owner installs from the zips and publishes.
+    green at the first attempt). The rehearsal release run and the draft: see the resume point at the top.
 - **Kept outside the repository:** the bank's audition package and gate logs, in the
   developer folder of `docs/bside-oracle-adapter.md`, subfolder `bank64-audition`.
 - **The record of how the bank was made** (the session of 2026-11-27 and 28) follows; it

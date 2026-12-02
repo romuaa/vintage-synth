@@ -45,6 +45,11 @@ platform; you do not need both.
 
 ## Development history between 0.9.0 and 0.10.0
 
+### Release 0.10.0: the rehearsal run and the draft (2026-12-02)
+- The release run on `main` (`1497c88`) built and tested all five targets, packed and verified the six zips, loaded
+  both plugins from their zips on macOS, Windows x64 and Linux x86_64, and created the draft release. It was the first
+  run of the workflow's release path. One job needed a rerun because no macOS runner was available.
+
 ### B-Side editor: design, contract and the shared groundwork (2026-11-30)
 - **B-Side's editor is designed and approved** (owner decisions F15 to F25): seven pages (Oscillators, Filter + Chip,
   Table, Play, Arp + Seq, Effects, Browser). Wireframes: `docs/ui/wireframes/bside/`; help texts:
