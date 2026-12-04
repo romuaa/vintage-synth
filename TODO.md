@@ -47,7 +47,7 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 
 | ID | Plugin | Item | Status | Notes |
 |---|---|---|---|---|
-| B-2 | Both | A factory program can be overwritten. It must not be: a changed factory program is saved as a user program | Todo | Owner, 2026-12-04. First reproduce on 0.10.0 in both plugins and write down what happens today. |
+| B-2 | Both | A factory program can be overwritten. It must not be: a changed factory program is saved as a user program | Todo | Owner, 2026-12-04. Read in the code (2026-12-05, not yet reproduced by hand): storing into the factory bank is refused and the Browser says it is read-only; but after "Save bank as..." the saved copy becomes the current bank, with the same programs and names, and Save writes into it. Waiting for the owner's steps. |
 | B-3 | Vintage | Not verified: during a demo the plugin seemed to stop responding to changes of factory program | Todo | Owner, 2026-12-05: felt it at some point while showing factory programs; not sure whether it was a mistake in the use of the plugin or the host, or a defect. First try to reproduce (program changes from the editor, from the host and by MIDI, also while notes sound and with a changed program). Closed as Done with the reason if it cannot be reproduced. |
 | B-1 | Both | The space bar starts the host's transport while the plugin window is active (it types a space only while B-Side's table text has the focus) | Todo | Seen by the owner on macOS, 2026-12-01: "ok for now"; kept as a bug on 2026-12-05 (F33). No keyboard-focus setting was changed (F27). |
 
@@ -55,8 +55,8 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 
 | ID | Plugin | Item | Status | Notes |
 |---|---|---|---|---|
-| T-2 | Both | Dependency update: two pinned CI actions (was pull request 63) | In progress | Branch `deps/actions-and-juce-9.0.6`, together with T-3. Both pins checked against their release tags. |
-| T-3 | Both | Dependency update: JUCE 9.0.5 to 9.0.6 (was pull request 62) | In progress | Branch `deps/actions-and-juce-9.0.6`, its own commit; full local gate and one CI run. |
+| T-2 | Both | Dependency update: two pinned CI actions (was pull request 63) | In progress | Pull request 66, together with T-3. Both pins checked against their release tags. |
+| T-3 | Both | Dependency update: JUCE 9.0.5 to 9.0.6 (was pull request 62) | In progress | Pull request 66, its own commit; the full local gate and CI run 47439685082 passed. Waits for the owner's merge word. |
 | T-13 | Both | Rename the release from "Exitium Vintage Synth and Exitium B-Side" to "Exitium Synths & FX" | In progress | Owner, 2026-12-04 and 05 (F33): more instruments and effect plugins are expected; the name must show whole on the releases page. The published 0.10.0 is renamed too (title only; tag and files unchanged). Left to do: the release title and texts of the release run (`docs/architecture.md` section 10 first). |
 | T-4 | Vintage | Retake the eight pictures in `docs/images/` | Todo | They predate the product-name block in the editor. |
 | T-5 | Vintage | Go through the factory programs | Todo | Owner, 2026-11-19: some programs sound exactly the same. Deferred ("later"). |
