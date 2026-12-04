@@ -40,7 +40,7 @@ never assumed: ask the owner, then record the answer there.
 
 - **Licence:** AGPLv3 (JUCE under AGPLv3). Every release ships with or links to its complete
   source. Add no dependency that is incompatible with AGPLv3.
-- **Format:** VST3 only. **Stack:** C++20, CMake 3.28 or newer, JUCE 9.0.5 and Catch2 v3.16.1 as
+- **Format:** VST3 only. **Stack:** C++20, CMake 3.28 or newer, JUCE 9.0.6 and Catch2 v3.16.1 as
   submodules pinned to tags; upgrade them in their own commit.
 - **Five targets:** macOS universal (arm64 and x86_64, macOS 11 or newer), Windows x64 and ARM64
   (MSVC, static runtime), Linux x86_64 and ARM64 (GCC, glibc 2.35 floor).
