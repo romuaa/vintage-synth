@@ -10,7 +10,8 @@ naming and design.
 version 0.9.0 in a DAW on Windows 11). More pictures of every editor page:
 [docs/screenshots.md](docs/screenshots.md).
 
-> **Status: 0.9.0, a public beta, is released** ([downloads](https://github.com/romuaa/vintage-synth/releases)). The instrument is
+> **Status: 0.10.0, a public beta, is released** ([downloads](https://github.com/romuaa/vintage-synth/releases)), together with
+> the first release of the chip synth [Exitium B-Side](#roadmap), each as its own download. The instrument is
 > feature-complete: two 16-voice parts (Lower and Upper) with Whole, Dual and Split modes,
 > arpeggiator and 16-step sequencer, chorus, delay and reverb, 64 factory programs with banks, and
 > its own editor. A release is one unsigned zip per platform, without installers (see
@@ -66,12 +67,12 @@ version 0.9.0 in a DAW on Windows 11). More pictures of every editor page:
 | Windows 10/11 | x64 and ARM64 in one bundle | VST3 |
 | Linux | x86_64 and ARM64 in one bundle (glibc 2.35 or newer) | VST3 |
 
-Download the zip for your platform from the [releases page](https://github.com/romuaa/vintage-synth/releases) (0.9.0, a public beta),
+Download the zip for your platform from the [releases page](https://github.com/romuaa/vintage-synth/releases) (0.10.0, a public beta),
 or build from source. Until v1.0 the parameter set and the saved-state
 format may still change.
 
 A release holds one zip per plugin and platform (macOS, Windows, Linux) that you unpack and copy into
-your VST3 folder (0.9.0 holds Exitium Vintage Synth only); there are no installers and no code signing yet. Each zip carries an `INSTALL.txt`
+your VST3 folder (you do not need both plugins; 0.9.0 holds Exitium Vintage Synth only); there are no installers and no code signing yet. Each zip carries an `INSTALL.txt`
 for its platform (folders, the unsigned-plugin warning, uninstall), the licence, a `SOURCE.txt` that
 names the exact commit, and `THIRD-PARTY.txt`. The Windows ARM64 and Linux ARM64 parts of the merged
 bundles are experimental: built and unit-tested, but not run through pluginval and not tuned.
@@ -272,9 +273,9 @@ Design choices and their reasons are in [docs/decisions.md](docs/decisions.md); 
 | M5 | Chorus, delay and reverb | Done |
 | M6 | Presets, patch banks, 64 factory programs, golden-render regression tests | Done |
 | M7 | Custom UI | Done (M7a–M7f); final category colours and a top-bar redesign deferred |
-| M8 | Hardening and the first release (0.9.0, a public beta: unsigned zips, no installers; signing and installers later) | Done: 0.9.0 published on 2026-11-20 |
+| M8 | Hardening and the first release (0.9.0, a public beta: unsigned zips, no installers; signing and installers later) | Done: 0.9.0 published on 2026-11-20; 0.10.0 on 2026-12-04 |
 
-A second instrument is in development in this repository: **Exitium B-Side**, a polyphonic synth
+A second instrument lives in this repository: **Exitium B-Side**, a polyphonic synth
 modelled on a classic 3-voice sound chip from early-1980s home computers, as its own plugin sharing
 the common engine code (`source/bside/`, built unless `-DVS_BUILD_BSIDE=OFF`). The plugin plays:
 two parts of 16 chip voices with both chip models, the patch program engine, the shared
@@ -286,8 +287,8 @@ envelope of each of the three oscillators), **Filter + Chip** (the filter curve,
 label and a line under it with the table's value, for a note at middle C played at full velocity; a cutoff the table only
 sweeps says "the table moves it from here". The cutoff is shown in Hz for the chosen chip model; a host may
 show the old Hz until it redraws after you change the model or variation. On Model A a higher number can give a lower Hz.
-It has no release yet: **B-Side is not part of 0.9.0.** The release run is set up to pack it as a zip of its own per
-platform from 0.10.0 on (as a public beta; nothing is published until the owner publishes the draft). Pictures: [`docs/screenshots.md`](docs/screenshots.md).
+**B-Side is released since 0.10.0 (2026-12-04), as a public beta:** a zip of its own per platform on the
+[releases page](https://github.com/romuaa/vintage-synth/releases); it was not part of 0.9.0. Pictures: [`docs/screenshots.md`](docs/screenshots.md).
 
 | B-Side step | Scope | Status |
 |---|---|---|
@@ -298,6 +299,7 @@ platform from 0.10.0 on (as a public beta; nothing is published until the owner 
 | S2 rest | Render cost step, parameters | Done; Model A costs about twice Model B and has its own CPU gate since S4; alias follow-up step done (narrow pulses, exact sync ratios) |
 | S3 | Filter and output path | Done |
 | S4 | Polyphony, wiring into the plugin, factory programs | Done (S4a the part, S4b the factory programs and their level rule) |
+| First release | Product name in both editors, the bank of 64, the editor, packaging, release 0.10.0 | Done: published on 2026-12-04 |
 
 ## License
 

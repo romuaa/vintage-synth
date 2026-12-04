@@ -58,7 +58,7 @@ only.
 
 # Exitium B-Side
 
-The editor of Exitium B-Side (a chip synth, not part of 0.9.0), seven pages. Pictures taken on macOS at
+The editor of Exitium B-Side (a chip synth, released since 0.10.0), seven pages. Pictures taken on macOS at
 100 % size from the hidden test case `BSideTests "[.uishots]"` (2026-12-01): the arpeggio program "Major Steps"
 on Lower, "Ring Bass" on the Filter + Chip page.
 

@@ -44,7 +44,7 @@ Host sessions store parameters by ID. Breaking IDs silently breaks users' songs.
 3. **Definition:** range, skew, default, unit, value-to-text and text-to-value.
    Switches are `AudioParameterChoice` with readable labels ("-24 dB", "ENV-2").
 4. **DSP:** read the value through a cached atomic pointer. Smooth continuous params; switches aren't smoothed.
-5. **State:** before v1.0, `stateVersion` stays 1 (0.9.0 is a beta whose state format may still change; the format freezes at 1.0.0); skip the rest of this step.
+5. **State:** before v1.0, `stateVersion` stays 1 (0.9.0 and 0.10.0 are betas whose state format may still change; the format freezes at 1.0.0); skip the rest of this step.
    From v1.0 on, bump `stateVersion` in `source/vintage/params/StateVersion.h` and add a migration step
    (old state → default or derived value). Add a test that loads a stored old-version state file
    (one old-state fixture exists, `tests/fixtures/state_m5.bin`; add one for each bump).
