@@ -4,9 +4,46 @@ Where the project is, what is parked, what comes next, and the history of what w
 The orchestrator keeps this file current; `CLAUDE.md` links here. Read "Where the project is"
 first when resuming.
 
-## Where the project is (2026-12-02) — read this first when resuming
+## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-02): release 0.10.0 is a draft, waiting for the owner.**
+**RESUME EXACTLY HERE (written 2026-12-04): release 0.10.0 is published. Next: the two
+dependency pull requests, then S5.**
+- **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
+  2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
+  the draft). Tag `v0.10.0` points at `1497c88` (checked with `git ls-remote --tags
+  origin`); seven assets (six zips and `SHA256SUMS.txt`), the ones the rehearsal run built
+  and the orchestrator verified on 2026-12-02. It is the latest release on the host.
+  **B-Side's identity (`resources/release/IDENTITY-BSIDE.txt`) is frozen from now on**, as
+  Vintage's has been since 0.9.0.
+- **The owner's check before publishing (2026-12-04):** both plugins installed from the
+  macOS zips following only each `INSTALL.txt`; both load in the owner's macOS host; a
+  Vintage session or program saved with 0.9.0 still loads; the release text read. All "ok".
+  **Not done by anyone:** a hands-on install from the Windows and Linux zips of 0.10.0 (the
+  release run's zip smoke test loaded both plugins on Windows x64 and Linux x86_64).
+- **Records after publishing:** `README.md`, `CHANGELOG.md` (the header; the heading's date
+  is now the day of publication, 2026-12-04, where the draft was built on 2026-12-01),
+  `CLAUDE.md`, `docs/screenshots.md`, the comment in `IDENTITY-BSIDE.txt`, the skills
+  `release` and `add-parameter`, this file. `SECURITY.md` needed no change (it names no
+  version). **Pull request 64** (the records of the draft) was merged on 2026-12-02 on the
+  owner's "merge 64" **without a dispatched build run** (files under `docs/` only).
+- **Next, in order:**
+  1. The dependency pull requests the owner held until after the release (F31): 63 (two
+     CI actions) and 62 (the JUCE submodule; only if it points at a release tag; the full
+     local gate and one CI run; `CLAUDE.md` names the JUCE version).
+  2. Bug B-2 of `TODO.md` (a factory program can be overwritten), the owner's order (F33).
+  3. S5 (owner decision F1): its contract first. A finding to take in: pulse-width and
+     filter movement that keeps running across notes (from the bank's survey).
+- **The release's name is "Exitium Synths & FX"** (F33). The published 0.10.0 was renamed
+  on 2026-12-05 (title only); the release run's own title and texts still say the old name
+  (task T-13).
+- **The task list is `TODO.md`** (new on 2026-12-04, the owner's request; F32): features,
+  bugs of the latest release and other tasks, each Todo, In progress or Done. Open items
+  that were scattered through this file are listed there (the pictures in `docs/images/`
+  that predate the product-name block are T-4).
+- **The owner's standing choices for the orchestrator:** its own branch lives in the
+  repository root, agents in worktrees; the root returns to `main` after each merge.
+
+**The resume point of 2026-12-02 follows (history: release 0.10.0 as a draft).**
 - **State.** `main` is at `1497c88` with version 0.10.0. Steps 1 to 5 of the plan below are
   merged. The rehearsal release run (46739528702 on `1497c88`, `targets=all`,
   `release=true`) is green and created the **draft** release "Exitium Vintage Synth and
@@ -39,10 +76,7 @@ first when resuming.
   development, not yet released" and "Version 0.9.0 is a public beta"),
   `docs/screenshots.md` ("not part of 0.9.0"), this file. Check with `git ls-remote
   --tags origin` that `v0.10.0` points at `1497c88`.
-- **Then:** S5 (owner decision F1). Also open: the pictures of Vintage in `docs/images/`
-  predate the product-name block.
-- **The owner's standing choices for the orchestrator:** its own branch lives in the
-  repository root, agents in worktrees; the root returns to `main` after each merge.
+- **Then:** S5 (owner decision F1).
 
 **The resume point of 2026-11-29 follows (history: steps 1 to 6 as they went).**
 - **The bank of 64 is merged** (pull request 52, merge commit `494f1d6`, 2026-11-28, the
@@ -365,7 +399,7 @@ a feature branch is not readable from another branch). The limit is not raised (
   20-minute target is not chased further, so no larger runner, no split sanitizer job and no
   job of their own for the slow tests.
 
-**Exitium Vintage Synth 0.9.0 (a public beta) is released** (2026-11-20; shown as the latest release on GitHub since 2026-11-21, owner's word;
+**Release 0.10.0 (both plugins, a public beta) is published** (2026-12-04; tag `v0.10.0` at `1497c88`). **Exitium Vintage Synth 0.9.0 (a public beta) is released** (2026-11-20; shown as the latest release on GitHub since 2026-11-21, owner's word;
 tag `v0.9.0` at commit `116c5f8`: three zips and `SHA256SUMS.txt`). **M8 is done.**
 **Everything below is merged to `main`, B-Side S3 and S4 included (2026-11-27). Model A's
 dynamics stay open as a known deviation (owner decisions O4, O5, O7 and O10).** **All five targets are confirmed** (2026-11-20): macOS by the local gate; Windows
@@ -377,8 +411,8 @@ x64 and ARM64 and Linux x86_64 and ARM64 by the first CI runs after the reposito
   approved every page.
 - **Exitium B-Side:** S1 to S4 are merged (2026-11-27). The plugin plays its chip model: two
   parts of 16 note voices, both chip models with their filters, the patch program engine,
-  16 factory programs (A1 to B8) and 204 host parameters. It still uses the placeholder
-  editor and has no release; the owner's decisions on its first release (0.10.0) are in
+  16 factory programs (A1 to B8) and 204 host parameters. Since then it has its own editor and
+  the bank of 64, and it is released with 0.10.0 (2026-12-04); the owner's decisions on that release are in
   `docs/decisions.md`, "B-Side's first release: owner decisions".
 
 **Repository housekeeping (2026-11-16, owner's word):** all merged branches are deleted, on GitHub
@@ -418,12 +452,12 @@ the orchestrator dispatches it (see "Decisions").
   `package-release.sh verify` passes on each.
 
 **Next steps:**
-1. **Vintage:** 0.9.0 is released (2026-11-20; M8 is done). The identity (class IDs, bundle
-   ID, codes) is frozen. The next release is 0.10.0, together with B-Side (skill `release`).
+1. **Vintage:** 0.9.0 (2026-11-20; M8 is done) and 0.10.0 (2026-12-04, together with B-Side)
+   are released. The identity (class IDs, bundle ID, codes) is frozen (skill `release`).
    How M8 went: History, "Vintage M8".
-2. **B-Side:** S1 to S4 are merged. Next: the six steps of the resume item at the top
-   (product name in both editors, the survey for the bank of 64, editor design, editor
-   build, packaging, release 0.10.0). S5 comes after that release (owner decision F1).
+2. **B-Side:** S1 to S4 are merged and the six steps of its first release are done (product
+   name in both editors, the bank of 64, editor design, editor build, packaging, release
+   0.10.0, published 2026-12-04). Next: S5 (owner decision F1).
 
 **Deferred by the owner ("later"):** final Browser category colours, a top-bar redesign, digits of
 equal width, playing from the computer keyboard, a "Clean" Cross Mod switch, **a go-through of the factory

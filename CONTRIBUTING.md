@@ -53,6 +53,7 @@ Exitium Vintage Synth is built by a human owner directing AI coding agents. Agen
 of the code against written contracts in `docs/architecture.md`; the owner makes the product
 decisions. Judgement calls and their reasons are logged in `docs/decisions.md`, and lessons learned
 in `docs/engineering-notes.md`. If your change makes a new judgement call, add a line there.
+Open work is listed in [`TODO.md`](TODO.md): feature requests, bugs of the latest release and other tasks.
 Human contributors follow the same rules and face the same checks as the agents.
 
 If you work with an AI coding agent yourself, it will pick up `CLAUDE.md` and the skills in

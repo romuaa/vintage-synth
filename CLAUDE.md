@@ -5,7 +5,7 @@ agent. Humans: start with `README.md` and `CONTRIBUTING.md`.
 
 Two plugins live here: **Exitium Vintage Synth**, a bi-timbral analog-style polysynth (two parts
 of 16 voices, arpeggiator, step sequencer, effects, presets, its own editor), and **Exitium
-B-Side**, a chip synth (in development, not yet released; see `docs/status.md`).
+B-Side**, a chip synth (first released with 0.10.0; see `docs/status.md`).
 
 **Never use third-party brand names, part numbers, logos or copied panel artwork** in code, UI,
 presets, docs, commit messages or briefs. The look, layout and naming are our own.
@@ -15,6 +15,7 @@ presets, docs, commit messages or briefs. The look, layout and naming are our ow
 | What | Where |
 |---|---|
 | Where the project is, what is parked, next steps, history | [`docs/status.md`](docs/status.md) |
+| The task list: features, bugs of the latest release, other tasks | [`TODO.md`](TODO.md) |
 | Contracts between work streams (interfaces, behaviour, gates) | [`docs/architecture.md`](docs/architecture.md) |
 | Decisions in force and the dated decision log | [`docs/decisions.md`](docs/decisions.md) |
 | Traps and the rules that came out of them | [`docs/engineering-notes.md`](docs/engineering-notes.md) |
@@ -45,7 +46,7 @@ never assumed: ask the owner, then record the answer there.
   (MSVC, static runtime), Linux x86_64 and ARM64 (GCC, glibc 2.35 floor).
 - **Identity:** company "Exitium"; Vintage `com.exitium.vintagesynth`, codes `Exit` / `Vsy1`;
   B-Side `com.exitium.bside`, code `Bsy1`. **Never change these after the first release.**
-- **Version 0.9.0 is a public beta:** parameter IDs and the state format freeze at 1.0.0.
+- **Versions 0.9.0 and 0.10.0 are public betas:** parameter IDs and the state format freeze at 1.0.0.
 - **Releases:** one unsigned zip per plugin and platform, no installers; both plugins are a
   public beta (`docs/architecture.md` section 10; skill `release`).
 - **Budget:** 32 voices at 2× oversampling under 15 % of one core at 48 kHz, effects included.
@@ -73,6 +74,20 @@ never assumed: ask the owner, then record the answer there.
   text that mentions the git-ignore file or `.env`; use the Edit tool for such text.
 - **Publishing a release, tagging and anything else public or irreversible** needs the owner's
   confirmation each time.
+
+## Task list
+
+**`TODO.md` is always kept up to date.** It is how the project's tasks are managed: three lists
+(features, bugs of the latest release, other tasks such as dependency updates, refactoring and
+cleanup), each item with the status Todo, In progress or Done. Its own first section says how
+the lists work.
+
+- A feature request, a reported bug or a task that comes up (from the owner, an issue, a review
+  or your own work) is added in the same turn, not later.
+- Set an item to In progress when work on it starts and to Done in the pull request that
+  finishes it. Refer to items by their ID (`F-3`, `B-1`, `T-7`).
+- Read it when you start work, and check before ending a session that it matches what was done.
+- At each release: recheck every open bug against the new release and remove the Done items.
 
 ## Hard rules
 
@@ -114,7 +129,7 @@ Clang accepts; `long` is 32 bits on Windows. The full trap list is in
    change cannot get one, list it in `docs/status.md` as merged without that verification.
 3. Audio-thread code was reviewed with the skill `realtime-review`; parameter or state changes
    followed the skill `add-parameter`.
-4. Records updated in the same pull request: `CHANGELOG.md`, `docs/status.md`, `README.md`,
+4. Records updated in the same pull request: `TODO.md`, `CHANGELOG.md`, `docs/status.md`, `README.md`,
    new judgement calls in `docs/decisions.md` (marked "(review)"), new traps in
    `docs/engineering-notes.md`.
 

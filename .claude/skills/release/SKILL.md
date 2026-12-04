@@ -17,7 +17,7 @@ is `Exitium-Vintage-Synth-<v>-<macOS|Windows|Linux>.zip` or `Exitium-B-Side-<v>-
 one plugin: a plain `.vst3` bundle, `LICENSE.txt`, `THIRD-PARTY.txt`, `SOURCE.txt`, `INSTALL.txt`.
 Both plugins are a public beta (each `INSTALL.txt` and the release notes say so, in words that name no release). A plugin's identity (class
 IDs, bundle identifier) is frozen once released: `resources/release/IDENTITY.txt` (Vintage, frozen
-since 0.9.0) and `IDENTITY-BSIDE.txt` (frozen when 0.10.0 is published) are what the packer holds
+since 0.9.0) and `IDENTITY-BSIDE.txt` (frozen since 0.10.0) are what the packer holds
 every bundle against, and the packer refuses a zip that carries the other plugin's identifiers.
 
 1. **Version and notes:** `project(VERSION x.y.z)` in `CMakeLists.txt`, the version string in
