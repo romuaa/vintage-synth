@@ -30,8 +30,12 @@ dependency pull requests, then S5.**
   1. The dependency pull requests the owner held until after the release (F31): 63 (two
      CI actions) and 62 (the JUCE submodule; only if it points at a release tag; the full
      local gate and one CI run; `CLAUDE.md` names the JUCE version).
-  2. S5 (owner decision F1): its contract first. A finding to take in: pulse-width and
+  2. Bug B-2 of `TODO.md` (a factory program can be overwritten), the owner's order (F33).
+  3. S5 (owner decision F1): its contract first. A finding to take in: pulse-width and
      filter movement that keeps running across notes (from the bank's survey).
+- **The release's name is "Exitium Synths & FX"** (F33). The published 0.10.0 was renamed
+  on 2026-12-05 (title only); the release run's own title and texts still say the old name
+  (task T-13).
 - **The task list is `TODO.md`** (new on 2026-12-04, the owner's request; F32): features,
   bugs of the latest release and other tasks, each Todo, In progress or Done. Open items
   that were scattered through this file are listed there (the pictures in `docs/images/`
