@@ -10,7 +10,7 @@ component, copied unchanged.
 SECTION 1. THE FRAMEWORK
 ------------------------
 
-JUCE 9.0.5, (c) Raw Material Software Limited, https://juce.com
+JUCE 9.0.6, (c) Raw Material Software Limited, https://juce.com
   Licence: AGPL-3.0, used here under the AGPLv3 option of its dual licence
   (JUCE's LICENSE.md: "The JUCE Framework modules are dual-licensed under the AGPLv3
   and the commercial JUCE licence"). This is the same licence as this plugin; its
@@ -37,7 +37,7 @@ SECTION 3. CODE VENDORED INSIDE JUCE AND COMPILED INTO THE PLUGIN
 These libraries are part of the JUCE source tree and are compiled into the plugin
 together with the JUCE module named after each. The linker removes what the plugin
 never calls, so a given binary may contain only a part of this list. Versions and
-licence names are as recorded in JUCE's own inventory, JUCE.spdx.json (JUCE 9.0.5).
+licence names are as recorded in JUCE's own inventory, JUCE.spdx.json (JUCE 9.0.6).
 Paths are inside the JUCE source tree.
 
 

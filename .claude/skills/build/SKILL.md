@@ -47,7 +47,7 @@ Check the machine type with `dumpbin /headers <file>.vst3 | findstr machine` (x6
 
 This Mac has no Rosetta, so the x86_64 slice can only be checked with `lipo`, not run. Say so.
 
-## CMake traps (JUCE 9.0.5)
+## CMake traps (found with JUCE 9.0.5; the pin is 9.0.6 now)
 
 - `vs_test_core` (tests/CMakeLists.txt) recompiles `VS_PLUGIN_SOURCES` + JUCE modules without LTO.
   It takes `$<TARGET_PROPERTY:VintageSynth,INCLUDE_DIRECTORIES>` and `…,COMPILE_DEFINITIONS>` so the

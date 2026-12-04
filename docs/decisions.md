@@ -21,7 +21,7 @@ dated log below has the reasons.
   run is not chased further (owner, 2026-11-27).
 - **Character:** clean by default. One "Vintage" amount controls drift, voice-to-voice variation,
   and filter/envelope tolerance.
-- **Stack:** JUCE 9.0.5 and Catch2 v3.16.1 as git submodules in `external/`, pinned to exact tags.
+- **Stack:** JUCE 9.0.6 (since 2026-12-05; 9.0.5 before) and Catch2 v3.16.1 as git submodules in `external/`, pinned to exact tags.
   Upgrade them deliberately, in their own commit. C++20, CMake ≥ 3.28, Ninja on macOS.
 - **Targets:** macOS universal (`arm64;x86_64`, min macOS 11, the default in `CMakeLists.txt`); Windows
   x64 + ARM64 merged into one `.vst3` bundle (`Contents/x86_64-win`, `Contents/arm64-win`) by CI.
