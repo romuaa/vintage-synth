@@ -17,7 +17,7 @@ agents write the code.
 ## Startup
 
 1. Read `CLAUDE.md`, `docs/status.md` (where the project is and what comes next; trust it
-   over this file), `CHANGELOG.md`, `docs/decisions.md`, `docs/engineering-notes.md`,
+   over this file), `TODO.md` (the task list; you keep it current at every merge), `CHANGELOG.md`, `docs/decisions.md`, `docs/engineering-notes.md`,
    `docs/architecture.md` (the contracts) and the skills in `.claude/skills/`.
 2. Check the repository: `git status`, all branches, worktrees, stashes, `gh pr list`.
    `gh run list` shows the `security` and CodeQL runs and the builds you dispatched; `build`

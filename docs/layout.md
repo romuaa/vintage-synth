@@ -83,6 +83,7 @@ scripts/package-release.sh  packs and verifies the release zips of both plugins 
 docs/engineering-notes.md  lessons learned (traps, causes, rules); read before starting a milestone
 README.md        public overview, build and test instructions
 CHANGELOG.md     what was done, per milestone (update it with every milestone/infra change)
+TODO.md          the task list: features, bugs of the latest release, other tasks (always kept current)
 .github/         workflows/build.yml (build+test+pluginval), workflows/security.yml (Trivy), dependabot.yml
 external/        JUCE, Catch2 (submodules)
 ```

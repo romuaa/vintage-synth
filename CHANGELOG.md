@@ -1,11 +1,16 @@
 # Changelog
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9.0 (a public beta); 0.10.0 is prepared.
+versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9.0 and 0.10.0 (public betas).
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-01
+### Project
+- `TODO.md`: the project's task list (feature requests, bugs of the latest release, other tasks; each Todo,
+  In progress or Done). `CLAUDE.md` makes keeping it current a rule.
+- Records after the publication of 0.10.0 (2026-12-04): README, this file's header, `CLAUDE.md`, `docs/status.md`.
+
+## [0.10.0] - 2026-12-04
 
 First release of Exitium B-Side, a public beta, next to Exitium Vintage Synth. Each plugin has its own download per
 platform; you do not need both.
