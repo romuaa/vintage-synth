@@ -38,11 +38,16 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 | F-5 | Vintage | Top-bar redesign | Todo | Deferred by the owner. |
 | F-6 | Vintage | Final category colours in the Browser | Todo | Deferred by the owner. |
 | F-7 | Both | Digits of equal width in value displays | Todo | Deferred by the owner. |
+| F-8 | Both | Research: folders that the user creates for their own sounds | Todo | Owner, 2026-12-04. Research first: whether and how; then a proposal for the owner. |
+| F-9 | Both | The user's sounds have a default place in the user's home directory, the standard one of each platform (macOS, Windows and Linux will differ) | Todo | Owner, 2026-12-04: use the industry-standard approach, for example a folder `Exitium` in the documents folder or similar. Today's place is `Documents/Exitium/<plugin>`; check it against each platform's convention, and keep sounds saved with 0.9.0 and 0.10.0 found. |
+| F-10 | Both | Research: more effects inside the instrument's signal path, at least distortion and flanger | Todo | Owner, 2026-12-04. Effects after the plugin's output are left to the host. Answer: (a) can other effect plugins be loaded and placed in the signal path from the instrument's own window; (b) should new effects be separate effect plugins or be built into the instruments; (c) should existing effects (chorus, delay, reverb; check whether a wah exists) be reworked into effect plugins. A recommendation for the owner before any contract. |
+| F-11 | Both | A very good, fully parametric graphical equaliser in the instruments, next to the existing filters | Todo | Owner, 2026-12-04. Research with F-10: a separate effect plugin that can be inserted into the instrument, or built into the instruments' code. |
 
 ## Bugs (latest release: 0.10.0)
 
 | ID | Plugin | Item | Status | Notes |
 |---|---|---|---|---|
+| B-2 | Both | A factory program can be overwritten. It must not be: a changed factory program is saved as a user program | Todo | Owner, 2026-12-04. First reproduce on 0.10.0 in both plugins and write down what happens today. |
 | B-1 | Both | The space bar starts the host's transport while the plugin window is active (it types a space only while B-Side's table text has the focus) | Todo | Seen by the owner on macOS, 2026-12-01: "ok for now". No keyboard-focus setting was changed (F27). |
 
 ## Tasks
@@ -60,3 +65,6 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 | T-9 | Both | Owner's review of the decisions still marked "(review)" in `docs/decisions.md` | Todo | Among them the S4a and S4b readings and the B-Side editor contract. |
 | T-10 | B-Side | Remove the avoidable cutoff-table rebuilds on a resonance write | Todo | Two of three rebuilds per write are avoidable (cost only; no change in sound). |
 | T-11 | Both | Decide what to do if the validation tool's host crashes in the middle of a run again | Todo | Seen once in CI (2026-11-26). Options: retry the whole call, or nothing. |
+| T-12 | Both | Saving a tone file or a bank file is unclear: the editor must explain itself. Today it is not clear at all what a tone file is and what a bank file is | Todo | Owner, 2026-12-04. Editor wording and layout; the owner judges the result. |
+| T-13 | Both | Rename the release from "Exitium Vintage Synth and Exitium B-Side" to "Exitium VST Bundle" | Todo | Owner, 2026-12-04: more instruments and effect plugins are expected. Touches the release title and texts of the release run (`docs/architecture.md` section 10 first). Ask the owner whether the published 0.10.0 is renamed too. |
+| T-14 | Both | Clean up and refactor the GitHub Actions workflows | Todo | Owner, 2026-12-04: there are large sections of tangled shell code in them, at least. Behaviour, triggers and pins stay as they are; confirm with one dispatched CI run. |
