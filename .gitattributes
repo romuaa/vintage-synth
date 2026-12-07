@@ -4,3 +4,5 @@ tests/bside/reference/** -text
 # The combined-waveform measurements likewise (tests/bside/shapes/MANIFEST, the trace SHA-256 in every .bsref).
 tests/bside/shapes/** -text
 tests/bside/golden/** -text
+# CI scripts run under Git Bash on the Windows runners: LF line endings on every checkout.
+scripts/ci/*.sh text eol=lf
