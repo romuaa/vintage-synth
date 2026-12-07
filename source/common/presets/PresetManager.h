@@ -318,6 +318,11 @@ public:
         capture. Empty: one test of an empty function per such save. */
     void setBeforeCaptureHookForTest (std::function<void()> hook) { beforeCaptureHook = std::move (hook); }
 
+    /** Test hook (nothing in the plugin sets it): called by every save that captured the current sound right after it
+        released `writer`, on the thread of the save. A test restores a session from there to reach the moment between
+        the capture and the save's own check of the bank. Empty: one test of an empty function per such save. */
+    void setAfterCaptureHookForTest (std::function<void()> hook) { afterCaptureHook = std::move (hook); }
+
     /** Test hook (message thread; nothing in the plugin sets it): called right after a save has written its
         file, before the manager takes in what the save changes. A test restores a session from there to reach
         the moment a host's restore can come between the two. Empty: one test of an empty function per
@@ -423,6 +428,7 @@ private:
 
     std::function<void()> afterWriteHook;    // setAfterWriteHookForTest
     std::function<void()> beforeCaptureHook; // setBeforeCaptureHookForTest
+    std::function<void()> afterCaptureHook;  // setAfterCaptureHookForTest
 
     juce::ChangeBroadcaster broadcaster;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetManager)

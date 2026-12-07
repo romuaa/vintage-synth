@@ -615,15 +615,19 @@ PresetManager::Captured PresetManager::captureForSave (std::optional<std::uint32
     // writes the parameters and advances the counter under `writer`) and the counter is the one that state followed.
     // The epoch is compared in the same scope (R25 made exact): everything that replaces the program advances it under
     // `writer`, so the sound captured here belongs to the expected program exactly when the epoch is the expected one.
-    const juce::ScopedLock w (writer);
     Captured c;
-    if (expectedEpoch.has_value() && *expectedEpoch != epoch.load (std::memory_order_acquire))
     {
-        c.refused = true;
-        return c;
+        const juce::ScopedLock w (writer);
+        if (expectedEpoch.has_value() && *expectedEpoch != epoch.load (std::memory_order_acquire))
+        {
+            c.refused = true;
+            return c;
+        }
+        c.restoresSeen = restores.load (std::memory_order_acquire);
+        c.program = captureHeld();
     }
-    c.restoresSeen = restores.load (std::memory_order_acquire);
-    c.program = captureHeld();
+    if (afterCaptureHook)
+        afterCaptureHook();
     return c;
 }
 
@@ -893,6 +897,10 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name, std::o
     juce::File file;
     {
         const juce::ScopedLock sl (lock);
+        // The program changed since the capture (a host's restore on its own thread, which can also leave no user bank
+        // shown): nothing is written and the refusal says so, never a factory error about a bank the click did not see.
+        if (expectedEpoch.has_value() && *expectedEpoch != epoch.load (std::memory_order_acquire))
+            return kProgramChangedNothingSaved;
         if (status != BankStatus::User)
             return "Factory programs cannot be changed. Use Save to keep your version as your own program.";
         updated = bank;
@@ -1065,9 +1073,9 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
     // message thread (resolvePendingBank). Every value is untrusted and parsed with bounds.
     const juce::ScopedLock w (writer);
     // The bank, link, name and flag are replaced (see restores). Also advanced here, not only in withParametersHeld:
-    // this step may run alone (the shell holds `writer` across both).
+    // this step may run alone (the shell holds `writer` across both). The epoch advances below, under `lock` with
+    // the bank's status.
     restores.fetch_add (1, std::memory_order_acq_rel);
-    epoch.fetch_add (1, std::memory_order_acq_rel);
     Meta meta;
     int slot = 0;
     bool wasModified = true;
@@ -1100,6 +1108,10 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
         status = userBank ? BankStatus::Pending : BankStatus::Factory;
         bankReference = userBank ? reference : juce::String();
         bankDisplayName = userBank ? displayName : juce::String();
+        // In the same `lock` scope as the status (third review): whoever reads the new epoch then reads the new status,
+        // and whoever reads the status under `lock` (storeInBank's check) sees the epoch of the same state. Save in
+        // place reads the epoch first, so a restore during its click ends in R25's message, never a factory error.
+        epoch.fetch_add (1, std::memory_order_acq_rel);
     }
     // A factory session is linked to its slot only if its name is that slot's: sessions saved before the
     // factory bank was protected may hold another name there (docs/architecture.md 6b.6, R9).
