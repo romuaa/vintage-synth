@@ -107,6 +107,17 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-2 step 2 (the editor): calls after the independent review (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | A Save window or discard question whose program was replaced meanwhile closes without doing anything (R25). | The review stored one program's sound under another's name this way. Refreshing the window in place would change what the user is about to confirm under their hands. |
+| 2 | The warning of R19 is a second message after the confirmation, and a confirmation has the whole help row (R26). | Three confirmations were cut off in the one-line help row, and the warning was the part that got lost. A second line would change every page's layout. |
+| 3 | The save folders are created when a save that suggests them starts (R27). The older rule "nothing is created" stays for opening the editor and for loading. | Otherwise a new user's first bank lands in Documents, gets the "outside Banks" warning and is later reported as not found. A folder made at the user's own save is expected. |
+| 4 | A missing or pending bank is named "Factory" wherever the bank shown is named (R28). | The grid shows the factory programs then; a copy named after the missing bank would hold the wrong programs under its name. |
+| 5 | A failed save keeps the window's choices (R29); a program file takes its file's name (R30). | The first saves retyping; the second is R6 as approved, said once more for the Name field. |
+| 6 | The top bar's Init asks the same question as "New blank program"; a second question is not opened while one is open; the right panel's gaps close by a few pixels when its content would overflow. | The implementer's calls, kept: no unprotected route; one question at a time; the alternative to the gaps is a taller panel that changes every page. The owner judges the look at the trial. |
+
 ## B-2 step 1 (the preset manager's rules): calls after the independent review (2026-12-07, all review)
 
 | # | Call | Reason |
