@@ -60,6 +60,35 @@ struct PlaceRow
 
 inline std::string quoted (const std::string& s) { return "\"" + s + "\""; }
 
+/** R26: the longest name (a program's, a bank's or a file's) that a sentence shows whole, in characters. */
+inline constexpr size_t kMaxShownName = 24;
+
+/** `name` cut in the middle when it is longer than `maxChars` characters (UTF-8 code points): its start, "...", its
+    end. The sentence around it is never cut. */
+inline std::string shortName (const std::string& name, size_t maxChars = kMaxShownName)
+{
+    std::vector<size_t> starts; // the byte offset of every character
+    for (size_t i = 0; i < name.size(); ++i)
+        if ((static_cast<unsigned char> (name[i]) & 0xC0) != 0x80)
+            starts.push_back (i);
+    if (starts.size() <= maxChars || maxChars < 5)
+        return name;
+    const size_t keep = maxChars - 3, front = (keep + 1) / 2, back = keep - front;
+    return name.substr (0, starts[front]) + "..." + name.substr (starts[starts.size() - back]);
+}
+
+/** A file name with its stem shortened (the extension is kept whole). */
+inline std::string shortFile (const std::string& fileName)
+{
+    const auto dot = fileName.rfind ('.');
+    if (dot == std::string::npos || dot == 0)
+        return shortName (fileName);
+    return shortName (fileName.substr (0, dot)) + fileName.substr (dot);
+}
+
+/** "Banks folder" or "<name> folder" with a long folder name cut in the middle. */
+inline std::string shortFolder (const std::string& folder) { return shortName (folder, kMaxShownName + 7); }
+
 inline std::string partName (const SaveState& s, int part)
 {
     return part >= 0 && static_cast<size_t> (part) < s.partNames.size() ? s.partNames[static_cast<size_t> (part)] : std::string ("Lower");
@@ -82,6 +111,17 @@ inline constexpr const char* kToneExplanation = "the sound of one part only";
 inline constexpr const char* kFactoryLine = "Factory programs cannot be changed. Your version is saved as your own.";
 inline constexpr const char* kCancel = "Cancel";
 inline constexpr const char* kBankChanged = "The bank changed; nothing was saved.";
+inline constexpr const char* kBankFileChanged = "The bank file changed; nothing was saved.";
+/** R25: the program was replaced while the Save window (or a file dialog of a save) was open. */
+inline constexpr const char* kProgramChanged = "The program changed; nothing was saved.";
+inline constexpr const char* kQuestionTitle = "Unsaved changes";
+inline constexpr const char* kDiscard = "Discard changes";
+inline std::string discardQuestion (const std::string& programName) { return "Discard your unsaved changes to " + quoted (shortName (programName)) + "?"; }
+/** The header of the slot menu of "Into a bank file of yours...". */
+inline std::string slotMenuHeader (const std::string& programName)
+{
+    return "Save " + quoted (shortName (programName)) + " into which slot? It replaces the program named.";
+}
 
 /** The rows of "Where should it go?" in order. */
 inline std::vector<PlaceRow> placesFor (const SaveState& s, SaveWhat what)
@@ -134,7 +174,7 @@ inline std::string replacesText (const SaveState& s, int slot)
 {
     if (slot < 0 || static_cast<size_t> (slot) >= s.slotNames.size())
         return {};
-    return "Replaces " + positionOf (s, slot) + " " + quoted (s.slotNames[static_cast<size_t> (slot)]);
+    return "Replaces " + positionOf (s, slot) + " " + quoted (shortName (s.slotNames[static_cast<size_t> (slot)]));
 }
 
 inline bool needsFileDialog (SavePlace p) { return p != SavePlace::YourBank; }
@@ -226,7 +266,8 @@ inline std::string currentProgramLine (const CurrentProgram& c) { return current
 inline constexpr const char* kFactoryNote = "Factory programs cannot be changed. Save keeps your version as your own program.";
 inline std::string yourBankNote (const std::string& bank, const std::string& fileName)
 {
-    return "Your bank " + quoted (bank) + " (" + (fileName.empty() ? std::string ("outside the Banks folder") : fileName) + "). Save writes into it.";
+    return "Your bank " + quoted (shortName (bank)) + " (" + (fileName.empty() ? std::string ("outside the Banks folder") : shortFile (fileName))
+           + "). Save writes into it.";
 }
 
 // ---- Confirmations (R13, R19). `folder`: "Banks folder", "Programs folder", ... ----
@@ -236,53 +277,54 @@ inline constexpr const char* kOutsideBanks =
 
 inline std::string savedInPlace (const std::string& name, const std::string& position, const std::string& bank)
 {
-    return "Saved " + quoted (name) + " into " + position + " of your bank " + quoted (bank) + ".";
+    return "Saved " + quoted (shortName (name)) + " into " + position + " of your bank " + quoted (shortName (bank)) + ".";
 }
 
 inline std::string savedIntoYourBank (const std::string& name, const std::string& position, const std::string& bank, const std::string& replaced)
 {
-    return "Saved " + quoted (name) + " into " + position + " of your bank " + quoted (bank) + ", replacing " + quoted (replaced)
-           + ". Current program: " + position + ".";
+    return "Saved " + quoted (shortName (name)) + " into " + position + " of your bank " + quoted (shortName (bank)) + ", replacing "
+           + quoted (shortName (replaced)) + ". Current program: " + position + ".";
 }
 
 /** `previous`: the bank shown before (empty: the factory bank). */
 inline std::string savedIntoNewBank (const std::string& name, const std::string& position, const std::string& bank, const std::string& folder,
                                      const std::string& previous)
 {
-    return "Saved " + quoted (name) + " into " + position + " of the new bank " + quoted (bank) + " (" + folder + "). The grid now shows it; "
-           + (previous.empty() ? std::string ("the factory bank") : "your bank " + quoted (previous)) + " is unchanged.";
+    return "Saved " + quoted (shortName (name)) + " into " + position + " of the new bank " + quoted (shortName (bank)) + " (" + shortFolder (folder)
+           + "). The grid now shows it; "
+           + (previous.empty() ? std::string ("the factory bank") : "your bank " + quoted (shortName (previous))) + " is unchanged.";
 }
 
 inline std::string savedIntoBankFile (const std::string& name, const std::string& position, const std::string& bank, const std::string& fileName)
 {
-    return "Saved " + quoted (name) + " into " + position + " of your bank " + quoted (bank) + " (" + fileName + "). The grid now shows " + quoted (bank)
-           + ".";
+    return "Saved " + quoted (shortName (name)) + " into " + position + " of your bank " + quoted (shortName (bank)) + " (" + shortFile (fileName)
+           + "). The grid now shows " + quoted (shortName (bank)) + ".";
 }
 
 inline std::string savedProgramFile (const std::string& name, const std::string& fileName, const std::string& folder)
 {
-    return "Saved the program " + quoted (name) + " as " + fileName + " (" + folder + "). Current program: that file, in no slot.";
+    return "Saved the program " + quoted (shortName (name)) + " as " + shortFile (fileName) + " (" + shortFolder (folder)
+           + "). Current program: that file, in no slot.";
 }
 
 inline std::string savedToneFile (const std::string& part, const std::string& fileName, const std::string& folder)
 {
-    return "Saved the " + part + " part's sound as " + fileName + " (" + folder + "). Nothing else changed.";
+    return "Saved the " + part + " part's sound as " + shortFile (fileName) + " (" + shortFolder (folder) + "). Nothing else changed.";
 }
 
 /** `changedProgram`: the current program's name when it has unsaved changes (they are not in the copy), else empty. */
 inline std::string savedBankCopy (const std::string& bank, const std::string& fileName, const std::string& folder, const std::string& changedProgram)
 {
-    auto t = "Saved a copy of " + quoted (bank) + " as " + fileName + " (" + folder + "). The grid still shows " + quoted (bank) + ".";
+    auto t = "Saved a copy of " + quoted (shortName (bank)) + " as " + shortFile (fileName) + " (" + shortFolder (folder) + "). The grid still shows "
+             + quoted (shortName (bank)) + ".";
     if (! changedProgram.empty())
-        t += " Your unsaved changes to " + quoted (changedProgram) + " are not in the copy.";
+        t += " Your unsaved changes to " + quoted (shortName (changedProgram)) + " are not in the copy.";
     return t;
 }
 
-/** Adds R19's sentence when a bank file was written outside the Banks folder. */
-inline std::string withBanksWarning (const std::string& text, bool outsideBanks)
-{
-    return outsideBanks ? text + " " + kOutsideBanks : text;
-}
+/** R19's sentence, a message of its own shown after the confirmation (R26), when a bank file was written outside the
+    Banks folder; else empty. */
+inline std::string banksWarning (bool outsideBanks) { return outsideBanks ? std::string (kOutsideBanks) : std::string(); }
 
 // ---- File dialog titles ----
 inline std::string titleSaveProgram (const std::string& name) { return "Save the program " + quoted (name) + " as a program file"; }

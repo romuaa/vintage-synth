@@ -127,6 +127,11 @@ public:
     {
         setWantsKeyboardFocus (true);
         setTitle ("Part to save");
+        for (int i = 0; i < names.size(); ++i)
+        {
+            segments.push_back (std::make_unique<Segment> (*this, i, names[i]));
+            addAndMakeVisible (*segments.back());
+        }
     }
     int selected() const noexcept { return index; }
     void set (int i, bool notify)
@@ -138,6 +143,9 @@ public:
         repaint();
         if (auto* h = getAccessibilityHandler())
             h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+        for (auto& seg : segments)
+            if (auto* h = seg->getAccessibilityHandler())
+                h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
         if (notify && onChange)
             onChange (index);
     }
@@ -148,6 +156,8 @@ public:
         boldTexts.clear();
         for (int i = 0; i < names.size(); ++i)
         {
+            if (static_cast<size_t> (i) < segments.size())
+                segments[static_cast<size_t> (i)]->setBounds (segment (i).toNearestInt());
             texts.emplace_back();
             boldTexts.emplace_back();
             texts.back().set (names[i], fonts.text, segment (i), juce::Justification::centred);
@@ -207,6 +217,31 @@ public:
     }
 
 private:
+    /** One segment as a radio button for a screen reader (architecture 9.2.2: a group of radio buttons). It paints
+        nothing and takes no clicks: the switch draws and handles them. */
+    class Segment final : public juce::Component
+    {
+    public:
+        Segment (PartSwitch& owner, int segmentIndex, const juce::String& name) : sw (owner), idx (segmentIndex)
+        {
+            setTitle (name);
+            setInterceptsMouseClicks (false, false);
+        }
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+        {
+            juce::AccessibilityActions segActions;
+            segActions.addAction (juce::AccessibilityActionType::press, [this] {
+                if (sw.isEnabled())
+                    sw.set (idx, true);
+            });
+            return std::make_unique<CheckableHandler> (*this, juce::AccessibilityRole::radioButton, std::move (segActions), [this] { return sw.selected() == idx; });
+        }
+
+    private:
+        PartSwitch& sw;
+        int idx;
+    };
+
     juce::Rectangle<float> segment (int i) const
     {
         const float w = static_cast<float> (getWidth()) / static_cast<float> (juce::jmax (1, names.size()));
@@ -215,8 +250,43 @@ private:
 
     PaintFonts fonts;
     juce::StringArray names;
+    std::vector<std::unique_ptr<Segment>> segments;
     std::vector<PreparedText> texts, boldTexts; // laid out in resized(): paint() allocates nothing
     int index = 0;
+};
+
+/** The factory line of the Save window: a readable text element (a screen reader finds it), painted in its box. */
+class SaveWindow::FactoryNote final : public juce::Component
+{
+public:
+    FactoryNote (const Theme& theme, const juce::String& message) : fonts (theme), content (message)
+    {
+        setTitle (message);
+        setInterceptsMouseClicks (false, false);
+    }
+    void resized() override
+    {
+        line.setLine (content, fonts.text, getLocalBounds().toFloat().reduced (10.0f, 0.0f), juce::Justification::centredLeft);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto box = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (colour (Tok::BgWindow));
+        g.fillRoundedRectangle (box, kRadiusControl);
+        g.setColour (colour (Tok::BgTrack));
+        g.drawRoundedRectangle (box, kRadiusControl, 1.0f);
+        g.setColour (colour (Tok::TextPrimary));
+        line.draw (g);
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
+    }
+
+private:
+    PaintFonts fonts;
+    juce::String content;
+    PreparedText line;
 };
 
 /** A radio group: named by its question for screen readers; clicks go to its children. */
@@ -267,6 +337,7 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
         saveState.partNames.push_back (partNames[t].toStdString());
     }
     generationAtOpen = pm.bankGeneration();
+    epochAtOpen = pm.programEpoch();
     partChosen = juce::jlimit (0, juce::jmax (0, schema.numTones() - 1), editedPart);
 
     whatGroup = std::make_unique<Group> (m::kWhatQuestion);
@@ -283,6 +354,8 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     whatGroup->addAndMakeVisible (*programRadio);
     whatGroup->addAndMakeVisible (*toneRadio);
     whatGroup->addAndMakeVisible (*partSwitch);
+    factoryNote = std::make_unique<FactoryNote> (c.theme, m::kFactoryLine);
+    addChildComponent (*factoryNote);
     addAndMakeVisible (nameField);
     whereGroup->addChildComponent (slotChooser);
     for (auto* b : { &cancelButton, &saveButton, &closeButton })
@@ -323,6 +396,7 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     setHelp (*partSwitch, "ui.save_what", "What", c.help);
     setHelp (nameField, "ui.save_name", "Name", c.help);
     setHelp (slotChooser, "ui.save_slot", "Slot", c.help);
+    slotHelp = slotChooser.getDescription();
 
     // Keyboard and reading order: what, its part, the name, where (the slot after its own row), Cancel, Save, close.
     whatGroup->setExplicitFocusOrder (1);
@@ -340,9 +414,41 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     lastSuggested = utf8 (m::suggestedName (saveState, whatChosen, partChosen));
     nameField.setText (lastSuggested, false);
     rebuildPlaces();
+    if (auto choices = a.takeSaveChoices()) // opened again after a failed save (R29)
+        applyChoices (*choices);
+    presets.changes().addChangeListener (this);
 }
 
-SaveWindow::~SaveWindow() = default;
+SaveWindow::~SaveWindow()
+{
+    presets.changes().removeChangeListener (this);
+}
+
+void SaveWindow::applyChoices (const presets::PresetActions::SaveChoices& c)
+{
+    choosePart (c.part);
+    chooseWhat (c.what);
+    choosePlace (c.place);
+    chooseSlot (c.slot);
+    nameField.setText (c.name, false);
+}
+
+void SaveWindow::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    if (! finished && presets.programEpoch() != epochAtOpen)
+        giveUp();
+}
+
+void SaveWindow::giveUp()
+{
+    finished = true;
+    presets.changes().removeChangeListener (this);
+    const auto weak = actions;
+    if (onClose)
+        onClose();
+    if (weak != nullptr)
+        weak->confirm (m::kProgramChanged); // R25: nothing was saved
+}
 
 juce::Component& SaveWindow::getPartSwitch() noexcept { return *partSwitch; }
 juce::Component& SaveWindow::getWhatGroup() noexcept { return *whatGroup; }
@@ -421,6 +527,14 @@ void SaveWindow::refresh()
     slotChooser.setEnabled (yourBank && placeChosen == m::SavePlace::YourBank);
     saveButton.setButtonText (utf8 (m::saveButtonText (placeChosen)));
     saveButton.setTitle (saveButton.getButtonText());
+    // R14 for a screen reader: the program the chosen slot replaces is the chooser's description, announced when it changes.
+    const auto description = placeChosen == m::SavePlace::YourBank && yourBank ? replacesText() : slotHelp;
+    if (description != slotChooser.getDescription())
+    {
+        slotChooser.setDescription (description);
+        if (auto* h = slotChooser.getAccessibilityHandler())
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+    }
     layoutText();
     repaint();
 }
@@ -475,32 +589,44 @@ void SaveWindow::choosePart (int p)
 
 void SaveWindow::cancel()
 {
+    finished = true;
+    presets.changes().removeChangeListener (this);
     if (onClose)
         onClose();
 }
 
 void SaveWindow::commit()
 {
-    if (! m::offers (saveState, whatChosen, placeChosen))
+    if (finished || ! m::offers (saveState, whatChosen, placeChosen))
         return;
+    if (presets.programEpoch() != epochAtOpen) // R25: at the moment of writing, again
+    {
+        giveUp();
+        return;
+    }
     // Everything the save needs is taken from the window before it closes (the window is not touched afterwards).
     const auto weak = actions;
-    const auto chosenName = nameText();
-    const auto chosenPlace = placeChosen;
-    const int chosenSlot = slot();
-    const int chosenPart = partChosen;
+    const presets::PresetActions::SaveChoices choices { whatChosen, placeChosen, slot(), partChosen, nameText() };
     const auto generation = generationAtOpen;
+    presets::PresetActions::SaveGuard guard;
+    guard.epoch = epochAtOpen;
+    guard.onFailed = [weak, choices] { // R29: a failed save opens the window again with the user's choices
+        if (weak != nullptr)
+            weak->reopenSaveWindow (choices);
+    };
+    finished = true;
+    presets.changes().removeChangeListener (this);
     if (onClose)
         onClose(); // closes first: the focus goes back to the control that opened the window before anything is said
     if (weak == nullptr)
         return;
-    switch (chosenPlace)
+    switch (choices.place)
     {
-        case m::SavePlace::YourBank: weak->storeInSlot (chosenSlot, chosenName, generation); break;
-        case m::SavePlace::BankFile: weak->saveIntoBankFile (chosenName); break;
-        case m::SavePlace::NewBank: weak->saveIntoNewBank (chosenName); break;
-        case m::SavePlace::ProgramFile: weak->saveProgramFile (chosenName); break;
-        case m::SavePlace::ToneFile: weak->saveToneFile (chosenPart, chosenName); break;
+        case m::SavePlace::YourBank: weak->storeInSlot (choices.slot, choices.name, generation, guard); break;
+        case m::SavePlace::BankFile: weak->saveIntoBankFile (choices.name, guard); break;
+        case m::SavePlace::NewBank: weak->saveIntoNewBank (choices.name, guard); break;
+        case m::SavePlace::ProgramFile: weak->saveProgramFile (choices.name, guard); break;
+        case m::SavePlace::ToneFile: weak->saveToneFile (choices.part, choices.name, guard); break;
     }
 }
 
@@ -566,8 +692,11 @@ void SaveWindow::layoutText()
         replaces.clear();
     const int factoryY = kWhereY + static_cast<int> (placeRows.size()) * kRowStep + kFactoryGap;
     factoryBox = f (kX, factoryY, kInnerW, kFactoryH);
-    factoryText.setLine (factoryLineShown() ? juce::String (m::kFactoryLine) : juce::String(), fonts.text, factoryBox.reduced (10.0f, 0.0f),
-                         juce::Justification::centredLeft);
+    if (factoryNote != nullptr)
+    {
+        factoryNote->setVisible (factoryLineShown());
+        factoryNote->setBounds (factoryBox.toNearestInt());
+    }
 }
 
 void SaveWindow::paint (juce::Graphics& g)
@@ -597,15 +726,6 @@ void SaveWindow::paint (juce::Graphics& g)
     }
     g.setColour (colour (Tok::Warn));
     replaces.draw (g);
-    if (factoryLineShown())
-    {
-        g.setColour (colour (Tok::BgWindow));
-        g.fillRoundedRectangle (factoryBox, kRadiusControl);
-        g.setColour (colour (Tok::BgTrack));
-        g.drawRoundedRectangle (factoryBox, kRadiusControl, 1.0f);
-        g.setColour (colour (Tok::TextPrimary));
-        factoryText.draw (g);
-    }
 }
 
 // =================================================================================================
@@ -616,11 +736,17 @@ void connectSaveFlow (EditorFrame& frame, UiContext& ctx, presets::PresetBar& ba
 {
     const juce::Component::SafePointer<EditorFrame> safeFrame (&frame);
     const juce::Component::SafePointer<BrowserPage> safeBrowser (&browser);
+    browser.getActions().shareQuestionWith (bar.getActions()); // one question at a time in this editor (R24)
     for (auto* a : { &bar.getActions(), &browser.getActions() })
     {
+        a->setQuestionParent (&frame); // the question window is centred over the editor
         a->setMessageHandler ([safeFrame] (const juce::String& t) {
             if (safeFrame != nullptr)
                 safeFrame->showMessage (t, SaveWindow::kMessageMs);
+        });
+        a->setWarningHandler ([safeFrame] (const juce::String& t) { // R26: the warning is a message of its own, after the confirmation
+            if (safeFrame != nullptr)
+                safeFrame->queueMessage (t, SaveWindow::kMessageMs);
         });
         a->setSaveWindowOpener ([safeFrame, &ctx, a, editedPart] (juce::Component& opener) {
             if (safeFrame == nullptr)

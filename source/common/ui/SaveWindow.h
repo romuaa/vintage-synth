@@ -36,7 +36,8 @@ namespace vs::ui
 class EditorFrame;
 class BrowserPage;
 
-class SaveWindow final : public juce::Component
+class SaveWindow final : public juce::Component,
+                         private juce::ChangeListener
 {
 public:
     /** `actions`: the flows of the control that opened the window (its confirmations and errors go where that
@@ -63,6 +64,11 @@ public:
     void choosePart (int part);
     juce::String nameText() const;
     void setNameText (const juce::String& n);
+    /** The program the window was opened for (PresetManager::programEpoch()). When it changes (a host or MIDI program
+        change, a session restore, another editor action) the window closes and writes nothing (R25). */
+    std::uint32_t openedForEpoch() const noexcept { return epochAtOpen; }
+    /** The slot chooser's accessible description: "Replaces ..." while "Into your bank" is chosen (R14), else the help. */
+    juce::String slotDescription() const { return slotChooser.getDescription(); }
     /** The last button: saves to the chosen place (after closing the window). */
     void commit();
     /** Esc, Cancel, the close button: writes nothing. */
@@ -93,10 +99,15 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
     class RadioButton;
+    class FactoryNote;
     class PartSwitch;
     class Group;
 
 private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    /** The program was replaced: closes without writing and says so (R25). */
+    void giveUp();
+    void applyChoices (const presets::PresetActions::SaveChoices& choices);
     void rebuildPlaces();
     void refresh();
     void layoutText();
@@ -106,7 +117,9 @@ private:
     juce::WeakReference<presets::PresetActions> actions;
     presets::PresetManager& presets;
     model::SaveState saveState;
-    std::uint32_t generationAtOpen = 0;
+    std::uint32_t generationAtOpen = 0, epochAtOpen = 0;
+    bool finished = false;  // closed by commit, cancel or giveUp: the manager's changes no longer concern it
+    juce::String slotHelp;
     model::SaveWhat whatChosen = model::SaveWhat::Program;
     model::SavePlace placeChosen = model::SavePlace::ProgramFile;
     int partChosen = 0;
@@ -124,9 +137,10 @@ private:
     juce::TextButton cancelButton { model::kCancel }, saveButton { "Save" }, closeButton { "x" };
 
     // Prepared text: paint() allocates nothing (9.5).
-    PreparedText titleText, whatText, nameCaption, whereText, programExplanation, toneExplanation, replaces, factoryText;
+    PreparedText titleText, whatText, nameCaption, whereText, programExplanation, toneExplanation, replaces;
     std::vector<PreparedText> placeExplanations;
     juce::Rectangle<float> factoryBox;
+    std::unique_ptr<FactoryNote> factoryNote;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SaveWindow)
 };

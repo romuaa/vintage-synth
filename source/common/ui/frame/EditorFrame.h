@@ -92,6 +92,15 @@ public:
     /** A timed message in the help line (docs/architecture.md 6b.6, R13): shown for `ms` milliseconds or until
         another control is hovered or focused, whichever comes first. */
     void showMessage (const juce::String& text, int ms);
+    /** A message that follows the one showing now (R26: the warning of R19 after its confirmation), for `ms` of its
+        own; shown at once if no message is showing. A new showMessage drops what is queued. Hovering a control ends
+        the message showing now and the next one takes its place: the queued warning is never dropped by a hover. */
+    void queueMessage (const juce::String& text, int ms);
+    /** Messages waiting behind the one showing (tests). */
+    int queuedMessageCount() const noexcept { return static_cast<int> (queuedMessages.size()); }
+    /** Test hook: every message is shown for `ms` instead of the duration it asked for (0: as asked). Nothing in the
+        plugin sets it; it lets a test run the real timer path in milliseconds. */
+    void setMessageDurationForTest (int ms) noexcept { messageMsOverride = ms; }
     bool isShowingMessage() const noexcept { return helpLine.isMessage(); }
     /** How long the message shown now stays (0: none). */
     int messageMilliseconds() const noexcept;
@@ -144,6 +153,7 @@ private:
     juce::Component* helpSourceAt (juce::Component* c) const;
     void showHint();
     bool isPartPage() const;
+    void showQueuedMessage();
 
     UiContext& ctx;
     PaintFonts fonts;
@@ -166,6 +176,8 @@ private:
     std::unique_ptr<juce::Component> dialog, closedDialog;
     juce::Component::SafePointer<juce::Component> returnFocus, focusReturnedTo;
     std::unique_ptr<MessageTimer> messageTimer;
+    std::vector<std::pair<juce::String, int>> queuedMessages;
+    int messageMsOverride = 0;
     struct PageEntry
     {
         int page, part; // part -1: a global page (one component for both parts)

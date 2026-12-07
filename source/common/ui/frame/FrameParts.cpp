@@ -362,7 +362,7 @@ void HelpLine::paint (juce::Graphics& g)
 {
     g.fillAll (colour (Tok::BgWindow));
     auto r = getLocalBounds().toFloat().reduced (static_cast<float> (metrics::kGutter), 0.0f);
-    if (banner.isNotEmpty())
+    if (banner.isNotEmpty() && ! message) // a confirmation has the whole row (R26)
     {
         auto pill = r.removeFromRight (560.0f).reduced (0.0f, 3.0f);
         g.setColour (colour (Tok::Warn));

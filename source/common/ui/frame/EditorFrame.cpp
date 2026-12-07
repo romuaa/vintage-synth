@@ -416,10 +416,30 @@ void EditorFrame::closeDialog()
 
 void EditorFrame::showMessage (const juce::String& text, int ms)
 {
+    queuedMessages.clear();
     bubble.setVisible (false);
     stopTimer(); // no help bubble over the message
     helpLine.showMessage (text);
-    messageTimer->startTimer (juce::jmax (1, ms));
+    messageTimer->startTimer (juce::jmax (1, messageMsOverride > 0 ? messageMsOverride : ms));
+}
+
+void EditorFrame::queueMessage (const juce::String& text, int ms)
+{
+    if (! helpLine.isMessage())
+    {
+        showMessage (text, ms);
+        return;
+    }
+    queuedMessages.emplace_back (text, ms);
+}
+
+void EditorFrame::showQueuedMessage()
+{
+    auto next = std::move (queuedMessages.front());
+    queuedMessages.erase (queuedMessages.begin());
+    auto rest = std::move (queuedMessages); // showMessage drops the queue: the rest comes back after it
+    showMessage (next.first, next.second);
+    queuedMessages = std::move (rest);
 }
 
 int EditorFrame::messageMilliseconds() const noexcept
@@ -432,6 +452,11 @@ void EditorFrame::endMessage()
     messageTimer->stopTimer();
     if (! helpLine.isMessage())
         return;
+    if (! queuedMessages.empty())
+    {
+        showQueuedMessage(); // R26: the warning follows its confirmation, for its own time
+        return;
+    }
     auto* source = hovered.getComponent();
     hovered = nullptr;
     hoveredLabel.clear();
@@ -512,6 +537,11 @@ void EditorFrame::hoverHelp (juce::Component* c)
     bubble.setVisible (false);
     stopTimer();
     messageTimer->stopTimer(); // another control: its help replaces a message (R13)
+    if (helpLine.isMessage() && ! queuedMessages.empty())
+    {
+        showQueuedMessage(); // the confirmation ends, the warning behind it (R26) is the important part and is shown
+        return;
+    }
     if (source == nullptr)
     {
         showHint();
