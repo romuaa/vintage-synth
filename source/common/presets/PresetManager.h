@@ -27,7 +27,8 @@
 // User files live under <documents>/Exitium/<product>/{Programs,Tones,Banks}/. Directories are
 // created by the first save into them, never earlier, and nothing is ever written anywhere else
 // (a save writes exactly the file it is given, through a temporary file next to it; a file that exists
-// and is read-only is refused, never replaced). All three
+// and is read-only is refused, never replaced: on macOS and Linux before anything is written, on Windows where
+// the system refuses to replace it). All three
 // directories are overridable (Locations), so tests never touch the real user directory.
 // A session stores its user bank as a plain file name inside Banks/ (never a path); a bank
 // loaded from elsewhere is used, but a session saved with it reports it as not found later.

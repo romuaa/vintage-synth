@@ -678,11 +678,40 @@ struct ReadOnlyScope
     ReadOnlyScope (const ReadOnlyScope&) = delete;
     ReadOnlyScope& operator= (const ReadOnlyScope&) = delete;
 };
+
+/** Whether a read-only file stops a write here: not for a user with root rights on Linux or macOS. */
+bool readOnlyStopsWrites (PresetRig& rig)
+{
+    REQUIRE (rig.temp.dir.createDirectory());
+    const auto probe = rig.temp / "probe.txt";
+    REQUIRE (probe.replaceWithText ("probe"));
+    bool stops = false;
+    {
+        const ReadOnlyScope ro (probe);
+        stops = ro.effective;
+    }
+    REQUIRE (probe.deleteFile());
+    return stops;
+}
+
+/** The answer of a save onto a read-only file. macOS and Linux check first and say so; Windows has no such check
+    (PresetManager::writeFile): there the system refuses to replace the file, and only the refusal is checked. */
+void checkReadOnlyAnswer (const juce::String& answer, const juce::File& f)
+{
+#if JUCE_WINDOWS
+    CHECK (answer.isNotEmpty());
+#else
+    CHECK (answer == "The file is read-only (" + f.getFileName() + ")");
+#endif
+}
 } // namespace
 
-TEST_CASE ("Saves: a read-only file is refused before anything is written; file and state unchanged", "[presets][save-safety]")
+// macOS and Linux: refused before anything is written. Windows: refused where the file would be replaced.
+TEST_CASE ("Saves: a read-only file is refused; file and state unchanged", "[presets][save-safety]")
 {
     PresetRig rig;
+    if (! readOnlyStopsWrites (rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
     auto& pm = rig.presets();
     const auto shownFile = inBanks (rig, "Shown");
     REQUIRE (vs::tsupport::adoptAsUserBank (pm, shownFile, "Shown").isEmpty());
@@ -710,11 +739,10 @@ TEST_CASE ("Saves: a read-only file is refused before anything is written; file 
     {
         INFO (f.getFileName());
         const ReadOnlyScope ro (f);
-        if (! ro.effective)
-            SKIP ("read-only does not stop a write here (a user with root rights)");
+        REQUIRE (ro.effective);
         const auto bytes = readText (f);
         const auto before = stateOf (rig);
-        CHECK (action() == "The file is read-only: " + f.getFileName());
+        checkReadOnlyAnswer (action(), f);
         CHECK (readText (f) == bytes);
         CHECK (stateOf (rig) == before);
         CHECK_FALSE (f.hasWriteAccess()); // still read-only
@@ -752,26 +780,31 @@ TEST_CASE ("Saves: a copy of the bank cannot be written onto the file of the ban
 // ---------------------------------------------------------------------------------------------------
 // Files a save refuses: each refused, the file and the manager as they were
 // ---------------------------------------------------------------------------------------------------
-TEST_CASE ("Saves: bank files that cannot be stored into or written are refused; nothing changes", "[presets][save-safety]")
+namespace
+{
+/** A valid bank file in Banks/ and a changed sound; refused() runs an action that must be refused and checks that
+    the file (or its absence) and the manager's state are as before. Returns the action's message. */
+struct BankRefusals
 {
     PresetRig rig;
-    auto& pm = rig.presets();
-    const auto& schema = rig.schema();
-    const auto banks = rig.temp / "Banks";
-    REQUIRE (banks.createDirectory());
-    const auto valid = banks.getChildFile ("valid.vsbank");
-    REQUIRE (pm.saveBankCopy (valid, "Valid").isEmpty());
-    const auto validText = juce::String (readText (valid));
+    juce::File banks, valid;
 
-    const auto prepare = [&]
+    BankRefusals() : banks (rig.temp / "Banks"), valid (banks.getChildFile ("valid.vsbank"))
     {
+        REQUIRE (banks.createDirectory());
+        REQUIRE (rig.presets().saveBankCopy (valid, "Valid").isEmpty());
+    }
+
+    void prepare()
+    {
+        auto& pm = rig.presets();
         pm.setBank ({}, juce::File());
         REQUIRE (pm.selectProgram (kSlotDual));
-        rig.setAll (randomProgram (schema, 99, "Mine").values);
+        rig.setAll (randomProgram (rig.schema(), 99, "Mine").values);
         REQUIRE (pm.isModified());
-    };
-    /** `action` on `f` is refused; the file (or its absence) and the manager's state are as before. */
-    const auto refused = [&] (const char* label, const juce::File& f, const std::function<juce::String()>& action)
+    }
+
+    juce::String refused (const char* label, const juce::File& f, const std::function<juce::String()>& action)
     {
         INFO (label);
         prepare();
@@ -779,71 +812,101 @@ TEST_CASE ("Saves: bank files that cannot be stored into or written are refused;
         const bool wasFile = f.existsAsFile();
         const auto bytes = wasFile ? readText (f) : std::string();
         const auto before = stateOf (rig);
-        CHECK (action().isNotEmpty());
+        const auto answer = action();
+        CHECK (answer.isNotEmpty());
         CHECK (f.exists() == existed);
         CHECK (f.existsAsFile() == wasFile);
         if (wasFile)
             CHECK (readText (f) == bytes);
         CHECK (stateOf (rig) == before);
-    };
-
-    SECTION ("files that are not a bank of this instrument")
-    {
-        const auto dirFile = banks.getChildFile ("dir.vsbank");
-        REQUIRE (dirFile.createDirectory());
-        refused ("store: a directory", dirFile, [&] { return pm.storeInBankFile (dirFile, 3); });
-        refused ("new bank: onto a directory", dirFile, [&] { return pm.createBankFile (dirFile, "D", 0); });
-        refused ("copy: onto a directory", dirFile, [&] { return pm.saveBankCopy (dirFile); });
-
-        const auto other = banks.getChildFile ("other.vsbank");
-        const auto otherText = validText.replace ("\"instrument\": \"" + schema.instrument().id + "\"", "\"instrument\": \"b-side\"");
-        REQUIRE (otherText != validText);
-        REQUIRE (other.replaceWithText (otherText));
-        refused ("store: a bank of the other instrument", other, [&] { return pm.storeInBankFile (other, 3); });
-
-        const auto prog = banks.getChildFile ("prog.vsbank");
-        REQUIRE (pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("p.vsprog"), "Prog").isEmpty());
-        REQUIRE ((rig.temp / "Programs").getChildFile ("p.vsprog").copyFileTo (prog));
-        refused ("store: a program file named as a bank", prog, [&] { return pm.storeInBankFile (prog, 3); });
-
-        const auto tone = banks.getChildFile ("tone.vsbank");
-        REQUIRE (pm.saveToneFile (tone, 0).isEmpty());
-        refused ("store: a tone file named as a bank", tone, [&] { return pm.storeInBankFile (tone, 3); });
-
-        Bank b65 = makeInitBank (schema);
-        b65.name = "Big";
-        b65.programs.push_back (makeInitProgram (schema));
-        const auto big = banks.getChildFile ("b65.vsbank");
-        REQUIRE (big.replaceWithText (juce::String (toJson (schema, b65))));
-        refused ("store: a bank with 65 programs", big, [&] { return pm.storeInBankFile (big, 3); });
-
-        const auto huge = banks.getChildFile ("huge.vsbank");
-        REQUIRE (huge.replaceWithText (validText + juce::String::repeatedString (" ", static_cast<int> (schema.instrument().fileCap()))));
-        refused ("store: a bank over the size cap", huge, [&] { return pm.storeInBankFile (huge, 3); });
+        return answer;
     }
-    SECTION ("a read-only file")
-    {
-        const auto f = banks.getChildFile ("ro.vsbank");
-        REQUIRE (valid.copyFileTo (f));
-        const ReadOnlyScope ro (f);
-        if (! ro.effective)
-            SKIP ("read-only does not stop a write here (a user with root rights)");
-        refused ("store: a read-only bank file", f, [&] { return pm.storeInBankFile (f, 3); });
-        refused ("new bank: over a read-only file", f, [&] { return pm.createBankFile (f, "N", 0); });
-        refused ("copy: over a read-only file", f, [&] { return pm.saveBankCopy (f); });
-        CHECK_FALSE (f.hasWriteAccess());
-    }
-    SECTION ("a read-only folder")
-    {
-        const auto roDir = rig.temp / "ReadOnly";
-        REQUIRE (roDir.createDirectory());
-        const auto inside = roDir.getChildFile ("in.vsbank");
-        REQUIRE (valid.copyFileTo (inside));
-        const ReadOnlyScope ro (roDir);
-        if (! ro.effective)
-            SKIP ("a read-only folder does not stop a write here (Windows ignores the flag on folders; a user with root rights)");
-        refused ("store: a bank in a read-only folder", inside, [&] { return pm.storeInBankFile (inside, 3); });
-        refused ("new bank: in a read-only folder", roDir.getChildFile ("new.vsbank"), [&] { return pm.createBankFile (roDir.getChildFile ("new.vsbank"), "N", 0); });
-        refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
-    }
+};
+} // namespace
+
+TEST_CASE ("Saves: bank files that cannot be stored into or written are refused; nothing changes", "[presets][save-safety]")
+{
+    BankRefusals t;
+    auto& pm = t.rig.presets();
+    const auto& schema = t.rig.schema();
+    const auto validText = juce::String (readText (t.valid));
+
+    // A folder: refused before anything is written, on every system (a write would otherwise replace an empty
+    // folder on Linux, and fail later, with another message, elsewhere).
+    const auto dirFile = t.banks.getChildFile ("dir.vsbank");
+    REQUIRE (dirFile.createDirectory());
+    const juce::String folderAnswer = "That is a folder, not a file (dir.vsbank)";
+    t.refused ("store: a directory", dirFile, [&] { return pm.storeInBankFile (dirFile, 3); }); // the reader refuses it first
+    CHECK (t.refused ("new bank: onto a directory", dirFile, [&] { return pm.createBankFile (dirFile, "D", 0); }) == folderAnswer);
+    CHECK (t.refused ("copy: onto a directory", dirFile, [&] { return pm.saveBankCopy (dirFile); }) == folderAnswer);
+    const auto dirProgram = (t.rig.temp / "Programs").getChildFile ("dir.vsprog");
+    REQUIRE (dirProgram.createDirectory());
+    CHECK (t.refused ("program: onto a directory", dirProgram, [&] { return pm.saveProgramFile (dirProgram, "P"); })
+           == "That is a folder, not a file (dir.vsprog)");
+    const auto dirTone = (t.rig.temp / "Tones").getChildFile ("dir.vstone");
+    REQUIRE (dirTone.createDirectory());
+    CHECK (t.refused ("tone: onto a directory", dirTone, [&] { return pm.saveToneFile (dirTone, 0, "T"); }) == "That is a folder, not a file (dir.vstone)");
+
+    const auto other = t.banks.getChildFile ("other.vsbank");
+    const auto otherText = validText.replace ("\"instrument\": \"" + schema.instrument().id + "\"", "\"instrument\": \"b-side\"");
+    REQUIRE (otherText != validText);
+    REQUIRE (other.replaceWithText (otherText));
+    t.refused ("store: a bank of the other instrument", other, [&] { return pm.storeInBankFile (other, 3); });
+
+    const auto prog = t.banks.getChildFile ("prog.vsbank");
+    REQUIRE (pm.saveProgramFile ((t.rig.temp / "Programs").getChildFile ("p.vsprog"), "Prog").isEmpty());
+    REQUIRE ((t.rig.temp / "Programs").getChildFile ("p.vsprog").copyFileTo (prog));
+    t.refused ("store: a program file named as a bank", prog, [&] { return pm.storeInBankFile (prog, 3); });
+
+    const auto tone = t.banks.getChildFile ("tone.vsbank");
+    REQUIRE (pm.saveToneFile (tone, 0).isEmpty());
+    t.refused ("store: a tone file named as a bank", tone, [&] { return pm.storeInBankFile (tone, 3); });
+
+    Bank b65 = makeInitBank (schema);
+    b65.name = "Big";
+    b65.programs.push_back (makeInitProgram (schema));
+    const auto big = t.banks.getChildFile ("b65.vsbank");
+    REQUIRE (big.replaceWithText (juce::String (toJson (schema, b65))));
+    t.refused ("store: a bank with 65 programs", big, [&] { return pm.storeInBankFile (big, 3); });
+
+    const auto huge = t.banks.getChildFile ("huge.vsbank");
+    REQUIRE (huge.replaceWithText (validText + juce::String::repeatedString (" ", static_cast<int> (schema.instrument().fileCap()))));
+    t.refused ("store: a bank over the size cap", huge, [&] { return pm.storeInBankFile (huge, 3); });
 }
+
+// Its own test case: it is skipped as a whole where read-only does not stop a write (a user with root rights).
+TEST_CASE ("Saves: a read-only bank file is refused; nothing changes", "[presets][save-safety]")
+{
+    BankRefusals t;
+    if (! readOnlyStopsWrites (t.rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
+    auto& pm = t.rig.presets();
+    const auto f = t.banks.getChildFile ("ro.vsbank");
+    REQUIRE (t.valid.copyFileTo (f));
+    const ReadOnlyScope ro (f);
+    REQUIRE (ro.effective);
+    checkReadOnlyAnswer (t.refused ("store: a read-only bank file", f, [&] { return pm.storeInBankFile (f, 3); }), f);
+    checkReadOnlyAnswer (t.refused ("new bank: over a read-only file", f, [&] { return pm.createBankFile (f, "N", 0); }), f);
+    checkReadOnlyAnswer (t.refused ("copy: over a read-only file", f, [&] { return pm.saveBankCopy (f); }), f);
+    CHECK_FALSE (f.hasWriteAccess());
+}
+
+#if ! JUCE_WINDOWS
+// Not on Windows: it ignores the read-only attribute of a folder. Skipped as a whole for a user with root rights.
+TEST_CASE ("Saves: a bank file in a read-only folder is refused; nothing changes", "[presets][save-safety]")
+{
+    BankRefusals t;
+    if (! readOnlyStopsWrites (t.rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
+    auto& pm = t.rig.presets();
+    const auto roDir = t.rig.temp / "ReadOnly";
+    REQUIRE (roDir.createDirectory());
+    const auto inside = roDir.getChildFile ("in.vsbank");
+    REQUIRE (t.valid.copyFileTo (inside));
+    const ReadOnlyScope ro (roDir);
+    REQUIRE (ro.effective);
+    t.refused ("store: a bank in a read-only folder", inside, [&] { return pm.storeInBankFile (inside, 3); });
+    t.refused ("new bank: in a read-only folder", roDir.getChildFile ("new.vsbank"), [&] { return pm.createBankFile (roDir.getChildFile ("new.vsbank"), "N", 0); });
+    t.refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
+}
+#endif

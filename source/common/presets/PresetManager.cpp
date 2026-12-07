@@ -640,13 +640,18 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
 // ---------------------------------------------------------------------------------------------
 juce::String PresetManager::writeFile (const juce::File& file, const std::string& text) const
 {
-    // A read-only file is left alone: the temporary file below would be moved over it on some systems (and
-    // drop the flag) and be refused on others. Checked before anything is written.
-    if (file.exists() && ! file.hasWriteAccess())
-        return "The file is read-only: " + file.getFileName();
     // A folder is never replaced (moving the temporary file onto an empty folder replaces it on Linux).
     if (file.isDirectory())
         return errorFor (file, "That is a folder, not a file");
+#if ! JUCE_WINDOWS
+    // A read-only file is left alone. On macOS and Linux the temporary file below would be moved over it (a rename
+    // asks only the folder) and the flag would be gone, so it is checked before anything is written. Not on
+    // Windows: there hasWriteAccess asks the file's security descriptor and says "no" whenever that cannot be read
+    // (network shares, file systems without access lists), which would refuse files that can be written; and
+    // Windows itself refuses to replace a read-only file (ReplaceFile), with the "could not be replaced" below.
+    if (file.exists() && ! file.hasWriteAccess())
+        return errorFor (file, "The file is read-only");
+#endif
     // Never write what this instrument's own reader would refuse (a save that cannot be loaded again).
     if (text.size() > schema.instrument().fileCap())
         return errorFor (file, "Not saved: the file would be " + juce::String (static_cast<juce::int64> (text.size())) + " bytes, more than the "
