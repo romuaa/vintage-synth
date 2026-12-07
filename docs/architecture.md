@@ -541,8 +541,12 @@ In short (the design note has the full statements):
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,
-   R20, R21, with `saveBankCopy`, `createBankFile` and `storeInBankFile`. No editor change; the
-   existing callers keep compiling and are moved to the new calls in step 2.
+   R20, R21, with `saveBankCopy`, `createBankFile` and `storeInBankFile`. No editor work: a caller
+   in `PresetActions.cpp` changes only where a manager function was renamed (the same choice, the
+   new call), and a UI test changes only where it asserts manager behaviour that a rule changes.
+   Wording, menus and the Save window are step 2. A program in no slot still reports slot 0 to the
+   host (`currentIndex`, as today for a session whose bank is missing): the host's program list
+   needs an index, and no rule changes that.
 2. **Editor** (`PresetActions.*`, `PresetBar.*`, `BrowserPage.*`, the new `SaveWindow` and its
    JUCE-free model, `EditorFrame`'s timed message, both help text files): R11 to R14, R18, R19, the
    Current program line, labels and menus. Keyboard and screen-reader roles as in 9.2 and 9.6.
@@ -551,9 +555,13 @@ In short (the design note has the full statements):
 1. One test per rule that fails without it, as the design note's table "New tests" lists; R1 runs
    its scripted sequence for both plugins. The existing tests that assert the old behaviour are
    changed to the new rule, never deleted without a replacement.
-2. R22: program, tone, bank and session files written by the released 0.10.0 plugins load as before
-   (fixtures made with the release's binaries, both plugins); a saved session's `Preset` child has
-   the same properties as before.
+2. R22: program, tone, bank and session files written by release 0.10.0 load as before, for both
+   plugins; a saved session's `Preset` child has the same properties as before. The fixtures are
+   written by the release's code: tag `v0.10.0` built with the dependencies pinned at that tag, by a
+   generator that calls the same manager and processor functions as the editor and the host do
+   (`tests/fixtures/release-0.10.0/`, with the generator's source and a note on how to rerun it).
+   Each fixture comes with the values the release itself read back, so the test compares against
+   the release, not against today's code.
 3. No render golden changes. Layout snapshots and UI pictures change only on the Browser page and
    the new window.
 4. `scripts/preflight.sh` in full; one dispatched CI run; **the owner tries the result in the
