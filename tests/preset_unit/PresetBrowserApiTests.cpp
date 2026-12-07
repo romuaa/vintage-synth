@@ -252,7 +252,14 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
         CHECK (dialogs.requests.size() == 8);
         CHECK (dialogs.errors.isEmpty());
         CHECK (sameValues (rig.raw(), before));
-        CHECK_FALSE ((rig.temp / "Programs").exists());
+        // R27: a save dialog makes the folder it suggests when it is about to open, also when it is cancelled; nothing is
+        // written into it, and the load dialogs make nothing.
+        CHECK ((rig.temp / "Programs").isDirectory());
+        CHECK ((rig.temp / "Banks").isDirectory());
+        CHECK ((rig.temp / "Tones").isDirectory());
+        CHECK ((rig.temp / "Programs").findChildFiles (juce::File::findFiles, true).isEmpty());
+        CHECK ((rig.temp / "Banks").findChildFiles (juce::File::findFiles, true).isEmpty());
+        CHECK ((rig.temp / "Tones").findChildFiles (juce::File::findFiles, true).isEmpty());
     }
     SECTION ("program: saved with the extension added, loaded back")
     {

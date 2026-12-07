@@ -21,19 +21,22 @@
 
 #include "common/presets/PresetManager.h"
 #include "common/ui/models/ProgramModels.h"
+#include "common/ui/models/SaveModel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <memory>
 #include <optional>
+#include <utility>
 
 namespace vs::presets
 {
-class PresetActions
+class PresetActions : private juce::ChangeListener
 {
 public:
     explicit PresetActions (PresetManager& manager);
-    ~PresetActions();
+    ~PresetActions() override;
 
     /** What a file dialog is asked for (a test's FileSource answers it without showing anything). */
     struct FileRequest
@@ -52,9 +55,38 @@ public:
     void setErrorHandler (std::function<void (const juce::String&)> handler) { onError = std::move (handler); }
     /** Where a confirmation goes (R13: the editor shows it in the help line). Default: nowhere. */
     void setMessageHandler (std::function<void (const juce::String&)> handler) { onMessage = std::move (handler); }
+    /** Where the warning that belongs to a confirmation goes (R19, R26): a message of its own, shown after the
+        confirmation. Default: the message handler. */
+    void setWarningHandler (std::function<void (const juce::String&)> handler) { onWarning = std::move (handler); }
+    /** Says `message` as a confirmation and, if given, `then` as the message that follows it. Does nothing for an
+        empty message. */
+    void confirm (const juce::String& message, const juce::String& then = {});
     /** Opens the Save window; `opener` is the control that asked (focus goes back to it). Installed by the editor
         (ui::connectSaveFlow). Without one, Save and Save as fall back to the program file dialog. */
     void setSaveWindowOpener (std::function<void (juce::Component& opener)> opener) { openSaveWindow = std::move (opener); }
+
+    /** What the user had set in the Save window (R29: a window opened again after a failed save starts with it). */
+    struct SaveChoices
+    {
+        ui::model::SaveWhat what = ui::model::SaveWhat::Program;
+        ui::model::SavePlace place = ui::model::SavePlace::ProgramFile;
+        int slot = 0, part = 0;
+        juce::String name;
+    };
+    /** What a save that the Save window started knows about the window (R25, R29). */
+    struct SaveGuard
+    {
+        std::optional<std::uint32_t> epoch; // PresetManager::programEpoch() when the window opened: if the program was replaced since, nothing is written
+        std::function<void()> onFailed;     // called after a write failed (the error was shown): the window opens again
+    };
+    /** Opens the Save window again with `choices` (the opener that was used last; the window takes them with takeSaveChoices()). */
+    void reopenSaveWindow (SaveChoices choices);
+    /** The choices a window that is being built starts with (once), if it was opened by reopenSaveWindow. */
+    std::optional<SaveChoices> takeSaveChoices();
+    /** The window the default question is centred over (the editor). Default: the control that opened the last Save window. */
+    void setQuestionParent (juce::Component* parent) { questionParent = parent; }
+    /** The bar's and the Browser's actions of one editor share one question: one at a time per editor (R24). */
+    void shareQuestionWith (PresetActions& other) { question = other.question; }
     /** Called after a program file was loaded or saved (the Browser's line says "from a program file"). */
     std::function<void()> onProgramFile;
     /** Shows `error` unless it is empty. */
@@ -75,6 +107,8 @@ public:
     void setDiscardAsker (DiscardAsker asker) { discardAsker = std::move (asker); }
     /** The text of the question for the current program: Discard your unsaved changes to "<name>"? */
     juce::String discardQuestion() const;
+    /** True while a question is open in this editor (shared by the bar's and the Browser's actions). */
+    bool isAsking() const noexcept { return question->open; }
     /** Runs `proceed` now when the current program is not changed (PresetManager::isModified()); otherwise asks
         first and runs it only on "Discard changes". The one helper of every action that replaces a changed
         program (R24): Init and every way of loading a bank file. Never asks for the manager's own calls. */
@@ -97,18 +131,19 @@ public:
     /** True if save() stores in the current slot without asking. */
     bool savesInPlace() const;
     /** Stores the current sound, named `name`, into `slot` of the user's bank shown, and confirms. `generation`: the
-        bank's generation when the place was chosen; if the bank changed since, nothing is written (R14). */
-    void storeInSlot (int slot, const juce::String& name, std::optional<std::uint32_t> generation = {});
+        bank's generation when the place was chosen; if the bank changed since, nothing is written (R14). `guard`:
+        the Save window's (R25, R29). */
+    void storeInSlot (int slot, const juce::String& name, std::optional<std::uint32_t> generation = {}, const SaveGuard& guard = {});
     /** A file dialog for a bank file of the user's, then a menu of its slots (each names the program it holds);
         the chosen slot gets the current sound named `name` and that bank is shown (R17, D3). */
-    void saveIntoBankFile (const juce::String& name);
+    void saveIntoBankFile (const juce::String& name, const SaveGuard& guard = {});
     /** A file dialog for a new bank file (suggested "My bank", "My bank 2", ...): the current sound, named `name`,
         in A1, Init in the others; the new bank is shown (R16, D2). */
-    void saveIntoNewBank (const juce::String& name);
+    void saveIntoNewBank (const juce::String& name, const SaveGuard& guard = {});
     /** A file dialog for a program file, `suggested` as its name (default: the program's name). */
-    void saveProgramFile (const juce::String& suggested = {});
+    void saveProgramFile (const juce::String& suggested = {}, const SaveGuard& guard = {});
     /** A file dialog for a tone file of `part`, `suggested` as its name (default: "<program> <Part>"). */
-    void saveToneFile (int part, const juce::String& suggested = {});
+    void saveToneFile (int part, const juce::String& suggested = {}, const SaveGuard& guard = {});
     /** "Save a copy...": a file dialog (suggested "<bank> copy"); writes the stored programs of the bank shown and
         changes nothing else (R15). */
     void saveBankCopy();
@@ -124,7 +159,7 @@ public:
         if the file holds another program in that slot by now, nothing is written. Nothing happens when the actions
         object is gone. */
     static void handleBankFileSlotResult (juce::WeakReference<PresetActions> actions, const juce::File& file, int choice,
-                                          const juce::StringArray& shownNames, const juce::String& name);
+                                          const juce::StringArray& shownNames, const juce::String& name, const SaveGuard& guard = {});
     /** True (and the message reported) if `generation` is set and differs from the bank's now. */
     bool bankChangedSince (std::optional<std::uint32_t> generation, const juce::String& message);
 
@@ -143,10 +178,17 @@ private:
                         std::function<juce::String (const juce::File&)> action);
     /** `action` returns the error ("" on success); `confirm` (on success) returns the confirmation. */
     void chooseAndSave (const juce::String& title, const juce::File& folder, const juce::String& extension, const juce::String& suggested,
-                        std::function<juce::String (const juce::File&)> action, std::function<juce::String (const juce::File&)> confirm);
+                        std::function<juce::String (const juce::File&)> action,
+                        std::function<std::pair<juce::String, juce::String> (const juce::File&)> confirmation, const SaveGuard& guard = {});
     void request (const FileRequest& r, std::function<void (const juce::File&)> done);
-    void confirm (const juce::String& message);
-    void showBankFileSlots (const juce::File& file, const juce::String& name);
+    void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
+    /** R25: true (and the message told) if the program was replaced since the window opened. */
+    bool programReplaced (const SaveGuard& guard);
+    /** A save failed: the error is shown, and the window opens again (R29). */
+    void failed (const SaveGuard& guard, const juce::String& error);
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    /** Ends the open question as Cancel (the program was replaced meanwhile, or the editor is closing). */
+    void dismissQuestion();
     juce::String partName (int part) const;
 
     PresetManager& presets;
@@ -155,8 +197,20 @@ private:
     std::function<void (const juce::String&)> onError, onMessage;
     std::function<void (juce::Component&)> openSaveWindow;
     DiscardAsker discardAsker;
-    juce::Component::SafePointer<juce::AlertWindow> discardWindow; // the default question, while it is open
-    bool asking = false;                                           // one question at a time
+    /** The question that is open, shared by the actions of one editor (one at a time). */
+    struct Question
+    {
+        bool open = false;
+        std::uint64_t id = 0;
+        std::uint32_t epoch = 0;                               // PresetManager::programEpoch() when it was asked (R25)
+        PresetActions* owner = nullptr;                        // the actions that asked: they listen to the manager
+        juce::Component::SafePointer<juce::AlertWindow> window; // the default question's window
+        std::function<void (bool)> end;                        // answers it (also for a question of a test's asker)
+    };
+    std::shared_ptr<Question> question = std::make_shared<Question>();
+    juce::Component::SafePointer<juce::Component> questionParent;
+    std::function<void (const juce::String&)> onWarning;
+    std::optional<SaveChoices> nextChoices;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Component::SafePointer<juce::Component> lastOpener; // where the slot menu of a bank file opens
     juce::Component menuAnchor;                               // ... when that control is gone (never on screen)

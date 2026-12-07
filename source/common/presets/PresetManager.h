@@ -120,6 +120,10 @@ public:
     juce::String currentAuthor() const;
     bool isModified() const noexcept { return modified.load (std::memory_order_relaxed); }
     juce::String bankName() const;
+    /** The name of the bank whose programs the grid shows: the user's bank while it is shown, else "Factory". Unlike
+        bankName() it is never the name a session gave to a bank that is still pending or was not found (R28: the grid
+        shows the factory programs then). A copy under the manager's small lock. */
+    juce::String gridBankName() const;
     bool isFactoryBank() const;
     BankStatus bankStatus() const;
     /** The file of the user bank shown (status User); juce::File() in the factory bank and while a session's bank is
@@ -136,6 +140,15 @@ public:
     /** Changes whenever the bank shown changes (another bank, a stored or renamed program, a session's bank
         resolved): a view that caches slotMeta refreshes when it differs from the value it saw. Any thread. */
     std::uint32_t bankGeneration() const;
+    /** Advances whenever the current program is REPLACED or its link to a slot is changed by something other than a
+        save: choosing a program (the grid, the bar, a host or MIDI program change), Init, loading a program file, a
+        bank switch (setBank, so also loading a bank file) and a session restore (withParametersHeld and
+        restoreSessionInfo, any thread). It does NOT advance for an edit of a parameter, for loading a tone file or a
+        table, for a save that keeps the program current (storeInBank, storeInBankFile, createBankFile,
+        saveProgramFile, saveBankCopy, saveToneFile), for a rename, nor when a pending session bank is found. The
+        Save window and the discard question remember it and give up when it differs (R25). One atomic load: any
+        thread except that nothing on the audio thread uses it. */
+    std::uint32_t programEpoch() const noexcept { return epoch.load (std::memory_order_acquire); }
     /** The stored value (plain, in the parameter's own unit) of schema parameter `paramIndex` in a slot of the
         bank that is shown; NaN if the slot or index is out of range. For display only (the Browser marks
         a tone that a Whole-mode program does not play); a copy, any thread. */
@@ -360,6 +373,9 @@ private:
     // between; a rename from a host thread only renames a slot and advances `generation` (under `lock` only),
     // which storeInBank and renameProgram check.)
     std::atomic<std::uint32_t> restores { 0 };
+    // Advanced wherever the current program is replaced (see programEpoch()): applyProgram, setBank, and the two
+    // restore steps, so on any thread a host calls on; read on the message thread. Never touched by the audio thread.
+    std::atomic<std::uint32_t> epoch { 0 };
 
     mutable juce::CriticalSection writer; // serialises parameter writers (see writerLock()); also taken by the captures
     mutable juce::CriticalSection lock; // names, bank, locations and tables: host threads read them

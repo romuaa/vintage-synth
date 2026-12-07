@@ -583,3 +583,77 @@ TEST_CASE ("bankFile(): empty in the factory bank, the user bank's file after a 
     REQUIRE (pm.loadBankFile (file).isEmpty());
     CHECK (pm.bankFile() == file);
 }
+
+TEST_CASE ("R25: programEpoch advances when the program is replaced and not when it only changes or is saved", "[presets][save-rules]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    auto epoch = pm.programEpoch();
+    const auto advanced = [&] {
+        const bool yes = pm.programEpoch() != epoch;
+        epoch = pm.programEpoch();
+        return yes;
+    };
+
+    // Replaced: choosing a program (also a host's request, applied on the message thread), Init, a program file, a bank switch.
+    REQUIRE (pm.selectProgram (4));
+    CHECK (advanced());
+    pm.requestProgram (6);
+    CHECK (advanced());
+    pm.initialise();
+    CHECK (advanced());
+    const auto programFile = rig.temp / "p.vsprog";
+    REQUIRE (pm.saveProgramFile (programFile).isEmpty()); // a save that keeps the program current
+    CHECK_FALSE (advanced());
+    REQUIRE (pm.loadProgramFile (programFile).isEmpty());
+    CHECK (advanced());
+    pm.setBank ({}, juce::File());
+    CHECK (advanced());
+
+    // A session restore replaces it on any thread a host calls.
+    juce::ValueTree info = pm.createSessionInfo();
+    restoreSession (pm, info);
+    CHECK (advanced());
+
+    // Not replaced: a parameter edit, a tone, a rename, and every save.
+    REQUIRE (pm.selectProgram (4));
+    epoch = pm.programEpoch();
+    rig.set ("lower.vcf.cutoff", 0.123f);
+    CHECK_FALSE (advanced());
+    const auto toneFile = rig.temp / "t.vstone";
+    REQUIRE (pm.saveToneFile (toneFile, 0).isEmpty());
+    CHECK_FALSE (advanced());
+    REQUIRE (pm.loadToneFile (toneFile, 1).isEmpty());
+    CHECK_FALSE (advanced());
+    REQUIRE (pm.saveBankCopy (rig.temp / "copy.vsbank", "Copy").isEmpty());
+    CHECK_FALSE (advanced());
+    const auto file = bankFileIn (rig, "Epoch");
+    REQUIRE (pm.createBankFile (file, "Epoch Bank", 3).isEmpty());
+    CHECK_FALSE (advanced());
+    REQUIRE (pm.storeInBank (5, "Five").isEmpty());
+    CHECK_FALSE (advanced());
+    rig.set ("lower.vcf.cutoff", 0.4f);
+    REQUIRE (pm.storeInBankFile (file, 7, "Seven").isEmpty());
+    CHECK_FALSE (advanced());
+    REQUIRE (pm.renameProgram (9, "Nine").isEmpty());
+    CHECK_FALSE (advanced());
+}
+
+TEST_CASE ("R28: gridBankName is the bank whose programs the grid shows, never a pending or missing session bank's name", "[presets][save-rules]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    CHECK (pm.gridBankName() == pm.bankName());
+    const auto file = makeShownUserBank (rig, "Mine");
+    CHECK (pm.gridBankName() == "Mine");
+    auto info = pm.createSessionInfo();
+    REQUIRE (file.deleteFile());
+    restoreSession (pm, info);
+    REQUIRE (pm.bankStatus() == BankStatus::Pending);
+    CHECK (pm.bankName() == "Mine");        // the chooser's text, unchanged (R22)
+    CHECK (pm.gridBankName() == "Factory"); // what the grid shows
+    pm.pollRequests();
+    REQUIRE (pm.bankStatus() == BankStatus::Missing);
+    CHECK (pm.bankName() == "Mine");
+    CHECK (pm.gridBankName() == "Factory");
+}

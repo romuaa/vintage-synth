@@ -176,6 +176,12 @@ juce::File PresetManager::bankFile() const
     return status == BankStatus::User ? userBankFile : juce::File();
 }
 
+juce::String PresetManager::gridBankName() const
+{
+    const juce::ScopedLock sl (lock);
+    return bank.name; // the grid's bank: a session's pending or missing bank is not loaded, `bank` is the factory bank
+}
+
 juce::String PresetManager::bankName() const
 {
     const juce::ScopedLock sl (lock);
@@ -282,6 +288,7 @@ void PresetManager::withParametersHeld (const std::function<void()>& restore)
     // The sound is replaced: a save under way must not claim it (see restores). The shell holds `writer` across
     // this and restoreSessionInfo, and both advance the counter: a caller may restore either step alone.
     restores.fetch_add (1, std::memory_order_acq_rel);
+    epoch.fetch_add (1, std::memory_order_acq_rel);
     const ApplyingScope scope (applying);
     const ApplyGate::ScopedHold hold (gate);
     restore();
@@ -465,6 +472,7 @@ void PresetManager::applyProgram (const Program& program, int slot, bool markMod
     {
         // Parameters, tables and the program's name change together for anyone saving state meanwhile.
         const juce::ScopedLock w (writer);
+        epoch.fetch_add (1, std::memory_order_acq_rel); // the program is replaced (programEpoch)
         applyIndices (indices, program.values, &tableUpdates);
         setCurrent (slot, program.meta, markModified, slot < 0);
     }
@@ -614,6 +622,7 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
 {
     {
         const juce::ScopedLock sl (lock);
+        epoch.fetch_add (1, std::memory_order_acq_rel); // the bank and the link change (programEpoch)
         ++generation;
         bankReference.clear();
         if (userFile == juce::File())
@@ -1030,6 +1039,7 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
     // The bank, link, name and flag are replaced (see restores). Also advanced here, not only in withParametersHeld:
     // this step may run alone (the shell holds `writer` across both).
     restores.fetch_add (1, std::memory_order_acq_rel);
+    epoch.fetch_add (1, std::memory_order_acq_rel);
     Meta meta;
     int slot = 0;
     bool wasModified = true;
