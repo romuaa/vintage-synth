@@ -19,7 +19,8 @@ updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
   passed; the distro check ubuntu-26.04 failed because the validation tool's own host
   crashed (T-11, second sighting). Neither failure is in the workflow or the scripts.
   **Not verified:** the release path (`pack`, `zip-smoke`, `package`; only with
-  `release=true`) and the validator's build step (cache hit). The commits after `ff61bdf`
+  `release=true`) and the validator's build step (cache hit). The orchestrator's full
+  `scripts/preflight.sh` passed on `8a482d0` (all seven steps, 30m37s). Pull request 68. The commits after `ff61bdf`
   change records only.
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
