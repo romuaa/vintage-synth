@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### Dependencies
+- JUCE 9.0.6 (was 9.0.5), still under AGPLv3; `THIRD-PARTY.txt` names the new version. Its bundled components are
+  unchanged for our plugins (the framework's own inventory differs only in a component we do not use).
+- CI: the compiler-cache action v1.2.26 and the code-scanning upload action v4.39.5, both pinned by commit.
+
 ### Project
 - `TODO.md`: the project's task list (feature requests, bugs of the latest release, other tasks; each Todo,
   In progress or Done). `CLAUDE.md` makes keeping it current a rule.

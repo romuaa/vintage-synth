@@ -249,7 +249,7 @@ jobs:
       # Compiler cache (ccache on macOS, sccache on Windows), stored in the GitHub Actions cache.
       # Unchanged JUCE and project sources are not recompiled on the next run.
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@dbeefd73e8e2ffc1bbc412570072735eb4db3607 # v1.2.25
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: ${{ matrix.name }}
           variant: ${{ matrix.cache }}
@@ -660,7 +660,7 @@ jobs:
             libxrandr-dev libxrender-dev libxi-dev
 
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@dbeefd73e8e2ffc1bbc412570072735eb4db3607 # v1.2.25
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: linux-sanitizers
           variant: ccache

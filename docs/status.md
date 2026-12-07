@@ -6,8 +6,8 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-04): release 0.10.0 is published. Next: the two
-dependency pull requests, then S5.**
+**RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
+updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
   the draft). Tag `v0.10.0` points at `1497c88` (checked with `git ls-remote --tags
@@ -27,9 +27,15 @@ dependency pull requests, then S5.**
   version). **Pull request 64** (the records of the draft) was merged on 2026-12-02 on the
   owner's "merge 64" **without a dispatched build run** (files under `docs/` only).
 - **Next, in order:**
-  1. The dependency pull requests the owner held until after the release (F31): 63 (two
-     CI actions) and 62 (the JUCE submodule; only if it points at a release tag; the full
-     local gate and one CI run; `CLAUDE.md` names the JUCE version).
+  1. **The dependency updates (T-2, T-3) are in pull request 66** (branch
+     `deps/actions-and-juce-9.0.6`, 2026-12-05; it replaces Dependabot's 62 and 63, each
+     update its own commit): JUCE 9.0.6 (the release tag) and two CI actions (pins
+     compared with their tags). The orchestrator's full `scripts/preflight.sh` passed on
+     it (all seven steps, 30m16s, JUCE built from scratch). CI run 47439685082 on
+     `bfc04a6` (`targets=no-macos`): every job green at the first attempt (Windows x64 and
+     ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs, the seven distro
+     checks). The commit after it changes records only. **Merged on 2026-12-07 (the
+     owner's "merge 66").**
   2. Bug B-2 of `TODO.md` (a factory program can be overwritten), the owner's order (F33).
   3. S5 (owner decision F1): its contract first. A finding to take in: pulse-width and
      filter movement that keeps running across notes (from the bank's survey).

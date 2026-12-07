@@ -47,7 +47,7 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 
 | ID | Plugin | Item | Status | Notes |
 |---|---|---|---|---|
-| B-2 | Both | A factory program can be overwritten. It must not be: a changed factory program is saved as a user program | Todo | Owner, 2026-12-04. First reproduce on 0.10.0 in both plugins and write down what happens today. |
+| B-2 | Both | A factory program can be overwritten. It must not be: a changed factory program is saved as a user program | Todo | Owner, 2026-12-04. Read in the code (2026-12-05, not yet reproduced by hand): storing into the factory bank is refused and the Browser says it is read-only; but after "Save bank as..." the saved copy becomes the current bank, with the same programs and names, and Save writes into it. Waiting for the owner's steps. |
 | B-3 | Vintage | Not verified: during a demo the plugin seemed to stop responding to changes of factory program | Todo | Owner, 2026-12-05: felt it at some point while showing factory programs; not sure whether it was a mistake in the use of the plugin or the host, or a defect. First try to reproduce (program changes from the editor, from the host and by MIDI, also while notes sound and with a changed program). Closed as Done with the reason if it cannot be reproduced. |
 | B-1 | Both | The space bar starts the host's transport while the plugin window is active (it types a space only while B-Side's table text has the focus) | Todo | Seen by the owner on macOS, 2026-12-01: "ok for now"; kept as a bug on 2026-12-05 (F33). No keyboard-focus setting was changed (F27). |
 
@@ -55,8 +55,7 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 
 | ID | Plugin | Item | Status | Notes |
 |---|---|---|---|---|
-| T-2 | Both | Dependency update: two pinned CI actions (pull request 63) | Todo | Held by the owner until after the release (F31). |
-| T-3 | Both | Dependency update: JUCE 9.0.5 to 9.0.6 (pull request 62) | Todo | Held until after the release (F31). Its own commit; full local gate and one CI run; `CLAUDE.md` names the JUCE version. |
+| T-13 | Both | Rename the release from "Exitium Vintage Synth and Exitium B-Side" to "Exitium Synths & FX" | In progress | Owner, 2026-12-04 and 05 (F33): more instruments and effect plugins are expected; the name must show whole on the releases page. The published 0.10.0 is renamed too (title only; tag and files unchanged). Left to do: the release title and texts of the release run (`docs/architecture.md` section 10 first). |
 | T-4 | Vintage | Retake the eight pictures in `docs/images/` | Todo | They predate the product-name block in the editor. |
 | T-5 | Vintage | Go through the factory programs | Todo | Owner, 2026-11-19: some programs sound exactly the same. Deferred ("later"). |
 | T-6 | Both | Hands-on install of 0.10.0 from the Windows and Linux zips | Todo | The release run loaded both plugins from the zips on Windows x64 and Linux x86_64; nobody has done it by hand. |
@@ -66,6 +65,7 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 | T-10 | B-Side | Remove the avoidable cutoff-table rebuilds on a resonance write | Todo | Two of three rebuilds per write are avoidable (cost only; no change in sound). |
 | T-11 | Both | Decide what to do if the validation tool's host crashes in the middle of a run again | Todo | Seen once in CI (2026-11-26). Options: retry the whole call, or nothing. |
 | T-12 | Both | Saving a tone file or a bank file is unclear: the editor must explain itself. Today it is not clear at all what a tone file is and what a bank file is | Todo | Owner, 2026-12-04. Editor wording and layout; the owner judges the result. |
-| T-13 | Both | Rename the release from "Exitium Vintage Synth and Exitium B-Side" to "Exitium Synths & FX" | In progress | Owner, 2026-12-04 and 05 (F33): more instruments and effect plugins are expected; the name must show whole on the releases page. The published 0.10.0 is renamed too (title only; tag and files unchanged). Left to do: the release title and texts of the release run (`docs/architecture.md` section 10 first). |
 | T-14 | Both | Clean up and refactor the GitHub Actions workflows | Todo | Owner, 2026-12-04: there are large sections of tangled shell code in them, at least. Behaviour, triggers and pins stay as they are; confirm with one dispatched CI run. |
+| T-3 | Both | Dependency update: JUCE 9.0.5 to 9.0.6 | Done | Pull request 66, merged 2026-12-07; full local gate and CI run 47439685082 green. |
+| T-2 | Both | Dependency update: two pinned CI actions | Done | Pull request 66, merged 2026-12-07. |
 | T-1 | Both | Records after publishing 0.10.0 (README, changelog header, `CLAUDE.md`, status) and this task list | Done | Pull request 65, 2026-12-05. |

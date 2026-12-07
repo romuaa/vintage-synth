@@ -105,7 +105,7 @@ make_graph() {
   local uh dh
   uh="$(printf '%x' "$u")"; dh="$(printf '%x' "$d")"
   local nm=${name//&/&amp;}
-  local io='format="Internal" category="Effect" manufacturer="JUCE" version="9.0.5"'
+  local io='format="Internal" category="Effect" manufacturer="JUCE" version="9.0.6"'
   cat > "$GRAPH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 
