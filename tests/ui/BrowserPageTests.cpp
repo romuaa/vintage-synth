@@ -825,8 +825,10 @@ TEST_CASE ("Save window and menus: a choice that names a slot is refused when th
         const auto before = readText (file);
         window->commit();
         CHECK_FALSE (frame.isDialogOpen());
-        REQUIRE (dialogs.errors.size() == 1);
-        CHECK (dialogs.errors[0] == "The bank changed; nothing was saved.");
+        // Said in the help row with the label NOT SAVED ("Message labels", docs/ui/save-design.md), not as an error.
+        CHECK (dialogs.errors.isEmpty());
+        CHECK (frame.getHelpLine().getText() == "The bank changed; nothing was saved.");
+        CHECK (frame.getHelpLine().getLabel() == "NOT SAVED");
         CHECK (readText (file) == before);
 
         // Without a change the same choice stores.
@@ -859,8 +861,9 @@ TEST_CASE ("Save window and menus: a choice that names a slot is refused when th
         }
         const auto changed = readText (file);
         menus.choose (5 + 1);
-        REQUIRE (dialogs.errors.size() == 1);
-        CHECK (dialogs.errors[0] == "The bank file changed; nothing was saved.");
+        CHECK (dialogs.errors.isEmpty());
+        CHECK (frame.getHelpLine().getText() == "The bank file changed; nothing was saved.");
+        CHECK (frame.getHelpLine().getLabel() == "NOT SAVED");
         CHECK (readText (file) == changed);
         CHECK (pm.isFactoryBank());
         CHECK (before != changed);

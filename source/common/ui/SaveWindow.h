@@ -25,6 +25,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace vs::presets
 {
@@ -54,7 +55,13 @@ public:
 
     // ---- State and actions (tests drive these as a click or a key does) ----
     model::SaveWhat what() const noexcept { return whatChosen; }
-    model::SavePlace place() const noexcept { return placeChosen; }
+    /** The place chosen; empty while none is (a window opened again whose place is not offered now: R25 made exact). */
+    std::optional<model::SavePlace> place() const noexcept
+    {
+        return placeMissing ? std::optional<model::SavePlace>() : std::optional<model::SavePlace> (placeChosen);
+    }
+    /** True while the window says "Your bank is not available now; choose where to save." above the places. */
+    bool noticeShown() const noexcept;
     void chooseWhat (model::SaveWhat w);
     /** False (and nothing changes) for a place that is not offered or not enabled now. */
     bool choosePlace (model::SavePlace p);
@@ -69,7 +76,10 @@ public:
     std::uint32_t openedForEpoch() const noexcept { return epochAtOpen; }
     /** The slot chooser's accessible description: "Replaces ..." while "Into your bank" is chosen (R14), else the help. */
     juce::String slotDescription() const { return slotChooser.getDescription(); }
-    /** The last button: saves to the chosen place (after closing the window). */
+    /** How a change of what the chosen slot replaces is announced to a screen reader (R14, "Screen reader"; not when the
+        window opens: its focus is read then). Default: juce::AccessibilityHandler::postAnnouncement. Tests observe it. */
+    void setAnnouncer (std::function<void (const juce::String&)> announcer) { announce = std::move (announcer); }
+    /** The last button: saves to the chosen place (after closing the window). Nothing while no place is chosen. */
     void commit();
     /** Esc, Cancel, the close button: writes nothing. */
     void cancel();
@@ -112,14 +122,20 @@ private:
     void refresh();
     void layoutText();
     int heightFor (size_t rows) const;
+    /** Where the rows of "Where should it go?" start (below the notice when it is shown). */
+    int whereY() const noexcept;
 
     UiContext& ctx;
     juce::WeakReference<presets::PresetActions> actions;
     presets::PresetManager& presets;
     model::SaveState saveState;
     std::uint32_t generationAtOpen = 0, epochAtOpen = 0;
+    juce::File bankFileAtOpen; // the user bank shown when the window opened (or the first window, if opened again)
     bool finished = false;  // closed by commit, cancel or giveUp: the manager's changes no longer concern it
+    bool placeMissing = false; // opened again (R29) with a place that is not offered now: none is chosen until the user does
     juce::String slotHelp;
+    std::function<void (const juce::String&)> announce;
+    bool built = false; // the constructor has finished: changes from now on are the user's (announced)
     model::SaveWhat whatChosen = model::SaveWhat::Program;
     model::SavePlace placeChosen = model::SavePlace::ProgramFile;
     int partChosen = 0;
@@ -140,7 +156,7 @@ private:
     PreparedText titleText, whatText, nameCaption, whereText, programExplanation, toneExplanation, replaces;
     std::vector<PreparedText> placeExplanations;
     juce::Rectangle<float> factoryBox;
-    std::unique_ptr<FactoryNote> factoryNote;
+    std::unique_ptr<FactoryNote> factoryNote, notice;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SaveWindow)
 };

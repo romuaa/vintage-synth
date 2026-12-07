@@ -4,6 +4,8 @@
 #include "common/ui/frame/EditorFrame.h"
 #include "common/ui/pages/BrowserPage.h"
 
+#include <limits>
+
 namespace vs::ui
 {
 namespace
@@ -338,6 +340,7 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     }
     generationAtOpen = pm.bankGeneration();
     epochAtOpen = pm.programEpoch();
+    bankFileAtOpen = pm.bankFile();
     partChosen = juce::jlimit (0, juce::jmax (0, schema.numTones() - 1), editedPart);
 
     whatGroup = std::make_unique<Group> (m::kWhatQuestion);
@@ -356,6 +359,8 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     whatGroup->addAndMakeVisible (*partSwitch);
     factoryNote = std::make_unique<FactoryNote> (c.theme, m::kFactoryLine);
     addChildComponent (*factoryNote);
+    notice = std::make_unique<FactoryNote> (c.theme, m::kBankNotAvailable); // a readable text element too
+    addChildComponent (*notice);
     addAndMakeVisible (nameField);
     whereGroup->addChildComponent (slotChooser);
     for (auto* b : { &cancelButton, &saveButton, &closeButton })
@@ -416,6 +421,8 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     rebuildPlaces();
     if (auto choices = a.takeSaveChoices()) // opened again after a failed save (R29)
         applyChoices (*choices);
+    announce = [] (const juce::String& t) { juce::AccessibilityHandler::postAnnouncement (t, juce::AccessibilityHandler::AnnouncementPriority::medium); };
+    built = true;
     presets.changes().addChangeListener (this);
 }
 
@@ -426,11 +433,27 @@ SaveWindow::~SaveWindow()
 
 void SaveWindow::applyChoices (const presets::PresetActions::SaveChoices& c)
 {
+    // R25 made exact: a window opened again belongs to the program of the window it replaces.
+    if (c.epoch.has_value())
+        epochAtOpen = *c.epoch;
+    bankFileAtOpen = c.bankFile;
     choosePart (c.part);
     chooseWhat (c.what);
-    choosePlace (c.place);
+    // A place that is no longer offered (or "Into your bank" of another bank than the one chosen) is never replaced
+    // silently: no place is chosen and the window says so above the places.
+    const bool sameBank = c.place != m::SavePlace::YourBank || presets.bankFile() == c.bankFile;
+    if (sameBank && m::offers (saveState, whatChosen, c.place))
+        choosePlace (c.place);
+    else
+    {
+        placeMissing = true;
+        notice->setVisible (true);
+        setSize (kWidth, heightFor (placeRows.size()));
+        resized();
+    }
     chooseSlot (c.slot);
     nameField.setText (c.name, false);
+    refresh();
 }
 
 void SaveWindow::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -447,7 +470,7 @@ void SaveWindow::giveUp()
     if (onClose)
         onClose();
     if (weak != nullptr)
-        weak->confirm (m::kProgramChanged); // R25: nothing was saved
+        weak->tell (m::kProgramChanged, m::MessageKind::NotSaved); // R25: nothing was saved
 }
 
 juce::Component& SaveWindow::getPartSwitch() noexcept { return *partSwitch; }
@@ -475,12 +498,16 @@ void SaveWindow::setNameText (const juce::String& n) { nameField.setText (n, fal
 
 juce::String SaveWindow::replacesText() const
 {
-    return placeChosen == m::SavePlace::YourBank ? utf8 (m::replacesText (saveState, slot())) : juce::String();
+    return ! placeMissing && placeChosen == m::SavePlace::YourBank ? utf8 (m::replacesText (saveState, slot())) : juce::String();
 }
+
+bool SaveWindow::noticeShown() const noexcept { return notice != nullptr && notice->isVisible(); }
+
+int SaveWindow::whereY() const noexcept { return kWhereY + (placeMissing || noticeShown() ? kFactoryH + kFactoryGap : 0); }
 
 int SaveWindow::heightFor (size_t n) const
 {
-    return kWhereY + static_cast<int> (n) * kRowStep + (factoryLineShown() ? kFactoryGap + kFactoryH : 0) + kBottomPad + kButtonH + kBottomPad;
+    return whereY() + static_cast<int> (n) * kRowStep + (factoryLineShown() ? kFactoryGap + kFactoryH : 0) + kBottomPad + kButtonH + kBottomPad;
 }
 
 void SaveWindow::rebuildPlaces()
@@ -492,8 +519,26 @@ void SaveWindow::rebuildPlaces()
     int order = 1;
     for (const auto& row : placeRows)
     {
-        auto radio = std::make_unique<RadioButton> (ctx.theme, utf8 (row.label), kGroupWhere);
+        auto label = utf8 (row.label);
+        if (row.place == m::SavePlace::YourBank)
+        {
+            // The bank's name is cut in the middle until the label fits its row, as confirmations do (R26); the radio's
+            // accessible name keeps the whole name.
+            const float room = static_cast<float> (kYourBankRadioW - 26);
+            for (size_t limit = m::kMaxShownName; limit >= m::kMinShownName; --limit)
+            {
+                label = utf8 (m::yourBankLabel (saveState.bankName, limit));
+                if (PreparedText::widthOf (label, fonts.textBold) <= room)
+                    break;
+            }
+        }
+        auto radio = std::make_unique<RadioButton> (ctx.theme, label, kGroupWhere);
         radio->setExplanation (utf8 (row.explanation));
+        if (row.place == m::SavePlace::YourBank)
+        {
+            const auto whole = utf8 (m::yourBankLabel (saveState.bankName, std::numeric_limits<size_t>::max())); // the whole name
+            radio->setTitle (row.explanation.empty() ? whole : whole + ", " + utf8 (row.explanation));
+        }
         radio->setEnabled (row.enabled);
         radio->setExplicitFocusOrder (order++);
         setHelp (*radio, "ui.save_where", "Where", ctx.help);
@@ -521,19 +566,23 @@ void SaveWindow::refresh()
     toneRadio->setToggleState (whatChosen == m::SaveWhat::Tone, juce::dontSendNotification);
     partSwitch->setEnabled (whatChosen == m::SaveWhat::Tone);
     for (size_t i = 0; i < placeRows.size() && i < placeRadios.size(); ++i)
-        placeRadios[i]->setToggleState (placeRows[i].place == placeChosen, juce::dontSendNotification);
+        placeRadios[i]->setToggleState (! placeMissing && placeRows[i].place == placeChosen, juce::dontSendNotification);
     const bool yourBank = getPlaceButton (m::SavePlace::YourBank) != nullptr;
+    const bool yourBankChosen = yourBank && ! placeMissing && placeChosen == m::SavePlace::YourBank;
     slotChooser.setVisible (yourBank);
-    slotChooser.setEnabled (yourBank && placeChosen == m::SavePlace::YourBank);
+    slotChooser.setEnabled (yourBankChosen);
     saveButton.setButtonText (utf8 (m::saveButtonText (placeChosen)));
     saveButton.setTitle (saveButton.getButtonText());
+    saveButton.setEnabled (! placeMissing); // nothing to save into until a place is chosen
     // R14 for a screen reader: the program the chosen slot replaces is the chooser's description, announced when it changes.
-    const auto description = placeChosen == m::SavePlace::YourBank && yourBank ? replacesText() : slotHelp;
+    const auto description = yourBankChosen ? replacesText() : slotHelp;
     if (description != slotChooser.getDescription())
     {
         slotChooser.setDescription (description);
         if (auto* h = slotChooser.getAccessibilityHandler())
             h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+        if (built && yourBankChosen && announce)
+            announce (description); // the program the save would replace now
     }
     layoutText();
     repaint();
@@ -565,6 +614,7 @@ bool SaveWindow::choosePlace (model::SavePlace p)
         return false;
     }
     placeChosen = p;
+    placeMissing = false;
     refresh();
     return true;
 }
@@ -597,7 +647,7 @@ void SaveWindow::cancel()
 
 void SaveWindow::commit()
 {
-    if (finished || ! m::offers (saveState, whatChosen, placeChosen))
+    if (finished || placeMissing || ! m::offers (saveState, whatChosen, placeChosen))
         return;
     if (presets.programEpoch() != epochAtOpen) // R25: at the moment of writing, again
     {
@@ -606,7 +656,7 @@ void SaveWindow::commit()
     }
     // Everything the save needs is taken from the window before it closes (the window is not touched afterwards).
     const auto weak = actions;
-    const presets::PresetActions::SaveChoices choices { whatChosen, placeChosen, slot(), partChosen, nameText() };
+    const presets::PresetActions::SaveChoices choices { whatChosen, placeChosen, slot(), partChosen, nameText(), epochAtOpen, bankFileAtOpen };
     const auto generation = generationAtOpen;
     presets::PresetActions::SaveGuard guard;
     guard.epoch = epochAtOpen;
@@ -653,7 +703,7 @@ void SaveWindow::resized()
     toneRadio->setBounds (0, kRowStep, 150, kRadioH);
     partSwitch->setBounds (kPartSwitchX, kRowStep + 1, kPartSwitchW, kRadioH - 2);
     nameField.setBounds (kNameFieldX, kNameY, kNameFieldW, kNameH);
-    whereGroup->setBounds (kX, kWhereY, kInnerW, static_cast<int> (placeRows.size()) * kRowStep);
+    whereGroup->setBounds (kX, whereY(), kInnerW, static_cast<int> (placeRows.size()) * kRowStep);
     for (size_t i = 0; i < placeRadios.size() && i < placeRows.size(); ++i)
     {
         const int y = static_cast<int> (i) * kRowStep;
@@ -680,18 +730,20 @@ void SaveWindow::layoutText()
     placeExplanations.resize (placeRows.size());
     for (size_t i = 0; i < placeRows.size(); ++i)
     {
-        const int y = kWhereY + static_cast<int> (i) * kRowStep;
+        const int y = whereY() + static_cast<int> (i) * kRowStep;
         const bool yourBank = placeRows[i].place == m::SavePlace::YourBank;
         // Your bank's row: the "Replaces ..." text of the chosen slot stands where the explanation would.
-        placeExplanations[i].setLine (yourBank && placeChosen == m::SavePlace::YourBank ? juce::String() : utf8 (placeRows[i].explanation), fonts.text,
+        placeExplanations[i].setLine (yourBank && ! placeMissing && placeChosen == m::SavePlace::YourBank ? juce::String() : utf8 (placeRows[i].explanation), fonts.text,
                                       f (kX + kExplanationX, y, kInnerW - kExplanationX, kRadioH), juce::Justification::centredLeft);
         if (yourBank)
             replaces.setLine (replacesText(), fonts.text, f (kX + kExplanationX, y, kInnerW - kExplanationX, kRadioH), juce::Justification::centredLeft);
     }
     if (getPlaceButton (m::SavePlace::YourBank) == nullptr)
         replaces.clear();
-    const int factoryY = kWhereY + static_cast<int> (placeRows.size()) * kRowStep + kFactoryGap;
+    const int factoryY = whereY() + static_cast<int> (placeRows.size()) * kRowStep + kFactoryGap;
     factoryBox = f (kX, factoryY, kInnerW, kFactoryH);
+    if (notice != nullptr && notice->isVisible())
+        notice->setBounds (kX, kWhereY, kInnerW, kFactoryH); // above the places
     if (factoryNote != nullptr)
     {
         factoryNote->setVisible (factoryLineShown());
@@ -740,13 +792,16 @@ void connectSaveFlow (EditorFrame& frame, UiContext& ctx, presets::PresetBar& ba
     for (auto* a : { &bar.getActions(), &browser.getActions() })
     {
         a->setQuestionParent (&frame); // the question window is centred over the editor
-        a->setMessageHandler ([safeFrame] (const juce::String& t) {
+        a->setMessageHandler (presets::PresetActions::MessageHandler ([safeFrame] (const juce::String& t, model::MessageKind kind) {
             if (safeFrame != nullptr)
-                safeFrame->showMessage (t, SaveWindow::kMessageMs);
-        });
+                safeFrame->showMessage (t, SaveWindow::kMessageMs, kind);
+        }));
         a->setWarningHandler ([safeFrame] (const juce::String& t) { // R26: the warning is a message of its own, after the confirmation
             if (safeFrame != nullptr)
-                safeFrame->queueMessage (t, SaveWindow::kMessageMs);
+                safeFrame->queueMessage (t, SaveWindow::kMessageMs, model::MessageKind::Note);
+        });
+        a->setMessageFit ([safeFrame] (const juce::String& t, model::MessageKind kind) { // R26 made exact: measured before it is shown
+            return safeFrame == nullptr || safeFrame->messageFits (t, kind);
         });
         a->setSaveWindowOpener ([safeFrame, &ctx, a, editedPart] (juce::Component& opener) {
             if (safeFrame == nullptr)

@@ -246,7 +246,8 @@ TEST_CASE ("Review 2, R25 against R29: a session restored while the file is writ
     CHECK (again == nullptr); // the program the window was opened for is gone
     if (again != nullptr)
     {
-        INFO ("reopened: place " << static_cast<int> (again->place()) << ", slot " << again->slot() << ", name " << again->nameText());
+        INFO ("reopened: place " << (again->place().has_value() ? static_cast<int> (*again->place()) : -1) << ", slot " << again->slot() << ", name "
+                                  << again->nameText());
         // What the user then gets by pressing Save in the reopened window.
         for (int i = 0; i < 5 && pm.bankStatus() == presets::BankStatus::Pending; ++i)
             pm.pollRequests();
@@ -427,30 +428,51 @@ TEST_CASE ("Review 2 shots: the help line with R25's message and R19's warning",
 
 TEST_CASE ("Review 2, R26: the whole sentence fits at 100 % with wide 24-character names and a long folder name", "[ui][save][layout]")
 {
+    // Adapted to "R26, made exact" (docs/ui/save-design.md, 2026-12-08): a message is measured before it is shown and,
+    // when wider than the help row, built again with shorter names, then without its folder part. So the text checked
+    // is the one the editor shows (fitMessage with the frame's own measurement), not the sentence at 24 characters a
+    // name; and the end of every sentence must still be there.
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     Rig2 rig;
     auto* theme = dynamic_cast<ui::Theme*> (&rig.editor->getLookAndFeel());
     REQUIRE (theme != nullptr);
     const ui::PaintFonts fonts (*theme);
     const float row = static_cast<float> (rig.frame().getHelpLine().getWidth()) - 2.0f * 12.0f - 52.0f;
+    const auto fits = [&] (const std::string& t) { return rig.frame().messageFits (juce::String::fromUTF8 (t.c_str()), m::MessageKind::Saved); };
     // Names as users type them: capitals, and the widest letters. Longer ones are shortened to 24 by the model.
     for (const std::string& name : { std::string ("WARM BRASS ENSEMBLE MKII"), std::string ("MMMMMMMMMMMMMMMMMMMMMMMM"),
                                     std::string ("WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW") })
     {
-        const auto n = m::shortName (name);
-        const auto folder = m::shortFolder (name + " folder");
-        const std::vector<std::pair<const char*, std::string>> rows {
-            { "into another slot", m::savedIntoYourBank (name, "H8", name, name) },
-            { "new bank outside Banks", m::savedIntoNewBank (name, "H8", name, name + " folder", name) },
-            { "bank file of yours", m::savedIntoBankFile (name, "H8", name, name + ".vsbank") },
-            { "program file elsewhere", m::savedProgramFile (name, name + ".vsprog", name + " folder") },
-            { "bank copy, changed, elsewhere", m::savedBankCopy (name, name + ".vsbank", name + " folder", name) },
-        };
-        for (const auto& [label, text] : rows)
+        using Build = std::function<std::string (size_t, bool)>;
+        struct Row
         {
+            const char* label;
+            Build build;
+            std::string end; // the sentence's own end, never cut
+        };
+        const std::vector<Row> rows {
+            { "into your bank, in place", [&] (size_t l, bool) { return m::savedInPlace (name, "H8", name, l); }, " into H8 of your bank \"" },
+            { "into another slot", [&] (size_t l, bool) { return m::savedIntoYourBank (name, "H8", name, name, l); }, ". Current program: H8." },
+            { "new bank outside Banks", [&] (size_t l, bool f) { return m::savedIntoNewBank (name, "H8", name, name + " folder", name, l, f); }, "\" is unchanged." },
+            { "new bank from the factory bank", [&] (size_t l, bool f) { return m::savedIntoNewBank (name, "H8", name, "Banks folder", "", l, f); },
+              "; the factory bank is unchanged." },
+            { "bank file of yours", [&] (size_t l, bool f) { return m::savedIntoBankFile (name, "H8", name, name + ".vsbank", l, f); }, "The grid now shows \"" },
+            { "program file elsewhere", [&] (size_t l, bool f) { return m::savedProgramFile (name, name + ".vsprog", name + " folder", l, f); },
+              ". Current program: that file, in no slot." },
+            { "tone file elsewhere", [&] (size_t l, bool f) { return m::savedToneFile ("Upper", name + " Upper.vstone", name + " folder", l, f); },
+              ". Nothing else changed." },
+            { "bank copy, changed, elsewhere", [&] (size_t l, bool f) { return m::savedBankCopy (name, name + ".vsbank", name + " folder", name, l, f); },
+              "\" are not in the copy." },
+        };
+        for (const auto& r : rows)
+        {
+            const auto text = m::fitMessage (r.build, fits);
             const auto width = ui::PreparedText::widthOf (juce::String::fromUTF8 (text.c_str()), fonts.text);
-            INFO (label << " (" << n << ", " << folder << "): " << text << "\n  width " << width << " px, row " << row << " px");
+            INFO (r.label << ": " << text << "\n  width " << width << " px, row " << row << " px");
             CHECK (width <= row);
+            CHECK (text.find (r.end) != std::string::npos);
+            CHECK (text.back() == '.');
+            CHECK (juce::CharPointer_UTF8::isValidString (text.c_str(), static_cast<int> (text.size())));
         }
     }
 }

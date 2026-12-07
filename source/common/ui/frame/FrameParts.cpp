@@ -2,6 +2,8 @@
 
 #include "common/ui/controls/BoundComponent.h"
 
+#include <cmath>
+
 namespace vs::ui
 {
 // ---- PartSwitch ----
@@ -338,9 +340,11 @@ void HelpLine::showHint (const juce::String& hint)
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
 }
 
-void HelpLine::showMessage (const juce::String& m)
+void HelpLine::showMessage (const juce::String& m, const juce::String& label)
 {
     text = m;
+    messageWord = label;
+    messageWordWidth = labelWidth (label); // measured here: paint() measures nothing
     message = true;
     setDescription (text);
     repaint();
@@ -356,6 +360,21 @@ void HelpLine::setBanner (const juce::String& warning)
     repaint();
     if (auto* h = getAccessibilityHandler())
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+}
+
+float HelpLine::labelWidth (const juce::String& label) const
+{
+    return juce::jmax (52.0f, std::ceil (PreparedText::widthOf (label, fonts.smallBold)) + 10.0f);
+}
+
+float HelpLine::messageTextWidth (const juce::String& label) const
+{
+    return static_cast<float> (getWidth()) - 2.0f * static_cast<float> (metrics::kGutter) - labelWidth (label);
+}
+
+bool HelpLine::messageFits (const juce::String& t, const juce::String& label) const
+{
+    return PreparedText::widthOf (t, fonts.text) <= messageTextWidth (label);
 }
 
 void HelpLine::paint (juce::Graphics& g)
@@ -374,7 +393,7 @@ void HelpLine::paint (juce::Graphics& g)
     }
     g.setFont (fonts.smallBold);
     g.setColour (colour (Tok::AccentGlobal));
-    g.drawText (message ? savedWord : helpWord, r.removeFromLeft (message ? 52.0f : 40.0f), juce::Justification::centredLeft, false);
+    g.drawText (message ? messageWord : helpWord, r.removeFromLeft (message ? messageWordWidth : 40.0f), juce::Justification::centredLeft, false);
     g.setColour (colour (Tok::TextPrimary));
     g.setFont (fonts.text);
     g.drawText (text, r, juce::Justification::centredLeft, true);

@@ -4,6 +4,8 @@
 #include "common/presets/PresetFormat.h"
 #include "common/ui/models/SaveModel.h"
 
+#include <algorithm>
+
 namespace vs::presets
 {
 namespace
@@ -21,6 +23,10 @@ PresetActions::~PresetActions()
 {
     presets.changes().removeChangeListener (this);
     dismissQuestion(); // the editor closes with a question open: Cancel, nothing changes
+    // An error window belongs to the editor: it closes with it and never blocks an editor opened later ("Errors").
+    for (auto& w : errorWindows)
+        if (w != nullptr)
+            w->exitModalState (0); // it deletes itself when the modal manager runs next
 }
 
 juce::String PresetActions::discardQuestion() const
@@ -113,22 +119,37 @@ void PresetActions::report (const juce::String& error)
         auto* parent = questionParent != nullptr ? questionParent.getComponent() : lastOpener.getComponent();
         auto* window = new juce::AlertWindow ("Presets", error, juce::MessageBoxIconType::WarningIcon, parent);
         window->addButton ("OK", 0, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
+        errorWindows.erase (std::remove_if (errorWindows.begin(), errorWindows.end(), [] (const auto& w) { return w == nullptr; }), errorWindows.end());
+        errorWindows.emplace_back (window);
         window->enterModalState (true, nullptr, true);
     }
+}
+
+void PresetActions::tell (const juce::String& text, m::MessageKind kind)
+{
+    if (text.isNotEmpty() && onMessage)
+        onMessage (text, kind);
+}
+
+juce::String PresetActions::fitted (const std::function<std::string (size_t, bool)>& build, m::MessageKind kind) const
+{
+    std::function<bool (const std::string&)> fits;
+    if (messageFit)
+        fits = [this, kind] (const std::string& t) { return messageFit (text (t), kind); };
+    return text (m::fitMessage (build, fits));
 }
 
 void PresetActions::confirm (const juce::String& message, const juce::String& then)
 {
     if (message.isEmpty())
         return;
-    if (onMessage)
-        onMessage (message);
+    tell (message, m::MessageKind::Saved);
     if (then.isNotEmpty())
     {
         if (onWarning)
             onWarning (then);
-        else if (onMessage)
-            onMessage (then);
+        else
+            tell (then, m::MessageKind::Note);
     }
 }
 
@@ -136,21 +157,42 @@ bool PresetActions::programReplaced (const SaveGuard& guard)
 {
     if (! guard.epoch.has_value() || *guard.epoch == presets.programEpoch())
         return false;
-    confirm (m::kProgramChanged); // R25: nothing is written
+    tell (m::kProgramChanged, m::MessageKind::NotSaved); // R25: nothing is written
     return true;
 }
 
 void PresetActions::failed (const SaveGuard& guard, const juce::String& error)
 {
+    if (error == kProgramChangedNothingSaved)
+    {
+        // The manager found another program current when it captured the sound (R25 made exact): nothing was written.
+        tell (m::kProgramChanged, m::MessageKind::NotSaved);
+        return;
+    }
     report (error);
-    if (guard.onFailed)
-        guard.onFailed(); // R29: the window opens again with the user's choices
+    if (! guard.onFailed)
+        return;
+    if (guard.epoch.has_value() && *guard.epoch != presets.programEpoch())
+    {
+        // R25 made exact: the window belonged to a program that is gone, so it does not open again. R25's message
+        // follows unless the error says the file was written (a session restored while it was written): "nothing
+        // was saved" would not be true then, and the error already says what happened.
+        if (! PresetManager::isRestoredMeanwhile (error))
+            tell (m::kProgramChanged, m::MessageKind::NotSaved);
+        return;
+    }
+    guard.onFailed(); // R29: the window opens again with the user's choices
 }
 
 void PresetActions::reopenSaveWindow (SaveChoices choices)
 {
     if (! openSaveWindow)
         return;
+    if (choices.epoch.has_value() && *choices.epoch != presets.programEpoch())
+    {
+        tell (m::kProgramChanged, m::MessageKind::NotSaved); // R25 made exact: no window for a program that is gone
+        return;
+    }
     auto* opener = lastOpener != nullptr ? lastOpener.getComponent() : &menuAnchor;
     nextChoices = std::move (choices);
     openSaveWindow (*opener);
@@ -272,9 +314,12 @@ void PresetActions::loadBankFile()
     confirmDiscard ([this, asked, epoch] {
         auto& pm = presets;
         chooseAndLoad (text (m::titleLoadBank (pm.bankSize())), pm.getLocations().banks(), "*" + pm.getSchema().instrument().bankExtension,
-                       [&pm, asked, epoch] (const juce::File& f) {
+                       [this, &pm, asked, epoch] (const juce::File& f) {
                            if (asked && pm.programEpoch() != epoch)
+                           {
+                               tell (m::kNoBankLoaded, m::MessageKind::Note); // nothing is loaded
                                return juce::String();
+                           }
                            return pm.loadBankFile (f);
                        });
     });
@@ -303,11 +348,16 @@ void PresetActions::save (juce::Component& opener)
     }
     const int slot = presets.currentIndex();
     const auto name = presets.currentName();
-    const auto error = presets.storeInBank (slot);
+    const auto epoch = presets.programEpoch(); // the program the click was about (R25 made exact)
+    const auto error = presets.storeInBank (slot, {}, epoch);
     if (error.isNotEmpty())
-        report (error);
-    else
-        confirm (text (m::savedInPlace (str (name), str (presets.positionName (slot)), str (presets.bankName()))));
+    {
+        failed ({}, error);
+        return;
+    }
+    const auto position = str (presets.positionName (slot));
+    const auto bank = str (presets.bankName());
+    confirm (fitted ([&] (size_t limit, bool) { return m::savedInPlace (str (name), position, bank, limit); }, m::MessageKind::Saved));
 }
 
 void PresetActions::saveAs (juce::Component& opener)
@@ -323,13 +373,16 @@ void PresetActions::storeInSlot (int slot, const juce::String& name, std::option
 {
     if (programReplaced (guard))
         return;
-    if (bankChangedSince (generation, m::kBankChanged))
+    if (generation.has_value() && *generation != presets.bankGeneration())
+    {
+        tell (m::kBankChanged, m::MessageKind::NotSaved); // R14: the window's slot names are stale; nothing is written
         return;
+    }
     const bool wasLinked = ! presets.isDetached() && presets.bankStatus() == BankStatus::User;
     const int wasSlot = presets.currentIndex();
-    const auto replaced = presets.programName (slot);
+    const auto replaced = str (presets.programName (slot));
     const auto stored = name.isNotEmpty() ? name : presets.currentName();
-    const auto error = presets.storeInBank (slot, name);
+    const auto error = presets.storeInBank (slot, name, guard.epoch);
     if (error.isNotEmpty())
     {
         failed (guard, error);
@@ -339,7 +392,12 @@ void PresetActions::storeInSlot (int slot, const juce::String& name, std::option
     const auto bank = str (presets.bankName());
     // The name as the manager stored it (it cleans names), which is the current program's name now.
     const auto savedName = str (presets.currentName().isNotEmpty() ? presets.currentName() : stored);
-    confirm (text (wasLinked && wasSlot == slot ? m::savedInPlace (savedName, position, bank) : m::savedIntoYourBank (savedName, position, bank, str (replaced))));
+    const bool inPlace = wasLinked && wasSlot == slot;
+    confirm (fitted (
+        [&] (size_t limit, bool) {
+            return inPlace ? m::savedInPlace (savedName, position, bank, limit) : m::savedIntoYourBank (savedName, position, bank, replaced, limit);
+        },
+        m::MessageKind::Saved));
 }
 
 std::vector<std::string> PresetActions::existingBankNames() const
@@ -364,11 +422,13 @@ void PresetActions::saveIntoNewBank (const juce::String& name, const SaveGuard& 
         banks.createDirectory();
     chooseAndSave (
         text (m::titleNewBank (pm.bankSize())), banks, inst.bankExtension, text (m::newBankName (existingBankNames())),
-        [&pm, programName] (const juce::File& f) { return pm.createBankFile (f, f.getFileNameWithoutExtension(), 0, programName); },
-        [&pm, previous, banks] (const juce::File& f) {
-            const auto t = m::savedIntoNewBank (str (pm.currentName()), str (pm.positionName (0)), str (pm.bankName()),
-                                                str (folderText (f, banks, "Banks")), str (previous));
-            return std::make_pair (text (t), text (m::banksWarning (f.getParentDirectory() != banks)));
+        [&pm, programName, epoch = guard.epoch] (const juce::File& f) { return pm.createBankFile (f, f.getFileNameWithoutExtension(), 0, programName, epoch); },
+        [this, &pm, previous, banks] (const juce::File& f) {
+            const auto saved = str (pm.currentName()), position = str (pm.positionName (0)), bank = str (pm.bankName());
+            const auto folder = str (folderText (f, banks, "Banks")), before = str (previous);
+            const auto t = fitted ([&] (size_t limit, bool withFolder) { return m::savedIntoNewBank (saved, position, bank, folder, before, limit, withFolder); },
+                                   m::MessageKind::Saved);
+            return std::make_pair (t, text (m::banksWarning (f.getParentDirectory() != banks)));
         },
         guard);
 }
@@ -447,18 +507,20 @@ void PresetActions::handleBankFileSlotResult (juce::WeakReference<PresetActions>
     }
     if (slot >= now.size() || now[slot] != shownNames[slot])
     {
-        self.report (m::kBankFileChanged); // the window's slot is stale: it does not open again
+        self.tell (m::kBankFileChanged, m::MessageKind::NotSaved); // the menu's slot is stale: nothing is written, the window does not open again
         return;
     }
-    error = self.presets.storeInBankFile (file, slot, name);
+    error = self.presets.storeInBankFile (file, slot, name, guard.epoch);
     if (error.isNotEmpty())
     {
         self.failed (guard, error);
         return;
     }
     auto& pm = self.presets;
-    const auto t = m::savedIntoBankFile (str (pm.currentName()), str (pm.positionName (slot)), str (pm.bankName()), str (file.getFileName()));
-    self.confirm (text (t), text (m::banksWarning (file.getParentDirectory() != pm.getLocations().banks())));
+    const auto saved = str (pm.currentName()), position = str (pm.positionName (slot)), bank = str (pm.bankName()), fileName = str (file.getFileName());
+    const auto t = self.fitted ([&] (size_t limit, bool withFolder) { return m::savedIntoBankFile (saved, position, bank, fileName, limit, withFolder); },
+                                m::MessageKind::Saved);
+    self.confirm (t, text (m::banksWarning (file.getParentDirectory() != pm.getLocations().banks())));
 }
 
 void PresetActions::saveProgramFile (const juce::String& suggested, const SaveGuard& guard)
@@ -468,15 +530,17 @@ void PresetActions::saveProgramFile (const juce::String& suggested, const SaveGu
     const auto name = suggested.isNotEmpty() ? suggested : pm.currentName();
     chooseAndSave (
         text (m::titleSaveProgram (str (name))), programs, pm.getSchema().instrument().programExtension, name,
-        [this, &pm] (const juce::File& f) {
+        [this, &pm, epoch = guard.epoch] (const juce::File& f) {
             // R30: the name stored is the file's name; a name changed in the file dialog wins over the Name field.
-            auto e = pm.saveProgramFile (f, f.getFileNameWithoutExtension());
+            auto e = pm.saveProgramFile (f, f.getFileNameWithoutExtension(), epoch);
             if (e.isEmpty() && onProgramFile)
                 onProgramFile();
             return e;
         },
-        [&pm, programs] (const juce::File& f) {
-            return std::make_pair (text (m::savedProgramFile (str (pm.currentName()), str (f.getFileName()), str (folderText (f, programs, "Programs")))),
+        [this, &pm, programs] (const juce::File& f) {
+            const auto saved = str (pm.currentName()), fileName = str (f.getFileName()), folder = str (folderText (f, programs, "Programs"));
+            return std::make_pair (fitted ([&] (size_t limit, bool withFolder) { return m::savedProgramFile (saved, fileName, folder, limit, withFolder); },
+                                           m::MessageKind::Saved),
                                    juce::String());
         },
         guard);
@@ -490,9 +554,12 @@ void PresetActions::saveToneFile (int part, const juce::String& suggested, const
     const auto name = suggested.isNotEmpty() ? suggested : text (m::toneFileName (str (pm.currentName()), str (partText)));
     chooseAndSave (
         text (m::titleSaveTone (str (partText))), tones, pm.getSchema().instrument().toneExtension, name,
-        [&pm, part] (const juce::File& f) { return pm.saveToneFile (f, part, f.getFileNameWithoutExtension()); },
-        [partText, tones] (const juce::File& f) {
-            return std::make_pair (text (m::savedToneFile (str (partText), str (f.getFileName()), str (folderText (f, tones, "Tones")))), juce::String());
+        [&pm, part, epoch = guard.epoch] (const juce::File& f) { return pm.saveToneFile (f, part, f.getFileNameWithoutExtension(), epoch); },
+        [this, partText, tones] (const juce::File& f) {
+            const auto partName = str (partText), fileName = str (f.getFileName()), folder = str (folderText (f, tones, "Tones"));
+            return std::make_pair (fitted ([&] (size_t limit, bool withFolder) { return m::savedToneFile (partName, fileName, folder, limit, withFolder); },
+                                           m::MessageKind::Saved),
+                                   juce::String());
         },
         guard);
 }
@@ -505,10 +572,12 @@ void PresetActions::saveBankCopy()
     chooseAndSave (
         text (m::titleBankCopy (str (bank), pm.bankSize())), banks, pm.getSchema().instrument().bankExtension, text (m::bankCopyName (str (bank))),
         [&pm] (const juce::File& f) { return pm.saveBankCopy (f, f.getFileNameWithoutExtension()); },
-        [&pm, bank, banks] (const juce::File& f) {
+        [this, &pm, bank, banks] (const juce::File& f) {
             const auto changed = pm.isModified() ? str (pm.currentName()) : std::string();
-            const auto t = m::savedBankCopy (str (bank), str (f.getFileName()), str (folderText (f, banks, "Banks")), changed);
-            return std::make_pair (text (t), text (m::banksWarning (f.getParentDirectory() != banks)));
+            const auto copied = str (bank), fileName = str (f.getFileName()), folder = str (folderText (f, banks, "Banks"));
+            const auto t = fitted ([&] (size_t limit, bool withFolder) { return m::savedBankCopy (copied, fileName, folder, changed, limit, withFolder); },
+                                   m::MessageKind::Saved);
+            return std::make_pair (t, text (m::banksWarning (f.getParentDirectory() != banks)));
         });
 }
 

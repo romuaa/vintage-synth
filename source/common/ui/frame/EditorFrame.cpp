@@ -414,23 +414,28 @@ void EditorFrame::closeDialog()
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
 }
 
-void EditorFrame::showMessage (const juce::String& text, int ms)
+void EditorFrame::showMessage (const juce::String& text, int ms, model::MessageKind kind)
 {
     queuedMessages.clear();
     bubble.setVisible (false);
     stopTimer(); // no help bubble over the message
-    helpLine.showMessage (text);
-    messageTimer->startTimer (juce::jmax (1, messageMsOverride > 0 ? messageMsOverride : ms));
+    helpLine.showMessage (text, model::messageLabel (kind));
+    messageTimer->startTimer (juce::jmax (1, ms));
 }
 
-void EditorFrame::queueMessage (const juce::String& text, int ms)
+void EditorFrame::queueMessage (const juce::String& text, int ms, model::MessageKind kind)
 {
     if (! helpLine.isMessage())
     {
-        showMessage (text, ms);
+        showMessage (text, ms, kind);
         return;
     }
-    queuedMessages.emplace_back (text, ms);
+    queuedMessages.push_back ({ text, ms, kind });
+}
+
+bool EditorFrame::messageFits (const juce::String& text, model::MessageKind kind) const
+{
+    return helpLine.messageFits (text, model::messageLabel (kind));
 }
 
 void EditorFrame::showQueuedMessage()
@@ -438,9 +443,11 @@ void EditorFrame::showQueuedMessage()
     auto next = std::move (queuedMessages.front());
     queuedMessages.erase (queuedMessages.begin());
     auto rest = std::move (queuedMessages); // showMessage drops the queue: the rest comes back after it
-    showMessage (next.first, next.second);
+    showMessage (next.text, next.ms, next.kind);
     queuedMessages = std::move (rest);
 }
+
+juce::Timer& EditorFrame::getMessageTimer() noexcept { return *messageTimer; }
 
 int EditorFrame::messageMilliseconds() const noexcept
 {

@@ -10,8 +10,15 @@
 //     written until the user has chosen the place.
 //   - The Save window calls storeInSlot, saveIntoBankFile, saveIntoNewBank, saveProgramFile and saveToneFile.
 //   - After every successful save one sentence goes to the message handler (R13, R19): what was saved, where, and
-//     what is current now. A failure goes to the error handler only. A save whose manager call returns a message
-//     (also "the file was written, but a session was restored meanwhile") is reported as an error, never confirmed.
+//     what is current now, as a message of kind Saved; R19's warning follows as a Note. A failure goes to the error
+//     handler only. A save whose manager call returns a message (also "the file was written, but a session was
+//     restored meanwhile") is reported as an error, never confirmed; the one exception is the manager's refusal of a
+//     save whose program is no longer current (kProgramChangedNothingSaved): that is R25's message, kind NotSaved.
+//   - R25 made exact: every save the Save window starts names the program it was opened for (SaveGuard::epoch), and
+//     the manager compares it in the same step that captures the sound. A window that R29 opens again keeps that
+//     epoch; when the program is no longer current no window opens and R25's message is shown.
+//   - R26 made exact: a message is measured before it is shown (the fit test the editor installs); a sentence too
+//     wide for the help row is built again with shorter names, then without its folder part (ui::model::fitMessage).
 //
 // Dialogs and menus are asynchronous (never modal), start in the user preset folders without creating them, and
 // are never shown by tests (tests install a FileSource and a MenuRunner). An owner (the bar, the Browser page)
@@ -53,8 +60,22 @@ public:
     void setFileSource (FileSource source) { fileSource = std::move (source); }
     /** Where an error message goes. Default: an asynchronous alert box. */
     void setErrorHandler (std::function<void (const juce::String&)> handler) { onError = std::move (handler); }
-    /** Where a confirmation goes (R13: the editor shows it in the help line). Default: nowhere. */
-    void setMessageHandler (std::function<void (const juce::String&)> handler) { onMessage = std::move (handler); }
+    /** Where a message of the help row goes, with its kind (R13: the editor shows it in the help line after the
+        kind's label). Default: nowhere. */
+    using MessageHandler = std::function<void (const juce::String&, ui::model::MessageKind)>;
+    void setMessageHandler (MessageHandler handler) { onMessage = std::move (handler); }
+    /** The same for a handler that does not need the kind (tests). */
+    void setMessageHandler (std::function<void (const juce::String&)> handler)
+    {
+        onMessage = handler ? MessageHandler ([h = std::move (handler)] (const juce::String& t, ui::model::MessageKind) { h (t); }) : MessageHandler();
+    }
+    /** R26 made exact: whether a message of a kind fits the help row whole (the editor measures it). Default: none (a
+        message is built once, its names shortened to ui::model::kMaxShownName). */
+    void setMessageFit (std::function<bool (const juce::String&, ui::model::MessageKind)> fit) { messageFit = std::move (fit); }
+    /** Sends `text` to the message handler as a message of `kind` (nothing for an empty text). */
+    void tell (const juce::String& text, ui::model::MessageKind kind);
+    /** The first form of a message that fits the help row (ui::model::fitMessage with the installed fit test). */
+    juce::String fitted (const std::function<std::string (size_t limit, bool withFolder)>& build, ui::model::MessageKind kind) const;
     /** Where the warning that belongs to a confirmation goes (R19, R26): a message of its own, shown after the
         confirmation. Default: the message handler. */
     void setWarningHandler (std::function<void (const juce::String&)> handler) { onWarning = std::move (handler); }
@@ -72,6 +93,8 @@ public:
         ui::model::SavePlace place = ui::model::SavePlace::ProgramFile;
         int slot = 0, part = 0;
         juce::String name;
+        std::optional<std::uint32_t> epoch; // the program the first window was opened for: the window opened again keeps it (R25 made exact)
+        juce::File bankFile;                // the user bank shown then ("Into your bank" is that bank's; another bank is not offered as it)
     };
     /** What a save that the Save window started knows about the window (R25, R29). */
     struct SaveGuard
@@ -79,7 +102,9 @@ public:
         std::optional<std::uint32_t> epoch; // PresetManager::programEpoch() when the window opened: if the program was replaced since, nothing is written
         std::function<void()> onFailed;     // called after a write failed (the error was shown): the window opens again
     };
-    /** Opens the Save window again with `choices` (the opener that was used last; the window takes them with takeSaveChoices()). */
+    /** Opens the Save window again with `choices` (the opener that was used last; the window takes them with
+        takeSaveChoices()). When `choices.epoch` is set and another program is current, no window opens and R25's message
+        is shown instead. */
     void reopenSaveWindow (SaveChoices choices);
     /** The choices a window that is being built starts with (once), if it was opened by reopenSaveWindow. */
     std::optional<SaveChoices> takeSaveChoices();
@@ -184,7 +209,8 @@ private:
     void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
     /** R25: true (and the message told) if the program was replaced since the window opened. */
     bool programReplaced (const SaveGuard& guard);
-    /** A save failed: the error is shown, and the window opens again (R29). */
+    /** A save failed: the error is shown, and the window opens again (R29) if its program is still current (R25).
+        The manager's refusal of a program that is no longer current is R25's message, not an error. */
     void failed (const SaveGuard& guard, const juce::String& error);
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     /** Ends the open question as Cancel (the program was replaced meanwhile, or the editor is closing). */
@@ -194,7 +220,10 @@ private:
     PresetManager& presets;
     FileSource fileSource;
     MenuRunner menuRunner;
-    std::function<void (const juce::String&)> onError, onMessage;
+    std::function<void (const juce::String&)> onError;
+    MessageHandler onMessage;
+    std::function<bool (const juce::String&, ui::model::MessageKind)> messageFit;
+    std::vector<juce::Component::SafePointer<juce::AlertWindow>> errorWindows; // the default error windows open: closed with this object
     std::function<void (juce::Component&)> openSaveWindow;
     DiscardAsker discardAsker;
     /** The question that is open, shared by the actions of one editor (one at a time). */

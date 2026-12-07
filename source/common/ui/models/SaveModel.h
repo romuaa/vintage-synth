@@ -13,8 +13,12 @@
 //   saveButtonText      "Save" when no file dialog follows, else "Save...".
 //   suggested names     R18: the program's name; "<program> Lower"; "My bank", "My bank 2", ...; "<bank> copy".
 //   currentProgramLine  the Browser's "Current program" line, six states.
-//   confirmations       R13's sentences (and R19's), one per kind of save.
+//   confirmations       R13's sentences (and R19's), one per kind of save; each takes the longest name it shows whole
+//                       (and, where it names a folder, whether it does), so that fitMessage can make it fit (R26).
+//   messages            the help row's label for each kind of message (SAVED, NOT SAVED, NOTE).
 
+#include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -62,32 +66,98 @@ inline std::string quoted (const std::string& s) { return "\"" + s + "\""; }
 
 /** R26: the longest name (a program's, a bank's or a file's) that a sentence shows whole, in characters. */
 inline constexpr size_t kMaxShownName = 24;
+/** R26 made exact: how far fitMessage shortens names before it drops the folder part, and the shortest it goes. */
+inline constexpr size_t kFitNameFloor = 10, kMinShownName = 5;
 
-/** `name` cut in the middle when it is longer than `maxChars` characters (UTF-8 code points): its start, "...", its
-    end. The sentence around it is never cut. */
+/** The code point that starts at byte `i` of valid UTF-8 `s` (0 for a byte that does not start one). */
+inline std::uint32_t codePointAt (const std::string& s, size_t i)
+{
+    const auto b = [&s] (size_t k) { return k < s.size() ? static_cast<std::uint32_t> (static_cast<unsigned char> (s[k])) : 0u; };
+    const auto c = b (i);
+    if (c < 0x80)
+        return c;
+    if ((c & 0xE0) == 0xC0)
+        return ((c & 0x1F) << 6) | (b (i + 1) & 0x3F);
+    if ((c & 0xF0) == 0xE0)
+        return ((c & 0x0F) << 12) | ((b (i + 1) & 0x3F) << 6) | (b (i + 2) & 0x3F);
+    if ((c & 0xF8) == 0xF0)
+        return ((c & 0x07) << 18) | ((b (i + 1) & 0x3F) << 12) | ((b (i + 2) & 0x3F) << 6) | (b (i + 3) & 0x3F);
+    return 0;
+}
+
+/** A combining mark of the Unicode blocks of combining diacritics (it belongs to the character before it). */
+inline bool isCombiningMark (std::uint32_t c)
+{
+    return (c >= 0x0300 && c <= 0x036F) || (c >= 0x1AB0 && c <= 0x1AFF) || (c >= 0x1DC0 && c <= 0x1DFF) || (c >= 0x20D0 && c <= 0x20FF)
+           || (c >= 0xFE20 && c <= 0xFE2F);
+}
+
+/** `name` cut in the middle when it is longer than `maxChars` characters: its start, "...", its end. The sentence
+    around it is never cut. A character is a code point together with the combining marks that follow it (the blocks
+    of isCombiningMark), so a cut never splits a multi-byte character nor separates a letter from its accent. Other
+    sequences (emoji joined by U+200D, variation selectors) count as one character per code point and may be cut
+    between two of them; the result is still valid UTF-8. A `maxChars` below kMinShownName leaves the name whole. */
 inline std::string shortName (const std::string& name, size_t maxChars = kMaxShownName)
 {
     std::vector<size_t> starts; // the byte offset of every character
     for (size_t i = 0; i < name.size(); ++i)
-        if ((static_cast<unsigned char> (name[i]) & 0xC0) != 0x80)
+        if ((static_cast<unsigned char> (name[i]) & 0xC0) != 0x80 && (starts.empty() || ! isCombiningMark (codePointAt (name, i))))
             starts.push_back (i);
-    if (starts.size() <= maxChars || maxChars < 5)
+    if (starts.size() <= maxChars || maxChars < kMinShownName)
         return name;
     const size_t keep = maxChars - 3, front = (keep + 1) / 2, back = keep - front;
     return name.substr (0, starts[front]) + "..." + name.substr (starts[starts.size() - back]);
 }
 
 /** A file name with its stem shortened (the extension is kept whole). */
-inline std::string shortFile (const std::string& fileName)
+inline std::string shortFile (const std::string& fileName, size_t maxChars = kMaxShownName)
 {
     const auto dot = fileName.rfind ('.');
     if (dot == std::string::npos || dot == 0)
-        return shortName (fileName);
-    return shortName (fileName.substr (0, dot)) + fileName.substr (dot);
+        return shortName (fileName, maxChars);
+    return shortName (fileName.substr (0, dot), maxChars) + fileName.substr (dot);
 }
 
 /** "Banks folder" or "<name> folder" with a long folder name cut in the middle. */
-inline std::string shortFolder (const std::string& folder) { return shortName (folder, kMaxShownName + 7); }
+inline std::string shortFolder (const std::string& folder, size_t maxChars = kMaxShownName) { return shortName (folder, maxChars + 7); }
+
+/** R26 made exact: the first form of a message that `fits` the help row. `build (limit, withFolder)` makes the message
+    with every name shortened to `limit` characters and with or without its folder part. Names are shortened further
+    in the middle (from kMaxShownName down to kFitNameFloor), then the folder part is dropped and the names are
+    shortened on down to kMinShownName. The end of the sentence is never cut; when nothing fits (a help row far
+    narrower than the editor's), the shortest form is returned. Without `fits` the message is as built at
+    kMaxShownName with its folder. */
+inline std::string fitMessage (const std::function<std::string (size_t limit, bool withFolder)>& build, const std::function<bool (const std::string&)>& fits)
+{
+    if (! fits)
+        return build (kMaxShownName, true);
+    for (size_t limit = kMaxShownName; limit >= kFitNameFloor; --limit)
+        if (auto t = build (limit, true); fits (t))
+            return t;
+    for (size_t limit = kFitNameFloor; limit >= kMinShownName; --limit)
+        if (auto t = build (limit, false); fits (t))
+            return t;
+    return build (kMinShownName, false);
+}
+
+// ---- The help row's messages ----
+/** What a message in the help row is: the label before it says so ("Message labels", docs/ui/save-design.md). */
+enum class MessageKind
+{
+    Saved,    // a confirmation (R13): "SAVED"
+    NotSaved, // "The program changed; nothing was saved." and the two "changed; nothing was saved" texts: "NOT SAVED"
+    Note      // the warning of R19 and every other message: "NOTE"
+};
+inline const char* messageLabel (MessageKind k)
+{
+    switch (k)
+    {
+        case MessageKind::Saved: return "SAVED";
+        case MessageKind::NotSaved: return "NOT SAVED";
+        case MessageKind::Note: break;
+    }
+    return "NOTE";
+}
 
 inline std::string partName (const SaveState& s, int part)
 {
@@ -114,6 +184,10 @@ inline constexpr const char* kBankChanged = "The bank changed; nothing was saved
 inline constexpr const char* kBankFileChanged = "The bank file changed; nothing was saved.";
 /** R25: the program was replaced while the Save window (or a file dialog of a save) was open. */
 inline constexpr const char* kProgramChanged = "The program changed; nothing was saved.";
+/** The bank file dialog of R24 returned after the program was replaced: nothing is loaded. */
+inline constexpr const char* kNoBankLoaded = "The program changed; no bank was loaded.";
+/** Above the places of a Save window opened again (R29) whose place is not offered now (R25 made exact). */
+inline constexpr const char* kBankNotAvailable = "Your bank is not available now; choose where to save.";
 inline constexpr const char* kQuestionTitle = "Unsaved changes";
 inline constexpr const char* kDiscard = "Discard changes";
 inline std::string discardQuestion (const std::string& programName) { return "Discard your unsaved changes to " + quoted (shortName (programName)) + "?"; }
@@ -122,6 +196,9 @@ inline std::string slotMenuHeader (const std::string& programName)
 {
     return "Save " + quoted (shortName (programName)) + " into which slot? It replaces the program named.";
 }
+
+/** The label of the row "Into your bank", the bank's name cut in the middle to `limit` characters. */
+inline std::string yourBankLabel (const std::string& bankName, size_t limit = kMaxShownName) { return "Into your bank " + quoted (shortName (bankName, limit)); }
 
 /** The rows of "Where should it go?" in order. */
 inline std::vector<PlaceRow> placesFor (const SaveState& s, SaveWhat what)
@@ -132,7 +209,7 @@ inline std::vector<PlaceRow> placesFor (const SaveState& s, SaveWhat what)
     const auto first = s.positions.empty() ? std::string ("A1") : s.positions.front();
     std::vector<PlaceRow> rows;
     if (s.userBank)
-        rows.push_back ({ SavePlace::YourBank, "Into your bank " + quoted (s.bankName), tone ? banksOnlyPrograms : std::string(), ! tone });
+        rows.push_back ({ SavePlace::YourBank, yourBankLabel (s.bankName), tone ? banksOnlyPrograms : std::string(), ! tone });
     rows.push_back ({ SavePlace::BankFile, "Into a bank file of yours...", tone ? banksOnlyPrograms : "you choose the file, then the slot", ! tone });
     rows.push_back ({ SavePlace::NewBank, "Into a new bank file...", tone ? banksOnlyPrograms : "a new bank of " + size + "; yours goes into " + first, ! tone });
     rows.push_back ({ SavePlace::ProgramFile, "As a program file...",
@@ -275,50 +352,64 @@ inline std::string yourBankNote (const std::string& bank, const std::string& fil
 inline constexpr const char* kOutsideBanks =
     "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.";
 
-inline std::string savedInPlace (const std::string& name, const std::string& position, const std::string& bank)
+// `limit`: the longest name shown whole (shortName); `withFolder`: false drops the folder part " (Banks folder)" (R26
+// made exact: fitMessage uses both when a sentence is wider than the help row).
+
+inline std::string savedInPlace (const std::string& name, const std::string& position, const std::string& bank, size_t limit = kMaxShownName)
 {
-    return "Saved " + quoted (shortName (name)) + " into " + position + " of your bank " + quoted (shortName (bank)) + ".";
+    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of your bank " + quoted (shortName (bank, limit)) + ".";
 }
 
-inline std::string savedIntoYourBank (const std::string& name, const std::string& position, const std::string& bank, const std::string& replaced)
+inline std::string savedIntoYourBank (const std::string& name, const std::string& position, const std::string& bank, const std::string& replaced,
+                                      size_t limit = kMaxShownName)
 {
-    return "Saved " + quoted (shortName (name)) + " into " + position + " of your bank " + quoted (shortName (bank)) + ", replacing "
-           + quoted (shortName (replaced)) + ". Current program: " + position + ".";
+    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of your bank " + quoted (shortName (bank, limit)) + ", replacing "
+           + quoted (shortName (replaced, limit)) + ". Current program: " + position + ".";
+}
+
+inline std::string folderPart (const std::string& folder, size_t limit, bool withFolder)
+{
+    return withFolder ? " (" + shortFolder (folder, limit) + ")" : std::string();
 }
 
 /** `previous`: the bank shown before (empty: the factory bank). */
 inline std::string savedIntoNewBank (const std::string& name, const std::string& position, const std::string& bank, const std::string& folder,
-                                     const std::string& previous)
+                                     const std::string& previous, size_t limit = kMaxShownName, bool withFolder = true)
 {
-    return "Saved " + quoted (shortName (name)) + " into " + position + " of the new bank " + quoted (shortName (bank)) + " (" + shortFolder (folder)
-           + "). The grid now shows it; "
-           + (previous.empty() ? std::string ("the factory bank") : "your bank " + quoted (shortName (previous))) + " is unchanged.";
+    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of the new bank " + quoted (shortName (bank, limit))
+           + folderPart (folder, limit, withFolder) + ". The grid now shows it; "
+           + (previous.empty() ? std::string ("the factory bank") : "your bank " + quoted (shortName (previous, limit))) + " is unchanged.";
 }
 
-inline std::string savedIntoBankFile (const std::string& name, const std::string& position, const std::string& bank, const std::string& fileName)
+/** The file's name stands where the other confirmations name a folder: `withFolder` false drops it. */
+inline std::string savedIntoBankFile (const std::string& name, const std::string& position, const std::string& bank, const std::string& fileName,
+                                      size_t limit = kMaxShownName, bool withFolder = true)
 {
-    return "Saved " + quoted (shortName (name)) + " into " + position + " of your bank " + quoted (shortName (bank)) + " (" + shortFile (fileName)
-           + "). The grid now shows " + quoted (shortName (bank)) + ".";
+    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of your bank " + quoted (shortName (bank, limit))
+           + (withFolder ? " (" + shortFile (fileName, limit) + ")" : std::string()) + ". The grid now shows " + quoted (shortName (bank, limit)) + ".";
 }
 
-inline std::string savedProgramFile (const std::string& name, const std::string& fileName, const std::string& folder)
+inline std::string savedProgramFile (const std::string& name, const std::string& fileName, const std::string& folder, size_t limit = kMaxShownName,
+                                     bool withFolder = true)
 {
-    return "Saved the program " + quoted (shortName (name)) + " as " + shortFile (fileName) + " (" + shortFolder (folder)
-           + "). Current program: that file, in no slot.";
+    return "Saved the program " + quoted (shortName (name, limit)) + " as " + shortFile (fileName, limit) + folderPart (folder, limit, withFolder)
+           + ". Current program: that file, in no slot.";
 }
 
-inline std::string savedToneFile (const std::string& part, const std::string& fileName, const std::string& folder)
+inline std::string savedToneFile (const std::string& part, const std::string& fileName, const std::string& folder, size_t limit = kMaxShownName,
+                                  bool withFolder = true)
 {
-    return "Saved the " + part + " part's sound as " + shortFile (fileName) + " (" + shortFolder (folder) + "). Nothing else changed.";
+    return "Saved the " + part + " part's sound as " + shortFile (fileName, limit) + folderPart (folder, limit, withFolder) + ". Nothing else changed.";
 }
 
 /** `changedProgram`: the current program's name when it has unsaved changes (they are not in the copy), else empty. */
-inline std::string savedBankCopy (const std::string& bank, const std::string& fileName, const std::string& folder, const std::string& changedProgram)
+inline std::string savedBankCopy (const std::string& bank, const std::string& fileName, const std::string& folder, const std::string& changedProgram,
+                                  size_t limit = kMaxShownName, bool withFolder = true)
 {
-    auto t = "Saved a copy of " + quoted (shortName (bank)) + " as " + shortFile (fileName) + " (" + shortFolder (folder) + "). The grid still shows "
-             + quoted (shortName (bank)) + ".";
+    auto t = "Saved a copy of " + quoted (shortName (bank, limit)) + " as " + shortFile (fileName, limit) + folderPart (folder, limit, withFolder)
+             + ". The grid still shows " + quoted (shortName (bank, limit)) + ".";
     if (! changedProgram.empty())
-        t += " Your unsaved changes to " + quoted (shortName (changedProgram)) + " are not in the copy.";
+        t += " Your unsaved changes to " + quoted (shortName (changedProgram, limit)) + " are not in the copy.";
     return t;
 }
 
