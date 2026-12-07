@@ -10,6 +10,7 @@
 #include "common/presets/PresetFiles.h"
 
 #include <atomic>
+#include <chrono>
 #include <thread>
 
 using namespace vs;
@@ -218,6 +219,45 @@ TEST_CASE ("Saves: a state saved on another thread during a bank save is never h
     host.join();
     INFO (saves.load() << " states saved during " << i << " bank saves, " << userStates.load() << " of them in a user bank; first torn: " << example);
     CHECK (torn.load() == 0);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// A rename never waits for the writer lock
+// ---------------------------------------------------------------------------------------------------
+// A host may call changeProgramName on any thread while it holds a lock of its own, and the message thread may be
+// applying a program under the writer lock and calling back into the host (parameter notifications) meanwhile: a
+// rename that waited for the writer lock would deadlock. Here the test's thread holds the writer lock while a host
+// thread renames a slot of a user bank; the rename must return while the lock is still held. A rename that needs
+// the lock returns only after the limit, when the lock is released: the test fails and cannot hang. The limit is
+// far above what a rename takes (one small file written), so a slow machine cannot make it fail.
+TEST_CASE ("Saves: renaming a slot never waits for the writer lock", "[presets][save-safety][serial]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto file = inBanks (rig, "Renamed");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Renamed").isEmpty());
+    REQUIRE (pm.selectProgram (4));
+    std::atomic<bool> done { false };
+    bool returnedWhileHeld = false;
+    juce::String result;
+    std::thread host;
+    {
+        const juce::ScopedLock w (pm.writerLock());
+        host = std::thread ([&] {
+            result = pm.renameProgram (4, "Renamed Four");
+            done = true;
+        });
+        const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds (20);
+        while (! done.load() && std::chrono::steady_clock::now() < limit)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        returnedWhileHeld = done.load();
+    }
+    host.join();
+    CHECK (returnedWhileHeld);
+    CHECK (result.isEmpty());
+    CHECK (pm.programName (4) == "Renamed Four");
+    CHECK (pm.currentName() == "Renamed Four"); // the current program is linked to that slot
+    CHECK (readBankFile (rig, file).programs[4].meta.name == "Renamed Four");
 }
 
 // ---------------------------------------------------------------------------------------------------

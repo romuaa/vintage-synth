@@ -864,8 +864,8 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name)
 
 juce::String PresetManager::renameProgram (int i, const juce::String& name)
 {
-    // Any thread, no lock held here. Also a refused rename tells the host: it shows the name it was given
-    // until it asks again (R20).
+    // Any thread, no lock held here; takes `lock` only, never `writer` (see renameSlot). Also a refused rename
+    // tells the host: it shows the name it was given until it asks again (R20).
     auto result = renameSlot (i, name);
     notifyHost();
     if (result.isEmpty())
@@ -895,9 +895,11 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
     if (auto e = writeFile (file, toJson (schema, updated)); e.isNotEmpty())
         return e; // nothing renamed
     {
-        // The slot and the current program's name change in one scope under both locks (a restore meanwhile
-        // advanced the generation: then nothing is renamed in memory).
-        const juce::ScopedLock w (writer);
+        // The slot and the current program's name change in one scope under `lock`, which a state save also
+        // holds while it reads the bank, the link and the name (createSessionInfo): it sees both renamed or
+        // neither. Never under `writer`: a host may call this on its own thread while holding a lock of its own
+        // that the message thread, applying a program under `writer`, waits for in a parameter callback. A
+        // restore meanwhile advanced the generation: then nothing is renamed in memory.
         const juce::ScopedLock sl (lock);
         if (gen != generation || bankFile != file)
             return "The bank changed while it was being written.";

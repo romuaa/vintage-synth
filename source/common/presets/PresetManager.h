@@ -186,7 +186,8 @@ public:
         changes) and the current program's name if it is linked to that slot. In the factory bank (also while
         a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
         programs. The host is told afterwards also when the rename is refused (it shows the name it was given
-        until it asks again). Any thread. */
+        until it asks again). Any thread: it takes the manager's small lock only, never writerLock(), so a host
+        that calls it while holding a lock of its own cannot deadlock with an apply on the message thread. */
     juce::String renameProgram (int index, const juce::String& name);
 
     /** Loads a program from in-memory values. slot < 0: the program belongs to no slot (detached). */
@@ -338,8 +339,8 @@ private:
     // another thread: a host's state restore, i.e. withParametersHeld and restoreSessionInfo. A save notes it
     // before it captures the program and, after writing its file, changes the manager only if it is unchanged.
     // (Program requests from other threads are queued and applied on the message thread, so they cannot come
-    // between; a rename from a host thread only renames a slot and advances `generation`, which storeInBank and
-    // renameProgram check.)
+    // between; a rename from a host thread only renames a slot and advances `generation` (under `lock` only),
+    // which storeInBank and renameProgram check.)
     std::atomic<std::uint32_t> restores { 0 };
 
     juce::CriticalSection writer;       // serialises parameter writers (see writerLock())
