@@ -761,6 +761,16 @@ TEST_CASE ("Review shots: the Browser and the Save window at 150 %, a long confi
         w.chooseWhat (m::SaveWhat::Tone);
         write ("04_save_window_tone");
         w.cancel();
+        { // R25 made exact: opened again with a place that is not offered now
+            presets::PresetActions::SaveChoices choices;
+            choices.place = m::SavePlace::YourBank;
+            choices.name = "Typed";
+            choices.epoch = pm.programEpoch();
+            choices.bankFile = rig.banks().getChildFile ("not-shown.vsbank");
+            rig.bar().getActions().reopenSaveWindow (choices);
+            write ("07_save_window_reopened_bank_not_available");
+            rig.frame().closeDialog();
+        }
         auto& actions = rig.bar().getActions();
         actions.setFileSource ([&rig] (const presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
             done (rig.temp.dir.getChildFile ("Elsewhere").getChildFile (r.suggestedName + r.extension));
@@ -1713,4 +1723,37 @@ TEST_CASE ("Save window: the row of your bank shortens a long bank name in the m
     auto& w2 = rig.openWindow();
     CHECK (w2.getPlaceButton (m::SavePlace::YourBank)->getButtonText() == "Into your bank \"Short\"");
     w2.cancel();
+}
+
+TEST_CASE ("R25 against R29: a session restored while the file is written: the error says it was written, no window opens again, and nothing claims it was not saved", "[ui][save][errors][epoch]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ReviewRig rig;
+    Heard heard;
+    heard.install (rig.bar().getActions());
+    auto& pm = rig.pm();
+    const auto file = rig.makeUserBank ("Mine", "mine.vsbank");
+    REQUIRE (pm.selectProgram (2));
+    juce::MemoryBlock session;
+    rig.proc.getStateInformation (session);
+    REQUIRE (pm.selectProgram (3));
+    rig.set ("lower.vcf.cutoff", 0.77f);
+    bool fired = false;
+    pm.setAfterWriteHookForTest ([&] {
+        if (fired)
+            return;
+        fired = true;
+        std::thread host ([&] { rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize())); });
+        host.join();
+    });
+    auto& w = rig.openWindow();
+    w.chooseSlot (9);
+    w.commit();
+    pm.setAfterWriteHookForTest ({});
+    REQUIRE (fired);
+    REQUIRE (heard.errors.size() == 1);
+    CHECK (presets::PresetManager::isRestoredMeanwhile (heard.errors[0]));
+    CHECK (std::abs (storedCutoff (file, 9) - 0.77f) < 0.01f); // it was written, with the sound it was saved for
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK_FALSE (heard.messages.contains (m::kProgramChanged)); // "nothing was saved" would not be true
 }

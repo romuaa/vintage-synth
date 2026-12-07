@@ -404,7 +404,7 @@ TEST_CASE ("Review 2, R26: a newer save's confirmation is never followed by an o
 
 TEST_CASE ("Review 2 shots: the help line with R25's message and R19's warning", "[.uishots]")
 {
-    // The picture shows the label drawn before every message (HelpLine::paint: "SAVED").
+    // The picture shows the label drawn before every message: NOT SAVED, NOTE, NOT SAVED ("Message labels").
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     const auto dirName = juce::SystemStats::getEnvironmentVariable ("VS_UISHOT_DIR", {});
     if (dirName.isEmpty())
@@ -415,9 +415,12 @@ TEST_CASE ("Review 2 shots: the help line with R25's message and R19's warning",
     auto& frame = rig.frame();
     auto& line = frame.getHelpLine();
     int n = 0;
-    for (const juce::String& text : { juce::String (m::kProgramChanged), juce::String (m::kOutsideBanks), juce::String (m::kBankChanged) })
+    const std::vector<std::pair<juce::String, m::MessageKind>> shown { { m::kProgramChanged, m::MessageKind::NotSaved },
+                                                                        { m::kOutsideBanks, m::MessageKind::Note },
+                                                                        { m::kBankChanged, m::MessageKind::NotSaved } };
+    for (const auto& [text, kind] : shown)
     {
-        frame.showMessage (text, 8000);
+        frame.showMessage (text, 8000, kind);
         const auto img = line.createComponentSnapshot (line.getLocalBounds(), true, 1.0f);
         juce::FileOutputStream out (dir.getChildFile ("helpline-" + juce::String (++n) + ".png"));
         out.setPosition (0);
