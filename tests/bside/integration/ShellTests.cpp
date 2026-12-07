@@ -9,6 +9,7 @@
 #include "bside/program/TableReader.h"
 #include "common/params/FxArpParams.h"
 #include "common/params/GlobalParams.h"
+#include "../../support/UserBank.h"
 
 #if defined(__APPLE__)
  #include "../../seq_unit/AllocationCounter.h"
@@ -345,7 +346,7 @@ TEST_CASE ("B-Side: program, tone and bank files carry B-Side's identity and ref
     CHECK (rig.get ("fx.delay.level") == Catch::Approx (0.6f).margin (1.0e-4));
 
     const auto bank = dir.getChildFile ("test.bsbank");
-    CHECK (presets.saveBankFile (bank, "Shell Bank").isEmpty());
+    CHECK (vs::tsupport::adoptAsUserBank (presets, bank, "Shell Bank").isEmpty());
     CHECK (bank.loadFileAsString().contains ("\"instrument\": \"b-side\""));
     CHECK (presets.loadBankFile (bank).isEmpty());
 

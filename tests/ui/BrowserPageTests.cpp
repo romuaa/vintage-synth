@@ -13,6 +13,7 @@
 #include "../preset_unit/PresetTestHelpers.h"
 #include "vintage/presets/VintagePresets.h"
 #include "common/ui/pages/BrowserPage.h"
+#include "../support/UserBank.h"
 
 #include <thread>
 
@@ -75,7 +76,7 @@ struct BrowserRig : EditorRig
     juce::File makeUserBank (const juce::File& dir, const juce::String& name = "My Bank")
     {
         const auto file = dir.getChildFile ("Banks").getChildFile ("mine.vsbank");
-        REQUIRE (pm().saveBankFile (file, name).isEmpty());
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm(), file, name).isEmpty());
         return file;
     }
 };
@@ -193,9 +194,9 @@ TEST_CASE ("Browser: the modified marker follows an edit and a save; a missing s
     page.getInitButton().onClick();
     CHECK (rig.pm().currentName() == "Init");
     CHECK (rig.pm().isModified());
-    CHECK (rig.pm().currentIndex() == 0); // the slot keeps its place (the program of slot A1 was current)
+    CHECK (rig.pm().isDetached()); // R7: in the factory bank Init leaves its slot (D4 "leave")
     rig.tick();
-    CHECK (page.getGrid().current() == rig.pm().currentIndex());
+    CHECK (page.getGrid().current() == -1); // no cell is the current one; the factory cells keep the factory names
 }
 
 TEST_CASE ("Browser: Load tone takes one tone of the selected program into a part and changes nothing else", "[ui][browser][tone]")
@@ -377,29 +378,29 @@ TEST_CASE ("Browser: the cells are rebuilt only when the bank shown, or a slot's
     rig.tick();
     CHECK (page.bankRefreshes() == base);
     CHECK (page.getGrid().rebuilds() == base);
-    // Init renames the current program: its cell shows "Init" now.
+    // The cells show what the bank holds (R2): Init renames the current program, not a cell.
     pm.initialise();
     rig.tick();
-    CHECK (page.bankRefreshes() == base + 1);
+    CHECK (page.bankRefreshes() == base);
 
-    // The name of the current program changes with no new bank generation (a factory bank rename).
-    REQUIRE (pm.renameProgram (pm.currentIndex(), "Renamed Now").isEmpty());
+    // A host's rename of a factory program is refused (R20): no cell changes.
+    CHECK (pm.renameProgram (pm.currentIndex(), "Renamed Now").isNotEmpty());
     rig.tick();
-    CHECK (page.bankRefreshes() == base + 2);
+    CHECK (page.bankRefreshes() == base);
 
     const auto file = rig.makeUserBank (rig.temp.dir);
     rig.tick();
-    CHECK (page.bankRefreshes() == base + 3);
+    CHECK (page.bankRefreshes() == base + 1);
     CHECK (page.bankButtonText() == "My Bank");
     REQUIRE (pm.renameProgram (4, "Four").isEmpty());
     rig.tick();
-    CHECK (page.bankRefreshes() == base + 4);
+    CHECK (page.bankRefreshes() == base + 2);
     REQUIRE (pm.storeInBank (7).isEmpty());
     rig.tick();
-    CHECK (page.bankRefreshes() == base + 5);
+    CHECK (page.bankRefreshes() == base + 3);
     pm.setBank ({}, juce::File());
     rig.tick();
-    CHECK (page.bankRefreshes() == base + 6);
+    CHECK (page.bankRefreshes() == base + 4);
     CHECK (page.bankButtonText() == "Factory (read-only)");
     (void) file;
 }
@@ -570,7 +571,7 @@ TEST_CASE ("Program menu: a bank that is not found shows one disabled entry with
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     PresetRig a;
-    REQUIRE (a.presets().saveBankFile ((a.temp / "Banks").getChildFile ("gone.vsbank"), "Gone Bank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (a.presets(), (a.temp / "Banks").getChildFile ("gone.vsbank"), "Gone Bank").isEmpty());
     juce::MemoryBlock state;
     a.proc.getStateInformation (state);
 
@@ -602,7 +603,7 @@ TEST_CASE ("Browser: a dialog still open when the editor closes does nothing aft
     rig.page().getImportButton().onClick();
     REQUIRE (pending != nullptr);
     const auto file = rig.temp.dir.getChildFile ("Banks").getChildFile ("late.vsbank");
-    REQUIRE (rig.pm().saveBankFile (file, "Late").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (rig.pm(), file, "Late").isEmpty());
     rig.pm().setBank ({}, juce::File());
     rig.editor.reset();
     pending (file);
@@ -722,6 +723,7 @@ TEST_CASE ("Top bar: Save is the contract's Save in the Vintage bar (in place in
 
     // A user bank and a slot: Save writes the bank file at once and opens no menu.
     const auto file = rig.makeUserBank (rig.temp.dir);
+    REQUIRE (pm.selectProgram (0)); // the changed sound was kept unlinked (R8): link slot A1 again
     rig.set ("lower.vcf.cutoff", 0.77f);
     REQUIRE (pm.renameProgram (0, "Saved From Bar").isEmpty());
     bar.getSaveButton().onClick();
@@ -1001,7 +1003,8 @@ TEST_CASE ("Top bar: a 20-character program name fits at 100 %; the bank label i
     auto& bar = rig.editor->getBar();
     const juce::String name ("Twin Horizon Lead XL"); // 20 characters
     REQUIRE (name.length() == 20);
-    REQUIRE (rig.pm().renameProgram (rig.pm().currentIndex(), name).isEmpty());
+    // A factory program cannot be renamed (R20): the name comes from a saved program file (no slot).
+    REQUIRE (rig.pm().saveProgramFile (rig.temp.dir.getChildFile ("long.vsprog"), name).isEmpty());
     rig.tick();
     bar.setSize (bar.getWidth(), bar.getHeight());
     auto& button = bar.getNameButton();
@@ -1009,7 +1012,7 @@ TEST_CASE ("Top bar: a 20-character program name fits at 100 %; the bank label i
     // The button paints its text between 8 px of padding and the 16 px of its chevron.
     const float room = static_cast<float> (button.getWidth() - 2 * 8 - 16);
     CHECK (ui::PreparedText::widthOf (name, rig.editor->getTheme().font (16.0f, true)) < room);
-    CHECK (bar.describe().contains ("Factory  A1  " + name));
+    CHECK (bar.describe().contains ("Factory  --  " + name));
     CHECK (static_cast<juce::Label&> (bar.getBankLabel()).getText() == "Factory");
     CHECK_FALSE (bar.getInitButton().isVisible());
     // The second plugin's bar keeps its Init button.
@@ -1032,7 +1035,9 @@ TEST_CASE ("Bank chooser: Factory shows the bank without loading anything while 
     CHECK (pm.isFactoryBank());
     CHECK (rig.raw() == before);        // the sound is kept
     CHECK (pm.isModified());
-    CHECK (pm.currentIndex() == 6);
+    CHECK (pm.isDetached()); // R8: the kept, changed sound is in no slot of the factory bank
+    for (int s = 0; s < pm.bankSize(); ++s)
+        CHECK (pm.slotMeta (s).name == pm.programName (s)); // and every factory cell shows its factory program
 
     // Nothing modified: the first program of the bank is loaded, as Load bank file does.
     rig.makeUserBank (rig.temp.dir);

@@ -108,7 +108,10 @@ public:
     /** The current slot (the queued one, if a host asked from another thread). A program that is in
         no slot (detached, see isDetached) reports slot 0: the host program list needs an index. */
     int currentIndex() const noexcept;
-    /** True when the sound belongs to no slot of the current bank (its session's bank was not found). */
+    /** True when the sound belongs to no slot of the bank shown (docs/architecture.md 6b.6): after loading or
+        saving a program file, after Init in the factory bank, after a changed sound was kept across a bank
+        switch (setBank), for a session restored in the factory bank whose name is not that slot's, and when a
+        session's bank was not found. Saved as program -1. */
     bool isDetached() const noexcept { return detached.load (std::memory_order_relaxed); }
     juce::String currentName() const;
     juce::String currentCategory() const;
@@ -117,11 +120,13 @@ public:
     juce::String bankName() const;
     bool isFactoryBank() const;
     BankStatus bankStatus() const;
-    /** The slot's name in the current bank (the current slot shows the current program's name). */
+    /** The stored name of a slot of the bank shown, in every bank and also for the current slot (the current
+        program's own name is currentName()). */
     juce::String programName (int index) const;
     juce::String positionName (int slot) const { return schema.instrument().positionName (slot); }
-    /** The metadata of a slot of the bank that is shown (a copy; any thread). The current slot shows the
-        current program's metadata, as programName does. A slot out of range gives an empty Meta (no name). */
+    /** The stored metadata of a slot of the bank that is shown (a copy; any thread), also for the current
+        slot: the factory bank never shows anything but the factory programs. A slot out of range gives an
+        empty Meta (no name). */
     Meta slotMeta (int slot) const;
     /** Changes whenever the bank shown changes (another bank, a stored or renamed program, a session's bank
         resolved): a view that caches slotMeta refreshes when it differs from the value it saw. Any thread. */
@@ -136,24 +141,41 @@ public:
     bool selectProgram (int index, bool tellHost = true);
     bool selectNext() { return selectProgram ((currentIndex() + 1) % bankSize()); }
     bool selectPrevious() { return selectProgram ((currentIndex() + bankSize() - 1) % bankSize()); }
-    /** All parameters at their defaults, named "Init". The slot keeps its place; the program counts as modified. */
+    /** All parameters at their defaults, named "Init"; the program counts as modified. In a user bank it keeps
+        its slot (Save stores the blank program there); in the factory bank it belongs to no slot (isDetached). */
     void initialise();
     /** The host's setCurrentProgram: applied at once on the message thread, queued otherwise (any thread). */
     void requestProgram (int index);
 
     // ---- Files (message thread). Each returns an empty string on success, else a message. ----
+    /** The file's program becomes the current one, unmodified and in no slot (isDetached). */
     juce::String loadProgramFile (const juce::File& file);
+    /** Writes the current program. Afterwards it is the file's program: in no slot, unmodified, named `name`
+        (or the program's own name). The bank shown and the slot it came from are unchanged. */
     juce::String saveProgramFile (const juce::File& file, const juce::String& name = {});
     juce::String loadToneFile (const juce::File& file, int part);
     juce::String saveToneFile (const juce::File& file, int part, const juce::String& name = {});
     juce::String loadBankFile (const juce::File& file);
-    /** Writes the current bank (and from now on the current bank is that file's user bank). */
-    juce::String saveBankFile (const juce::File& file, const juce::String& name = {});
-    /** Stores the current sound into slot `index` of the current user bank and writes the bank file
-        at once. If the file cannot be written nothing changes (and the message says why). */
-    juce::String storeInBank (int index);
-    /** Renames the current program's displayed name if `index` is its slot, and the slot of a user
-        bank (written to the bank file at once; if that fails nothing changes). Any thread. */
+    /** Writes a copy of the bank shown: its 64 STORED programs (not the current, unsaved changes), named `name`
+        in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
+        the modified flag or bankGeneration. */
+    juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
+    /** Writes a new bank file: the current sound in `slot`, Init programs in the other slots. Afterwards that
+        file is the bank shown (a user bank) and the program is linked to `slot`, unmodified. Nothing changes
+        if the file cannot be written. */
+    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot);
+    /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
+        cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
+        atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. */
+    juce::String storeInBankFile (const juce::File& file, int slot, const juce::String& name = {});
+    /** Stores the current sound (named `name` if given) into slot `index` of the current user bank and writes
+        the bank file at once. In the factory bank it is refused (the factory bank is never written). If the
+        file cannot be written nothing changes (and the message says why). */
+    juce::String storeInBank (int index, const juce::String& name = {});
+    /** Renames slot `index` of the current user bank (written to the bank file at once; if that fails nothing
+        changes) and the current program's name if it is linked to that slot. In the factory bank (also while
+        a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
+        programs. Any thread. */
     juce::String renameProgram (int index, const juce::String& name);
 
     /** Loads a program from in-memory values. slot < 0: the program belongs to no slot (detached). */
@@ -165,7 +187,9 @@ public:
     juce::String applyToneFromSlot (int slot, int sourceTone, int targetPart);
     Program captureProgram() const;
     Tone captureTone (int part) const;
-    /** Replaces the current bank (no sound change). userFile: the bank's file, or juce::File() for the factory bank. */
+    /** Replaces the bank shown (no sound change). userFile: the bank's file, or juce::File() for the factory
+        bank. A changed (modified) sound that is kept becomes unlinked (isDetached): it is not stored in any slot
+        of the new bank. A caller that does not keep the sound selects a program afterwards. */
     void setBank (Bank bank, const juce::File& userFile);
 
     // ---- Requests from other threads; call regularly on the message thread (a timer does) ----
@@ -269,6 +293,8 @@ private:
     juce::String writeFile (const juce::File& file, const std::string& text) const;
     /** Writes `b` to the current user bank's file; empty string on success. */
     juce::String writeUserBank (const Bank& b, juce::File& fileOut) const;
+    /** `b` (already written to `file`) becomes the bank shown, and the program (`meta`) is linked to `slot`, unmodified. */
+    void showUserBank (Bank&& b, const juce::File& file, int slot, const Meta& meta);
 
     juce::AudioProcessorValueTreeState& apvts;
     Schema schema;

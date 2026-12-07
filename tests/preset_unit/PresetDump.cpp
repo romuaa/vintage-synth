@@ -44,7 +44,7 @@ TEST_CASE ("Preset dump: program, tone and bank files and saved states", "[.pres
         writeState (rig, out.getChildFile ("state_" + n + ".bin"));
     }
 
-    REQUIRE (pm.saveBankFile (out.getChildFile ("factory.vsbank"), "Dump").isEmpty());
+    REQUIRE (pm.saveBankCopy (out.getChildFile ("factory.vsbank"), "Dump").isEmpty());
     writeState (rig, out.getChildFile ("state_after_bank_save.bin"));
 
     // Loading files back (program, tone into the other part) and saving the state again.
