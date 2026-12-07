@@ -98,7 +98,8 @@ target_sources(VintageSynthTests PRIVATE
     preset_unit/PresetTableGenerationTests.cpp
     preset_unit/PresetBrowserApiTests.cpp
     preset_unit/PresetSaveRulesTests.cpp
-    preset_unit/PresetHoldGuardTests.cpp)
+    preset_unit/PresetHoldGuardTests.cpp
+    preset_unit/Release0100FixtureTests.cpp)
 target_compile_definitions(VintageSynthTests PRIVATE VS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 # M7a custom editor (docs/architecture.md 9.6): models, help texts, UI feed, UI state, filter curve,
@@ -240,6 +241,11 @@ add_subdirectory(render_regression)
 # Exitium B-Side (tests/bside/CMakeLists.txt): the JUCE-free unit tests (bside_unit: table reader/writer,
 # trace formats, comparer; always built) and, with VS_BUILD_BSIDE, the plugin shell's test core and BSideTests.
 add_subdirectory(bside)
+if(VS_BUILD_BSIDE)
+    # Files written by release 0.10.0, loaded by the current code (docs/architecture.md 6b.6, gate 2).
+    target_sources(BSideTests PRIVATE bside/integration/Release0100FixtureTests.cpp)
+    target_compile_definitions(BSideTests PRIVATE BS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+endif()
 
 # Steinberg VST3 validator (optional). Pass the path of a built `validator` binary, e.g. from CI:
 #   cmake ... -DVS_VST3_VALIDATOR=/path/to/validator
