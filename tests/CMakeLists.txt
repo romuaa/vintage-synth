@@ -99,6 +99,7 @@ target_sources(VintageSynthTests PRIVATE
     preset_unit/PresetBrowserApiTests.cpp
     preset_unit/PresetSaveRulesTests.cpp
     preset_unit/PresetSaveSafetyTests.cpp
+    preset_unit/PresetManagerSequenceTests.cpp
     preset_unit/PresetHoldGuardTests.cpp
     preset_unit/Release0100FixtureTests.cpp)
 target_compile_definitions(VintageSynthTests PRIVATE VS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

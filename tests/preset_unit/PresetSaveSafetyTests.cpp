@@ -390,3 +390,102 @@ TEST_CASE ("Saves: a copy of the bank cannot be written onto the file of the ban
     pm.setBank ({}, juce::File());
     CHECK (pm.saveBankCopy (shownFile, "Factory Copy").isEmpty());
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Files a save refuses: each refused, the file and the manager as they were
+// ---------------------------------------------------------------------------------------------------
+TEST_CASE ("Saves: bank files that cannot be stored into or written are refused; nothing changes", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto& schema = rig.schema();
+    const auto banks = rig.temp / "Banks";
+    REQUIRE (banks.createDirectory());
+    const auto valid = banks.getChildFile ("valid.vsbank");
+    REQUIRE (pm.saveBankCopy (valid, "Valid").isEmpty());
+    const auto validText = juce::String (readText (valid));
+
+    const auto prepare = [&]
+    {
+        pm.setBank ({}, juce::File());
+        REQUIRE (pm.selectProgram (kSlotDual));
+        rig.setAll (randomProgram (schema, 99, "Mine").values);
+        REQUIRE (pm.isModified());
+    };
+    /** `action` on `f` is refused; the file (or its absence) and the manager's state are as before. */
+    const auto refused = [&] (const char* label, const juce::File& f, const std::function<juce::String()>& action)
+    {
+        INFO (label);
+        prepare();
+        const bool existed = f.exists();
+        const bool wasFile = f.existsAsFile();
+        const auto bytes = wasFile ? readText (f) : std::string();
+        const auto before = stateOf (rig);
+        CHECK (action().isNotEmpty());
+        CHECK (f.exists() == existed);
+        CHECK (f.existsAsFile() == wasFile);
+        if (wasFile)
+            CHECK (readText (f) == bytes);
+        CHECK (stateOf (rig) == before);
+    };
+
+    SECTION ("files that are not a bank of this instrument")
+    {
+        const auto dirFile = banks.getChildFile ("dir.vsbank");
+        REQUIRE (dirFile.createDirectory());
+        refused ("store: a directory", dirFile, [&] { return pm.storeInBankFile (dirFile, 3); });
+        refused ("new bank: onto a directory", dirFile, [&] { return pm.createBankFile (dirFile, "D", 0); });
+        refused ("copy: onto a directory", dirFile, [&] { return pm.saveBankCopy (dirFile); });
+
+        const auto other = banks.getChildFile ("other.vsbank");
+        const auto otherText = validText.replace ("\"instrument\": \"" + schema.instrument().id + "\"", "\"instrument\": \"b-side\"");
+        REQUIRE (otherText != validText);
+        REQUIRE (other.replaceWithText (otherText));
+        refused ("store: a bank of the other instrument", other, [&] { return pm.storeInBankFile (other, 3); });
+
+        const auto prog = banks.getChildFile ("prog.vsbank");
+        REQUIRE (pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("p.vsprog"), "Prog").isEmpty());
+        REQUIRE ((rig.temp / "Programs").getChildFile ("p.vsprog").copyFileTo (prog));
+        refused ("store: a program file named as a bank", prog, [&] { return pm.storeInBankFile (prog, 3); });
+
+        const auto tone = banks.getChildFile ("tone.vsbank");
+        REQUIRE (pm.saveToneFile (tone, 0).isEmpty());
+        refused ("store: a tone file named as a bank", tone, [&] { return pm.storeInBankFile (tone, 3); });
+
+        Bank b65 = makeInitBank (schema);
+        b65.name = "Big";
+        b65.programs.push_back (makeInitProgram (schema));
+        const auto big = banks.getChildFile ("b65.vsbank");
+        REQUIRE (big.replaceWithText (juce::String (toJson (schema, b65))));
+        refused ("store: a bank with 65 programs", big, [&] { return pm.storeInBankFile (big, 3); });
+
+        const auto huge = banks.getChildFile ("huge.vsbank");
+        REQUIRE (huge.replaceWithText (validText + juce::String::repeatedString (" ", static_cast<int> (schema.instrument().fileCap()))));
+        refused ("store: a bank over the size cap", huge, [&] { return pm.storeInBankFile (huge, 3); });
+    }
+    SECTION ("a read-only file")
+    {
+        const auto f = banks.getChildFile ("ro.vsbank");
+        REQUIRE (valid.copyFileTo (f));
+        const ReadOnlyScope ro (f);
+        if (! ro.effective)
+            SKIP ("read-only does not stop a write here (a user with root rights)");
+        refused ("store: a read-only bank file", f, [&] { return pm.storeInBankFile (f, 3); });
+        refused ("new bank: over a read-only file", f, [&] { return pm.createBankFile (f, "N", 0); });
+        refused ("copy: over a read-only file", f, [&] { return pm.saveBankCopy (f); });
+        CHECK_FALSE (f.hasWriteAccess());
+    }
+    SECTION ("a read-only folder")
+    {
+        const auto roDir = rig.temp / "ReadOnly";
+        REQUIRE (roDir.createDirectory());
+        const auto inside = roDir.getChildFile ("in.vsbank");
+        REQUIRE (valid.copyFileTo (inside));
+        const ReadOnlyScope ro (roDir);
+        if (! ro.effective)
+            SKIP ("a read-only folder does not stop a write here (Windows ignores the flag on folders; a user with root rights)");
+        refused ("store: a bank in a read-only folder", inside, [&] { return pm.storeInBankFile (inside, 3); });
+        refused ("new bank: in a read-only folder", roDir.getChildFile ("new.vsbank"), [&] { return pm.createBankFile (roDir.getChildFile ("new.vsbank"), "N", 0); });
+        refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
+    }
+}
