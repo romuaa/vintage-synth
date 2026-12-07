@@ -81,7 +81,7 @@ scripts/linux-check.sh  GCC build + tests (or sanitizers) in a Linux ARM64 conta
 scripts/package-release.sh  packs and verifies the release zips of both plugins (contract 10); texts and the
                   identity files (IDENTITY.txt, IDENTITY-BSIDE.txt) in resources/release/
 docs/engineering-notes.md  lessons learned (traps, causes, rules); read before starting a milestone
-README.md        public overview, build and test instructions
+README.md        public overview: both plugins, download, a short build; links to the documents under docs/
 CHANGELOG.md     what was done, per milestone (update it with every milestone/infra change)
 TODO.md          the task list: features, bugs of the latest release, other tasks (always kept current)
 .github/         workflows/build.yml (build+test+pluginval), workflows/security.yml (Trivy), dependabot.yml

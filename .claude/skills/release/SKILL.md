@@ -38,7 +38,7 @@ every bundle against, and the packer refuses a zip that carries the other plugin
 4. **Owner:** installs both plugins from the zips following only their `INSTALL.txt`, then publishes the draft
    (publishing creates the tag). A defect that needs a code change: delete the draft, fix, run
    step 2 again.
-5. **After publishing:** update `README.md` (status box, Platforms, Roadmap), `SECURITY.md`
+5. **After publishing:** update `README.md` (the version in the first paragraph), `docs/installing.md`, `docs/roadmap.md`, `SECURITY.md`
    (supported versions), the changelog header and `docs/status.md`.
 
 The texts of the zips are templates in `resources/release/` (`@PRODUCT@`, `@BUNDLE@`, `@SLUG@` and the

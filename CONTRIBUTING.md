@@ -8,7 +8,7 @@ contributor agreement and no copyright assignment.
 
 ## Building and testing
 
-The README has the full instructions ([Building](README.md#building) and [Testing](README.md#testing)).
+The full instructions are in [docs/building.md](docs/building.md) and [docs/testing.md](docs/testing.md).
 The short version on macOS:
 
 ```bash
