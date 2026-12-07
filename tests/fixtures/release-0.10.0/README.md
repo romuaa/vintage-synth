@@ -98,12 +98,8 @@ the output directory (and a temporary folder it deletes).
 
 ## Line endings
 
-The repository has no `.gitattributes` rule for these files. The session files are binary and git
-leaves them alone, but the program, tone, bank and expected files are text: with `core.autocrlf` on
-Windows they could be checked out with CRLF line ends. The tests read every fixture in binary mode, split the expected files on LF and drop a trailing CR,
-and the JSON reader accepts CRLF as white space. This was tried: with every text fixture converted to
-CRLF, all the fixture tests still pass (the session files are binary and unaffected). A conversion
-could still change a table line with trailing spaces in a future fixture; none of today's has one.
-To pin the bytes, add
-`tests/fixtures/release-0.10.0/** -text` to `.gitattributes` (proposed, not added by the task that
-made these files).
+`.gitattributes` pins these files (`tests/fixtures/release-0.10.0/** -text`), so no checkout
+converts their line ends. The tests would also survive a conversion: they read every fixture in
+binary mode, split the expected files on LF and drop a trailing CR, and the JSON reader accepts
+CRLF as white space (tried: with every text fixture converted to CRLF, all the fixture tests still
+pass; the session files are binary).
