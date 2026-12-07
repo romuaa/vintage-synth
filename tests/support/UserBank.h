@@ -7,7 +7,6 @@
 
 #include "common/presets/PresetFiles.h"
 #include "common/presets/PresetManager.h"
-#include "../support/UserBank.h"
 
 namespace vs::tsupport
 {
