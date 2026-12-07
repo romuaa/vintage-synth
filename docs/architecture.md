@@ -516,6 +516,49 @@ its events unchanged. The random seed is fixed, so renders are reproducible.
    the load, level and release tests cover all 64 (owner decision: eight references are enough).
 3. `scripts/preflight.sh` passes; independent review; the owner's audition.
 
+### 6b.6 Saving and the factory bank (contract, 2026-12-07; bugs B-2 and task T-12; owner decision F34)
+
+**The rules R1 to R22 of `docs/ui/save-design.md` are this contract**, with the owner's choices
+D1 "window", D2 "blank", D3 "show" and D4 "leave". Its texts (labels, the Save window, file dialog
+titles, confirmations, help texts) are the texts to build; a wording change goes into that file
+first. Where 6b.3, 9.3.7, 9.3.8 or 9.9.3.5 say something else about saving, bank copies, the name a
+slot shows or a host's rename, this section wins. Both plugins; all logic is in `source/common`.
+
+In short (the design note has the full statements):
+- The factory bank never changes, in what it holds or in what it shows (R1). A grid cell, the
+  program menu and the host's program list show what the bank holds, also for the current slot (R2).
+- The current program is linked to a slot or to none (`--`): R3 to R10. A session of 0.9.0 or
+  0.10.0 with a changed name in a factory slot restores to the same sound, in no slot (R9).
+- Save writes in place only into a slot of the user's own bank; otherwise it opens the Save window,
+  which never offers the factory bank (R11, R12). A slot is named before it is replaced (R14).
+- Every successful save shows one sentence: what, where, what is current now (R13).
+- "Save a copy of this bank" writes the file and changes nothing else (R15). A new bank file holds
+  the saved program and 63 Init programs and becomes the bank shown (R16). Storing into another
+  bank file of the user's shows that bank afterwards (R17).
+- Suggested names, the warning outside `Banks/`, no host rename of factory programs, the refusal
+  text: R18 to R21.
+- **No change** to file formats, parameter IDs, `stateVersion` or the session's `Preset` child (R22).
+
+**Steps** (each: implementer, independent reviewer with its own tests, fixes):
+1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,
+   R20, R21, with `saveBankCopy`, `createBankFile` and `storeInBankFile`. No editor change; the
+   existing callers keep compiling and are moved to the new calls in step 2.
+2. **Editor** (`PresetActions.*`, `PresetBar.*`, `BrowserPage.*`, the new `SaveWindow` and its
+   JUCE-free model, `EditorFrame`'s timed message, both help text files): R11 to R14, R18, R19, the
+   Current program line, labels and menus. Keyboard and screen-reader roles as in 9.2 and 9.6.
+
+**Gates**
+1. One test per rule that fails without it, as the design note's table "New tests" lists; R1 runs
+   its scripted sequence for both plugins. The existing tests that assert the old behaviour are
+   changed to the new rule, never deleted without a replacement.
+2. R22: program, tone, bank and session files written by the released 0.10.0 plugins load as before
+   (fixtures made with the release's binaries, both plugins); a saved session's `Preset` child has
+   the same properties as before.
+3. No render golden changes. Layout snapshots and UI pictures change only on the Browser page and
+   the new window.
+4. `scripts/preflight.sh` in full; one dispatched CI run; **the owner tries the result in the
+   editor** (wording and layout are the owner's to judge, T-12).
+
 ## 6c. Wave 4 — output stage: headroom and soft limiter (owner decision, 2026-11-13)
 
 ### 6c.1 Signal path
