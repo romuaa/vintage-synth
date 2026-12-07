@@ -1,0 +1,315 @@
+// B-Side's save flow (docs/architecture.md 6b.6, docs/ui/save-design.md R11 to R14, R18, R19): the shared Save window,
+// confirmations, Current program line and Load menu run in B-Side's editor with its own files (.bsprog, .bstone, .bsbank).
+// The model itself is tested once, in tests/ui/SaveFlowTests.cpp.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "BSideEditorRig.h"
+#include "../../support/UserBank.h"
+#include "common/ui/SaveWindow.h"
+#include "common/ui/models/SaveModel.h"
+#include "common/ui/pages/BrowserPage.h"
+
+#include <algorithm>
+#include <utility>
+
+using namespace bs::itest;
+namespace m = vs::ui::model;
+
+namespace
+{
+constexpr int kBrowserPage = 6;
+
+struct TempDir
+{
+    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("bs_save_" + juce::Uuid().toString());
+    TempDir() { dir.createDirectory(); }
+    ~TempDir() { dir.deleteRecursively(); }
+};
+
+struct Said
+{
+    juce::StringArray messages, errors;
+    juce::File answer;
+    std::vector<vs::presets::PresetActions::FileRequest> requests;
+    std::vector<juce::PopupMenu> menus;
+    std::vector<std::function<void (int)>> menuCallbacks;
+    void install (vs::presets::PresetActions& a)
+    {
+        a.setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
+        a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setFileSource ([this] (const vs::presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
+            requests.push_back (r);
+            if (answer != juce::File())
+                done (answer);
+        });
+        a.setMenuRunner ([this] (juce::PopupMenu menu, juce::Component&, std::function<void (int)> done) {
+            menus.push_back (std::move (menu));
+            menuCallbacks.push_back (std::move (done));
+        });
+    }
+    void clear()
+    {
+        messages.clear();
+        errors.clear();
+        requests.clear();
+    }
+};
+
+struct SaveRig : EditorRig
+{
+    TempDir temp;
+    SaveRig()
+    {
+        proc.getPresets().setLocations ({ temp.dir });
+        proc.getPresets().getGate().setTimeouts (0, 0);
+        editor->setVisible (true);
+        showPage (*this, kBrowserPage, 0);
+    }
+    vs::presets::PresetManager& pm() { return proc.getPresets(); }
+    vs::ui::BrowserPage& page() { return editor->getBrowserPage(); }
+    vs::ui::EditorFrame& frame() { return editor->getFrame(); }
+    vs::presets::PresetBar& bar() { return editor->getBar(); }
+    void change (float hz) { set ("lower.tick.free_hz", hz); }
+    juce::File makeUserBank()
+    {
+        const auto file = pm().getLocations().banks().getChildFile ("mine.bsbank");
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm(), file, "My Bank").isEmpty());
+        REQUIRE (pm().selectProgram (0));
+        return file;
+    }
+    vs::ui::SaveWindow& openWindow()
+    {
+        bar().getActions().saveAs (bar().getSaveButton());
+        auto* w = dynamic_cast<vs::ui::SaveWindow*> (frame().getDialog());
+        REQUIRE (w != nullptr);
+        return *w;
+    }
+};
+
+bool pressKey (juce::Component& focused, const juce::KeyPress& key)
+{
+    for (auto* c = &focused; c != nullptr; c = c->getParentComponent())
+        if (c->keyPressed (key))
+            return true;
+    return false;
+}
+
+std::vector<juce::Component*> tabOrder (juce::Component& container)
+{
+    std::vector<juce::Component*> order;
+    auto traverser = container.createKeyboardFocusTraverser();
+    REQUIRE (traverser != nullptr);
+    auto* c = traverser->getDefaultComponent (&container);
+    for (int guard = 0; c != nullptr && guard < 100 && std::find (order.begin(), order.end(), c) == order.end(); ++guard)
+    {
+        order.push_back (c);
+        c = traverser->getNextComponent (c);
+    }
+    return order;
+}
+} // namespace
+
+TEST_CASE ("B-Side save: Save stores in place only in a slot of your bank, else opens the Save window (R11, R13)", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& frame = rig.frame();
+    REQUIRE (pm.selectProgram (2));
+    rig.change (31.0f);
+    rig.bar().getSaveButton().onClick();
+    REQUIRE (frame.isDialogOpen());
+    CHECK_FALSE (pm.getLocations().banks().exists());
+    CHECK (pm.isModified());
+    dynamic_cast<vs::ui::SaveWindow*> (frame.getDialog())->cancel();
+    CHECK (frame.lastFocusReturn() == &rig.bar().getSaveButton());
+
+    const auto file = rig.makeUserBank();
+    REQUIRE (pm.selectProgram (4));
+    rig.change (32.0f);
+    const auto name = pm.currentName();
+    rig.bar().getSaveButton().onClick();
+    CHECK_FALSE (frame.isDialogOpen());
+    CHECK_FALSE (pm.isModified());
+    REQUIRE (frame.isShowingMessage());
+    CHECK (frame.getHelpLine().getText() == "Saved \"" + name + "\" into A5 of your bank \"My Bank\".");
+    CHECK (frame.messageMilliseconds() == 8000);
+    CHECK (file.existsAsFile());
+}
+
+TEST_CASE ("B-Side save: the window's places, defaults and B-Side's file kinds; never the factory bank (R12, R14, R18)", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    REQUIRE (pm.selectProgram (2));
+    rig.change (31.0f);
+    {
+        auto& w = rig.openWindow();
+        CHECK (w.factoryLineShown());
+        CHECK (w.place() == m::SavePlace::NewBank);
+        CHECK (w.getPlaceButton (m::SavePlace::YourBank) == nullptr);
+        REQUIRE (w.getPlaceButton (m::SavePlace::ProgramFile) != nullptr);
+        CHECK (w.getPlaceButton (m::SavePlace::ProgramFile)->getTitle() == "As a program file..., one program in one file (.bsprog)");
+        w.chooseWhat (m::SaveWhat::Tone);
+        REQUIRE (w.getPlaceButton (m::SavePlace::ToneFile) != nullptr);
+        CHECK (w.getPlaceButton (m::SavePlace::ToneFile)->getTitle()
+               == "As a tone file..., one part's sound (.bstone); load it later into either part");
+        CHECK (w.nameText() == pm.currentName() + " Lower");
+        for (const auto& r : w.rows())
+            CHECK (m::asciiLower (r.label).find ("factory") == std::string::npos);
+        w.cancel();
+    }
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (5));
+    rig.change (33.0f);
+    auto& w = rig.openWindow();
+    CHECK_FALSE (w.factoryLineShown());
+    CHECK (w.place() == m::SavePlace::YourBank);
+    CHECK (w.replacesText() == "Replaces A6 \"" + pm.programName (5) + "\"");
+    CHECK (w.saveButtonText() == "Save");
+    w.cancel();
+}
+
+TEST_CASE ("B-Side save: confirmations for a new bank, a program file and a tone file; a failure is an error only (R13, R19)", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.bar().getActions());
+    REQUIRE (pm.selectProgram (2));
+    rig.change (31.0f);
+    const auto programName = pm.currentName();
+
+    said.answer = pm.getLocations().banks().getChildFile ("My bank.bsbank");
+    rig.openWindow().commit();
+    REQUIRE (said.requests.size() == 1);
+    CHECK (said.requests[0].extension == ".bsbank");
+    CHECK (said.requests[0].suggestedName == "My bank");
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.messages[0]
+           == "Saved \"" + programName + "\" into A1 of the new bank \"My bank\" (Banks folder). The grid now shows it; the factory bank is unchanged.");
+
+    said.clear();
+    said.answer = pm.getLocations().programs().getChildFile ("Chip Lead.bsprog");
+    auto& w = rig.openWindow();
+    REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
+    w.setNameText ("Chip Lead");
+    w.commit();
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.requests[0].extension == ".bsprog");
+    CHECK (said.messages[0] == "Saved the program \"Chip Lead\" as Chip Lead.bsprog (Programs folder). Current program: that file, in no slot.");
+    rig.tick();
+    CHECK (rig.page().currentLineText() == "Current program: \"Chip Lead\", in no slot of this bank (from a program file). Save asks where to keep it.");
+
+    said.clear();
+    said.answer = pm.getLocations().tones().getChildFile ("Chip Lead Lower.bstone");
+    auto& t = rig.openWindow();
+    t.chooseWhat (m::SaveWhat::Tone);
+    t.commit();
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.requests[0].extension == ".bstone");
+    CHECK (said.requests[0].suggestedName == "Chip Lead Lower");
+    CHECK (said.messages[0] == "Saved the Lower part's sound as Chip Lead Lower.bstone (Tones folder). Nothing else changed.");
+
+    said.clear();
+    said.answer = rig.temp.dir.getChildFile ("Away.bsbank");
+    rig.bar().getActions().saveIntoNewBank ({});
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.messages[0].endsWith ("Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened."));
+
+    said.clear();
+    const auto folder = pm.getLocations().programs().getChildFile ("Taken.bsprog");
+    REQUIRE (folder.createDirectory());
+    said.answer = folder;
+    rig.bar().getActions().saveProgramFile ("Taken");
+    CHECK (said.messages.isEmpty());
+    CHECK (said.errors.size() == 1);
+}
+
+TEST_CASE ("B-Side save: the Current program line, the Browser's texts and the Load menu", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.page();
+    REQUIRE (pm.selectProgram (2));
+    rig.tick();
+    const auto name = pm.currentName();
+    CHECK (page.currentLineText() == "Current program: A3 \"" + name + "\", factory bank.");
+    rig.change (31.0f);
+    rig.tick();
+    CHECK (page.currentLineText() == "Current program: A3 \"" + name + "\" *, changed. Factory programs cannot be changed: Save keeps your version as your own.");
+    CHECK (page.noteText() == "Factory programs cannot be changed. Save keeps your version as your own program.");
+    CHECK (page.programsHeadingText() == "Save the program");
+    CHECK (page.banksHeadingText() == "Banks (64 programs)");
+    CHECK (page.toneHeadingText() == "One part's sound (tone file): Lower");
+    pm.initialise();
+    rig.tick();
+    CHECK (page.currentLineText() == "Current program: \"Init\" *, in no slot of this bank. Save asks where to keep it.");
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (10));
+    rig.tick();
+    CHECK (page.currentLineText() == "Current program: B3 \"" + pm.currentName() + "\", your bank \"My Bank\".");
+    CHECK (page.noteText() == "Your bank \"My Bank\" (mine.bsbank). Save writes into it.");
+
+    Said said;
+    said.install (rig.bar().getActions());
+    rig.bar().getActions().showLoadMenu (rig.bar().getLoadButton());
+    REQUIRE (said.menus.size() == 1);
+    std::vector<std::pair<juce::String, juce::String>> items;
+    for (juce::PopupMenu::MenuItemIterator it (said.menus[0]); it.next();)
+        if (! it.getItem().isSeparator)
+            items.emplace_back (it.getItem().text, it.getItem().shortcutKeyDescription);
+    const std::vector<std::pair<juce::String, juce::String>> expected {
+        { "Program file...", "both parts and all settings" },
+        { "Bank file...", "64 programs, shown in the Browser" },
+        { "Tone file into Lower...", "one part's sound" },
+        { "Tone file into Upper...", "one part's sound" },
+    };
+    CHECK (items == expected);
+}
+
+TEST_CASE ("B-Side save: the window keeps Tab inside it; Esc from every control closes it and the focus goes back", "[bside-ui][save][a11y]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    rig.makeUserBank();
+    rig.change (31.0f);
+    auto& opener = rig.page().getSaveAsButton();
+    size_t controls = 0;
+    for (size_t index = 0;; ++index)
+    {
+        rig.page().getActions().saveAs (opener);
+        auto* w = dynamic_cast<vs::ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        const auto order = tabOrder (*w);
+        controls = order.size();
+        CHECK (w->isKeyboardFocusContainer());
+        auto traverser = w->getCloseButton().createKeyboardFocusTraverser(); // what Tab and Shift+Tab use from inside the window
+        REQUIRE (traverser != nullptr);
+        for (auto* c : order)
+        {
+            CHECK (w->isParentOf (c));
+            auto* next = traverser->getNextComponent (c);
+            auto* previous = traverser->getPreviousComponent (c);
+            CHECK ((next == nullptr || w->isParentOf (next)));
+            CHECK ((previous == nullptr || w->isParentOf (previous)));
+        }
+        if (index >= order.size())
+        {
+            w->cancel();
+            break;
+        }
+        INFO ("Esc on " << order[index]->getTitle());
+        CHECK (pressKey (*order[index], juce::KeyPress (juce::KeyPress::escapeKey)));
+        if (auto* field = dynamic_cast<juce::TextEditor*> (order[index]))
+            static_cast<juce::Component&> (*field).handleCommandMessage (0x10003003); // the field reports Esc through a message
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (rig.frame().lastFocusReturn() == &opener);
+    }
+    CHECK (controls == 11);
+    CHECK (rig.pm().isModified());
+}

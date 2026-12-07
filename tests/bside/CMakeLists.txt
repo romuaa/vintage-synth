@@ -207,7 +207,8 @@ if(VS_BUILD_BSIDE)
         ui/TablePageTests.cpp
         ui/TableMarksTests.cpp
         ui/SharedPagesTests.cpp
-        ui/TableEditorTests.cpp)
+        ui/TableEditorTests.cpp
+        ui/SaveFlowTests.cpp)
     target_compile_definitions(BSideTests PRIVATE
         BS_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden"
         BS_HELP_TEXTS_FILE="${PROJECT_SOURCE_DIR}/docs/ui/bside-help-texts.md")
