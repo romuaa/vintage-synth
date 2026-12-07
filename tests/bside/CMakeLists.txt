@@ -171,6 +171,8 @@ if(VS_BUILD_BSIDE)
         integration/PartLevelTests.cpp
         integration/StateDumpTests.cpp
         integration/TablePresetTests.cpp
+        integration/SaveRulesTests.cpp
+        integration/ManagerSequenceTests.cpp
         integration/ParamTests.cpp
         integration/BankTests.cpp
         integration/BankRender.cpp

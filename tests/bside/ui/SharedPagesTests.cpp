@@ -19,6 +19,7 @@
 #include "bside/ui/SharedPageHooks.h"
 #include "bside/ui/TablePage.h"
 #include "bside/ui/models/StepSpeedText.h"
+#include "../../support/UserBank.h"
 
 #include <cmath>
 #include <sstream>
@@ -668,7 +669,7 @@ TEST_CASE ("Browser: the line of a user bank's stored programs, from the stored 
     EditorRig rig;
     auto& pm = rig.proc.getPresets();
     pm.setLocations ({ temp.dir });
-    REQUIRE (pm.saveBankFile (temp.dir.getChildFile ("Banks").getChildFile ("e7.bsbank"), "E7 Bank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, temp.dir.getChildFile ("Banks").getChildFile ("e7.bsbank"), "E7 Bank").isEmpty());
     rig.tick();
     REQUIRE (pm.bankStatus() == vs::presets::BankStatus::User);
     showPage (rig, 6, 0);

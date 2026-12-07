@@ -7,6 +7,7 @@
 
 #include "PresetTestHelpers.h"
 #include "common/presets/PresetActions.h"
+#include "../support/UserBank.h"
 
 #include <thread>
 
@@ -29,7 +30,7 @@ UserBank makeUserBank (PresetRig& rig, unsigned seed = 77)
     auto& pm = rig.presets();
     UserBank b;
     b.file = (rig.temp / "Banks").getChildFile ("mine.vsbank");
-    REQUIRE (pm.saveBankFile (b.file, "My Bank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, b.file, "My Bank").isEmpty());
     b.stored = randomProgram (rig.schema(), seed, "Stored One");
     rig.setAll (b.stored.values);
     REQUIRE (pm.renameProgram (pm.currentIndex(), "Stored One").isEmpty());
@@ -56,7 +57,7 @@ struct FakeDialogs
 };
 } // namespace
 
-TEST_CASE ("slotMeta: the bank's metadata by slot, the current slot shows the current program; out of range is empty", "[presets][browser]")
+TEST_CASE ("slotMeta: the bank's stored metadata by slot, also for the current slot; out of range is empty", "[presets][browser]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -70,9 +71,11 @@ TEST_CASE ("slotMeta: the bank's metadata by slot, the current slot shows the cu
     CHECK (pm.slotMeta (kSlotDual).name == "Twin Horizon");
     CHECK (pm.slotMeta (kSlotDual).category == pm.currentCategory());
     CHECK (pm.slotMeta (kSlotDual).author == pm.currentAuthor());
-    // The current slot shows what is loaded, also after a rename of the current program.
-    REQUIRE (pm.renameProgram (kSlotDual, "Renamed").isEmpty());
-    CHECK (pm.slotMeta (kSlotDual).name == "Renamed");
+    // The grid shows what the bank holds (R2): a host's rename of a factory program changes nothing,
+    // neither the cell nor the current program's name.
+    CHECK (pm.renameProgram (kSlotDual, "Renamed").isNotEmpty());
+    CHECK (pm.slotMeta (kSlotDual).name == "Twin Horizon");
+    CHECK (pm.currentName() == "Twin Horizon");
     CHECK (pm.slotMeta (3).name == pm.programName (3));
     CHECK (pm.slotMeta (-1).name.isEmpty());
     CHECK (pm.slotMeta (pm.bankSize()).name.isEmpty());
@@ -112,7 +115,7 @@ TEST_CASE ("bankGeneration changes with the bank shown and with nothing else", "
 
     // Another bank: a file saved, then loaded.
     const auto file = (rig.temp / "Banks").getChildFile ("b.vsbank");
-    REQUIRE (pm.saveBankFile (file, "B").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "B").isEmpty());
     const auto g1 = pm.bankGeneration();
     CHECK (g1 != g0);
     // Storing and renaming change what the grid shows.
@@ -129,7 +132,7 @@ TEST_CASE ("bankGeneration changes with the bank shown and with nothing else", "
 
     // A session whose bank is resolved later: the bank shown changes twice (pending, then loaded).
     PresetRig a;
-    REQUIRE (a.presets().saveBankFile ((a.temp / "Banks").getChildFile ("s.vsbank"), "S").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (a.presets(), (a.temp / "Banks").getChildFile ("s.vsbank"), "S").isEmpty());
     juce::MemoryBlock state;
     a.proc.getStateInformation (state);
     PresetRig b;
@@ -272,13 +275,16 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
             CHECK (rig.matches (schema.toneParam (1, k), now[static_cast<size_t> (schema.toneParam (1, k))],
                                 original.values[static_cast<size_t> (schema.toneParam (0, k))]));
     }
-    SECTION ("bank: saved (it becomes the user bank), loaded by another instance")
+    SECTION ("bank: a saved copy changes nothing else (R15), loaded by another instance")
     {
+        const auto generation = pm.bankGeneration();
+        const auto bankName = pm.bankName();
         dialogs.answer = (rig.temp / "Banks").getChildFile ("b");
         actions.saveBankAs();
         REQUIRE (dialogs.errors.isEmpty());
-        CHECK (pm.bankStatus() == BankStatus::User);
-        CHECK (pm.bankName() == "b");
+        CHECK (pm.bankStatus() == BankStatus::Factory);
+        CHECK (pm.bankName() == bankName);
+        CHECK (pm.bankGeneration() == generation);
         PresetRig other;
         PresetActions otherActions (other.presets());
         FakeDialogs otherDialogs;
@@ -353,7 +359,7 @@ TEST_CASE ("PresetActions: save stores in place in a user bank and asks elsewher
 
     // Detached (the session's bank was not found): Save does not store in place.
     PresetRig a;
-    REQUIRE (a.presets().saveBankFile ((a.temp / "Banks").getChildFile ("gone.vsbank"), "Gone").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (a.presets(), (a.temp / "Banks").getChildFile ("gone.vsbank"), "Gone").isEmpty());
     juce::MemoryBlock state;
     a.proc.getStateInformation (state);
     PresetRig lost;

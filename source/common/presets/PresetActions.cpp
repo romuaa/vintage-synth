@@ -112,7 +112,7 @@ void PresetActions::saveBankAs()
 {
     auto& pm = presets;
     chooseAndSave ("Save bank", pm.getLocations().banks(), pm.getSchema().instrument().bankExtension,
-                   [&pm] (const juce::File& f) { return pm.saveBankFile (f, f.getFileNameWithoutExtension()); });
+                   [&pm] (const juce::File& f) { return pm.saveBankCopy (f, f.getFileNameWithoutExtension()); });
 }
 
 void PresetActions::saveToneAs (int part)

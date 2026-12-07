@@ -10,6 +10,7 @@
 
 #include "../seq_unit/AllocationCounter.h" // VS_SEQ_TEST_ASAN
 #include "common/presets/PresetFiles.h"
+#include "../support/UserBank.h"
 
 #include <chrono>
 #include <cstdio>
@@ -228,7 +229,7 @@ TEST_CASE ("The modified flag", "[presets][manager]")
     }
 }
 
-TEST_CASE ("Initialise: every parameter at its default, the slot keeps its place", "[presets][manager]")
+TEST_CASE ("Initialise: every parameter at its default; the slot stays in a user bank and is left in the factory bank", "[presets][manager]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -238,7 +239,16 @@ TEST_CASE ("Initialise: every parameter at its default, the slot keeps its place
     pm.initialise();
     CHECK (rig.differences (rig.schema().defaults()).isEmpty());
     CHECK (pm.currentName() == "Init");
-    CHECK (pm.currentIndex() == 6);
+    CHECK (pm.isDetached()); // R7: the factory bank has no slot for it (D4 "leave")
+    CHECK (pm.isModified());
+    CHECK (pm.slotMeta (6).name != "Init"); // the factory slot is untouched
+    CHECK (rig.get ("master.volume") < -11.9f); // master volume untouched
+
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.temp / "u.vsbank", "U").isEmpty());
+    pm.selectProgram (6);
+    pm.initialise();
+    CHECK (pm.currentIndex() == 6); // a user bank keeps the slot: Save stores the blank program there
+    CHECK_FALSE (pm.isDetached());
     CHECK (pm.isModified()); // not the program stored in slot A7
     CHECK (rig.get ("master.volume") < -11.9f); // master volume untouched
 }
@@ -281,7 +291,7 @@ TEST_CASE ("Program files: save, change, load restores the sound exactly", "[pre
     CHECK (sameValues (rig.raw(), soundBefore));
     CHECK (pm.currentName() == "My Sound");
     CHECK_FALSE (pm.isModified());
-    CHECK (pm.currentIndex() == 4); // loading a file does not change the slot
+    CHECK (pm.isDetached()); // R5: the file's program belongs to no slot (it used to take slot 4)
 
     // Saving again writes the very same bytes.
     const auto text = readText (file);
@@ -458,11 +468,17 @@ TEST_CASE ("Banks: save, load, store a program into a slot", "[presets][files]")
     PresetRig rig;
     auto& pm = rig.presets();
 
-    // The factory bank is read-only.
-    CHECK (pm.storeInBank (3).isNotEmpty());
+    // The factory bank is read-only (R21).
+    CHECK (pm.storeInBank (3) == "Factory programs cannot be changed. Use Save to keep your version as your own program.");
+
+    // A copy of the bank is a file and nothing else (R15); the helper then shows it as the user bank.
+    const auto copyFile = (rig.temp / "Banks").getChildFile ("copy.vsbank");
+    REQUIRE (pm.saveBankCopy (copyFile, "A Copy").isEmpty());
+    CHECK (pm.isFactoryBank());
+    CHECK (pm.bankName() == "Factory");
 
     const auto bankFile = (rig.temp / "Banks").getChildFile ("mine.vsbank");
-    REQUIRE (pm.saveBankFile (bankFile, "My Bank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, bankFile, "My Bank").isEmpty());
     CHECK (bankFile.getParentDirectory().isDirectory()); // created by the first save
     CHECK_FALSE (pm.isFactoryBank());
     CHECK (pm.bankName() == "My Bank");
@@ -475,8 +491,7 @@ TEST_CASE ("Banks: save, load, store a program into a slot", "[presets][files]")
     CHECK (pm.currentIndex() == 9);
     CHECK_FALSE (pm.isModified());
     CHECK (pm.programName (9) == "Stored One");
-    // Move on, so slot 9 is no longer the current one (the current slot always shows the current
-    // name: only a non-current slot shows what the bank holds). No explicit save of the bank.
+    // Move on. No explicit save of the bank.
     REQUIRE (pm.selectProgram (3));
     CHECK (pm.programName (9) == "Stored One");
 
@@ -491,7 +506,7 @@ TEST_CASE ("Banks: save, load, store a program into a slot", "[presets][files]")
     CHECK (other.differences (mine.values).isEmpty());
 
     // And saving what was loaded writes the very same bytes.
-    REQUIRE (other.presets().saveBankFile (other.temp / "copy.vsbank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (other.presets(), other.temp / "copy.vsbank").isEmpty());
     CHECK (readText (other.temp / "copy.vsbank") == readText (bankFile));
 }
 
@@ -692,9 +707,9 @@ TEST_CASE ("Host program list: 64 programs of the current bank", "[presets][host
     proc.setCurrentProgram (-3);
     CHECK (proc.getCurrentProgram() == kSlotDual);
 
-    SECTION ("names follow the bank; the current slot shows the current program's name")
+    SECTION ("names follow the bank; a rename in a user bank is stored there")
     {
-        REQUIRE (rig.presets().saveBankFile (rig.temp / "b.vsbank", "B").isEmpty());
+        REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), rig.temp / "b.vsbank", "B").isEmpty());
         proc.changeProgramName (kSlotDual, "Renamed");
         CHECK (proc.getProgramName (kSlotDual) == "Renamed");
         CHECK (rig.presets().currentName() == "Renamed");
@@ -704,10 +719,12 @@ TEST_CASE ("Host program list: 64 programs of the current bank", "[presets][host
     }
     SECTION ("the factory bank's slot names are read-only")
     {
+        // R20: a host cannot rename factory programs, the current one included.
         proc.changeProgramName (kSlotSplit, "Renamed");
         CHECK (proc.getProgramName (kSlotSplit) == "Basement Duo");
-        proc.changeProgramName (kSlotDual, "Mine"); // only the current program's displayed name
-        CHECK (proc.getProgramName (kSlotDual) == "Mine");
+        proc.changeProgramName (kSlotDual, "Mine");
+        CHECK (proc.getProgramName (kSlotDual) == "Twin Horizon");
+        CHECK (rig.presets().currentName() == "Twin Horizon");
         proc.setCurrentProgram (kSlotSplit);
         proc.setCurrentProgram (kSlotDual);
         CHECK (proc.getProgramName (kSlotDual) == "Twin Horizon");
@@ -779,7 +796,7 @@ TEST_CASE ("A session restores the sound exactly whether or not the user bank st
 {
     PresetRig rig;
     const auto bankFile = (rig.temp / "Banks").getChildFile ("gone.vsbank");
-    REQUIRE (rig.presets().saveBankFile (bankFile, "Gone Bank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), bankFile, "Gone Bank").isEmpty());
     const auto mine = randomProgram (rig.schema(), 51, "Only Here");
     rig.setAll (mine.values);
     rig.presets().renameProgram (rig.presets().currentIndex(), "Only Here");
@@ -864,7 +881,7 @@ TEST_CASE ("The preset bar names a missing bank and shows a program that is in n
 #endif
     PresetRig rig;
     const auto bankFile = (rig.temp / "Banks").getChildFile ("Mine.vsbank");
-    REQUIRE (rig.presets().saveBankFile (bankFile, "Mine").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), bankFile, "Mine").isEmpty());
     rig.presets().renameProgram (0, "Lead");
     juce::MemoryBlock state;
     rig.proc.getStateInformation (state);
@@ -891,7 +908,7 @@ TEST_CASE ("A session's bank reference cannot reach anything but an ordinary fil
     const auto banks = rig.temp / "Banks";
     REQUIRE (banks.createDirectory());
     const auto outside = rig.temp / "outside.vsbank";
-    REQUIRE (rig.presets().saveBankFile (outside, "Outside").isEmpty()); // a valid bank, but not in Banks/
+    REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), outside, "Outside").isEmpty()); // a valid bank, but not in Banks/
     REQUIRE (rig.presets().selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.123f);
     const auto sound = rig.raw();
@@ -1279,7 +1296,7 @@ TEST_CASE ("Damaged session blobs are ignored without harm", "[presets][state]")
         INFO (bad);
         juce::ValueTree u ("Preset");
         u.setProperty ("program", bad, nullptr);
-        u.setProperty ("name", "N", nullptr);
+        u.setProperty ("name", "Init", nullptr); // slot 0's name: R9 links a factory session only then
         auto s2 = rig.proc.getState().copyState();
         s2.appendChild (u, nullptr);
         juce::MemoryBlock m2;
@@ -1878,7 +1895,7 @@ TEST_CASE ("Storing into or renaming a slot fails visibly, and changes nothing, 
     auto& pm = rig.presets();
     const auto folder = rig.temp / "Banks";
     const auto bankFile = folder.getChildFile ("ro.vsbank");
-    REQUIRE (pm.saveBankFile (bankFile, "Read Only").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, bankFile, "Read Only").isEmpty());
     REQUIRE (pm.selectProgram (2));
     const auto before = readText (bankFile);
     const auto nameBefore = pm.programName (9);

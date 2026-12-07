@@ -9,6 +9,7 @@
 #include "bside/presets/BSidePresets.h"
 #include "bside/presets/BSideTables.h"
 #include "common/presets/StrictJson.h"
+#include "../../support/UserBank.h"
 
 #if defined(__APPLE__)
  #include "../../seq_unit/AllocationCounter.h"
@@ -259,7 +260,7 @@ TEST_CASE ("B-Side tables: program, tone and bank files round trip and re-save b
 
     // Bank: store the program into slot 9 of a user bank, reload the bank, select the slot.
     const auto bankFile = rig.temp / "b.bsbank";
-    REQUIRE (pm.saveBankFile (bankFile, "Tables").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, bankFile, "Tables").isEmpty());
     pm.applyProgram (programWith (rig.schema(), kTableC, kTableA, "Slot Nine"), 9, true);
     REQUIRE (pm.storeInBank (9).isEmpty());
     const auto bankText = readFileText (bankFile);
@@ -269,7 +270,7 @@ TEST_CASE ("B-Side tables: program, tone and bank files round trip and re-save b
     REQUIRE (pm.selectProgram (9));
     CHECK (rig.compiled (0) == compileText (kTableC));
     CHECK (rig.compiled (1) == compileText (kTableA));
-    REQUIRE (pm.saveBankFile (rig.temp / "b2.bsbank", "Tables").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.temp / "b2.bsbank", "Tables").isEmpty());
     CHECK (readFileText (rig.temp / "b2.bsbank") == bankText);
 
     // The shipped factory files (no "tables" key) still load: no table.
@@ -502,7 +503,7 @@ TEST_CASE ("B-Side tables: the largest legitimate bank fits the caps", "[bside][
         REQUIRE (file.replaceWithData (text.data(), text.size()));
         REQUIRE (rig.presets().loadBankFile (file).isEmpty());
         const auto saved = rig.temp / "max2.bsbank";
-        REQUIRE (rig.presets().saveBankFile (saved).isEmpty());
+        REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), saved).isEmpty());
         CHECK (readFileText (saved) == text);
         REQUIRE (rig.presets().loadBankFile (saved).isEmpty());
     }
@@ -575,7 +576,7 @@ TEST_CASE ("B-Side tables: the user's text is kept exactly, through apply, captu
     REQUIRE (pm.loadToneFile (toneFile, 1).isEmpty());
     CHECK (joinTableLines (pm.currentTable (1)) == odd);
     const auto bankFile = a.temp / "odd.bsbank";
-    REQUIRE (pm.saveBankFile (bankFile, "Odd bank").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, bankFile, "Odd bank").isEmpty());
     REQUIRE (pm.storeInBank (7).isEmpty());
     pm.initialise();
     REQUIRE (pm.loadBankFile (bankFile).isEmpty());
@@ -737,7 +738,9 @@ TEST_CASE ("B-Side tables: files over the caps, and hostile files, are refused w
 TEST_CASE ("B-Side tables: the session carries them verbatim and restores them without file I/O", "[bside][tables][state]")
 {
     Rig a, b;
-    a.presets().applyProgram (programWith (a.schema(), kTableA, kTableB), 2, false);
+    auto program = programWith (a.schema(), kTableA, kTableB);
+    program.meta.name = a.presets().programName (2); // a factory session is restored linked only under its slot's name (R9)
+    a.presets().applyProgram (program, 2, false);
     a.set ("key.split_point", 33.0f);
     const auto xml = a.stateXml();
     REQUIRE (xml != nullptr);
