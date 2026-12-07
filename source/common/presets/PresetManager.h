@@ -170,8 +170,9 @@ public:
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
     /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `programName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown
-        (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be written. The bank shown after this, storeInBankFile and storeInBank is the file
-        as it reads back (the parameters that are not part of a program at their defaults), bit for bit. */
+        (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be
+        written. The bank shown after this, storeInBankFile and storeInBank is the file as it reads back (the
+        parameters that are not part of a program at their defaults), bit for bit. */
     juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& programName = {});
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
