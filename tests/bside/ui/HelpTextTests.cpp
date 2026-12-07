@@ -180,7 +180,7 @@ TEST_CASE ("Help texts: the save texts of docs/ui/save-design.md (B-Side's varia
     const std::pair<const char*, const char*> expected[] = {
         { "ui.save", "Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version." },
         { "ui.save_as", "Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed." },
-        { "ui.init", "Sets every parameter to its default and removes both tables. In your bank it stays in its slot, ready for Save; a factory slot is left unchanged." },
+        { "ui.init", "Starts a new sound: every parameter goes to its default and both tables are removed. Nothing is saved or stored; unsaved changes are asked about first." },
         { "ui.bank", "The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours." },
         { "ui.import_bank", "Shows a bank file of yours in the grid and loads its first program." },
         { "ui.export_bank", "Writes the 64 programs of the bank shown to a new bank file. The grid keeps showing this bank." },

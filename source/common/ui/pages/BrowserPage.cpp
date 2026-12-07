@@ -799,7 +799,7 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     addAndMakeVisible (*currentLine);
     panel.addAndMakeVisible (*info);
     panel.addAndMakeVisible (*toneSwitch);
-    for (auto* l : { &takeLabel, &programsLabel, &toneFilesLabel, &banksLabel, &upperNote, &readOnlyNote })
+    for (auto* l : { &takeLabel, &programsLabel, &scratchLabel, &toneFilesLabel, &banksLabel, &upperNote, &readOnlyNote })
     {
         l->setInterceptsMouseClicks (false, false);
         l->setColour (juce::Label::textColourId, colour (Tok::TextSecondary));
@@ -808,6 +808,7 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     }
     takeLabel.setText ("Take only the sound of one part:", juce::dontSendNotification);
     programsLabel.setText ("Save the program", juce::dontSendNotification);
+    scratchLabel.setText ("Start from scratch", juce::dontSendNotification);
     banksLabel.setText ("Banks (" + juce::String (presets.bankSize()) + " programs)", juce::dontSendNotification);
     readOnlyNote.setMinimumHorizontalScale (1.0f);
     readOnlyNote.setJustificationType (juce::Justification::topLeft);
@@ -839,7 +840,7 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     toUpper.onClick = [this] { loadToneInto (1); };
     saveButton.onClick = [this] { actions.save (saveButton); }; // in place into your bank, else the Save window (R11)
     saveAs.onClick = [this] { actions.saveAs (saveAs); };
-    initButton.onClick = [this] { presets.initialise(); };
+    initButton.onClick = [this] { actions.newBlankProgram(); };
     saveTone.onClick = [this] { actions.saveToneFile (editedPart ? editedPart() : 0); };
     loadToneFile.onClick = [this] { actions.loadToneFile (editedPart ? editedPart() : 0); };
     importBank.onClick = [this] { actions.loadBankFile(); };
@@ -855,13 +856,14 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     setHelp (toUpper, "ui.load_tone_upper", "Load tone > Upper", c.help);
     setHelp (saveButton, "ui.save", "Save", c.help);
     setHelp (saveAs, "ui.save_as", "Save as", c.help);
-    setHelp (initButton, "ui.init", "Init", c.help);
+    setHelp (initButton, "ui.init", "New blank program", c.help);
     setHelp (importBank, "ui.import_bank", "Load bank file", c.help);
     setHelp (exportBank, "ui.export_bank", "Save a copy", c.help);
     setHelp (saveTone, "ui.save_tone", "Save tone file", c.help);
     setHelp (*currentLine, "ui.current_program", "Current program", c.help);
     setHelp (loadToneFile, "ui.load_tone_file", "Load tone file", c.help);
     bank.setTitle ("Bank");
+    initButton.setTitle ("New blank program"); // the accessible name follows the label (R23)
 
     // Keyboard order is the reading order: bank, search, chips, grid, the panel on the right (its own
     // children follow by position). The page itself sits at the frame's page order.
@@ -1004,7 +1006,8 @@ void BrowserPage::refreshState()
     const auto status = presets.bankStatus();
     if (status == presets::BankStatus::User)
     {
-        const auto reference = presets.createSessionInfo().getProperty ("bank").toString(); // the file name, when it is in Banks/
+        const auto file = presets.bankFile();
+        const auto reference = file.getParentDirectory() == presets.getLocations().banks() ? file.getFileName() : juce::String(); // the file name, when it is in Banks/
         readOnlyNote.setText (utf8 (model::yourBankNote (presets.bankName().toStdString(), reference.toStdString())), juce::dontSendNotification);
     }
     else
@@ -1167,45 +1170,54 @@ void BrowserPage::resized()
     // With an instrument's extra line (46 px under the name) the gaps below close up so that it fits the panel.
     const bool extra = extraLine != nullptr;
     const int closeUp = extra ? 8 : 0;
-    int y = b.getY();
-    info->setBounds (x, y, w, 74);
-    if (extra)
-    {
-        y += 78;
-        extraLine->setBounds (x, y, w, 46);
-        y += 50;
-    }
-    else
-        y += 82;
-    loadProgram.setBounds (x, y, w, 40);
-    y += 52 - closeUp;
-    takeLabel.setBounds (x, y, w, 18);
-    y += 20;
-    toneSwitch->setBounds (x, y, w, 30);
-    y += 32;
-    upperNote.setBounds (x, y, w, 16);
-    y += 20;
-    toLower.setBounds (x, y, half, 32);
-    toUpper.setBounds (x + half + 12, y, half, 32);
-    y += 48 - closeUp;
-    programsLabel.setBounds (x, y, w, 18);
-    y += 20;
-    saveButton.setBounds (x, y, half, 32);
-    saveAs.setBounds (x + half + 12, y, half, 32);
-    y += 40;
-    initButton.setBounds (x, y, half, 32);
-    y += 48 - closeUp;
-    toneFilesLabel.setBounds (x, y, w, 18);
-    y += 20;
-    saveTone.setBounds (x, y, half, 32);
-    loadToneFile.setBounds (x + half + 12, y, half, 32);
-    y += 48 - closeUp;
-    banksLabel.setBounds (x, y, w, 18);
-    y += 20;
-    importBank.setBounds (x, y, half, 32);
-    exportBank.setBounds (x + half + 12, y, half, 32);
-    y += extra ? 38 : 44;
-    readOnlyNote.setBounds (x, y, w, 32);
+    // The panel's groups, top to bottom. `trim` closes up the four gaps between the groups when the panel's body
+    // is too short for all of them (R23 added the group "Start from scratch"); it returns the bottom of the note.
+    const auto layoutPanel = [&] (int trim) {
+        int y = b.getY();
+        info->setBounds (x, y, w, 74);
+        if (extra)
+        {
+            y += 78;
+            extraLine->setBounds (x, y, w, 46);
+            y += 50;
+        }
+        else
+            y += 82;
+        loadProgram.setBounds (x, y, w, 40);
+        y += 52 - closeUp;
+        takeLabel.setBounds (x, y, w, 18);
+        y += 20;
+        toneSwitch->setBounds (x, y, w, 30);
+        y += 32;
+        upperNote.setBounds (x, y, w, 16);
+        y += 20;
+        toLower.setBounds (x, y, half, 32);
+        toUpper.setBounds (x + half + 12, y, half, 32);
+        y += 48 - closeUp - trim;
+        programsLabel.setBounds (x, y, w, 18);
+        y += 20;
+        saveButton.setBounds (x, y, half, 32);
+        saveAs.setBounds (x + half + 12, y, half, 32);
+        y += 48 - closeUp - trim;
+        scratchLabel.setBounds (x, y, w, 18);
+        y += 20;
+        initButton.setBounds (x, y, half, 32);
+        y += 48 - closeUp - trim;
+        toneFilesLabel.setBounds (x, y, w, 18);
+        y += 20;
+        saveTone.setBounds (x, y, half, 32);
+        loadToneFile.setBounds (x + half + 12, y, half, 32);
+        y += 48 - closeUp - trim;
+        banksLabel.setBounds (x, y, w, 18);
+        y += 20;
+        importBank.setBounds (x, y, half, 32);
+        exportBank.setBounds (x + half + 12, y, half, 32);
+        y += extra ? 38 : 44;
+        readOnlyNote.setBounds (x, y, w, 32);
+        return readOnlyNote.getBottom();
+    };
+    if (const int overflow = layoutPanel (0) - b.getBottom(); overflow > 0)
+        layoutPanel ((overflow + 3) / 4);
     currentLine->setBounds (kGridX, kLineY, kStripW, kLineH);
 }
 

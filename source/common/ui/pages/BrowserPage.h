@@ -192,6 +192,7 @@ public:
     juce::String noteText() const { return readOnlyNote.getText(); }
     juce::String toneHeadingText() const { return toneFilesLabel.getText(); }
     juce::String programsHeadingText() const { return programsLabel.getText(); }
+    juce::String scratchHeadingText() const { return scratchLabel.getText(); }
     juce::String banksHeadingText() const { return banksLabel.getText(); }
     /** A program file was loaded or saved just now: the line says "(from a program file)" while that program is the
         current one, unchanged and in no slot (the editor knows it; it is not saved with the session). */
@@ -248,9 +249,9 @@ private:
     std::unique_ptr<ExtraLine> extraLine;              // null unless setExtraLine (instrument hook)
     std::unique_ptr<CurrentLine> currentLine;
     std::function<juce::String (int)> extraTextFor;
-    juce::Label takeLabel, programsLabel, toneFilesLabel, banksLabel, upperNote, readOnlyNote;
+    juce::Label takeLabel, programsLabel, scratchLabel, toneFilesLabel, banksLabel, upperNote, readOnlyNote;
     juce::TextButton loadProgram { "Load program" }, toLower { "Load tone > Lower" }, toUpper { "Load tone > Upper" }, saveButton { "Save" },
-        saveAs { "Save as..." }, initButton { "Init (blank)" }, saveTone { "Save tone file..." }, loadToneFile { "Load tone file..." },
+        saveAs { "Save as..." }, initButton { "New blank program" }, saveTone { "Save tone file..." }, loadToneFile { "Load tone file..." },
         importBank { "Load bank file..." }, exportBank { "Save a copy..." };
 
     std::vector<model::SlotInfo> infos;

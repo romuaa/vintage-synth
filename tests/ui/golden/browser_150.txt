@@ -35,19 +35,20 @@ Editor 0 0 1360 784
       - 12 36 324 74
       Take its tone 12 190 324 30
       - 12 170 324 18
-      - 12 290 324 18
-      - 12 398 324 18
-      - 12 466 324 18
+      - 12 285 324 18
+      - 12 348 324 18
+      - 12 411 324 18
+      - 12 474 324 18
       - 12 222 324 16
-      - 12 530 324 32
+      - 12 538 324 32
       Load program 12 118 324 40
       Load tone > Lower 12 242 156 32
       Load tone > Upper 180 242 156 32
-      Save 12 310 156 32
-      Save as... 180 310 156 32
-      Init (blank) 12 350 156 32
-      Save tone file... 12 418 156 32
-      Load tone file... 180 418 156 32
-      Load bank file... 12 486 156 32
-      Save a copy... 180 486 156 32
+      Save 12 305 156 32
+      Save as... 180 305 156 32
+      New blank program 12 368 156 32
+      Save tone file... 12 431 156 32
+      Load tone file... 180 431 156 32
+      Load bank file... 12 494 156 32
+      Save a copy... 180 494 156 32
     browser.current 12 674 1224 30
