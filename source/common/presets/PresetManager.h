@@ -197,6 +197,9 @@ public:
         applyTone (toneOf (schema, program, sourceTone), targetPart). Message thread. Returns "" on success,
         else the reason (nothing changed). */
     juce::String applyToneFromSlot (int slot, int sourceTone, int targetPart);
+    /** The current sound, name and tables. Both take writerLock() (so the sound is never half a state restore
+        or an apply): any thread but the audio thread, and never while holding anything the message thread
+        waits for (as writerLock()). */
     Program captureProgram() const;
     Tone captureTone (int part) const;
     /** Replaces the bank shown (no sound change). userFile: the bank's file, or juce::File() for the factory
@@ -318,6 +321,15 @@ private:
     juce::String showUserBank (Bank&& b, const juce::File& file, int slot, std::uint32_t restoresSeen);
     /** The message of a save whose file was written while a session was restored: nothing else changed. */
     static juce::String restoredMeanwhile (const juce::File& file);
+    /** captureProgram for a caller that holds `writer`. */
+    Program captureHeld() const;
+    /** What a save writes and the restore counter it follows, read in one `writer` scope (see restores). */
+    struct Captured
+    {
+        Program program;
+        std::uint32_t restoresSeen = 0;
+    };
+    Captured captureForSave() const;
     /** renameProgram without telling anyone (it tells the host whatever the outcome). */
     juce::String renameSlot (int slot, const juce::String& name);
 
@@ -336,14 +348,16 @@ private:
     std::atomic<int> queuedProgram { -1 };
     std::atomic<bool> lastAcknowledged { true };
     // Advanced (under `writer`) by everything that replaces the sound or the bank, link, name and flag from
-    // another thread: a host's state restore, i.e. withParametersHeld and restoreSessionInfo. A save notes it
-    // before it captures the program and, after writing its file, changes the manager only if it is unchanged.
+    // another thread: a host's state restore, i.e. withParametersHeld and restoreSessionInfo. A save reads it and
+    // captures the program in one `writer` scope (captureForSave: the file then holds wholly one sound, and the
+    // value read is the one that sound followed) and, after writing its file, changes the manager only if it is
+    // unchanged.
     // (Program requests from other threads are queued and applied on the message thread, so they cannot come
     // between; a rename from a host thread only renames a slot and advances `generation` (under `lock` only),
     // which storeInBank and renameProgram check.)
     std::atomic<std::uint32_t> restores { 0 };
 
-    juce::CriticalSection writer;       // serialises parameter writers (see writerLock())
+    mutable juce::CriticalSection writer; // serialises parameter writers (see writerLock()); also taken by the captures
     mutable juce::CriticalSection lock; // names, bank, locations and tables: host threads read them
     Locations locations;
     Bank bank;

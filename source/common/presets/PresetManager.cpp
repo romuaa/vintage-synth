@@ -569,6 +569,12 @@ void PresetManager::pollRequests()
 
 Program PresetManager::captureProgram() const
 {
+    const juce::ScopedLock w (writer); // a whole sound: never half a state restore (or half an apply)
+    return captureHeld();
+}
+
+Program PresetManager::captureHeld() const
+{
     Program p;
     p.values.resize (static_cast<size_t> (schema.numParams()));
     for (int i = 0; i < schema.numParams(); ++i)
@@ -582,7 +588,18 @@ Program PresetManager::captureProgram() const
 
 Tone PresetManager::captureTone (int part) const
 {
-    return toneOf (schema, captureProgram(), part);
+    return toneOf (schema, captureProgram(), part); // under `writer`: a tone file is wholly one sound
+}
+
+PresetManager::Captured PresetManager::captureForSave() const
+{
+    // One `writer` scope: the counter and the sound are read together, so the sound is wholly one state (a restore
+    // writes the parameters and advances the counter under `writer`) and the counter is the one that state followed.
+    const juce::ScopedLock w (writer);
+    Captured c;
+    c.restoresSeen = restores.load (std::memory_order_acquire);
+    c.program = captureHeld();
+    return c;
 }
 
 void PresetManager::setBank (Bank b, const juce::File& userFile)
@@ -660,8 +677,7 @@ juce::String PresetManager::loadProgramFile (const juce::File& file)
 
 juce::String PresetManager::saveProgramFile (const juce::File& file, const juce::String& name)
 {
-    const auto seen = restores.load (std::memory_order_acquire); // before the capture: see restores
-    auto p = captureProgram();
+    auto [p, seen] = captureForSave(); // see restores
     if (name.isNotEmpty())
         p.meta.name = sanitiseName (name);
     if (auto e = writeFile (file, toJson (schema, p)); e.isNotEmpty())
@@ -778,8 +794,7 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
-    const auto seen = restores.load (std::memory_order_acquire); // before the capture: see restores
-    auto p = captureProgram();
+    auto [p, seen] = captureForSave(); // see restores
     p.meta.name = sanitiseName (storedName.isNotEmpty() ? storedName : p.meta.name);
     auto b = makeInitBank (schema); // 64 Init programs (the contract's "blank")
     b.name = sanitiseName (name.isNotEmpty() ? name : file.getFileNameWithoutExtension());
@@ -797,14 +812,13 @@ juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, c
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
-    const auto seen = restores.load (std::memory_order_acquire); // before the capture: see restores
     std::string data;
     if (auto e = readPresetFile (file, schema.instrument().fileCap(), true, data); e.isNotEmpty())
         return e;
     auto parsed = parseBank (schema, data); // the strict reader: a file that is no bank of this instrument is refused whole
     if (! parsed.ok)
         return errorFor (file, parsed.error);
-    auto p = captureProgram();
+    auto [p, seen] = captureForSave(); // after the file is read (no file I/O under `writer`); see restores
     p.meta.name = sanitiseName (name.isNotEmpty() ? name : p.meta.name);
     auto updated = std::move (parsed.value);
     updated.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
@@ -822,8 +836,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name)
 {
     if (i < 0 || i >= bankSize())
         return "No such slot.";
-    const auto seen = restores.load (std::memory_order_acquire); // before the capture: see restores
-    auto p = captureProgram();
+    auto [p, seen] = captureForSave(); // see restores
     p.meta.name = sanitiseName (name.isNotEmpty() ? name : p.meta.name);
     Bank updated;
     std::uint32_t gen = 0;

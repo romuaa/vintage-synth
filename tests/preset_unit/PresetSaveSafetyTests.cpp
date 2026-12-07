@@ -9,8 +9,11 @@
 #include "../support/UserBank.h"
 #include "common/presets/PresetFiles.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <random>
 #include <thread>
 
 using namespace vs;
@@ -163,6 +166,263 @@ TEST_CASE ("Saves: a session restored while the file is written stays as restore
         checkSessionKept (rig, session);
     }
     pm.setAfterWriteHookForTest ({});
+}
+
+// ---------------------------------------------------------------------------------------------------
+// A host restores sessions on its own thread while saves run: every file is wholly one sound
+// ---------------------------------------------------------------------------------------------------
+namespace
+{
+/** A session for the stress test: a slot of the factory bank or of the user bank "Sess.vsbank", unchanged. */
+struct StressSession
+{
+    juce::MemoryBlock state;
+    std::vector<float> sound;
+    juce::String name;
+    bool user = false;
+    int slot = 0;
+};
+
+StressSession makeStressSession (PresetRig& rig, bool user, int slot)
+{
+    auto& pm = rig.presets();
+    if (user)
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm, inBanks (rig, "Sess"), "Sess Bank").isEmpty());
+    else
+        pm.setBank ({}, juce::File());
+    REQUIRE (pm.selectProgram (slot));
+    StressSession s;
+    rig.proc.getStateInformation (s.state);
+    s.sound = rig.raw();
+    s.name = pm.currentName();
+    s.user = user;
+    s.slot = slot;
+    return s;
+}
+
+/** True if `a` and `b` are the same program: every parameter that is part of a program, to a normalised round trip. */
+bool sameSound (PresetRig& rig, const std::vector<float>& a, const std::vector<float>& b)
+{
+    for (int i = 0; i < rig.schema().numParams(); ++i)
+        if (! rig.schema().isExcluded (i) && ! rig.matches (i, a[static_cast<size_t> (i)], b[static_cast<size_t> (i)]))
+            return false;
+    return true;
+}
+
+/** Restores sessions on its own thread, as a host does, while the message thread saves: after `delayUs`, one
+    session (single) or one after another (burst) until saveReturned(). `last` is read after it. */
+class HostRestorer
+{
+public:
+    HostRestorer (PresetRig& r, const std::vector<StressSession>& s, unsigned seed, double delayUs, bool burst)
+        : rig (r), sessions (s), rng (seed)
+    {
+        worker = std::thread ([this, delayUs, burst] { run (delayUs, burst); });
+    }
+    ~HostRestorer() { saveReturned(); }
+    HostRestorer (const HostRestorer&) = delete;
+    HostRestorer& operator= (const HostRestorer&) = delete;
+
+    /** Stops restoring (a restore under way completes) and joins the thread. */
+    void saveReturned()
+    {
+        stop.store (true);
+        if (worker.joinable())
+            worker.join();
+    }
+
+    /** Waits until the first restore is done (burst: then restores run while the save starts). */
+    void waitForFirstRestore() const
+    {
+        while (count.load() == 0)
+            std::this_thread::yield();
+    }
+
+    int last = -1;                // the session restored last (-1: none)
+    std::atomic<int> count { 0 }; // restores done
+
+private:
+    void run (double delayUs, bool burst)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        while (! stop.load() && std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - start).count() < delayUs)
+        {
+        }
+        do
+        {
+            if (stop.load())
+                return;
+            const auto k = static_cast<size_t> (rng() % sessions.size());
+            rig.proc.setStateInformation (sessions[k].state.getData(), static_cast<int> (sessions[k].state.getSize()));
+            last = static_cast<int> (k);
+            ++count;
+        } while (burst);
+    }
+
+    PresetRig& rig;
+    const std::vector<StressSession>& sessions;
+    std::mt19937 rng;
+    std::atomic<bool> stop { false };
+    std::thread worker;
+};
+} // namespace
+
+// The four saves that change the manager, each run many times while a host thread restores sessions: one restore
+// at a random moment of the save, or restores back to back from before the save starts until it returns. Checked after each save:
+//   - the file written holds wholly one sound: the edited one or one session's, never a mix of two (a capture that
+//     reads half a restore);
+//   - if the save took effect and nothing replaced it afterwards (the program is "Saved"), the sound is the file's,
+//     unchanged, and linked as the save says;
+//   - otherwise a session was restored (during or after the save) and the manager is exactly the last one restored.
+// None of this depends on timing, so it cannot fail on a correct manager; timing only decides how often a restore
+// lands in a window of a wrong one.
+TEST_CASE ("Saves: a host restoring sessions on its own thread during saves; every file is wholly one sound", "[presets][save-safety][slow]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto& schema = rig.schema();
+    std::vector<StressSession> sessions;
+    sessions.push_back (makeStressSession (rig, false, 9));
+    sessions.push_back (makeStressSession (rig, true, 3));
+    sessions.push_back (makeStressSession (rig, false, 17));
+
+    constexpr int kSlot = 7;
+    constexpr int kIterations = 150; // per save and mode
+    const char* const kinds[] = { "saveProgramFile", "createBankFile", "storeInBankFile", "storeInBank" };
+    std::mt19937 rng (12345);
+    for (int kind = 0; kind < 4; ++kind)
+    {
+        const auto targetOf = [&] (int k)
+        {
+            return kind == 0 ? (rig.temp / "Programs").getChildFile ("p" + juce::String (k % 5) + ".vsprog") : inBanks (rig, "t" + juce::String (k % 5));
+        };
+        /** A changed sound, ready to be saved by this kind of save (no restorer running). */
+        const auto prepare = [&] (int k)
+        {
+            const auto target = targetOf (k);
+            pm.setBank ({}, juce::File());
+            if (kind == 0 || kind == 1)
+                REQUIRE ((! target.exists() || target.deleteFile()));
+            if (kind == 3)
+            {
+                REQUIRE (vs::tsupport::adoptAsUserBank (pm, target, "Shown").isEmpty());
+                REQUIRE (pm.selectProgram (3));
+            }
+            else
+            {
+                if (kind == 2)
+                    REQUIRE (pm.saveBankCopy (target, "Target").isEmpty());
+                REQUIRE (pm.selectProgram (40));
+            }
+            rig.setAll (randomProgram (schema, 1000u + static_cast<unsigned> (k), "X").values);
+            return rig.raw();
+        };
+        const auto save = [&] (int k)
+        {
+            const auto target = targetOf (k);
+            switch (kind)
+            {
+                case 0: return pm.saveProgramFile (target, "Saved");
+                case 1: return pm.createBankFile (target, "N", kSlot, "Saved");
+                case 2: return pm.storeInBankFile (target, kSlot, "Saved");
+                default: return pm.storeInBank (kSlot, "Saved");
+            }
+        };
+        // How long a save takes here: single restores land anywhere in it.
+        double saveUs = 0.0;
+        for (int k = 0; k < 5; ++k)
+        {
+            prepare (k);
+            const auto t0 = std::chrono::steady_clock::now();
+            REQUIRE (save (k).isEmpty());
+            saveUs += std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count() / 5.0;
+        }
+
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            int mixed = 0, mine = 0, ofASession = 0, noFile = 0, took = 0, overtaken = 0, refused = 0, violations = 0;
+            juce::String firstViolation;
+            for (int k = 0; k < kIterations; ++k)
+            {
+                const auto edited = prepare (k);
+                const auto target = targetOf (k);
+                const bool burst = mode == 1;
+                const double delayUs = burst ? 0.0 : static_cast<double> (rng() % 1000u) / 1000.0 * saveUs * 1.2;
+                HostRestorer host (rig, sessions, 77u + static_cast<unsigned> (k), delayUs, burst);
+                if (burst)
+                    host.waitForFirstRestore();
+                const auto r = save (k);
+                host.saveReturned();
+                pm.pollRequests();
+
+                // The file's program.
+                Program fileProgram;
+                bool haveFile = false;
+                std::string data;
+                if (readPresetFile (target, schema.instrument().fileCap(), true, data).isEmpty())
+                {
+                    if (kind == 0)
+                    {
+                        const auto parsed = parseProgram (schema, data);
+                        haveFile = parsed.ok;
+                        if (parsed.ok)
+                            fileProgram = parsed.value;
+                    }
+                    else
+                    {
+                        const auto parsed = parseBank (schema, data);
+                        if (parsed.ok && parsed.value.programs.size() > static_cast<size_t> (kSlot))
+                        {
+                            fileProgram = parsed.value.programs[static_cast<size_t> (kSlot)];
+                            haveFile = fileProgram.meta.name == "Saved"; // else the save wrote nothing (refused)
+                        }
+                    }
+                }
+                if (! haveFile)
+                    ++noFile;
+                else if (sameSound (rig, fileProgram.values, edited))
+                    ++mine;
+                else if (std::any_of (sessions.begin(), sessions.end(), [&] (const StressSession& s) { return sameSound (rig, fileProgram.values, s.sound); }))
+                    ++ofASession;
+                else
+                    ++mixed;
+
+                juce::String bad;
+                const auto sound = rig.raw();
+                if (r.isEmpty() && pm.currentName() == "Saved")
+                {
+                    ++took;
+                    if (! haveFile || pm.isModified() || ! sameSound (rig, sound, fileProgram.values))
+                        bad = "took effect, but the sound is not the file's or is marked changed";
+                    else if (kind == 0 ? ! pm.isDetached() : (pm.isDetached() || pm.currentIndex() != kSlot || pm.bankStatus() != BankStatus::User))
+                        bad = "took effect, but not linked as the save says";
+                }
+                else
+                {
+                    if (r.contains (kRestoredMeanwhile))
+                        ++overtaken;
+                    else if (r.isNotEmpty())
+                        ++refused;
+                    const auto& s = sessions[static_cast<size_t> (std::max (0, host.last))];
+                    if (host.count.load() == 0)
+                        bad = "no session was restored, yet the save did not take effect: " + r;
+                    else if (! sameSound (rig, sound, s.sound) || pm.currentName() != s.name || pm.isModified() || pm.isDetached()
+                             || pm.currentIndex() != s.slot || (pm.bankStatus() == BankStatus::User) != s.user)
+                        bad = "the manager is not the session restored last (result '" + r + "')";
+                }
+                if (bad.isNotEmpty() && ++violations == 1)
+                    firstViolation = "iteration " + juce::String (k) + ": " + bad;
+            }
+            const auto summary = juce::String (kinds[kind]) + (mode == 0 ? ", single restores" : ", restores back to back") + ": " + juce::String (kIterations)
+                                 + " saves, took effect " + juce::String (took) + ", overtaken " + juce::String (overtaken) + ", refused " + juce::String (refused)
+                                 + " | files: edited sound " + juce::String (mine) + ", a session's " + juce::String (ofASession) + ", MIXED " + juce::String (mixed)
+                                 + ", none " + juce::String (noFile) + " | violations " + juce::String (violations) + " " + firstViolation;
+            std::printf ("restore stress: %s\n", summary.toRawUTF8());
+            INFO (summary);
+            CHECK (mixed == 0);
+            CHECK (violations == 0);
+        }
+    }
 }
 
 // A host thread saves state over and over while the message thread makes and stores into bank files. Every
