@@ -9,7 +9,11 @@
 #include "../support/UserBank.h"
 #include "common/presets/PresetFiles.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <random>
 #include <thread>
 
 using namespace vs;
@@ -56,8 +60,8 @@ void restoreDuringNextWrite (PresetRig& rig, const SavedSession& session, bool& 
 }
 
 /** The manager shows exactly what the restored session set: its user bank pending (then found), slot 9 linked,
-    unchanged, its name and its sound. */
-void checkSessionKept (PresetRig& rig, const SavedSession& session)
+    unchanged, its name and (if `withSound`) its sound. */
+void checkSessionKept (PresetRig& rig, const SavedSession& session, bool withSound = true)
 {
     auto& pm = rig.presets();
     CHECK (pm.bankStatus() == BankStatus::Pending);
@@ -67,7 +71,8 @@ void checkSessionKept (PresetRig& rig, const SavedSession& session)
     CHECK (pm.currentIndex() == 9);
     CHECK_FALSE (pm.isModified());
     CHECK (pm.currentName() == session.name);
-    CHECK (rig.differences (session.sound).isEmpty());
+    if (withSound)
+        CHECK (rig.differences (session.sound).isEmpty());
     pm.pollRequests();
     CHECK (pm.bankStatus() == BankStatus::User);
     CHECK (pm.bankName() == "Session Bank");
@@ -164,13 +169,327 @@ TEST_CASE ("Saves: a session restored while the file is written stays as restore
     pm.setAfterWriteHookForTest ({});
 }
 
+// The counter that tells a save about a restore is advanced by both steps of a restore. The shell holds the writer
+// lock across both (withParametersHeld, then restoreSessionInfo), but restoreSessionInfo alone replaces the bank,
+// the link, the name and the flag: a save under way must leave those as restored, also when the parameters were
+// not restored at all. Here only the session's information is restored (the sound stays the edited one).
+TEST_CASE ("Saves: a session's information restored alone while the file is written stays as restored", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto session = makeSession (rig);
+    const auto info = pm.createSessionInfo();
+    bool fired = false;
+    pm.setAfterWriteHookForTest ([&pm, &info, &fired] {
+        if (fired)
+            return;
+        fired = true;
+        const juce::ScopedLock w (pm.writerLock());
+        pm.restoreSessionInfo (info);
+    });
+
+    juce::String r;
+    SECTION ("saveProgramFile")
+    {
+        makeChangedSound (rig);
+        r = pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("Alone.vsprog"), "Alone");
+    }
+    SECTION ("createBankFile")
+    {
+        makeChangedSound (rig);
+        r = pm.createBankFile (inBanks (rig, "New"), "New", 7);
+    }
+    SECTION ("storeInBankFile")
+    {
+        const auto file = inBanks (rig, "Other");
+        fired = true; // not the copy
+        REQUIRE (pm.saveBankCopy (file, "Other").isEmpty());
+        fired = false;
+        makeChangedSound (rig);
+        r = pm.storeInBankFile (file, 7, "Seven");
+    }
+    SECTION ("storeInBank")
+    {
+        const auto file = inBanks (rig, "Shown");
+        fired = true; // not the copy
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Shown").isEmpty());
+        fired = false;
+        REQUIRE (pm.selectProgram (3));
+        rig.setAll (randomProgram (rig.schema(), 99, "Mine").values);
+        r = pm.storeInBank (5, "Five");
+    }
+    REQUIRE (fired);
+    CHECK (r.contains (kRestoredMeanwhile));
+    checkSessionKept (rig, session, false);
+    pm.setAfterWriteHookForTest ({});
+}
+
+// ---------------------------------------------------------------------------------------------------
+// A host restores sessions on its own thread while saves run: every file is wholly one sound
+// ---------------------------------------------------------------------------------------------------
+namespace
+{
+/** A session for the stress test: a slot of the factory bank or of the user bank "Sess.vsbank", unchanged. */
+struct StressSession
+{
+    juce::MemoryBlock state;
+    std::vector<float> sound;
+    juce::String name;
+    bool user = false;
+    int slot = 0;
+};
+
+StressSession makeStressSession (PresetRig& rig, bool user, int slot)
+{
+    auto& pm = rig.presets();
+    if (user)
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm, inBanks (rig, "Sess"), "Sess Bank").isEmpty());
+    else
+        pm.setBank ({}, juce::File());
+    REQUIRE (pm.selectProgram (slot));
+    StressSession s;
+    rig.proc.getStateInformation (s.state);
+    s.sound = rig.raw();
+    s.name = pm.currentName();
+    s.user = user;
+    s.slot = slot;
+    return s;
+}
+
+/** True if `a` and `b` are the same program: every parameter that is part of a program, to a normalised round trip. */
+bool sameSound (PresetRig& rig, const std::vector<float>& a, const std::vector<float>& b)
+{
+    for (int i = 0; i < rig.schema().numParams(); ++i)
+        if (! rig.schema().isExcluded (i) && ! rig.matches (i, a[static_cast<size_t> (i)], b[static_cast<size_t> (i)]))
+            return false;
+    return true;
+}
+
+/** Restores sessions on its own thread, as a host does, while the message thread saves: after `delayUs`, one
+    session (single) or one after another (burst) until saveReturned(). `last` is read after it. */
+class HostRestorer
+{
+public:
+    HostRestorer (PresetRig& r, const std::vector<StressSession>& s, unsigned seed, double delayUs, bool burst)
+        : rig (r), sessions (s), rng (seed)
+    {
+        worker = std::thread ([this, delayUs, burst] { run (delayUs, burst); });
+    }
+    ~HostRestorer() { saveReturned(); }
+    HostRestorer (const HostRestorer&) = delete;
+    HostRestorer& operator= (const HostRestorer&) = delete;
+
+    /** Stops restoring (a restore under way completes) and joins the thread. */
+    void saveReturned()
+    {
+        stop.store (true);
+        if (worker.joinable())
+            worker.join();
+    }
+
+    /** Waits until the first restore is done (burst: then restores run while the save starts). */
+    void waitForFirstRestore() const
+    {
+        while (count.load() == 0)
+            std::this_thread::yield();
+    }
+
+    int last = -1;                // the session restored last (-1: none)
+    std::atomic<int> count { 0 }; // restores done
+
+private:
+    void run (double delayUs, bool burst)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        while (! stop.load() && std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - start).count() < delayUs)
+        {
+        }
+        do
+        {
+            if (stop.load())
+                return;
+            const auto k = static_cast<size_t> (rng() % sessions.size());
+            rig.proc.setStateInformation (sessions[k].state.getData(), static_cast<int> (sessions[k].state.getSize()));
+            last = static_cast<int> (k);
+            ++count;
+        } while (burst);
+    }
+
+    PresetRig& rig;
+    const std::vector<StressSession>& sessions;
+    std::mt19937 rng;
+    std::atomic<bool> stop { false };
+    std::thread worker;
+};
+} // namespace
+
+// The four saves that change the manager, each run many times while a host thread restores sessions: one restore
+// at a random moment of the save, or restores back to back from before the save starts until it returns. Checked after each save:
+//   - the file written holds wholly one sound: the edited one or one session's, never a mix of two (a capture that
+//     reads half a restore);
+//   - if the save took effect and nothing replaced it afterwards (the program is "Saved"), the sound is the file's,
+//     unchanged, and linked as the save says;
+//   - otherwise a session was restored (during or after the save) and the manager is exactly the last one restored.
+// None of this depends on timing, so it cannot fail on a correct manager; timing only decides how often a restore
+// lands in a window of a wrong one.
+TEST_CASE ("Saves: a host restoring sessions on its own thread during saves; every file is wholly one sound", "[presets][save-safety][slow]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto& schema = rig.schema();
+    std::vector<StressSession> sessions;
+    sessions.push_back (makeStressSession (rig, false, 9));
+    sessions.push_back (makeStressSession (rig, true, 3));
+    sessions.push_back (makeStressSession (rig, false, 17));
+
+    constexpr int kSlot = 7;
+    constexpr int kIterations = 150; // per save and mode
+    const char* const kinds[] = { "saveProgramFile", "createBankFile", "storeInBankFile", "storeInBank" };
+    std::mt19937 rng (12345);
+    for (int kind = 0; kind < 4; ++kind)
+    {
+        const auto targetOf = [&] (int k)
+        {
+            return kind == 0 ? (rig.temp / "Programs").getChildFile ("p" + juce::String (k % 5) + ".vsprog") : inBanks (rig, "t" + juce::String (k % 5));
+        };
+        /** A changed sound, ready to be saved by this kind of save (no restorer running). */
+        const auto prepare = [&] (int k)
+        {
+            const auto target = targetOf (k);
+            pm.setBank ({}, juce::File());
+            if (kind == 0 || kind == 1)
+                REQUIRE ((! target.exists() || target.deleteFile()));
+            if (kind == 3)
+            {
+                REQUIRE (vs::tsupport::adoptAsUserBank (pm, target, "Shown").isEmpty());
+                REQUIRE (pm.selectProgram (3));
+            }
+            else
+            {
+                if (kind == 2)
+                    REQUIRE (pm.saveBankCopy (target, "Target").isEmpty());
+                REQUIRE (pm.selectProgram (40));
+            }
+            rig.setAll (randomProgram (schema, 1000u + static_cast<unsigned> (k), "X").values);
+            return rig.raw();
+        };
+        const auto save = [&] (int k)
+        {
+            const auto target = targetOf (k);
+            switch (kind)
+            {
+                case 0: return pm.saveProgramFile (target, "Saved");
+                case 1: return pm.createBankFile (target, "N", kSlot, "Saved");
+                case 2: return pm.storeInBankFile (target, kSlot, "Saved");
+                default: return pm.storeInBank (kSlot, "Saved");
+            }
+        };
+        // How long a save takes here: single restores land anywhere in it.
+        double saveUs = 0.0;
+        for (int k = 0; k < 5; ++k)
+        {
+            prepare (k);
+            const auto t0 = std::chrono::steady_clock::now();
+            REQUIRE (save (k).isEmpty());
+            saveUs += std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count() / 5.0;
+        }
+
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            int mixed = 0, mine = 0, ofASession = 0, noFile = 0, took = 0, overtaken = 0, refused = 0, violations = 0;
+            juce::String firstViolation;
+            for (int k = 0; k < kIterations; ++k)
+            {
+                const auto edited = prepare (k);
+                const auto target = targetOf (k);
+                const bool burst = mode == 1;
+                const double delayUs = burst ? 0.0 : static_cast<double> (rng() % 1000u) / 1000.0 * saveUs * 1.2;
+                HostRestorer host (rig, sessions, 77u + static_cast<unsigned> (k), delayUs, burst);
+                if (burst)
+                    host.waitForFirstRestore();
+                const auto r = save (k);
+                host.saveReturned();
+                pm.pollRequests();
+
+                // The file's program.
+                Program fileProgram;
+                bool haveFile = false;
+                std::string data;
+                if (readPresetFile (target, schema.instrument().fileCap(), true, data).isEmpty())
+                {
+                    if (kind == 0)
+                    {
+                        const auto parsed = parseProgram (schema, data);
+                        haveFile = parsed.ok;
+                        if (parsed.ok)
+                            fileProgram = parsed.value;
+                    }
+                    else
+                    {
+                        const auto parsed = parseBank (schema, data);
+                        if (parsed.ok && parsed.value.programs.size() > static_cast<size_t> (kSlot))
+                        {
+                            fileProgram = parsed.value.programs[static_cast<size_t> (kSlot)];
+                            haveFile = fileProgram.meta.name == "Saved"; // else the save wrote nothing (refused)
+                        }
+                    }
+                }
+                if (! haveFile)
+                    ++noFile;
+                else if (sameSound (rig, fileProgram.values, edited))
+                    ++mine;
+                else if (std::any_of (sessions.begin(), sessions.end(), [&] (const StressSession& s) { return sameSound (rig, fileProgram.values, s.sound); }))
+                    ++ofASession;
+                else
+                    ++mixed;
+
+                juce::String bad;
+                const auto sound = rig.raw();
+                if (r.isEmpty() && pm.currentName() == "Saved")
+                {
+                    ++took;
+                    if (! haveFile || pm.isModified() || ! sameSound (rig, sound, fileProgram.values))
+                        bad = "took effect, but the sound is not the file's or is marked changed";
+                    else if (kind == 0 ? ! pm.isDetached() : (pm.isDetached() || pm.currentIndex() != kSlot || pm.bankStatus() != BankStatus::User))
+                        bad = "took effect, but not linked as the save says";
+                }
+                else
+                {
+                    if (r.contains (kRestoredMeanwhile))
+                        ++overtaken;
+                    else if (r.isNotEmpty())
+                        ++refused;
+                    const auto& s = sessions[static_cast<size_t> (std::max (0, host.last))];
+                    if (host.count.load() == 0)
+                        bad = "no session was restored, yet the save did not take effect: " + r;
+                    else if (! sameSound (rig, sound, s.sound) || pm.currentName() != s.name || pm.isModified() || pm.isDetached()
+                             || pm.currentIndex() != s.slot || (pm.bankStatus() == BankStatus::User) != s.user)
+                        bad = "the manager is not the session restored last (result '" + r + "')";
+                }
+                if (bad.isNotEmpty() && ++violations == 1)
+                    firstViolation = "iteration " + juce::String (k) + ": " + bad;
+            }
+            const auto summary = juce::String (kinds[kind]) + (mode == 0 ? ", single restores" : ", restores back to back") + ": " + juce::String (kIterations)
+                                 + " saves, took effect " + juce::String (took) + ", overtaken " + juce::String (overtaken) + ", refused " + juce::String (refused)
+                                 + " | files: edited sound " + juce::String (mine) + ", a session's " + juce::String (ofASession) + ", MIXED " + juce::String (mixed)
+                                 + ", none " + juce::String (noFile) + " | violations " + juce::String (violations) + " " + firstViolation;
+            std::printf ("restore stress: %s\n", summary.toRawUTF8());
+            INFO (summary);
+            CHECK (mixed == 0);
+            CHECK (violations == 0);
+        }
+    }
+}
+
 // A host thread saves state over and over while the message thread makes and stores into bank files. Every
 // bank file made here holds the program in slot 7 and Init elsewhere, so a saved state that names one of them
 // must be linked to slot 7, unchanged. Anything else is half the old state and half the new (the new bank with
 // the old link or flag: restored, it would call the factory program's sound slot 2 of the new bank, or call
-// the stored program changed). The window it looks for is short, so this test mostly guards the rule; the
-// deterministic tests above cover the restore. Interleavings are left to the
-// scheduler: on a correct manager this cannot fail; on a wrong one it fails unless no save lands in the window.
+// the stored program changed). It does catch a torn state: with the earlier locking restored (the bank changed
+// in one scope, the link and the flag in another) it failed 4 of 20 runs in an independent review. It cannot
+// catch every one, as the window is short; the deterministic tests above cover the restore. Interleavings are
+// left to the scheduler: on a correct manager this cannot fail; on a wrong one it fails unless no save lands in
+// the window.
 TEST_CASE ("Saves: a state saved on another thread during a bank save is never half old, half new", "[presets][save-safety][serial]")
 {
     PresetRig rig;
@@ -216,6 +535,45 @@ TEST_CASE ("Saves: a state saved on another thread during a bank save is never h
     host.join();
     INFO (saves.load() << " states saved during " << i << " bank saves, " << userStates.load() << " of them in a user bank; first torn: " << example);
     CHECK (torn.load() == 0);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// A rename never waits for the writer lock
+// ---------------------------------------------------------------------------------------------------
+// A host may call changeProgramName on any thread while it holds a lock of its own, and the message thread may be
+// applying a program under the writer lock and calling back into the host (parameter notifications) meanwhile: a
+// rename that waited for the writer lock would deadlock. Here the test's thread holds the writer lock while a host
+// thread renames a slot of a user bank; the rename must return while the lock is still held. A rename that needs
+// the lock returns only after the limit, when the lock is released: the test fails and cannot hang. The limit is
+// far above what a rename takes (one small file written), so a slow machine cannot make it fail.
+TEST_CASE ("Saves: renaming a slot never waits for the writer lock", "[presets][save-safety][serial]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto file = inBanks (rig, "Renamed");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Renamed").isEmpty());
+    REQUIRE (pm.selectProgram (4));
+    std::atomic<bool> done { false };
+    bool returnedWhileHeld = false;
+    juce::String result;
+    std::thread host;
+    {
+        const juce::ScopedLock w (pm.writerLock());
+        host = std::thread ([&] {
+            result = pm.renameProgram (4, "Renamed Four");
+            done = true;
+        });
+        const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds (20);
+        while (! done.load() && std::chrono::steady_clock::now() < limit)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        returnedWhileHeld = done.load();
+    }
+    host.join();
+    CHECK (returnedWhileHeld);
+    CHECK (result.isEmpty());
+    CHECK (pm.programName (4) == "Renamed Four");
+    CHECK (pm.currentName() == "Renamed Four"); // the current program is linked to that slot
+    CHECK (readBankFile (rig, file).programs[4].meta.name == "Renamed Four");
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -320,11 +678,40 @@ struct ReadOnlyScope
     ReadOnlyScope (const ReadOnlyScope&) = delete;
     ReadOnlyScope& operator= (const ReadOnlyScope&) = delete;
 };
+
+/** Whether a read-only file stops a write here: not for a user with root rights on Linux or macOS. */
+bool readOnlyStopsWrites (PresetRig& rig)
+{
+    REQUIRE (rig.temp.dir.createDirectory());
+    const auto probe = rig.temp / "probe.txt";
+    REQUIRE (probe.replaceWithText ("probe"));
+    bool stops = false;
+    {
+        const ReadOnlyScope ro (probe);
+        stops = ro.effective;
+    }
+    REQUIRE (probe.deleteFile());
+    return stops;
+}
+
+/** The answer of a save onto a read-only file. macOS and Linux check first and say so; Windows has no such check
+    (PresetManager::writeFile): there the system refuses to replace the file, and only the refusal is checked. */
+void checkReadOnlyAnswer (const juce::String& answer, const juce::File& f)
+{
+#if JUCE_WINDOWS
+    CHECK (answer.isNotEmpty());
+#else
+    CHECK (answer == "The file is read-only (" + f.getFileName() + ")");
+#endif
+}
 } // namespace
 
-TEST_CASE ("Saves: a read-only file is refused before anything is written; file and state unchanged", "[presets][save-safety]")
+// macOS and Linux: refused before anything is written. Windows: refused where the file would be replaced.
+TEST_CASE ("Saves: a read-only file is refused; file and state unchanged", "[presets][save-safety]")
 {
     PresetRig rig;
+    if (! readOnlyStopsWrites (rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
     auto& pm = rig.presets();
     const auto shownFile = inBanks (rig, "Shown");
     REQUIRE (vs::tsupport::adoptAsUserBank (pm, shownFile, "Shown").isEmpty());
@@ -352,11 +739,10 @@ TEST_CASE ("Saves: a read-only file is refused before anything is written; file 
     {
         INFO (f.getFileName());
         const ReadOnlyScope ro (f);
-        if (! ro.effective)
-            SKIP ("read-only does not stop a write here (a user with root rights)");
+        REQUIRE (ro.effective);
         const auto bytes = readText (f);
         const auto before = stateOf (rig);
-        CHECK (action() == "The file is read-only: " + f.getFileName());
+        checkReadOnlyAnswer (action(), f);
         CHECK (readText (f) == bytes);
         CHECK (stateOf (rig) == before);
         CHECK_FALSE (f.hasWriteAccess()); // still read-only
@@ -394,26 +780,31 @@ TEST_CASE ("Saves: a copy of the bank cannot be written onto the file of the ban
 // ---------------------------------------------------------------------------------------------------
 // Files a save refuses: each refused, the file and the manager as they were
 // ---------------------------------------------------------------------------------------------------
-TEST_CASE ("Saves: bank files that cannot be stored into or written are refused; nothing changes", "[presets][save-safety]")
+namespace
+{
+/** A valid bank file in Banks/ and a changed sound; refused() runs an action that must be refused and checks that
+    the file (or its absence) and the manager's state are as before. Returns the action's message. */
+struct BankRefusals
 {
     PresetRig rig;
-    auto& pm = rig.presets();
-    const auto& schema = rig.schema();
-    const auto banks = rig.temp / "Banks";
-    REQUIRE (banks.createDirectory());
-    const auto valid = banks.getChildFile ("valid.vsbank");
-    REQUIRE (pm.saveBankCopy (valid, "Valid").isEmpty());
-    const auto validText = juce::String (readText (valid));
+    juce::File banks, valid;
 
-    const auto prepare = [&]
+    BankRefusals() : banks (rig.temp / "Banks"), valid (banks.getChildFile ("valid.vsbank"))
     {
+        REQUIRE (banks.createDirectory());
+        REQUIRE (rig.presets().saveBankCopy (valid, "Valid").isEmpty());
+    }
+
+    void prepare()
+    {
+        auto& pm = rig.presets();
         pm.setBank ({}, juce::File());
         REQUIRE (pm.selectProgram (kSlotDual));
-        rig.setAll (randomProgram (schema, 99, "Mine").values);
+        rig.setAll (randomProgram (rig.schema(), 99, "Mine").values);
         REQUIRE (pm.isModified());
-    };
-    /** `action` on `f` is refused; the file (or its absence) and the manager's state are as before. */
-    const auto refused = [&] (const char* label, const juce::File& f, const std::function<juce::String()>& action)
+    }
+
+    juce::String refused (const char* label, const juce::File& f, const std::function<juce::String()>& action)
     {
         INFO (label);
         prepare();
@@ -421,71 +812,101 @@ TEST_CASE ("Saves: bank files that cannot be stored into or written are refused;
         const bool wasFile = f.existsAsFile();
         const auto bytes = wasFile ? readText (f) : std::string();
         const auto before = stateOf (rig);
-        CHECK (action().isNotEmpty());
+        const auto answer = action();
+        CHECK (answer.isNotEmpty());
         CHECK (f.exists() == existed);
         CHECK (f.existsAsFile() == wasFile);
         if (wasFile)
             CHECK (readText (f) == bytes);
         CHECK (stateOf (rig) == before);
-    };
-
-    SECTION ("files that are not a bank of this instrument")
-    {
-        const auto dirFile = banks.getChildFile ("dir.vsbank");
-        REQUIRE (dirFile.createDirectory());
-        refused ("store: a directory", dirFile, [&] { return pm.storeInBankFile (dirFile, 3); });
-        refused ("new bank: onto a directory", dirFile, [&] { return pm.createBankFile (dirFile, "D", 0); });
-        refused ("copy: onto a directory", dirFile, [&] { return pm.saveBankCopy (dirFile); });
-
-        const auto other = banks.getChildFile ("other.vsbank");
-        const auto otherText = validText.replace ("\"instrument\": \"" + schema.instrument().id + "\"", "\"instrument\": \"b-side\"");
-        REQUIRE (otherText != validText);
-        REQUIRE (other.replaceWithText (otherText));
-        refused ("store: a bank of the other instrument", other, [&] { return pm.storeInBankFile (other, 3); });
-
-        const auto prog = banks.getChildFile ("prog.vsbank");
-        REQUIRE (pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("p.vsprog"), "Prog").isEmpty());
-        REQUIRE ((rig.temp / "Programs").getChildFile ("p.vsprog").copyFileTo (prog));
-        refused ("store: a program file named as a bank", prog, [&] { return pm.storeInBankFile (prog, 3); });
-
-        const auto tone = banks.getChildFile ("tone.vsbank");
-        REQUIRE (pm.saveToneFile (tone, 0).isEmpty());
-        refused ("store: a tone file named as a bank", tone, [&] { return pm.storeInBankFile (tone, 3); });
-
-        Bank b65 = makeInitBank (schema);
-        b65.name = "Big";
-        b65.programs.push_back (makeInitProgram (schema));
-        const auto big = banks.getChildFile ("b65.vsbank");
-        REQUIRE (big.replaceWithText (juce::String (toJson (schema, b65))));
-        refused ("store: a bank with 65 programs", big, [&] { return pm.storeInBankFile (big, 3); });
-
-        const auto huge = banks.getChildFile ("huge.vsbank");
-        REQUIRE (huge.replaceWithText (validText + juce::String::repeatedString (" ", static_cast<int> (schema.instrument().fileCap()))));
-        refused ("store: a bank over the size cap", huge, [&] { return pm.storeInBankFile (huge, 3); });
+        return answer;
     }
-    SECTION ("a read-only file")
-    {
-        const auto f = banks.getChildFile ("ro.vsbank");
-        REQUIRE (valid.copyFileTo (f));
-        const ReadOnlyScope ro (f);
-        if (! ro.effective)
-            SKIP ("read-only does not stop a write here (a user with root rights)");
-        refused ("store: a read-only bank file", f, [&] { return pm.storeInBankFile (f, 3); });
-        refused ("new bank: over a read-only file", f, [&] { return pm.createBankFile (f, "N", 0); });
-        refused ("copy: over a read-only file", f, [&] { return pm.saveBankCopy (f); });
-        CHECK_FALSE (f.hasWriteAccess());
-    }
-    SECTION ("a read-only folder")
-    {
-        const auto roDir = rig.temp / "ReadOnly";
-        REQUIRE (roDir.createDirectory());
-        const auto inside = roDir.getChildFile ("in.vsbank");
-        REQUIRE (valid.copyFileTo (inside));
-        const ReadOnlyScope ro (roDir);
-        if (! ro.effective)
-            SKIP ("a read-only folder does not stop a write here (Windows ignores the flag on folders; a user with root rights)");
-        refused ("store: a bank in a read-only folder", inside, [&] { return pm.storeInBankFile (inside, 3); });
-        refused ("new bank: in a read-only folder", roDir.getChildFile ("new.vsbank"), [&] { return pm.createBankFile (roDir.getChildFile ("new.vsbank"), "N", 0); });
-        refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
-    }
+};
+} // namespace
+
+TEST_CASE ("Saves: bank files that cannot be stored into or written are refused; nothing changes", "[presets][save-safety]")
+{
+    BankRefusals t;
+    auto& pm = t.rig.presets();
+    const auto& schema = t.rig.schema();
+    const auto validText = juce::String (readText (t.valid));
+
+    // A folder: refused before anything is written, on every system (a write would otherwise replace an empty
+    // folder on Linux, and fail later, with another message, elsewhere).
+    const auto dirFile = t.banks.getChildFile ("dir.vsbank");
+    REQUIRE (dirFile.createDirectory());
+    const juce::String folderAnswer = "That is a folder, not a file (dir.vsbank)";
+    t.refused ("store: a directory", dirFile, [&] { return pm.storeInBankFile (dirFile, 3); }); // the reader refuses it first
+    CHECK (t.refused ("new bank: onto a directory", dirFile, [&] { return pm.createBankFile (dirFile, "D", 0); }) == folderAnswer);
+    CHECK (t.refused ("copy: onto a directory", dirFile, [&] { return pm.saveBankCopy (dirFile); }) == folderAnswer);
+    const auto dirProgram = (t.rig.temp / "Programs").getChildFile ("dir.vsprog");
+    REQUIRE (dirProgram.createDirectory());
+    CHECK (t.refused ("program: onto a directory", dirProgram, [&] { return pm.saveProgramFile (dirProgram, "P"); })
+           == "That is a folder, not a file (dir.vsprog)");
+    const auto dirTone = (t.rig.temp / "Tones").getChildFile ("dir.vstone");
+    REQUIRE (dirTone.createDirectory());
+    CHECK (t.refused ("tone: onto a directory", dirTone, [&] { return pm.saveToneFile (dirTone, 0, "T"); }) == "That is a folder, not a file (dir.vstone)");
+
+    const auto other = t.banks.getChildFile ("other.vsbank");
+    const auto otherText = validText.replace ("\"instrument\": \"" + schema.instrument().id + "\"", "\"instrument\": \"b-side\"");
+    REQUIRE (otherText != validText);
+    REQUIRE (other.replaceWithText (otherText));
+    t.refused ("store: a bank of the other instrument", other, [&] { return pm.storeInBankFile (other, 3); });
+
+    const auto prog = t.banks.getChildFile ("prog.vsbank");
+    REQUIRE (pm.saveProgramFile ((t.rig.temp / "Programs").getChildFile ("p.vsprog"), "Prog").isEmpty());
+    REQUIRE ((t.rig.temp / "Programs").getChildFile ("p.vsprog").copyFileTo (prog));
+    t.refused ("store: a program file named as a bank", prog, [&] { return pm.storeInBankFile (prog, 3); });
+
+    const auto tone = t.banks.getChildFile ("tone.vsbank");
+    REQUIRE (pm.saveToneFile (tone, 0).isEmpty());
+    t.refused ("store: a tone file named as a bank", tone, [&] { return pm.storeInBankFile (tone, 3); });
+
+    Bank b65 = makeInitBank (schema);
+    b65.name = "Big";
+    b65.programs.push_back (makeInitProgram (schema));
+    const auto big = t.banks.getChildFile ("b65.vsbank");
+    REQUIRE (big.replaceWithText (juce::String (toJson (schema, b65))));
+    t.refused ("store: a bank with 65 programs", big, [&] { return pm.storeInBankFile (big, 3); });
+
+    const auto huge = t.banks.getChildFile ("huge.vsbank");
+    REQUIRE (huge.replaceWithText (validText + juce::String::repeatedString (" ", static_cast<int> (schema.instrument().fileCap()))));
+    t.refused ("store: a bank over the size cap", huge, [&] { return pm.storeInBankFile (huge, 3); });
 }
+
+// Its own test case: it is skipped as a whole where read-only does not stop a write (a user with root rights).
+TEST_CASE ("Saves: a read-only bank file is refused; nothing changes", "[presets][save-safety]")
+{
+    BankRefusals t;
+    if (! readOnlyStopsWrites (t.rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
+    auto& pm = t.rig.presets();
+    const auto f = t.banks.getChildFile ("ro.vsbank");
+    REQUIRE (t.valid.copyFileTo (f));
+    const ReadOnlyScope ro (f);
+    REQUIRE (ro.effective);
+    checkReadOnlyAnswer (t.refused ("store: a read-only bank file", f, [&] { return pm.storeInBankFile (f, 3); }), f);
+    checkReadOnlyAnswer (t.refused ("new bank: over a read-only file", f, [&] { return pm.createBankFile (f, "N", 0); }), f);
+    checkReadOnlyAnswer (t.refused ("copy: over a read-only file", f, [&] { return pm.saveBankCopy (f); }), f);
+    CHECK_FALSE (f.hasWriteAccess());
+}
+
+#if ! JUCE_WINDOWS
+// Not on Windows: it ignores the read-only attribute of a folder. Skipped as a whole for a user with root rights.
+TEST_CASE ("Saves: a bank file in a read-only folder is refused; nothing changes", "[presets][save-safety]")
+{
+    BankRefusals t;
+    if (! readOnlyStopsWrites (t.rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
+    auto& pm = t.rig.presets();
+    const auto roDir = t.rig.temp / "ReadOnly";
+    REQUIRE (roDir.createDirectory());
+    const auto inside = roDir.getChildFile ("in.vsbank");
+    REQUIRE (t.valid.copyFileTo (inside));
+    const ReadOnlyScope ro (roDir);
+    REQUIRE (ro.effective);
+    t.refused ("store: a bank in a read-only folder", inside, [&] { return pm.storeInBankFile (inside, 3); });
+    t.refused ("new bank: in a read-only folder", roDir.getChildFile ("new.vsbank"), [&] { return pm.createBankFile (roDir.getChildFile ("new.vsbank"), "N", 0); });
+    t.refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
+}
+#endif

@@ -27,7 +27,8 @@
 // User files live under <documents>/Exitium/<product>/{Programs,Tones,Banks}/. Directories are
 // created by the first save into them, never earlier, and nothing is ever written anywhere else
 // (a save writes exactly the file it is given, through a temporary file next to it; a file that exists
-// and is read-only is refused, never replaced). All three
+// and is read-only is refused, never replaced: on macOS and Linux before anything is written, on Windows where
+// the system refuses to replace it). All three
 // directories are overridable (Locations), so tests never touch the real user directory.
 // A session stores its user bank as a plain file name inside Banks/ (never a path); a bank
 // loaded from elsewhere is used, but a session saved with it reports it as not found later.
@@ -168,12 +169,12 @@ public:
         in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
         the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
-    /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `programName`
+    /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `storedName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown
         (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be
         written. The bank shown after this, storeInBankFile and storeInBank is the file as it reads back (the
         parameters that are not part of a program at their defaults), bit for bit. */
-    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& programName = {});
+    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName = {});
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
         atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. */
@@ -186,7 +187,8 @@ public:
         changes) and the current program's name if it is linked to that slot. In the factory bank (also while
         a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
         programs. The host is told afterwards also when the rename is refused (it shows the name it was given
-        until it asks again). Any thread. */
+        until it asks again). Any thread: it takes the manager's small lock only, never writerLock(), so a host
+        that calls it while holding a lock of its own cannot deadlock with an apply on the message thread. */
     juce::String renameProgram (int index, const juce::String& name);
 
     /** Loads a program from in-memory values. slot < 0: the program belongs to no slot (detached). */
@@ -196,6 +198,9 @@ public:
         applyTone (toneOf (schema, program, sourceTone), targetPart). Message thread. Returns "" on success,
         else the reason (nothing changed). */
     juce::String applyToneFromSlot (int slot, int sourceTone, int targetPart);
+    /** The current sound, name and tables. Both take writerLock() (so the sound is never half a state restore
+        or an apply): any thread but the audio thread, and never while holding anything the message thread
+        waits for (as writerLock()). */
     Program captureProgram() const;
     Tone captureTone (int part) const;
     /** Replaces the bank shown (no sound change). userFile: the bank's file, or juce::File() for the factory
@@ -317,8 +322,17 @@ private:
     juce::String showUserBank (Bank&& b, const juce::File& file, int slot, std::uint32_t restoresSeen);
     /** The message of a save whose file was written while a session was restored: nothing else changed. */
     static juce::String restoredMeanwhile (const juce::File& file);
+    /** captureProgram for a caller that holds `writer`. */
+    Program captureHeld() const;
+    /** What a save writes and the restore counter it follows, read in one `writer` scope (see restores). */
+    struct Captured
+    {
+        Program program;
+        std::uint32_t restoresSeen = 0;
+    };
+    Captured captureForSave() const;
     /** renameProgram without telling anyone (it tells the host whatever the outcome). */
-    juce::String renameSlot (int index, const juce::String& name);
+    juce::String renameSlot (int slot, const juce::String& name);
 
     juce::AudioProcessorValueTreeState& apvts;
     Schema schema;
@@ -335,14 +349,16 @@ private:
     std::atomic<int> queuedProgram { -1 };
     std::atomic<bool> lastAcknowledged { true };
     // Advanced (under `writer`) by everything that replaces the sound or the bank, link, name and flag from
-    // another thread: a host's state restore, i.e. withParametersHeld and restoreSessionInfo. A save notes it
-    // before it captures the program and, after writing its file, changes the manager only if it is unchanged.
+    // another thread: a host's state restore, i.e. withParametersHeld and restoreSessionInfo. A save reads it and
+    // captures the program in one `writer` scope (captureForSave: the file then holds wholly one sound, and the
+    // value read is the one that sound followed) and, after writing its file, changes the manager only if it is
+    // unchanged.
     // (Program requests from other threads are queued and applied on the message thread, so they cannot come
-    // between; a rename from a host thread only renames a slot and advances `generation`, which storeInBank and
-    // renameProgram check.)
+    // between; a rename from a host thread only renames a slot and advances `generation` (under `lock` only),
+    // which storeInBank and renameProgram check.)
     std::atomic<std::uint32_t> restores { 0 };
 
-    juce::CriticalSection writer;       // serialises parameter writers (see writerLock())
+    mutable juce::CriticalSection writer; // serialises parameter writers (see writerLock()); also taken by the captures
     mutable juce::CriticalSection lock; // names, bank, locations and tables: host threads read them
     Locations locations;
     Bank bank;
