@@ -11,12 +11,18 @@
 set -euo pipefail
 list="$(dirname "${BASH_SOURCE[0]}")/../linux-check/packages.txt"
 mode=${1:-build}
+case "$mode" in
+  build|--sanitizer) ;;
+  *) echo "usage: install-build-deps.sh [--sanitizer]" >&2; exit 2 ;;
+esac
+# Parsed exactly as the Dockerfile of the local container does (grep -v '^#', then word splitting).
+# shellcheck disable=SC2207
+all=($(grep -v '^#' "$list" || true))
 pkgs=()
-while IFS= read -r p; do
-  [[ -z "$p" || "$p" == \#* ]] && continue
+for p in ${all[@]+"${all[@]}"}; do
   [[ "$mode" == --sanitizer && "$p" == libcurl4-openssl-dev ]] && continue
   pkgs+=("$p")
-done < "$list"
+done
 if [[ "$mode" == --sanitizer ]]; then pkgs+=(clang); fi
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends "${pkgs[@]}"

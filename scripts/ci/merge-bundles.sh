@@ -20,7 +20,7 @@ for pair in "${pairs[@]}"; do
   mkdir -p "merged-$plugin/$bundle"
   cp -R "$plugin-x64/." "merged-$plugin/$bundle/"
   cp -R "$plugin-arm64/Contents/$arm_dir" "merged-$plugin/$bundle/Contents/"
-  ls -R "merged-$plugin/$bundle/Contents" | head -40
+  ls -R "merged-$plugin/$bundle/Contents" | sed -n '1,40p'
   if [[ "$platform" == windows ]]; then
     test -d "merged-$plugin/$bundle/Contents/x86_64-win" && test -d "merged-$plugin/$bundle/Contents/arm64-win"
   else

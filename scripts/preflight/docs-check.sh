@@ -217,6 +217,10 @@ if command -v ruby >/dev/null 2>&1; then
     st = File.readlines("scripts/ci/sanitizer-tests.sh").reject { |l| l.strip.start_with?("#") }.join
     bad << "sanitizer-tests.sh: -LE slow must appear once, only as tier_args when TESTS is smoke" unless st.scan(/-LE slow/).size == 1 && st.include?("[[ \"$TESTS\" == smoke ]] && tier_args=(-LE slow)")
     bad << "sanitizer-tests.sh: ctest does not use tier_args, or runs -L slow" unless st.include?("\"${tier_args[@]}\"") && st !~ /(^|[ ])-L slow/
+    Dir["scripts/ci/*.sh"].sort.each do |f|
+      next if %w[run-tests.sh sanitizer-tests.sh].include?(File.basename(f))
+      File.readlines(f).each { |l| bad << "#{f}: runs ctest outside run-tests.sh and sanitizer-tests.sh" if !l.strip.start_with?("#") && l.include?("ctest") }
+    end
     puts bad' 2>&1)
   if [[ -z $tier_report ]]; then
     ok "CI tiers: build job = one always-run smoke step (-LE slow) + one slow step (-L slow) only with tests=full, through scripts/ci/run-tests.sh; sanitizer job takes the tier from the plan"

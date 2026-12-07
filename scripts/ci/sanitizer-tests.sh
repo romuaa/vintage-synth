@@ -11,4 +11,4 @@ jobs=$(bash "$here/../test-jobs.sh")
 tier_args=()
 [[ "$TESTS" == smoke ]] && tier_args=(-LE slow)
 echo "test run: tier=$TESTS jobs=$jobs"
-xvfb-run -a ctest --test-dir build --output-on-failure --parallel "$jobs" "${tier_args[@]}" -E '^(host_smoke|host_smoke_bside)$'
+xvfb-run -a ctest --test-dir build --output-on-failure --parallel "$jobs" ${tier_args[@]+"${tier_args[@]}"} -E '^(host_smoke|host_smoke_bside)$'

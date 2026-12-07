@@ -29,7 +29,7 @@ build() {
     -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF \
     -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_ADD_VST3_UTILITIES=OFF \
     -DCMAKE_C_COMPILER_LAUNCHER="$cache" -DCMAKE_CXX_COMPILER_LAUNCHER="$cache" \
-    "${extra[@]}"
+    ${extra[@]+"${extra[@]}"}
   cmake --build vst3sdk/build --target validator --parallel
   local exe
   exe=$(/usr/bin/find vst3sdk/build -type f \( -name validator -o -name validator.exe \) | head -n 1)
@@ -39,7 +39,7 @@ build() {
   cp "$exe" vst3-validator/
 }
 
-locate() {
+locate_validator() {
   local exe root
   exe=$(/usr/bin/find vst3-validator -type f \( -name validator -o -name validator.exe \) | head -n 1)
   test -n "$exe"
@@ -49,6 +49,6 @@ locate() {
 
 case "${1:-}" in
   build)  build "${2:?usage: vst3-validator.sh build <compiler cache>}" ;;
-  locate) locate ;;
+  locate) locate_validator ;;
   *) echo "usage: vst3-validator.sh build <compiler cache> | locate" >&2; exit 2 ;;
 esac

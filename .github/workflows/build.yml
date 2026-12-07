@@ -73,7 +73,8 @@ concurrency:
 
 # The shell of every multi-line step lives in scripts/ci/ (one script per purpose, each with its own header:
 # what it does, its arguments and the environment it reads). A step here is a one-line call; the workflow-level
-# `env:` below and the job and step `env:` are the inputs the scripts document. Scripts run as `bash <file>`.
+# `env:` below and the job and step `env:` are the inputs the scripts document. Scripts run as `bash <file>`;
+# the two PowerShell ones (msvc-env.ps1, unpack-zips.ps1) run under `shell: pwsh`.
 env:
   # pluginval release and the SHA-256 of each downloaded asset. Bump the version and all three
   # hashes together, deliberately (GitHub publishes no digest for these assets).
@@ -562,10 +563,7 @@ jobs:
 
       - name: Runtime libraries (Linux)
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2 libfreetype6 libfontconfig1 libx11-6 libxext6 \
-            libxrandr2 libxinerama1 libxcursor1 libxrender1 libxcomposite1 libxi6 xvfb xauth
+        run: bash scripts/ci/install-runtime-libs.sh
 
       # Both zips of the platform, each into its own top-level folder of "unpacked".
       - name: Unpack both zips (Windows)

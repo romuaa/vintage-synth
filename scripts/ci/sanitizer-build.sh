@@ -4,7 +4,7 @@
 # test count printed before ctest are scripts/sanitize-targets.sh, the same file scripts/preflight.sh and the
 # Linux container check use. Run from the workspace root after the Configure step (build tree `build`).
 set -euo pipefail
-# shellcheck source=../sanitize-targets.sh
+# shellcheck source=scripts/sanitize-targets.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../sanitize-targets.sh"
 san_select build
 cmake --build build --parallel --target "${SAN_TARGETS[@]}"
