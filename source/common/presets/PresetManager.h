@@ -157,7 +157,8 @@ public:
     /** The file's program becomes the current one, unmodified and in no slot (isDetached). */
     juce::String loadProgramFile (const juce::File& file);
     /** Writes the current program. Afterwards it is the file's program: in no slot, unmodified, named `name`
-        (or the program's own name). The bank shown and the slot it came from are unchanged. */
+        (or the program's own name), and the host is told (its current program is 0 now). The bank shown and
+        the slot it came from are unchanged. */
     juce::String saveProgramFile (const juce::File& file, const juce::String& name = {});
     juce::String loadToneFile (const juce::File& file, int part);
     juce::String saveToneFile (const juce::File& file, int part, const juce::String& name = {});
@@ -182,7 +183,8 @@ public:
     /** Renames slot `index` of the current user bank (written to the bank file at once; if that fails nothing
         changes) and the current program's name if it is linked to that slot. In the factory bank (also while
         a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
-        programs. Any thread. */
+        programs. The host is told afterwards also when the rename is refused (it shows the name it was given
+        until it asks again). Any thread. */
     juce::String renameProgram (int index, const juce::String& name);
 
     /** Loads a program from in-memory values. slot < 0: the program belongs to no slot (detached). */
@@ -313,6 +315,8 @@ private:
     juce::String showUserBank (Bank&& b, const juce::File& file, int slot, std::uint32_t restoresSeen);
     /** The message of a save whose file was written while a session was restored: nothing else changed. */
     static juce::String restoredMeanwhile (const juce::File& file);
+    /** renameProgram without telling anyone (it tells the host whatever the outcome). */
+    juce::String renameSlot (int index, const juce::String& name);
 
     juce::AudioProcessorValueTreeState& apvts;
     Schema schema;

@@ -225,3 +225,54 @@ TEST_CASE ("Saves: after a store the bank shown is the file read back, all param
 {
     vs::tsupport::runStoredBankScript<PresetRig>();
 }
+
+// ---------------------------------------------------------------------------------------------------
+// The host is told (F4)
+// ---------------------------------------------------------------------------------------------------
+namespace
+{
+struct ProgramChangeCounter final : juce::AudioProcessorListener
+{
+    std::atomic<int> programChanges { 0 };
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override
+    {
+        if (d.programChanged)
+            ++programChanges;
+    }
+};
+} // namespace
+
+TEST_CASE ("Saves: the host is told when a program file is saved and when its rename is refused", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    ProgramChangeCounter host;
+    rig.proc.addListener (&host);
+    REQUIRE (pm.selectProgram (kSlotDual));
+    rig.set ("lower.vcf.cutoff", 0.4f);
+
+    SECTION ("saveProgramFile: the program leaves its slot")
+    {
+        const int before = host.programChanges.load();
+        REQUIRE (pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("Told.vsprog"), "Told").isEmpty());
+        CHECK (host.programChanges.load() > before);
+        CHECK (rig.proc.getCurrentProgram() == 0);
+    }
+    SECTION ("a refused rename in the factory bank, on the message thread")
+    {
+        const int before = host.programChanges.load();
+        rig.proc.changeProgramName (kSlotDual, "Typed Name");
+        CHECK (host.programChanges.load() > before);
+        CHECK (rig.proc.getProgramName (kSlotDual) == "Twin Horizon");
+    }
+    SECTION ("a refused rename in the factory bank, from a host thread")
+    {
+        const int before = host.programChanges.load();
+        std::thread other ([&] { rig.proc.changeProgramName (kSlotDual, "Typed Name"); });
+        other.join();
+        CHECK (host.programChanges.load() > before);
+        CHECK (rig.proc.getProgramName (kSlotDual) == "Twin Horizon");
+    }
+    rig.proc.removeListener (&host);
+}

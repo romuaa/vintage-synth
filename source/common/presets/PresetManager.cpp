@@ -671,6 +671,7 @@ juce::String PresetManager::saveProgramFile (const juce::File& file, const juce:
         current.name = sanitiseName (p.meta.name);
         modified.store (false, std::memory_order_relaxed);
     }
+    notifyHost(); // the host's current program changed (no slot now: program 0)
     broadcaster.sendSynchronousChangeMessage();
     return {};
 }
@@ -853,6 +854,17 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name)
 
 juce::String PresetManager::renameProgram (int i, const juce::String& name)
 {
+    // Any thread, no lock held here. Also a refused rename tells the host: it shows the name it was given
+    // until it asks again (R20).
+    auto result = renameSlot (i, name);
+    notifyHost();
+    if (result.isEmpty())
+        broadcastIfMessageThread();
+    return result;
+}
+
+juce::String PresetManager::renameSlot (int i, const juce::String& name)
+{
     if (i < 0 || i >= bankSize())
         return "No such slot.";
     const auto n = sanitiseName (name);
@@ -884,8 +896,6 @@ juce::String PresetManager::renameProgram (int i, const juce::String& name)
         if (! detached.load (std::memory_order_relaxed) && i == index.load (std::memory_order_relaxed))
             current.name = n;
     }
-    notifyHost();
-    broadcastIfMessageThread();
     return {};
 }
 
