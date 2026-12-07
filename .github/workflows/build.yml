@@ -71,6 +71,9 @@ concurrency:
   group: ${{ inputs.release && 'release' || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ !inputs.release }}
 
+# The shell of every multi-line step lives in scripts/ci/ (one script per purpose, each with its own header:
+# what it does, its arguments and the environment it reads). A step here is a one-line call; the workflow-level
+# `env:` below and the job and step `env:` are the inputs the scripts document. Scripts run as `bash <file>`.
 env:
   # pluginval release and the SHA-256 of each downloaded asset. Bump the version and all three
   # hashes together, deliberately (GitHub publishes no digest for these assets).
@@ -88,9 +91,9 @@ env:
   VST3_SDK_SHA: 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
 
 jobs:
-  # The ONE place that maps `targets` to what runs. The `if:` of every job below reads these
-  # outputs, so they cannot drift apart. scripts/preflight/docs-check.sh runs this step's script
-  # for every target and compares the result with the documented table.
+  # The ONE place that maps `targets` to what runs (scripts/ci/plan.sh). The `if:` of every job below reads
+  # these outputs, so they cannot drift apart. scripts/preflight/docs-check.sh runs that script for every
+  # target and compares the result with the documented table.
   plan:
     name: plan (${{ inputs.targets }})
     runs-on: ubuntu-24.04
@@ -105,101 +108,32 @@ jobs:
       release: ${{ inputs.release && 'true' || 'false' }}
       version: ${{ steps.release.outputs.version }}
     steps:
-      - name: Select rows
-        id: plan
-        env:
-          TARGETS: ${{ inputs.targets }}
-          TESTS: ${{ inputs.tests }}
-          RELEASE: ${{ inputs.release && 'true' || 'false' }}
-        run: |
-          set -euo pipefail
-          # The test tier: full = every test, smoke = everything not tagged [slow]. A release needs full.
-          case "$TESTS" in
-            full|smoke) ;;
-            *) echo "unknown tests '$TESTS'" >&2; exit 1 ;;
-          esac
-          if [[ "$RELEASE" == true && "$TESTS" != full ]]; then
-            echo "a release run needs tests=full (got '$TESTS')" >&2; exit 1
-          fi
-          # Rows of the build matrix (JSON):
-          #  macos-universal  macos-26 (Apple silicon, pinned, not -latest); ccache handles the
-          #                   multi-arch (-arch arm64 -arch x86_64) universal compile.
-          #  windows-x64      windows-2025 (VS 2026 image, pinned); sccache.
-          #  windows-arm64    windows-11-arm (VS 2026 image); no native ARM64 pluginval release yet;
-          #                   the VST3 SDK validator build on ARM64 is untested (set validator true to try).
-          #  linux-x64        ubuntu-22.04, the OLDEST image GitHub offers: the binary must not need a
-          #                   newer glibc than the oldest distributions we support; ccache.
-          #  linux-arm64      ubuntu-22.04-arm (same Ubuntu, glibc 2.35). No pluginval: v1.0.4 has no
-          #                   Linux ARM64 release asset.
-          MACOS='{"name":"macos-universal","os":"macos-26","cache":"ccache","pluginval":true,"validator":true}'
-          WIN_X64='{"name":"windows-x64","os":"windows-2025","msvc_arch":"x64","cache":"sccache","pluginval":true,"validator":true}'
-          WIN_ARM64='{"name":"windows-arm64","os":"windows-11-arm","msvc_arch":"arm64","cache":"sccache","pluginval":false,"validator":false}'
-          LIN_X64='{"name":"linux-x64","os":"ubuntu-22.04","cache":"ccache","pluginval":true,"validator":true,"arch_dir":"x86_64-linux"}'
-          LIN_ARM64='{"name":"linux-arm64","os":"ubuntu-22.04-arm","cache":"ccache","pluginval":false,"validator":true,"arch_dir":"aarch64-linux"}'
-          # target -> rows, and which extra jobs run. The bundle jobs need both of their inputs.
-          case "$TARGETS" in
-            windows)   rows=("$WIN_X64" "$WIN_ARM64");                          distros=false sanitizers=false windows_bundle=true  linux_bundle=false ;;
-            linux-x64) rows=("$LIN_X64");                                       distros=true  sanitizers=false windows_bundle=false linux_bundle=false ;;
-            linux)     rows=("$LIN_X64" "$LIN_ARM64");                          distros=true  sanitizers=true  windows_bundle=false linux_bundle=true  ;;
-            no-macos)  rows=("$WIN_X64" "$WIN_ARM64" "$LIN_X64" "$LIN_ARM64");  distros=true  sanitizers=true  windows_bundle=true  linux_bundle=true  ;;
-            all)       rows=("$MACOS" "$WIN_X64" "$WIN_ARM64" "$LIN_X64" "$LIN_ARM64"); distros=true sanitizers=true windows_bundle=true linux_bundle=true ;;
-            *) echo "unknown targets '$TARGETS'" >&2; exit 1 ;;
-          esac
-          matrix=$(printf '%s\n' "${rows[@]}" | jq -c -s '.')
-          {
-            echo "matrix=$matrix"
-            echo "distros=$distros"
-            echo "sanitizers=$sanitizers"
-            echo "windows_bundle=$windows_bundle"
-            echo "linux_bundle=$linux_bundle"
-            echo "tests=$TESTS"
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo "### CI run: targets = \`$TARGETS\`, tests = \`$TESTS\`"
-            echo "- commit: \`$GITHUB_SHA\` (ref \`$GITHUB_REF_NAME\`)"
-            if [[ "$TESTS" == full ]]; then
-              echo "- test tier: **full** (every test; a green run on the branch tip is the merge confirmation)"
-            else
-              echo "- test tier: **smoke** (tests tagged slow are NOT run; this is not the merge confirmation)"
-            fi
-            echo "- build rows: $(echo "$matrix" | jq -r 'map(.name) | join(", ")')"
-            echo "- distribution tests: $distros, sanitizers: $sanitizers, Windows bundle: $windows_bundle, Linux bundle: $linux_bundle"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      # Release runs only: the checks that must hold before anything is built (contract 10.2).
+      # The scripts of this job (scripts/ci), and for a release run the files its checks read.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.release
         with:
           persist-credentials: false
           sparse-checkout: |
             CMakeLists.txt
             CHANGELOG.md
             scripts/package-release.sh
+            scripts/ci
 
+      - name: Select rows
+        id: plan
+        env:
+          TARGETS: ${{ inputs.targets }}
+          TESTS: ${{ inputs.tests }}
+          RELEASE: ${{ inputs.release && 'true' || 'false' }}
+        run: bash scripts/ci/plan.sh
+
+      # Release runs only: the checks that must hold before anything is built (contract 10.2).
       - name: Release preconditions
         id: release
         if: inputs.release
         env:
           TARGETS: ${{ inputs.targets }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$TARGETS" == all ]] || { echo "a release run needs targets=all (got '$TARGETS')" >&2; exit 1; }
-          # The version is written once, in CMakeLists.txt.
-          version=$(sed -n 's/^project(VintageSynth VERSION \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' CMakeLists.txt)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "cannot read the version from CMakeLists.txt" >&2; exit 1; }
-          # A section for this version must exist in CHANGELOG.md (it becomes the release text).
-          bash scripts/package-release.sh changelog "$version" CHANGELOG.md > /dev/null
-          # SOURCE.txt promises a reachable source: stop a release of a private repository before any build.
-          bash scripts/package-release.sh repo-public
-          # A version that already has a PUBLISHED release is never released again. A draft is fine
-          # (it is replaced by the package job). Drafts may be invisible to this read-only token.
-          published=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"v$version\" and (.draft | not)) | .html_url")
-          [[ -z "$published" ]] || { echo "v$version is already published: $published" >&2; exit 1; }
-          # An existing tag v<version> must point at this commit (the draft is created for it).
-          bash scripts/package-release.sh tag-check "$version" "$GITHUB_SHA"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "- release run for version \`$version\` (both plugins, six zips; draft release v$version)" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/ci/release-preconditions.sh
 
   build:
     name: ${{ matrix.name }}
@@ -227,24 +161,16 @@ jobs:
       # webkit and curl (disabled: JUCE_WEB_BROWSER=0, JUCE_USE_CURL=0). curl is only for pluginval.
       - name: Install build dependencies (Linux)
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libjack-jackd2-dev ladspa-sdk libfreetype-dev libfontconfig1-dev \
-            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
-            libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
+        run: bash scripts/ci/install-build-deps.sh
 
       # Ninja + cl.exe needs the VS developer environment. Use the newest installed Visual Studio
       # (never a hardcoded version); its bundled Ninja comes onto PATH with it.
       - name: MSVC developer environment (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          Write-Host "Visual Studio: $vs"
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" ${{ matrix.msvc_arch }} >nul && set" | ForEach-Object {
-            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" | Out-File $env:GITHUB_ENV -Append -Encoding utf8 }
-          }
+        env:
+          MSVC_ARCH: ${{ matrix.msvc_arch }}
+        run: ./scripts/ci/msvc-env.ps1
 
       # Compiler cache (ccache on macOS, sccache on Windows), stored in the GitHub Actions cache.
       # Unchanged JUCE and project sources are not recompiled on the next run.
@@ -270,42 +196,13 @@ jobs:
       - name: VST3 validator (build)
         if: matrix.validator && steps.validator-cache.outputs.cache-hit != 'true'
         shell: bash
-        run: |
-          set -euo pipefail
-          git init -q vst3sdk/src
-          git -C vst3sdk/src remote add origin https://github.com/steinbergmedia/vst3sdk.git
-          git -C vst3sdk/src fetch -q --depth 1 origin "$VST3_SDK_SHA"
-          git -C vst3sdk/src checkout -q --detach FETCH_HEAD
-          [[ "$(git -C vst3sdk/src rev-parse HEAD)" == "$VST3_SDK_SHA" ]]
-          git -C vst3sdk/src submodule update -q --init --depth 1 base cmake pluginterfaces public.sdk
-          extra=()
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            extra+=(-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
-          elif [[ "$RUNNER_OS" == "Windows" ]]; then
-            extra+=(-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl)
-          fi
-          cmake -S vst3sdk/src -B vst3sdk/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF \
-            -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_ADD_VST3_UTILITIES=OFF \
-            -DCMAKE_C_COMPILER_LAUNCHER=${{ matrix.cache }} -DCMAKE_CXX_COMPILER_LAUNCHER=${{ matrix.cache }} \
-            "${extra[@]}"
-          cmake --build vst3sdk/build --target validator --parallel
-          exe=$(/usr/bin/find vst3sdk/build -type f \( -name validator -o -name validator.exe \) | head -n 1)
-          echo "validator built at: $exe"
-          test -n "$exe"
-          mkdir -p vst3-validator
-          cp "$exe" vst3-validator/
+        run: bash scripts/ci/vst3-validator.sh build "${{ matrix.cache }}"
 
       # Runs on cache hits too: hand the absolute path of the validator to the Configure step.
       - name: VST3 validator (locate)
         if: matrix.validator
         shell: bash
-        run: |
-          set -euo pipefail
-          exe=$(/usr/bin/find vst3-validator -type f \( -name validator -o -name validator.exe \) | head -n 1)
-          test -n "$exe"
-          if [[ "$RUNNER_OS" == "Windows" ]]; then root=$(pwd -W); else root=$(pwd); fi
-          echo "VS_VST3_VALIDATOR=$root/$exe" >> "$GITHUB_ENV"
+        run: bash scripts/ci/vst3-validator.sh locate
 
       - name: Configure
         shell: bash
@@ -332,104 +229,27 @@ jobs:
       # step runs them again). The slow tests run after the artifact upload, below.
       - name: Smoke tests (everything not tagged slow)
         shell: bash
-        run: |
-          bash scripts/check-tiers.sh build
-          jobs=$(bash scripts/test-jobs.sh)
-          echo "test run: tier=smoke jobs=$jobs"
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            xvfb-run -a ctest --test-dir build --output-on-failure --parallel "$jobs" -LE slow
-          else
-            ctest --test-dir build --output-on-failure --parallel "$jobs" -LE slow
-          fi
+        run: bash scripts/ci/run-tests.sh smoke
 
       # Per plugin: "<CMake target>|<product name>" (bundle: build/<target>_artefacts/Release/VST3/<product>.vst3).
       - name: Check architectures (macOS)
         if: runner.os == 'macOS'
         shell: bash
-        run: |
-          pairs=("VintageSynth|Exitium Vintage Synth" "BSide|Exitium B-Side")
-          for pair in "${pairs[@]}"; do
-            target=${pair%%|*}; name=${pair#*|}
-            archs=$(lipo -archs "build/${target}_artefacts/Release/VST3/$name.vst3/Contents/MacOS/$name")
-            echo "$name: $archs"
-            [[ "$archs" == *x86_64* && "$archs" == *arm64* ]]
-          done
-
-      - name: pluginval (macOS)
-        if: matrix.pluginval && runner.os == 'macOS'
-        shell: bash
-        run: |
-          # TODO: enable editor tests when the custom editor (M7) is merged and a display is available on the runner.
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
-          echo "$PLUGINVAL_SHA256_MACOS  pv.zip" | shasum -a 256 -c -
-          unzip -q pv.zip
-          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
-          for pair in "${pairs[@]}"; do
-            pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process \
-              --skip-gui-tests "build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}"
-          done
-
-      - name: pluginval (Windows)
-        if: matrix.pluginval && runner.os == 'Windows'
-        shell: bash
-        run: |
-          # TODO: enable editor tests when the custom editor (M7) is merged and a display is available on the runner.
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip"
-          echo "$PLUGINVAL_SHA256_WINDOWS  pv.zip" | sha256sum -c -
-          unzip -q pv.zip
-          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
-          for pair in "${pairs[@]}"; do
-            ./pluginval.exe --strictness-level 10 --validate-in-process \
-              --skip-gui-tests "build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}"
-          done
+        run: bash scripts/ci/check-macos-archs.sh
 
       # The binary must depend only on glibc and the usual system libraries (the C++ runtime is
       # linked statically); report the oldest glibc it can run on.
       - name: Check bundle and dependencies (Linux)
         if: runner.os == 'Linux'
         shell: bash
-        run: |
-          set -euo pipefail
-          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
-          for pair in "${pairs[@]}"; do
-            dir="build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}/Contents/${{ matrix.arch_dir }}"
-            echo "=== ${pair#*|}"
-            so=$(ls "$dir"/*.so | head -n 1)
-            test -f "$so"
-            file "$so"
-            ldd "$so"
-            objdump -p "$so" | grep -E "NEEDED|SONAME"
-            # Captured, then tested with an explicit exit: `! cmd | grep -q` can never fail a step under
-            # `set -e` (the `!` exempts the pipeline), and a `grep -q` after a pipe dies of SIGPIPE.
-            ldd_out=$(ldd "$so")
-            if [[ "$ldd_out" == *"not found"* ]]; then echo "ERROR: ldd reports a missing library" >&2; exit 1; fi
-            if [[ "$ldd_out" == *"libstdc++"* || "$ldd_out" == *"libgcc_s"* ]]; then
-              echo "ERROR: the plugin depends on a shared libstdc++ or libgcc (they must be linked statically)" >&2; exit 1
-            fi
-            echo "Highest required glibc symbol version:"
-            objdump -T "$so" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
-            echo "Highest required GLIBCXX symbol version (should be none, runtime is static):"
-            objdump -T "$so" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -n 1 || true
-          done
+        run: bash scripts/ci/check-linux-bundle.sh "${{ matrix.arch_dir }}"
 
-      - name: pluginval (Linux)
-        if: matrix.pluginval && runner.os == 'Linux'
+      # pluginval, strictness 10, on both bundles (download and SHA-256 check included). macOS and Windows run it
+      # directly; Linux (x86_64 only) runs it under xvfb and gdb (scripts/ci/pluginval.sh).
+      - name: pluginval
+        if: matrix.pluginval
         shell: bash
-        run: |
-          # TODO: enable editor tests when the custom editor (M7) is merged and a display is available on the runner.
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
-          echo "$PLUGINVAL_SHA256_LINUX  pv.zip" | sha256sum -c -
-          unzip -q pv.zip
-          chmod +x pluginval
-          # pluginval 1.0.4 crashes at teardown in about 6 to 7 % of runs (JUCE 8.0.3 use-after-free, fixed
-          # upstream in JUCE 04e167d646); the wrapper runs it under gdb and accepts that one signature
-          # only. Delete it when a pluginval Linux build with JUCE 9.0.2 or newer runs on glibc 2.35.
-          command -v gdb >/dev/null || sudo apt-get install -y -qq gdb
-          pairs=("VintageSynth|$BUNDLE_VINTAGE" "BSide|$BUNDLE_BSIDE")
-          for pair in "${pairs[@]}"; do
-            xvfb-run -a sh scripts/linux-check/pluginval-run.sh ./pluginval --strictness-level 10 --validate-in-process \
-              --skip-gui-tests "build/${pair%%|*}_artefacts/Release/VST3/${pair#*|}"
-          done
+        run: bash scripts/ci/pluginval.sh "$RUNNER_OS"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -458,14 +278,7 @@ jobs:
       - name: Slow tests (the rest of the full tier)
         if: needs.plan.outputs.tests == 'full'
         shell: bash
-        run: |
-          jobs=$(bash scripts/test-jobs.sh)
-          echo "test run: tier=full (slow tests) jobs=$jobs"
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            xvfb-run -a ctest --test-dir build --output-on-failure --parallel "$jobs" -L slow
-          else
-            ctest --test-dir build --output-on-failure --parallel "$jobs" -L slow
-          fi
+        run: bash scripts/ci/run-tests.sh slow
 
   # The bundles built by the linux-x64 row (one per plugin) must load on other distributions than the image
   # they were built on. Each entry runs pluginval (strictness 10) inside a container of that
@@ -525,7 +338,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: scripts/linux-check
+          sparse-checkout: |
+            scripts/linux-check
+            scripts/ci
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -539,23 +354,16 @@ jobs:
           path: ${{ env.BUNDLE_BSIDE }}
 
       - name: pluginval (download, checksum)
-        run: |
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
-          echo "$PLUGINVAL_SHA256_LINUX  pv.zip" | sha256sum -c -
-          unzip -q pv.zip
-          chmod +x pluginval
+        run: bash scripts/ci/pluginval.sh --fetch-only Linux
 
       - name: Validate in ${{ matrix.image }}
-        run: |
-          start=$(date +%s)
-          docker pull -q "${{ matrix.image }}" >/dev/null
-          rc=0
-          bundles=("/w/$BUNDLE_VINTAGE" "/w/$BUNDLE_BSIDE")
-          docker run --rm -v "$PWD":/w -w /w "${{ matrix.image }}" \
-            sh /w/scripts/linux-check/distro-check.sh "${{ matrix.pm }}" "${{ matrix.expect }}" "${{ matrix.pkgs }}" \
-            "${bundles[@]}" || rc=$?
-          echo "distribution ${{ matrix.name }}: exit $rc after $(( $(date +%s) - start ))s"
-          exit $rc
+        env:
+          DISTRO_NAME: ${{ matrix.name }}
+          IMAGE: ${{ matrix.image }}
+          PM: ${{ matrix.pm }}
+          EXPECT: ${{ matrix.expect }}
+          PKGS: ${{ matrix.pkgs }}
+        run: bash scripts/ci/run-in-distro.sh
 
   # Merge Windows x64 + ARM64 into one .vst3 bundle per plugin (Contents/x86_64-win + Contents/arm64-win).
   windows-bundle:
@@ -565,6 +373,11 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: vst3-vintage-windows-x64, path: vintage-x64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -574,16 +387,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: vst3-bside-windows-arm64, path: bside-arm64 }
       - name: Merge
-        run: |
-          pairs=("vintage|$BUNDLE_VINTAGE" "bside|$BUNDLE_BSIDE")
-          for pair in "${pairs[@]}"; do
-            plugin=${pair%%|*}; bundle=${pair#*|}
-            mkdir -p "merged-$plugin/$bundle"
-            cp -R "$plugin-x64/." "merged-$plugin/$bundle/"
-            cp -R "$plugin-arm64/Contents/arm64-win" "merged-$plugin/$bundle/Contents/"
-            ls -R "merged-$plugin/$bundle/Contents" | head -40
-            test -d "merged-$plugin/$bundle/Contents/x86_64-win" && test -d "merged-$plugin/$bundle/Contents/arm64-win"
-          done
+        run: bash scripts/ci/merge-bundles.sh windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vst3-vintage-windows-universal
@@ -603,6 +407,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: vst3-vintage-linux-x64, path: vintage-x64 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -612,16 +421,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: vst3-bside-linux-arm64, path: bside-arm64 }
       - name: Merge
-        run: |
-          pairs=("vintage|$BUNDLE_VINTAGE" "bside|$BUNDLE_BSIDE")
-          for pair in "${pairs[@]}"; do
-            plugin=${pair%%|*}; bundle=${pair#*|}
-            mkdir -p "merged-$plugin/$bundle"
-            cp -R "$plugin-x64/." "merged-$plugin/$bundle/"
-            cp -R "$plugin-arm64/Contents/aarch64-linux" "merged-$plugin/$bundle/Contents/"
-            ls -R "merged-$plugin/$bundle/Contents" | head -40
-            test -n "$(ls "merged-$plugin/$bundle"/Contents/x86_64-linux/*.so)" && test -n "$(ls "merged-$plugin/$bundle"/Contents/aarch64-linux/*.so)"
-          done
+        run: bash scripts/ci/merge-bundles.sh linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vst3-vintage-linux-universal
@@ -652,12 +452,7 @@ jobs:
           persist-credentials: false
 
       - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang \
-            libasound2-dev libjack-jackd2-dev ladspa-sdk libfreetype-dev libfontconfig1-dev \
-            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
-            libxrandr-dev libxrender-dev libxi-dev
+        run: bash scripts/ci/install-build-deps.sh --sanitizer
 
       - name: Compiler cache
         uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
@@ -681,11 +476,7 @@ jobs:
       # before ctest are scripts/sanitize-targets.sh, the same file scripts/preflight.sh and the Linux
       # container check use.
       - name: Build
-        run: |
-          . scripts/sanitize-targets.sh
-          san_select build
-          cmake --build build --parallel --target "${SAN_TARGETS[@]}"
-          san_report build
+        run: bash scripts/ci/sanitizer-build.sh
 
       - name: Compiler cache statistics
         if: always()
@@ -693,13 +484,7 @@ jobs:
 
       # The tier the run asked for (the plan job's `tests`), in parallel.
       - name: Tests (ASan + UBSan)
-        run: |
-          bash scripts/check-tiers.sh build
-          jobs=$(bash scripts/test-jobs.sh)
-          tier_args=()
-          [[ "$TESTS" == smoke ]] && tier_args=(-LE slow)
-          echo "test run: tier=$TESTS jobs=$jobs"
-          xvfb-run -a ctest --test-dir build --output-on-failure --parallel "$jobs" "${tier_args[@]}" -E '^(host_smoke|host_smoke_bside)$'
+        run: bash scripts/ci/sanitizer-tests.sh
 
   # ---- Release (docs/architecture.md section 10): only when the run was dispatched with release=true ----
 
@@ -734,35 +519,10 @@ jobs:
         with: { name: vst3-bside-linux-universal, path: in/bside/linux }
 
       - name: Pack
-        run: |
-          set -euo pipefail
-          for pair in "vintage|$BUNDLE_VINTAGE" "bside|$BUNDLE_BSIDE"; do
-            product=${pair%%|*}; bundle=${pair#*|}
-            for plat in macos windows linux; do
-              bash scripts/package-release.sh pack --product "$product" --platform "$plat" --bundle "in/$product/$plat/$bundle" \
-                --version "$VERSION" --commit "$GITHUB_SHA" --out release \
-                --repository-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-            done
-          done
-          ls -l release
-          # Three zips per plugin, nothing else.
-          [[ $(find release -maxdepth 1 -name '*.zip' | wc -l | tr -d ' ') -eq 6 ]] || { echo "expected six zips in release/" >&2; exit 1; }
+        run: bash scripts/ci/pack-zips.sh
 
       - name: Verify every zip, self-test the verifier, write the checksums
-        run: |
-          set -euo pipefail
-          for z in release/*.zip; do bash scripts/package-release.sh verify --license LICENSE "$z"; done
-          # The self-test of each plugin, on its macOS zip (it rebuilds bad zips of that product's identity).
-          bash scripts/package-release.sh selftest "release/Exitium-Vintage-Synth-$VERSION-macOS.zip"
-          bash scripts/package-release.sh selftest "release/Exitium-B-Side-$VERSION-macOS.zip"
-          bash scripts/package-release.sh sums release
-          bash scripts/package-release.sh sums release --check
-          {
-            echo "### Release zips for \`$VERSION\` (commit \`$GITHUB_SHA\`)"
-            echo '```'
-            cat release/SHA256SUMS.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/ci/verify-zips.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -790,6 +550,11 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       ZIP: ${{ matrix.zip }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "release-${{ needs.plan.outputs.version }}", path: release }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -806,43 +571,15 @@ jobs:
       - name: Unpack both zips (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          foreach ($prefix in 'Exitium-Vintage-Synth', 'Exitium-B-Side') {
-            Expand-Archive -Path "release/$prefix-$env:VERSION-$env:ZIP.zip" -DestinationPath unpacked
-          }
+        run: ./scripts/ci/unpack-zips.ps1
 
       - name: Unpack both zips (macOS, Linux)
         if: runner.os != 'Windows'
-        run: |
-          set -euo pipefail
-          for prefix in Exitium-Vintage-Synth Exitium-B-Side; do
-            if [[ "$RUNNER_OS" == macOS ]]; then
-              ditto -x -k "release/$prefix-$VERSION-$ZIP.zip" unpacked
-            else
-              unzip -q "release/$prefix-$VERSION-$ZIP.zip" -d unpacked
-            fi
-          done
+        run: bash scripts/ci/unpack-zips.sh
 
       - name: host_smoke against each unpacked bundle
         shell: bash
-        run: |
-          set -euo pipefail
-          # Absolute native paths on every platform (pwd -W gives C:/... in Git Bash).
-          if [[ "$RUNNER_OS" == Windows ]]; then root=$(pwd -W); else root=$(pwd); fi
-          [[ "$RUNNER_OS" == Windows ]] || chmod +x "$root/smoke/host_smoke"
-          for pair in "vintage|Exitium Vintage Synth" "bside|Exitium B-Side"; do
-            profile=${pair%%|*}; name=${pair#*|}
-            bundle="$root/unpacked/$name $VERSION/$name.vst3"
-            test -d "$bundle"
-            echo "=== $name ($profile profile): $bundle"
-            if [[ "$RUNNER_OS" == Windows ]]; then
-              "$root/smoke/host_smoke.exe" --profile "$profile" "$bundle"
-            elif [[ "$RUNNER_OS" == Linux ]]; then
-              xvfb-run -a "$root/smoke/host_smoke" --profile "$profile" "$bundle"
-            else
-              "$root/smoke/host_smoke" --profile "$profile" "$bundle"
-            fi
-          done
+        run: bash scripts/ci/host-smoke.sh
 
   # The ONLY job with write access. Creates (or replaces) the DRAFT release v<version> with the six zips,
   # the checksums (seven assets) and the CHANGELOG section as its text. Nothing is published and no tag is created
@@ -867,35 +604,4 @@ jobs:
         with: { name: "release-${{ needs.plan.outputs.version }}", path: release }
 
       - name: Draft release
-        run: |
-          set -euo pipefail
-          tag="v$VERSION"
-          # The files must be the ones the pack job verified: six zips (three per plugin) and the checksum file.
-          [[ $(find release -maxdepth 1 -name '*.zip' | wc -l | tr -d ' ') -eq 6 ]] || { echo "expected six zips in release/" >&2; exit 1; }
-          bash scripts/package-release.sh sums release --check
-          # SOURCE.txt promises a reachable source: no draft for a private repository. The tag must be absent
-          # or point at this commit.
-          bash scripts/package-release.sh repo-public
-          bash scripts/package-release.sh tag-check "$VERSION" "$GITHUB_SHA"
-          # The release text: a fixed header (which zip is which plugin, B-Side a beta, unsigned, experimental ARM64
-          # builds) and the CHANGELOG section.
-          { cat resources/release/RELEASE-NOTES-HEADER.md; bash scripts/package-release.sh changelog "$VERSION" CHANGELOG.md; } > release-notes.md
-          # Existing releases with this tag: a published one stops the run; a draft is replaced (deleted and
-          # created again, so its assets and target are exactly this run's).
-          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-            --jq ".[] | select(.tag_name == \"$tag\") | \"\(.id) \(.draft)\"" > existing.txt
-          while read -r id draft; do
-            [[ -n "$id" ]] || continue
-            [[ "$draft" == true ]] || { echo "release $tag is already published; refusing to touch it" >&2; exit 1; }
-          done < existing.txt
-          while read -r id draft; do
-            [[ -n "$id" ]] || continue
-            # Read the state again right before deleting: a draft published in the meantime is never deleted.
-            now=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)
-            [[ "$now" == true ]] || { echo "release $id of $tag is no longer a draft; refusing to delete it" >&2; exit 1; }
-            echo "replacing the draft $id of $tag"
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
-          done < existing.txt
-          gh release create "$tag" release/*.zip release/SHA256SUMS.txt \
-            --draft --target "$GITHUB_SHA" --title "Exitium Vintage Synth and Exitium B-Side $VERSION" --notes-file release-notes.md
-          echo "Draft release $tag created for commit $GITHUB_SHA. Publish it by hand when the owner gate is passed." >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/ci/draft-release.sh
