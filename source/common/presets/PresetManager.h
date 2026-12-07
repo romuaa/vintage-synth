@@ -148,6 +148,12 @@ public:
     void requestProgram (int index);
 
     // ---- Files (message thread). Each returns an empty string on success, else a message. ----
+    // A host may restore a session on another thread while a save writes its file. saveProgramFile,
+    // createBankFile, storeInBankFile and storeInBank then still write the file, but change nothing else: the
+    // bank (also a pending one), link, name and flag stay as the restore set them, and the message says that
+    // the file was written but a session was restored meanwhile. That is the one case where a message follows
+    // a file that was written. What a save changes in the manager changes in one step for a state saved on any
+    // thread (under writerLock() and the manager's lock together).
     /** The file's program becomes the current one, unmodified and in no slot (isDetached). */
     juce::String loadProgramFile (const juce::File& file);
     /** Writes the current program. Afterwards it is the file's program: in no slot, unmodified, named `name`
@@ -162,7 +168,8 @@ public:
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
     /** Writes a new bank file: the current sound in `slot`, Init programs in the other slots. Afterwards that
         file is the bank shown (a user bank) and the program is linked to `slot`, unmodified. Nothing changes
-        if the file cannot be written. */
+        if the file cannot be written. The bank shown after this, storeInBankFile and storeInBank is the file
+        as it reads back (the parameters that are not part of a program at their defaults), bit for bit. */
     juce::String createBankFile (const juce::File& file, const juce::String& name, int slot);
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
@@ -264,6 +271,12 @@ public:
     /** Test hook: whether the poll timer runs (it is started by the constructor, on any thread). */
     bool isPolling() const noexcept { return isTimerRunning(); }
 
+    /** Test hook (message thread; nothing in the plugin sets it): called right after a save has written its
+        file, before the manager takes in what the save changes. A test restores a session from there to reach
+        the moment a host's restore can come between the two. Empty: one test of an empty function per
+        written file, never on the audio thread. */
+    void setAfterWriteHookForTest (std::function<void()> hook) { afterWriteHook = std::move (hook); }
+
     static constexpr int kPollMs = 30;
 
 private:
@@ -291,10 +304,15 @@ private:
     void resolvePendingBank();
     static bool onMessageThread() noexcept { return juce::MessageManager::existsAndIsCurrentThread(); }
     juce::String writeFile (const juce::File& file, const std::string& text) const;
-    /** Writes `b` to the current user bank's file; empty string on success. */
-    juce::String writeUserBank (const Bank& b, juce::File& fileOut) const;
-    /** `b` (already written to `file`) becomes the bank shown, and the program (`meta`) is linked to `slot`, unmodified. */
-    void showUserBank (Bank&& b, const juce::File& file, int slot, const Meta& meta);
+    /** `text`: the file `b` is written as; `asRead`: what this instrument's reader makes of that text, i.e. what a
+        reload of the file shows (the bank in memory after a store is always that, R2). Message if it would not read back. */
+    juce::String bankAsWritten (const Bank& b, const juce::File& file, std::string& text, Bank& asRead) const;
+    /** `b` (already written to `file`) becomes the bank shown, and the program is linked to `slot` (named as that
+        slot), unmodified: all of it in one scope under `writer` and `lock`, and only if no state was restored since
+        `restoresSeen` (else nothing changes and the message says so). */
+    juce::String showUserBank (Bank&& b, const juce::File& file, int slot, std::uint32_t restoresSeen);
+    /** The message of a save whose file was written while a session was restored: nothing else changed. */
+    static juce::String restoredMeanwhile (const juce::File& file);
 
     juce::AudioProcessorValueTreeState& apvts;
     Schema schema;
@@ -310,6 +328,13 @@ private:
     std::atomic<int> index { 0 };
     std::atomic<int> queuedProgram { -1 };
     std::atomic<bool> lastAcknowledged { true };
+    // Advanced (under `writer`) by everything that replaces the sound or the bank, link, name and flag from
+    // another thread: a host's state restore, i.e. withParametersHeld and restoreSessionInfo. A save notes it
+    // before it captures the program and, after writing its file, changes the manager only if it is unchanged.
+    // (Program requests from other threads are queued and applied on the message thread, so they cannot come
+    // between; a rename from a host thread only renames a slot and advances `generation`, which storeInBank and
+    // renameProgram check.)
+    std::atomic<std::uint32_t> restores { 0 };
 
     juce::CriticalSection writer;       // serialises parameter writers (see writerLock())
     mutable juce::CriticalSection lock; // names, bank, locations and tables: host threads read them
@@ -329,6 +354,8 @@ private:
     // Sized numTones() for every instrument (stays 0 without tables). Made in the constructor, never resized.
     std::unique_ptr<std::atomic<std::uint32_t>[]> tableGenerations;
     int numTableGenerations = 0;
+
+    std::function<void()> afterWriteHook; // setAfterWriteHookForTest
 
     juce::ChangeBroadcaster broadcaster;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetManager)

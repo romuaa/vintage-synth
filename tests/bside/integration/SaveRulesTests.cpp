@@ -1,11 +1,13 @@
 // R1 of docs/architecture.md 6b.6 for the chip synth: every action in the factory bank leaves the 64
-// factory programs as they were. The script is shared with the Vintage Synth test
-// (tests/support/FactoryBankScript.h; the other rules live in tests/preset_unit/PresetSaveRulesTests.cpp
-// and run on the shared manager).
+// factory programs as they were; and R2 bit for bit: after a store the bank shown is its file read back.
+// The scripts are shared with the Vintage Synth tests (tests/support/FactoryBankScript.h and
+// StoredBankScript.h; the other rules live in tests/preset_unit/PresetSaveRulesTests.cpp and
+// PresetSaveSafetyTests.cpp and run on the shared manager).
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "../../support/FactoryBankScript.h"
+#include "../../support/StoredBankScript.h"
 #include "bside/PluginProcessor.h"
 #include "bside/presets/BSidePresets.h"
 
@@ -37,4 +39,9 @@ TEST_CASE ("R1: every action in the factory bank leaves the 64 factory programs 
 {
     SaveRulesRig rig;
     vs::tsupport::runFactoryBankScript (rig, bs::makeBSideFactoryBank (rig.presets().getSchema()));
+}
+
+TEST_CASE ("Saves: after a store the bank shown is the file read back, all parameters (B-Side)", "[presets][save-safety]")
+{
+    vs::tsupport::runStoredBankScript<SaveRulesRig>();
 }
