@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// TODAY: after "Bank file (a copy of this bank)" with the suggested name. The copy is now the current bank.
+page({
+  title: 'Save, today (0.10.0): after "Bank file (a copy of this bank)"', part: null, rail: 6,
+  program: { slot: 'A3', name: 'Synced Climb', modified: true },
+  help: ['Save', 'Stores the sound in its slot of your bank. In the factory bank it asks where to save instead.'],
+  notes: [
+    '- No message was shown. The copy silently became the bank shown.',
+    '- <b>1</b> The bank is called after the program ("Synced Climb"): the file name was suggested from it.',
+    '- <b>2</b> The grid still shows the factory names, so it looks like the factory bank.',
+    '- <b>3</b> The read-only note is gone: it looks as if the factory bank is now editable.',
+    '- <b>4</b> Save now writes into the copy in place. The changed A3 was <b>not</b> in the copy.'
+  ],
+  count: 'Today. No change is drawn here.'
+});
+topProgram('A3', 'Synced C…', 'Synced Climb', true);
+browser({ bankBtn: 'Synced Climb', current: 'A3', dot: true, selected: 'A3' });
+mark(108, 66, 1); ring(130, 70, 200, 40);
+mark(108, 300, 2);
+ring(1006, 628, 336, 40); mark(976, 636, 3);
+mark(984, 428, 4);
+</script></body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// PROPOSED: Save as... in a bank of yours; a slot is chosen and the window names what it replaces.
+page({
+  title: 'Save, proposed: the Save window in a bank of yours (another slot)', part: null, rail: 6,
+  program: { slot: 'A2', name: 'Glass Lead', modified: true },
+  help: ['Slot', 'The slot of your bank to save into. The program in it now is named beside it and will be replaced.'],
+  notes: [
+    '- Save would write into A2 at once (R11). Save as... opens this window to choose another place.',
+    '- The slot chooser starts at the program\'s own slot; here A3 was chosen.',
+    '- Before anything is replaced, the window names it: "Replaces A3 Old Pad" (R14).',
+    '- The button says "Save" (no file dialog follows).'
+  ],
+  count: 'Same window; the first place appears only while a bank of yours is shown.'
+});
+topProgram('A2', 'My Bank', 'Glass Lead', true);
+browser({ bankBtn: 'Your bank: My Bank', current: 'A2', dot: true, selected: 'A2', proposed: true, author: '   by you', blankRest: true,
+  names: { A1: 'My Climb', A2: 'Glass Lead', A3: 'Old Pad' }, cats: { A1: 'Lead', A2: 'Lead', A3: 'Pad' },
+  note: 'Your bank "My Bank" (My Bank.bsbank). Save writes into it.',
+  currentLine: '<span style="color:#A9AFB8">Current program:</span> <b>A2 "Glass Lead" *</b>, changed. Save writes it into A2 of "My Bank".' });
+saveWindow({ what: 'program', part: 'lower', name: 'Glass Lead', where: 0, h: 424, button: 'Save',
+  places: [
+    { label: 'Into your bank "My Bank"', expl: '' },
+    { label: 'Into a bank file of yours...', expl: 'you choose the file, then the slot' },
+    { label: 'Into a new bank file...', expl: 'a new bank of 64; yours goes into A1' },
+    { label: 'As a program file...', expl: 'one program in one file (.bsprog)' }
+  ] });
+add(slotBox(624, 335, 'A3'));
+txt(698, 338, 'Replaces A3 "Old Pad"', { size: 12.5, color: C.warn, z: 31 });
+</script></body></html>

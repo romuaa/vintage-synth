@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// PROPOSED: the Save window with "One tone": the only place is a tone file.
+page({
+  title: 'Save, proposed: the Save window, saving one tone', part: null, rail: 6,
+  program: { slot: 'A3', name: 'Synced Climb', modified: true },
+  help: ['What', 'The program is both parts\' sounds, their tables and all settings. A tone is the sound of one part, with its table.'],
+  notes: [
+    '- "One tone" saves only one part\'s sound (with its table in B-Side). The part switch starts at the part being edited.',
+    '- A tone goes only into a tone file. The bank places are shown greyed, with the reason, so the difference is visible.',
+    '- The file name is suggested with the part: "Synced Climb Lower" (R18).'
+  ],
+  count: 'Same window.'
+});
+browser({ bankBtn: 'Factory (cannot be changed)', current: 'A3', dot: true, selected: 'A3', proposed: true,
+  note: 'Factory programs cannot be changed. Save keeps your version as your own program.',
+  currentLine: '<span style="color:#A9AFB8">Current program:</span> <b>A3 "Synced Climb" *</b>, changed. Factory programs cannot be changed: Save keeps your version as your own.' });
+saveWindow({ what: 'tone', part: 'lower', name: 'Synced Climb Lower', where: 3, h: 424,
+  places: [
+    { label: 'Into a bank file of yours...', expl: 'banks hold whole programs only', dis: true },
+    { label: 'Into a new bank file...', expl: 'banks hold whole programs only', dis: true },
+    { label: 'As a program file...', expl: 'a program file holds both parts', dis: true },
+    { label: 'As a tone file...', expl: 'one part\'s sound (.bstone); load it later into either part' }
+  ] });
+</script></body></html>

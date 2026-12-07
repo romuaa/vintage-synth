@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// PROPOSED: the factory bank, A3 changed. Grid = what the bank holds; the Current program line; new labels and note.
+page({
+  title: 'Save, proposed: the Browser with a changed factory program', part: null, rail: 6,
+  program: { slot: 'A3', name: 'Synced Climb', modified: true },
+  help: ['Current program', 'The program you hear now and where it is kept. A * means it has changes that are not saved there yet.'],
+  notes: [
+    '- The grid always shows what the bank holds (R1, R2). A3 keeps its outline and dot while it is linked.',
+    '- <b>New:</b> the Current program line says what you hear and where it is kept.',
+    '- The note is always there in the factory bank and says what Save does.',
+    '- Section headings say what each pair of buttons is about: the program, one part\'s sound, banks of 64.',
+    '- "Export bank..." becomes "Save a copy...": it only writes a file (R15).'
+  ],
+  count: 'Changed: labels, the note, one new line. Buttons and layout otherwise as built.'
+});
+browser({ bankBtn: 'Factory (cannot be changed)', current: 'A3', dot: true, selected: 'A3', proposed: true,
+  note: 'Factory programs cannot be changed. Save keeps your version as your own program.', noteColor: C.text,
+  currentLine: '<span style="color:#A9AFB8">Current program:</span> <b>A3 "Synced Climb" *</b>, changed. Factory programs cannot be changed: Save keeps your version as your own.' });
+dashed(120, 718, 1232, 38);
+</script></body></html>
