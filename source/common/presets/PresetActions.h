@@ -151,6 +151,9 @@ public:
     /** R11: stores in the slot of the user's bank the program is linked to and confirms; otherwise opens the Save
         window. `opener`: the control that asked (the window returns focus to it). */
     void save (juce::Component& opener);
+    /** Test hook (nothing in the plugin sets it): called by save() right after it read the program the click is
+        about, before anything else is read. A test restores a session there (on another thread, joined). */
+    void setAfterClickReadHookForTest (std::function<void()> hook) { afterClickReadHook = std::move (hook); }
     /** "Save as...": always the Save window. */
     void saveAs (juce::Component& opener);
     /** True if save() stores in the current slot without asking. */
@@ -225,6 +228,7 @@ private:
     std::function<bool (const juce::String&, ui::model::MessageKind)> messageFit;
     std::vector<juce::Component::SafePointer<juce::AlertWindow>> errorWindows; // the default error windows open: closed with this object
     std::function<void (juce::Component&)> openSaveWindow;
+    std::function<void()> afterClickReadHook; // setAfterClickReadHookForTest
     DiscardAsker discardAsker;
     /** The question that is open, shared by the actions of one editor (one at a time). */
     struct Question

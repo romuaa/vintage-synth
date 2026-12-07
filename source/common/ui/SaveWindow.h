@@ -60,8 +60,12 @@ public:
     {
         return placeMissing ? std::optional<model::SavePlace>() : std::optional<model::SavePlace> (placeChosen);
     }
-    /** True while the window says "Your bank is not available now; choose where to save." above the places. */
+    /** True while the window says above the places that the place chosen before is not offered now (until a place is
+        chosen). */
     bool noticeShown() const noexcept;
+    /** The notice's text: model::kBankNotAvailable, or model::kBankNotShown when another bank of the user's is shown
+        than the one chosen before. */
+    juce::String noticeText() const;
     void chooseWhat (model::SaveWhat w);
     /** False (and nothing changes) for a place that is not offered or not enabled now. */
     bool choosePlace (model::SavePlace p);

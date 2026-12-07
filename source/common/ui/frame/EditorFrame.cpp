@@ -204,6 +204,7 @@ EditorFrame::EditorFrame (UiContext& c, std::vector<Page> p, juce::Component& pr
     scrim = std::make_unique<Scrim> (*this, false);
     dialogScrim = std::make_unique<Scrim> (*this, true);
     messageTimer = std::make_unique<MessageTimer> (*this);
+    announce = [] (const juce::String& t) { juce::AccessibilityHandler::postAnnouncement (t, juce::AccessibilityHandler::AnnouncementPriority::high); };
 
     for (auto* comp : std::initializer_list<juce::Component*> { &rail, &productBlock, &partSwitch, &presetArea, &meter, &master, limitChip.get(), &chevron,
                                                                  &sizeButton, &helpLine })
@@ -420,7 +421,10 @@ void EditorFrame::showMessage (const juce::String& text, int ms, model::MessageK
     bubble.setVisible (false);
     stopTimer(); // no help bubble over the message
     helpLine.showMessage (text, model::messageLabel (kind));
+    shownKind = kind;
     messageTimer->startTimer (juce::jmax (1, ms));
+    if (kind == model::MessageKind::NotSaved && announce)
+        announce (juce::String (model::messageLabel (kind)) + ": " + text); // a refusal is heard when it appears
 }
 
 void EditorFrame::queueMessage (const juce::String& text, int ms, model::MessageKind kind)
@@ -543,6 +547,8 @@ void EditorFrame::hoverHelp (juce::Component* c)
     hoveredLabel = label;
     bubble.setVisible (false);
     stopTimer();
+    if (helpLine.isMessage() && shownKind == model::MessageKind::NotSaved && messageTimer->isTimerRunning())
+        return; // "NOT SAVED" stays its whole time; endMessage shows this control's help after it (third review)
     messageTimer->stopTimer(); // another control: its help replaces a message (R13)
     if (helpLine.isMessage() && ! queuedMessages.empty())
     {

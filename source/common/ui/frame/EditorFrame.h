@@ -92,11 +92,16 @@ public:
 
     /** A timed message in the help line (docs/architecture.md 6b.6, R13): shown for `ms` milliseconds or until
         another control is hovered or focused, whichever comes first, after the label of its `kind` ("SAVED" only
-        before a confirmation). */
+        before a confirmation). A "NOT SAVED" message is not ended by a hover or focus: it stays its whole time and
+        the hovered control's help follows it; it is announced to a screen reader when it appears (third review). */
     void showMessage (const juce::String& text, int ms, model::MessageKind kind = model::MessageKind::Note);
+    /** How a "NOT SAVED" message is announced to a screen reader. Default: AccessibilityHandler::postAnnouncement
+        (high priority). Tests install one that records the text. */
+    void setAnnouncer (std::function<void (const juce::String&)> announcer) { announce = std::move (announcer); }
     /** A message that follows the one showing now (R26: the warning of R19 after its confirmation), for `ms` of its
         own; shown at once if no message is showing. A new showMessage drops what is queued. Hovering a control ends
-        the message showing now and the next one takes its place: the queued warning is never dropped by a hover. */
+        the message showing now (unless it is "NOT SAVED") and the next one takes its place: the queued warning is
+        never dropped by a hover. */
     void queueMessage (const juce::String& text, int ms, model::MessageKind kind = model::MessageKind::Note);
     /** True if `text` fits the help row whole after the label of `kind` (R26 made exact: measured before it is shown). */
     bool messageFits (const juce::String& text, model::MessageKind kind) const;
@@ -187,6 +192,8 @@ private:
         model::MessageKind kind = model::MessageKind::Note;
     };
     std::vector<QueuedMessage> queuedMessages;
+    model::MessageKind shownKind = model::MessageKind::Note; // the kind of the message showing (if one is)
+    std::function<void (const juce::String&)> announce;
     struct PageEntry
     {
         int page, part; // part -1: a global page (one component for both parts)

@@ -188,6 +188,7 @@ inline constexpr const char* kProgramChanged = "The program changed; nothing was
 inline constexpr const char* kNoBankLoaded = "The program changed; no bank was loaded.";
 /** Above the places of a Save window opened again (R29) whose place is not offered now (R25 made exact). */
 inline constexpr const char* kBankNotAvailable = "Your bank is not available now; choose where to save.";
+inline constexpr const char* kBankNotShown = "The bank you chose is not shown now; choose where to save.";
 inline constexpr const char* kQuestionTitle = "Unsaved changes";
 inline constexpr const char* kDiscard = "Discard changes";
 inline std::string discardQuestion (const std::string& programName) { return "Discard your unsaved changes to " + quoted (shortName (programName)) + "?"; }

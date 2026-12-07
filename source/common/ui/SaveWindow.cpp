@@ -284,6 +284,14 @@ public:
     {
         return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
     }
+    void setMessage (const juce::String& message)
+    {
+        content = message;
+        setTitle (message);
+        resized();
+        repaint();
+    }
+    const juce::String& getMessage() const noexcept { return content; }
 
 private:
     PaintFonts fonts;
@@ -447,6 +455,11 @@ void SaveWindow::applyChoices (const presets::PresetActions::SaveChoices& c)
     else
     {
         placeMissing = true;
+        // Another bank of the user's shown than the one chosen before: say so (third review); otherwise no bank of
+        // the user's is shown now.
+        const bool otherUserBank = c.place == m::SavePlace::YourBank && presets.bankStatus() == presets::BankStatus::User
+                                   && presets.bankFile() != juce::File() && presets.bankFile() != c.bankFile;
+        notice->setMessage (otherUserBank ? m::kBankNotShown : m::kBankNotAvailable);
         notice->setVisible (true);
         setSize (kWidth, heightFor (placeRows.size()));
         resized();
@@ -502,6 +515,8 @@ juce::String SaveWindow::replacesText() const
 }
 
 bool SaveWindow::noticeShown() const noexcept { return notice != nullptr && notice->isVisible(); }
+
+juce::String SaveWindow::noticeText() const { return notice != nullptr ? notice->getMessage() : juce::String(); }
 
 int SaveWindow::whereY() const noexcept { return kWhereY + (placeMissing || noticeShown() ? kFactoryH + kFactoryGap : 0); }
 
@@ -615,6 +630,13 @@ bool SaveWindow::choosePlace (model::SavePlace p)
     }
     placeChosen = p;
     placeMissing = false;
+    if (noticeShown())
+    {
+        // "Choose where to save" is answered: the notice goes and the window returns to its usual height.
+        notice->setVisible (false);
+        setSize (kWidth, heightFor (placeRows.size()));
+        resized();
+    }
     refresh();
     return true;
 }

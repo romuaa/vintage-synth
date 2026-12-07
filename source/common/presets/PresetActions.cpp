@@ -341,14 +341,24 @@ bool PresetActions::savesInPlace() const
 
 void PresetActions::save (juce::Component& opener)
 {
+    // The program the click is about, read before anything else (third review): a session a host restores during the
+    // click then advances the epoch past it, and every later step refuses with R25's message instead of judging a bank
+    // the click never saw (a restore can leave no user bank shown, which would read as a factory error).
+    const auto epoch = presets.programEpoch();
+    if (afterClickReadHook)
+        afterClickReadHook();
     if (! savesInPlace())
     {
+        if (presets.programEpoch() != epoch)
+        {
+            tell (m::kProgramChanged, m::MessageKind::NotSaved); // the click's program is gone: no window for another
+            return;
+        }
         saveAs (opener);
         return;
     }
     const int slot = presets.currentIndex();
     const auto name = presets.currentName();
-    const auto epoch = presets.programEpoch(); // the program the click was about (R25 made exact)
     const auto error = presets.storeInBank (slot, {}, epoch);
     if (error.isNotEmpty())
     {
