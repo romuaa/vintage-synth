@@ -345,7 +345,7 @@ TEST_CASE ("Saves: a read-only file is refused before anything is written; file 
         REQUIRE (vs::tsupport::adoptAsUserBank (pm, shownFile, "Shown").isEmpty());
         REQUIRE (pm.selectProgram (3));
         rig.setAll (randomProgram (rig.schema(), 5, "Mine").values);
-        REQUIRE (stateOf (rig).sound == keep.sound);
+        REQUIRE (sameValues (stateOf (rig).sound, keep.sound));
     }
 
     const auto refused = [&] (const juce::File& f, const std::function<juce::String()>& action)
