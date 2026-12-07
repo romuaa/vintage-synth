@@ -221,6 +221,20 @@ whose bank is missing).
   only R9 may show it unlinked instead of in a factory slot. Nothing here needs an owner decision on
   compatibility: **no format or state change is needed.**
 
+**Added on 2026-12-07 (owner decision F35)**
+
+- **R23.** Init has its own group in the Browser, apart from saving: heading "Start from
+  scratch", button "New blank program". It is not a way to save, and it no longer sits under "Save
+  the program". (Owner, 2026-12-07, F35.)
+- **R24.** An action that replaces the whole current sound with something the user did not pick
+  from the grid asks first when the current program is changed: "New blank program" and loading a
+  bank file (the top bar's "Load... > Bank file...", the Browser's "Load bank file..." and the bank
+  chooser's "Load bank file..."; bug B-4). The question names the program: 'Discard your unsaved
+  changes to "Copper Fanfare"?', with the buttons "Discard changes" and "Cancel"; Cancel is the
+  default and changes nothing. An unchanged program is replaced without a question. The question
+  is the editor's: the manager's functions and a host's calls do not ask. The question never blocks
+  the host (no modal loop). (Owner, 2026-12-07, F35.)
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."
@@ -294,7 +308,8 @@ Picture: `04-browser-factory-changed.png`. Changes against today (`07-browser.pn
 | Bank chooser button | "Factory (read-only)" or the bank's name | "Factory (cannot be changed)" or "Your bank: My Bank" |
 | Bank chooser menu | Factory (read-only); the user bank (greyed); Load bank file... | Factory (cannot be changed); Your bank: My Bank (greyed, ticked); --; Load bank file...; New bank file... |
 | Current program line (new; under the grid, full width) | none | the sentence of the table below |
-| Section "Your programs" | Save, Save as..., Init (blank) | heading "Save the program", same buttons |
+| Section "Your programs" | Save, Save as..., Init (blank) | heading "Save the program"; buttons Save, Save as... |
+| Section "Start from scratch" (new; R23) | "Init (blank)" under "Your programs" | its own heading "Start from scratch"; button "New blank program"; asks first when the program is changed (R24) |
 | Section "Tone files (the part you are editing)" | Save tone..., Load tone file... | heading "One part's sound (tone file): Lower"; buttons "Save tone file...", "Load tone file..." |
 | Section "Banks" | Import..., Export bank... | heading "Banks (64 programs)"; buttons "Load bank file...", "Save a copy..." |
 | Note under the panel | "Factory programs are read-only: Save as... stores a copy in your user area." (factory only) | factory: "Factory programs cannot be changed. Save keeps your version as your own program." Your bank: "Your bank 'My Bank' (My Bank.vsbank). Save writes into it." |
@@ -372,7 +387,7 @@ IDs that exist keep their ID; new ones are marked.
 
 - `ui.save`: Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version.
 - `ui.save_as`: Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed.
-- `ui.init`: Sets every parameter to its default. In your bank it stays in its slot, ready for Save; a factory slot is left unchanged.
+- `ui.init` ("New blank program"): Starts a new sound: every parameter goes to its default. Nothing is saved or stored; unsaved changes are asked about first.
 - `ui.bank`: The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours.
 - `ui.import_bank` ("Load bank file..."): Shows a bank file of yours in the grid and loads its first program.
 - `ui.export_bank` ("Save a copy..."): Writes the 64 programs of the bank shown to a new bank file. The grid keeps showing this bank.
