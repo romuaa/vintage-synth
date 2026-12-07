@@ -272,6 +272,28 @@ for the owner's review; `docs/decisions.md`)
   announced when it changes; the factory line of the Save window is a readable text element; the
   part switch is a group of radio buttons (9.2.2).
 
+**Added on 2026-12-08 after the second review of the editor step**
+
+- **R25, made exact.** "The program it was opened for" is checked inside the manager, in the same
+  step that captures the sound for the save: a save names the program it expects, and the manager
+  refuses when another program is current ("The program changed; nothing was saved."). A window
+  that R29 opens again belongs to the program of the window it replaces: when that program is no
+  longer current, no window opens and R25's message is shown. A place that is no longer offered is
+  never replaced by another one silently: the window says "Your bank is not available now; choose
+  where to save." above the places.
+- **R26, made exact.** A message is measured before it is shown. When it is wider than the help
+  row, its names (program, bank, file) are shortened further in the middle, then the folder part
+  is dropped, until it fits; the end of the sentence is never cut.
+- **Message labels.** The help row's label is "SAVED" before a confirmation only; "NOT SAVED"
+  before "The program changed; nothing was saved." and the two "changed; nothing was saved"
+  texts; "NOTE" before the warning of R19 and every other message.
+- **Loading a bank file after the program changed.** When the program was replaced while the bank
+  file dialog of R24 was open, nothing is loaded and the help row says: "The program changed;
+  no bank was loaded."
+- **Errors.** An error window belongs to the editor: it closes with it and never blocks an editor
+  opened later.
+- The place rows of the Save window shorten a long bank name in the middle, as confirmations do.
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."
