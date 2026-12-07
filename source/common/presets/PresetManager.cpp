@@ -30,6 +30,22 @@ bool parseFlag (const juce::var& v, bool fallback)
         return false;
     return fallback;
 }
+
+/** Counts a write in progress (PresetManager::applying) for the scope; declared before the ApplyGate hold so
+    that it ends after it, as the explicit calls did. Not copyable or movable. */
+class ApplyingScope
+{
+public:
+    explicit ApplyingScope (std::atomic<int>& c) noexcept : counter (c) { counter.fetch_add (1, std::memory_order_acq_rel); }
+    ~ApplyingScope() noexcept { counter.fetch_sub (1, std::memory_order_acq_rel); }
+    ApplyingScope (const ApplyingScope&) = delete;
+    ApplyingScope& operator= (const ApplyingScope&) = delete;
+    ApplyingScope (ApplyingScope&&) = delete;
+    ApplyingScope& operator= (ApplyingScope&&) = delete;
+
+private:
+    std::atomic<int>& counter;
+};
 } // namespace
 
 Locations Locations::userDefault (const juce::String& product)
@@ -198,8 +214,8 @@ void PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
     // note (it acknowledges at the start of its next block, or we give up when no audio runs)
     // 3. write all the parameters, then let the audio thread read them at once. See ApplyGate.h.
     const juce::ScopedLock w (writer);
-    applying.fetch_add (1, std::memory_order_acq_rel);
-    gate.beginHold();
+    const ApplyingScope scope (applying); // ends after the hold, as before
+    const ApplyGate::ScopedHold hold (gate); // ends the hold also if something below throws
     lastAcknowledged.store (gate.requestReleaseAndWait(), std::memory_order_relaxed);
     for (const int i : indices)
     {
@@ -217,19 +233,15 @@ void PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
     if (tableUpdates != nullptr)
         commitTables (*tableUpdates); // same hold: a block reads the parameters and the tables as one set
     resyncLastValues();
-    gate.endHold();
-    applying.fetch_sub (1, std::memory_order_acq_rel);
 }
 
 void PresetManager::withParametersHeld (const std::function<void()>& restore)
 {
     const juce::ScopedLock w (writer);
-    applying.fetch_add (1, std::memory_order_acq_rel);
-    gate.beginHold();
+    const ApplyingScope scope (applying);
+    const ApplyGate::ScopedHold hold (gate);
     restore();
     resyncLastValues();
-    gate.endHold();
-    applying.fetch_sub (1, std::memory_order_acq_rel);
 }
 
 juce::String PresetManager::partLabel (int tone) const
@@ -369,11 +381,11 @@ juce::String PresetManager::setTable (int part, const std::vector<std::string>& 
         contentChanged = ! sameTable (old, u.lines); // two parses, outside `lock` (host threads read names under it)
         std::vector<TableUpdate> updates;
         updates.push_back (std::move (u)); // allocated before the hold
-        applying.fetch_add (1, std::memory_order_acq_rel);
-        gate.beginHold();
-        commitTables (updates);
-        gate.endHold();
-        applying.fetch_sub (1, std::memory_order_acq_rel);
+        {
+            const ApplyingScope scope (applying);
+            const ApplyGate::ScopedHold hold (gate);
+            commitTables (updates);
+        }
         if (contentChanged)
             modified.store (true, std::memory_order_relaxed);
     }

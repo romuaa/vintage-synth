@@ -134,6 +134,22 @@ public:
 
     std::uint32_t blocksStarted() const noexcept { return heartbeat.load (std::memory_order_relaxed); }
 
+    /** beginHold() now, endHold() when the scope ends, also when the code in between throws (the
+        exception itself still propagates). Message or host thread only. */
+    class ScopedHold
+    {
+    public:
+        explicit ScopedHold (ApplyGate& g) noexcept : gate (g) { gate.beginHold(); }
+        ~ScopedHold() noexcept { gate.endHold(); }
+        ScopedHold (const ScopedHold&) = delete;
+        ScopedHold& operator= (const ScopedHold&) = delete;
+        ScopedHold (ScopedHold&&) = delete;
+        ScopedHold& operator= (ScopedHold&&) = delete;
+
+    private:
+        ApplyGate& gate;
+    };
+
 private:
     bool isAcknowledged (std::uint32_t id) const noexcept
     {

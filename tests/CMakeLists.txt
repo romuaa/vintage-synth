@@ -96,7 +96,8 @@ target_sources(VintageSynthTests PRIVATE
     preset_unit/PresetTableFormatTests.cpp
     preset_unit/PresetTableManagerTests.cpp
     preset_unit/PresetTableGenerationTests.cpp
-    preset_unit/PresetBrowserApiTests.cpp)
+    preset_unit/PresetBrowserApiTests.cpp
+    preset_unit/PresetHoldGuardTests.cpp)
 target_compile_definitions(VintageSynthTests PRIVATE VS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 # M7a custom editor (docs/architecture.md 9.6): models, help texts, UI feed, UI state, filter curve,
