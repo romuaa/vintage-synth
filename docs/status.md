@@ -8,6 +8,14 @@ first when resuming.
 
 **RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
 updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
+- **In flight beside B-2 (2026-12-07): T-14, the workflow cleanup**, branch
+  `tasks/t14-workflows`. The shell of `build.yml` is now scripts under `scripts/ci/`; an
+  independent review compared every job's old and new steps and found no change in what
+  runs; its seven small points are fixed. **Not verified yet:** no CI run on the branch.
+  The confirming run must be `targets=all` with `tests=full` (the macOS row and the slow
+  step changed too). The release path (`pack`, `zip-smoke`, `package`) runs only with
+  `release=true`; until a release run it rests on the review's text comparison. The
+  validator's build step runs only on a cache miss.
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
   the draft). Tag `v0.10.0` points at `1497c88` (checked with `git ls-remote --tags
