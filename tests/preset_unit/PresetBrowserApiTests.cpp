@@ -232,12 +232,14 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
     {
         const auto before = rig.raw();
         actions.loadProgramFile();
-        actions.saveProgramAs();
+        actions.saveProgramFile();
         actions.loadBankFile();
-        actions.saveBankAs();
+        actions.saveBankCopy();
         actions.loadToneFile (0);
-        actions.saveToneAs (1);
-        CHECK (dialogs.requests.size() == 6);
+        actions.saveToneFile (1);
+        actions.saveIntoNewBank ("New");
+        actions.saveIntoBankFile ("Into");
+        CHECK (dialogs.requests.size() == 8);
         CHECK (dialogs.errors.isEmpty());
         CHECK (sameValues (rig.raw(), before));
         CHECK_FALSE ((rig.temp / "Programs").exists());
@@ -245,7 +247,7 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
     SECTION ("program: saved with the extension added, loaded back")
     {
         dialogs.answer = rig.temp / "mine"; // no extension chosen
-        actions.saveProgramAs();
+        actions.saveProgramFile();
         REQUIRE (dialogs.errors.isEmpty());
         CHECK (dialogs.requests.back().save);
         CHECK (dialogs.requests.back().extension == ".vsprog");
@@ -262,7 +264,7 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
     SECTION ("tone: saved from and loaded into a chosen part")
     {
         dialogs.answer = rig.temp / "t";
-        actions.saveToneAs (0);
+        actions.saveToneFile (0);
         REQUIRE (dialogs.errors.isEmpty());
         const auto file = (rig.temp / "t").withFileExtension (".vstone");
         REQUIRE (file.existsAsFile());
@@ -280,7 +282,7 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
         const auto generation = pm.bankGeneration();
         const auto bankName = pm.bankName();
         dialogs.answer = (rig.temp / "Banks").getChildFile ("b");
-        actions.saveBankAs();
+        actions.saveBankCopy();
         REQUIRE (dialogs.errors.isEmpty());
         CHECK (pm.bankStatus() == BankStatus::Factory);
         CHECK (pm.bankName() == bankName);
@@ -311,51 +313,81 @@ TEST_CASE ("PresetActions: program, bank and tone files through a test dialog; a
     }
 }
 
-TEST_CASE ("PresetActions: save stores in place in a user bank and asks elsewhere; store into a chosen slot", "[presets][browser][actions]")
+TEST_CASE ("PresetActions: Save stores in place only in a slot of your bank (R11); elsewhere it opens the Save window and writes nothing", "[presets][browser][actions][save]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
     PresetActions actions (pm);
     FakeDialogs dialogs;
     dialogs.install (actions);
+    juce::StringArray messages;
+    actions.setMessageHandler ([&messages] (const juce::String& m) { messages.add (m); });
+    int windows = 0;
+    juce::Component* openedBy = nullptr;
+    actions.setSaveWindowOpener ([&] (juce::Component& opener) {
+        ++windows;
+        openedBy = &opener;
+    });
     juce::Component anchor;
 
-    // Factory bank: Save has nowhere to store; the "Save as" choices go to a dialog.
+    // Factory bank: nothing to store into. Save opens the window (as "Save as..."), no dialog, no file, no message.
     CHECK_FALSE (actions.savesInPlace());
-    actions.handleSaveAsChoice (0);
+    rig.set ("lower.vcf.cutoff", 0.3f);
+    actions.save (anchor);
+    CHECK (windows == 1);
+    CHECK (openedBy == &anchor);
+    actions.saveAs (anchor);
+    CHECK (windows == 2);
     CHECK (dialogs.requests.empty());
-    actions.handleSaveAsChoice (1);
-    actions.handleSaveAsChoice (2);
-    REQUIRE (dialogs.requests.size() == 2);
-    CHECK (dialogs.requests[0].extension == ".vsprog");
-    CHECK (dialogs.requests[1].extension == ".vsbank");
-    actions.handleSaveAsChoice (100); // a slot of a bank that is read-only: refused with a message
+    CHECK (dialogs.errors.isEmpty());
+    CHECK (messages.isEmpty());
+    CHECK_FALSE ((rig.temp / "Banks").exists());
+    CHECK_FALSE ((rig.temp / "Programs").exists());
+    // A slot of the factory bank is refused with the manager's message (the window never offers it, R12).
+    actions.storeInSlot (0, "Mine");
     REQUIRE (dialogs.errors.size() == 1);
+    CHECK (dialogs.errors[0] == "Factory programs cannot be changed. Use Save to keep your version as your own program.");
+    CHECK (messages.isEmpty());
     CHECK (pm.isFactoryBank());
 
     const auto bank = makeUserBank (rig);
     CHECK (actions.savesInPlace());
-    // Save: the current sound goes into the current slot and the file is written at once.
+    // Save: the current sound goes into the current slot, the file is written at once, no window opens, and it says so.
     REQUIRE (pm.selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.123f);
     REQUIRE (pm.renameProgram (3, "Edited Three").isEmpty());
     CHECK (pm.isModified());
     actions.save (anchor);
+    CHECK (windows == 2);
     CHECK (dialogs.errors.size() == 1); // no new error
     CHECK_FALSE (pm.isModified());
+    REQUIRE (messages.size() == 1);
+    CHECK (messages[0] == "Saved \"Edited Three\" into A4 of your bank \"My Bank\".");
     PresetRig other;
     REQUIRE (other.presets().loadBankFile (bank.file).isEmpty());
     CHECK (other.presets().programName (3) == "Edited Three");
 
-    // "Store in slot": any slot of the user bank, by menu id 100 + slot.
+    // Into another slot of your bank (the window's "Into your bank"): named, replacing what was there.
     rig.set ("lower.vcf.cutoff", 0.9f);
-    actions.handleSaveAsChoice (100 + 20);
+    const auto replaced = pm.programName (20);
+    actions.storeInSlot (20, "Into C5", pm.bankGeneration());
     CHECK (dialogs.errors.size() == 1);
     CHECK (pm.currentIndex() == 20);
+    CHECK (pm.currentName() == "Into C5");
+    REQUIRE (messages.size() == 2);
+    CHECK (messages[1] == "Saved \"Into C5\" into C5 of your bank \"My Bank\", replacing \"" + replaced + "\". Current program: C5.");
     PresetRig third;
     REQUIRE (third.presets().loadBankFile (bank.file).isEmpty());
     REQUIRE (third.presets().selectProgram (20));
     CHECK (third.get ("lower.vcf.cutoff") == Approx (0.9f).margin (0.01));
+
+    // Without a window (an editor that has none): Save as falls back to the program file dialog; nothing before it.
+    PresetActions bare (pm);
+    FakeDialogs bareDialogs;
+    bareDialogs.install (bare);
+    bare.saveAs (anchor);
+    REQUIRE (bareDialogs.requests.size() == 1);
+    CHECK (bareDialogs.requests[0].extension == ".vsprog");
 
     // Detached (the session's bank was not found): Save does not store in place.
     PresetRig a;
@@ -382,9 +414,10 @@ TEST_CASE ("PresetActions: menu results of 0 or after the owner is gone do nothi
         FakeDialogs dialogs;
         dialogs.install (actions);
         actions.handleLoadChoice (0);
-        actions.handleSaveChoice (0);
-        actions.handleSaveAsChoice (0);
+        // The slot menu of a bank file of yours, dismissed: nothing is read or written.
+        PresetActions::handleBankFileSlotResult (&actions, rig.temp / "none.vsbank", 0, {}, "X");
         CHECK (dialogs.requests.empty());
+        CHECK (dialogs.errors.isEmpty());
         // A dialog that is still open when the owner goes away.
         actions.setFileSource ([&pending] (const PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { pending = std::move (done); });
         actions.loadProgramFile();

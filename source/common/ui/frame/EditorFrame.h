@@ -89,6 +89,27 @@ public:
     void closeOutputPopover();
     bool isOutputPopoverOpen() const { return popover.isVisible(); }
 
+    /** A timed message in the help line (docs/architecture.md 6b.6, R13): shown for `ms` milliseconds or until
+        another control is hovered or focused, whichever comes first. */
+    void showMessage (const juce::String& text, int ms);
+    bool isShowingMessage() const noexcept { return helpLine.isMessage(); }
+    /** How long the message shown now stays (0: none). */
+    int messageMilliseconds() const noexcept;
+    /** Ends the message (its timer does this): the help line shows the hovered control's help, or the page hint. */
+    void endMessage();
+
+    /** A dialog inside the editor window (the Save window), built like the output popover but modal: the frame
+        behind it is dimmed and takes no clicks. One at a time (opening one closes the other and the popover). The
+        dialog gets the keyboard focus; closeDialog() gives it back to `returnFocusTo` if that is still there. A
+        closed dialog is kept (hidden, not a child) until the next one opens or the frame goes, so it may close
+        itself from inside one of its own callbacks. */
+    void openDialog (std::unique_ptr<juce::Component> dialog, juce::Component* returnFocusTo);
+    void closeDialog();
+    juce::Component* getDialog() const noexcept { return dialog.get(); }
+    bool isDialogOpen() const noexcept { return dialog != nullptr; }
+    /** The control closeDialog() last gave the focus back to (tests). */
+    juce::Component* lastFocusReturn() const noexcept { return focusReturnedTo.getComponent(); }
+
     HelpLine& getHelpLine() noexcept { return helpLine; }
     HelpBubble& getHelpBubble() noexcept { return bubble; }
     OutputMeter& getMeter() noexcept { return meter; }
@@ -115,6 +136,7 @@ public:
 private:
     class LimitChip;
     class Scrim;
+    class MessageTimer;
 
     void timerCallback() override;
     void globalFocusChanged (juce::Component* focused) override;
@@ -139,8 +161,11 @@ private:
     juce::TextButton chevron { "v" }, sizeButton { "Size" };
     HelpLine helpLine;
     HelpBubble bubble;
-    std::unique_ptr<Scrim> scrim;
+    std::unique_ptr<Scrim> scrim, dialogScrim;
     OutputPopover popover;
+    std::unique_ptr<juce::Component> dialog, closedDialog;
+    juce::Component::SafePointer<juce::Component> returnFocus, focusReturnedTo;
+    std::unique_ptr<MessageTimer> messageTimer;
     struct PageEntry
     {
         int page, part; // part -1: a global page (one component for both parts)

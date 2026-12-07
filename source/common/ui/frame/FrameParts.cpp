@@ -328,9 +328,20 @@ void HelpLine::show (const juce::String& label, const juce::String& t)
 
 void HelpLine::showHint (const juce::String& hint)
 {
-    if (hint == text)
+    if (hint == text && ! message)
         return;
+    message = false;
     text = hint;
+    setDescription (text);
+    repaint();
+    if (auto* h = getAccessibilityHandler())
+        h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+}
+
+void HelpLine::showMessage (const juce::String& m)
+{
+    text = m;
+    message = true;
     setDescription (text);
     repaint();
     if (auto* h = getAccessibilityHandler())
@@ -363,7 +374,7 @@ void HelpLine::paint (juce::Graphics& g)
     }
     g.setFont (fonts.smallBold);
     g.setColour (colour (Tok::AccentGlobal));
-    g.drawText (helpWord, r.removeFromLeft (40.0f), juce::Justification::centredLeft, false);
+    g.drawText (message ? savedWord : helpWord, r.removeFromLeft (message ? 52.0f : 40.0f), juce::Justification::centredLeft, false);
     g.setColour (colour (Tok::TextPrimary));
     g.setFont (fonts.text);
     g.drawText (text, r, juce::Justification::centredLeft, true);

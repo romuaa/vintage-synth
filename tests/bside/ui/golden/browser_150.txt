@@ -46,8 +46,9 @@ Editor 0 0 1360 784
       Save 12 340 156 32
       Save as... 180 340 156 32
       Init (blank) 12 380 156 32
-      Save tone... 12 440 156 32
+      Save tone file... 12 440 156 32
       Load tone file... 180 440 156 32
-      Import... 12 500 156 32
-      Export bank... 180 500 156 32
+      Load bank file... 12 500 156 32
+      Save a copy... 180 500 156 32
       Step speed (table): No table 12 114 324 46
+    browser.current 12 674 1224 30

@@ -76,12 +76,7 @@ PresetBar::PresetBar (PresetManager& manager) : presets (manager), actions (mana
     next.onClick = [this] { presets.selectNext(); };
     init.onClick = [this] { presets.initialise(); };
     load.onClick = [this] { actions.showLoadMenu (load); };
-    save.onClick = [this] {
-        if (smartSave)
-            actions.save (save); // the Vintage bar: store in place, else the Save as menu (docs/architecture.md 9.3.7)
-        else
-            actions.showSaveMenu (save);
-    };
+    save.onClick = [this] { actions.save (save); }; // in place into the user's bank, else the Save window (6b.6, R11)
     nameButton->onClick = [this] { showProgramMenu(); };
     previous.setTooltip ("Previous program");
     next.setTooltip ("Next program");

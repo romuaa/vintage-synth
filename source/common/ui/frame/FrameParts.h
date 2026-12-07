@@ -118,6 +118,9 @@ public:
     explicit HelpLine (const Theme& t);
     void show (const juce::String& label, const juce::String& text);
     void showHint (const juce::String& hint);
+    /** A message (a save's confirmation, docs/architecture.md 6b.6 R13): `text` after the word "SAVED" instead of "HELP". */
+    void showMessage (const juce::String& message);
+    bool isMessage() const noexcept { return message; }
     juce::String getText() const { return text; }
     /** A warning kept at the right of the row (empty: none), e.g. "Upper is not heard ...". */
     void setBanner (const juce::String& warning);
@@ -127,8 +130,9 @@ public:
 
 private:
     PaintFonts fonts;
-    const juce::String helpWord { "HELP" };
+    const juce::String helpWord { "HELP" }, savedWord { "SAVED" };
     juce::String text, banner;
+    bool message = false;
 };
 
 /** The hover bubble (600 ms after the pointer rests on a control), max 320 px wide. */

@@ -46,7 +46,8 @@ Editor 0 0 1360 784
       Save 12 310 156 32
       Save as... 180 310 156 32
       Init (blank) 12 350 156 32
-      Save tone... 12 418 156 32
+      Save tone file... 12 418 156 32
       Load tone file... 180 418 156 32
-      Import... 12 486 156 32
-      Export bank... 180 486 156 32
+      Load bank file... 12 486 156 32
+      Save a copy... 180 486 156 32
+    browser.current 12 674 1224 30

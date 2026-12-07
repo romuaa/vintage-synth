@@ -1,10 +1,18 @@
 #include "common/presets/PresetActions.h"
 
+#include "common/presets/PresetFiles.h"
+#include "common/presets/PresetFormat.h"
+#include "common/ui/models/SaveModel.h"
+
 namespace vs::presets
 {
 namespace
 {
+namespace m = ui::model;
+
 juce::String capitalised (const juce::String& s) { return s.substring (0, 1).toUpperCase() + s.substring (1); }
+std::string str (const juce::String& s) { return s.toStdString(); }
+juce::String text (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 } // namespace
 
 PresetActions::PresetActions (PresetManager& manager) : presets (manager) {}
@@ -19,6 +27,24 @@ void PresetActions::report (const juce::String& error)
         onError (error);
     else
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Presets", error);
+}
+
+void PresetActions::confirm (const juce::String& message)
+{
+    if (message.isNotEmpty() && onMessage)
+        onMessage (message);
+}
+
+juce::String PresetActions::partName (int part) const
+{
+    const auto& schema = presets.getSchema();
+    return part >= 0 && part < schema.numTones() ? capitalised (schema.toneKey (part)) : juce::String ("Lower");
+}
+
+juce::String PresetActions::folderText (const juce::File& file, const juce::File& usualFolder, const juce::String& usualName)
+{
+    const auto parent = file.getParentDirectory();
+    return (parent == usualFolder ? usualName : parent.getFileName()) + " folder";
 }
 
 void PresetActions::request (const FileRequest& r, std::function<void (const juce::File&)> onChosen)
@@ -59,125 +85,291 @@ void PresetActions::chooseAndLoad (const juce::String& title, const juce::File& 
     });
 }
 
-void PresetActions::chooseAndSave (const juce::String& title, const juce::File& folder, const juce::String& extension,
-                                   std::function<juce::String (const juce::File&)> action)
+void PresetActions::chooseAndSave (const juce::String& title, const juce::File& folder, const juce::String& extension, const juce::String& suggested,
+                                   std::function<juce::String (const juce::File&)> action, std::function<juce::String (const juce::File&)> confirmation)
 {
     FileRequest r;
     r.save = true;
     r.title = title;
     r.folder = folder;
     r.extension = extension;
-    r.suggestedName = presets.currentName();
-    request (r, [weak = juce::WeakReference<PresetActions> (this), extension, run = std::move (action)] (const juce::File& chosen) {
+    r.suggestedName = suggested;
+    request (r, [weak = juce::WeakReference<PresetActions> (this), extension, run = std::move (action),
+                 say = std::move (confirmation)] (const juce::File& chosen) {
         if (weak == nullptr)
             return;
         auto f = chosen;
         if (! f.hasFileExtension (extension))
             f = f.withFileExtension (extension);
-        weak->report (run (f));
+        const auto error = run (f);
+        if (error.isNotEmpty())
+            weak->report (error); // also "written, but a session was restored meanwhile": never a confirmation
+        else if (say)
+            weak->confirm (say (f));
     });
 }
 
-// The file actions run later, from a callback that has checked this object still exists; they reach
-// the manager through a plain reference: the processor (which owns it) outlives every editor.
+// ---- Loading. The actions run later, from a callback that has checked this object still exists; they reach the
+// manager through a plain reference: the processor (which owns it) outlives every editor. ----
+
 void PresetActions::loadProgramFile()
 {
     auto& pm = presets;
-    chooseAndLoad ("Load program", pm.getLocations().programs(), "*" + pm.getSchema().instrument().programExtension,
-                   [&pm] (const juce::File& f) { return pm.loadProgramFile (f); });
+    chooseAndLoad (text (m::titleLoadProgram()), pm.getLocations().programs(), "*" + pm.getSchema().instrument().programExtension,
+                   [this, &pm] (const juce::File& f) {
+                       auto e = pm.loadProgramFile (f);
+                       if (e.isEmpty() && onProgramFile)
+                           onProgramFile();
+                       return e;
+                   });
 }
 
 void PresetActions::loadBankFile()
 {
     auto& pm = presets;
-    chooseAndLoad ("Load bank", pm.getLocations().banks(), "*" + pm.getSchema().instrument().bankExtension,
+    chooseAndLoad (text (m::titleLoadBank (pm.bankSize())), pm.getLocations().banks(), "*" + pm.getSchema().instrument().bankExtension,
                    [&pm] (const juce::File& f) { return pm.loadBankFile (f); });
 }
 
 void PresetActions::loadToneFile (int part)
 {
     auto& pm = presets;
-    chooseAndLoad ("Load tone", pm.getLocations().tones(), "*" + pm.getSchema().instrument().toneExtension,
+    chooseAndLoad (text (m::titleLoadTone (str (partName (part)))), pm.getLocations().tones(), "*" + pm.getSchema().instrument().toneExtension,
                    [&pm, part] (const juce::File& f) { return pm.loadToneFile (f, part); });
 }
 
-void PresetActions::saveProgramAs()
-{
-    auto& pm = presets;
-    chooseAndSave ("Save program", pm.getLocations().programs(), pm.getSchema().instrument().programExtension,
-                   [&pm] (const juce::File& f) { return pm.saveProgramFile (f, f.getFileNameWithoutExtension()); });
-}
-
-void PresetActions::saveBankAs()
-{
-    auto& pm = presets;
-    chooseAndSave ("Save bank", pm.getLocations().banks(), pm.getSchema().instrument().bankExtension,
-                   [&pm] (const juce::File& f) { return pm.saveBankCopy (f, f.getFileNameWithoutExtension()); });
-}
-
-void PresetActions::saveToneAs (int part)
-{
-    auto& pm = presets;
-    chooseAndSave ("Save tone", pm.getLocations().tones(), pm.getSchema().instrument().toneExtension,
-                   [&pm, part] (const juce::File& f) { return pm.saveToneFile (f, part, f.getFileNameWithoutExtension()); });
-}
+// ---- Saving ----
 
 bool PresetActions::savesInPlace() const
 {
     return presets.bankStatus() == BankStatus::User && ! presets.isDetached();
 }
 
-void PresetActions::save (juce::Component& anchor)
+void PresetActions::save (juce::Component& opener)
 {
-    if (savesInPlace())
-        report (presets.storeInBank (presets.currentIndex()));
+    if (! savesInPlace())
+    {
+        saveAs (opener);
+        return;
+    }
+    const int slot = presets.currentIndex();
+    const auto name = presets.currentName();
+    const auto error = presets.storeInBank (slot);
+    if (error.isNotEmpty())
+        report (error);
     else
-        showSaveAsMenu (anchor);
+        confirm (text (m::savedInPlace (str (name), str (presets.positionName (slot)), str (presets.bankName()))));
 }
+
+void PresetActions::saveAs (juce::Component& opener)
+{
+    lastOpener = &opener;
+    if (openSaveWindow)
+        openSaveWindow (opener);
+    else
+        saveProgramFile(); // no window (an editor without one): the program file dialog; nothing is written before it
+}
+
+void PresetActions::storeInSlot (int slot, const juce::String& name, std::optional<std::uint32_t> generation)
+{
+    if (bankChangedSince (generation, m::kBankChanged))
+        return;
+    const bool wasLinked = ! presets.isDetached() && presets.bankStatus() == BankStatus::User;
+    const int wasSlot = presets.currentIndex();
+    const auto replaced = presets.programName (slot);
+    const auto stored = name.isNotEmpty() ? name : presets.currentName();
+    const auto error = presets.storeInBank (slot, name);
+    if (error.isNotEmpty())
+    {
+        report (error);
+        return;
+    }
+    const auto position = str (presets.positionName (slot));
+    const auto bank = str (presets.bankName());
+    // The name as the manager stored it (it cleans names), which is the current program's name now.
+    const auto savedName = str (presets.currentName().isNotEmpty() ? presets.currentName() : stored);
+    confirm (text (wasLinked && wasSlot == slot ? m::savedInPlace (savedName, position, bank) : m::savedIntoYourBank (savedName, position, bank, str (replaced))));
+}
+
+std::vector<std::string> PresetActions::existingBankNames() const
+{
+    std::vector<std::string> names;
+    const auto folder = presets.getLocations().banks();
+    if (folder.isDirectory())
+        for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*" + presets.getSchema().instrument().bankExtension))
+            names.push_back (str (f.getFileNameWithoutExtension()));
+    return names;
+}
+
+void PresetActions::saveIntoNewBank (const juce::String& name)
+{
+    auto& pm = presets;
+    const auto& inst = pm.getSchema().instrument();
+    const auto programName = name.isNotEmpty() ? name : pm.currentName();
+    const auto previous = pm.bankStatus() == BankStatus::User ? pm.bankName() : juce::String();
+    const auto banks = pm.getLocations().banks();
+    chooseAndSave (
+        text (m::titleNewBank (pm.bankSize())), banks, inst.bankExtension, text (m::newBankName (existingBankNames())),
+        [&pm, programName] (const juce::File& f) { return pm.createBankFile (f, f.getFileNameWithoutExtension(), 0, programName); },
+        [&pm, previous, banks] (const juce::File& f) {
+            const auto t = m::savedIntoNewBank (str (pm.currentName()), str (pm.positionName (0)), str (pm.bankName()),
+                                                str (folderText (f, banks, "Banks")), str (previous));
+            return text (m::withBanksWarning (t, f.getParentDirectory() != banks));
+        });
+}
+
+juce::StringArray PresetActions::bankFileNames (const juce::File& file, juce::String& error) const
+{
+    const auto& schema = presets.getSchema();
+    std::string data;
+    error = readPresetFile (file, schema.instrument().fileCap(), true, data);
+    if (error.isNotEmpty())
+        return {};
+    auto parsed = parseBank (schema, data);
+    if (! parsed.ok)
+    {
+        error = file.getFileName() + ": " + parsed.error;
+        return {};
+    }
+    juce::StringArray names;
+    for (int s = 0; s < presets.bankSize(); ++s)
+        names.add (static_cast<size_t> (s) < parsed.value.programs.size() ? parsed.value.programs[static_cast<size_t> (s)].meta.name : juce::String ("Init"));
+    return names;
+}
+
+void PresetActions::saveIntoBankFile (const juce::String& name)
+{
+    auto& pm = presets;
+    const auto programName = name.isNotEmpty() ? name : pm.currentName();
+    FileRequest r;
+    r.title = text (m::titleIntoBankFile (str (programName)));
+    r.folder = pm.getLocations().banks();
+    r.pattern = "*" + pm.getSchema().instrument().bankExtension;
+    request (r, [weak = juce::WeakReference<PresetActions> (this), programName] (const juce::File& f) {
+        if (weak != nullptr)
+            weak->showBankFileSlots (f, programName);
+    });
+}
+
+void PresetActions::showBankFileSlots (const juce::File& file, const juce::String& name)
+{
+    juce::String error;
+    const auto names = bankFileNames (file, error);
+    if (error.isNotEmpty())
+    {
+        report (error); // not a bank of this instrument: nothing changes (R17)
+        return;
+    }
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Save " + text (m::quoted (str (name))) + " into which slot? It replaces the program named.");
+    for (int s = 0; s < names.size(); ++s)
+        menu.addItem (s + 1, presets.positionName (s) + "  " + names[s]);
+    auto& anchor = lastOpener != nullptr ? *lastOpener.getComponent() : menuAnchor;
+    runMenu (std::move (menu), anchor, [weak = juce::WeakReference<PresetActions> (this), file, names, name] (int choice) {
+        handleBankFileSlotResult (weak, file, choice, names, name);
+    });
+}
+
+void PresetActions::handleBankFileSlotResult (juce::WeakReference<PresetActions> actions, const juce::File& file, int choice,
+                                              const juce::StringArray& shownNames, const juce::String& name)
+{
+    if (choice <= 0 || actions == nullptr)
+        return;
+    auto& self = *actions;
+    const int slot = choice - 1;
+    if (slot >= self.presets.bankSize() || slot >= shownNames.size())
+        return;
+    // The menu named the program it replaces (R14): if the file holds another one there by now, nothing is written.
+    juce::String error;
+    const auto now = self.bankFileNames (file, error);
+    if (error.isNotEmpty())
+    {
+        self.report (error);
+        return;
+    }
+    if (slot >= now.size() || now[slot] != shownNames[slot])
+    {
+        self.report ("The bank file changed; nothing was saved.");
+        return;
+    }
+    error = self.presets.storeInBankFile (file, slot, name);
+    if (error.isNotEmpty())
+    {
+        self.report (error);
+        return;
+    }
+    auto& pm = self.presets;
+    const auto t = m::savedIntoBankFile (str (pm.currentName()), str (pm.positionName (slot)), str (pm.bankName()), str (file.getFileName()));
+    self.confirm (text (m::withBanksWarning (t, file.getParentDirectory() != pm.getLocations().banks())));
+}
+
+void PresetActions::saveProgramFile (const juce::String& suggested)
+{
+    auto& pm = presets;
+    const auto programs = pm.getLocations().programs();
+    const auto name = suggested.isNotEmpty() ? suggested : pm.currentName();
+    chooseAndSave (
+        text (m::titleSaveProgram (str (name))), programs, pm.getSchema().instrument().programExtension, name,
+        [this, &pm] (const juce::File& f) {
+            auto e = pm.saveProgramFile (f, f.getFileNameWithoutExtension());
+            if (e.isEmpty() && onProgramFile)
+                onProgramFile();
+            return e;
+        },
+        [&pm, programs] (const juce::File& f) {
+            return text (m::savedProgramFile (str (pm.currentName()), str (f.getFileName()), str (folderText (f, programs, "Programs"))));
+        });
+}
+
+void PresetActions::saveToneFile (int part, const juce::String& suggested)
+{
+    auto& pm = presets;
+    const auto tones = pm.getLocations().tones();
+    const auto partText = partName (part);
+    const auto name = suggested.isNotEmpty() ? suggested : text (m::toneFileName (str (pm.currentName()), str (partText)));
+    chooseAndSave (
+        text (m::titleSaveTone (str (partText))), tones, pm.getSchema().instrument().toneExtension, name,
+        [&pm, part] (const juce::File& f) { return pm.saveToneFile (f, part, f.getFileNameWithoutExtension()); },
+        [partText, tones] (const juce::File& f) {
+            return text (m::savedToneFile (str (partText), str (f.getFileName()), str (folderText (f, tones, "Tones"))));
+        });
+}
+
+void PresetActions::saveBankCopy()
+{
+    auto& pm = presets;
+    const auto banks = pm.getLocations().banks();
+    const auto bank = pm.bankName();
+    chooseAndSave (
+        text (m::titleBankCopy (str (bank), pm.bankSize())), banks, pm.getSchema().instrument().bankExtension, text (m::bankCopyName (str (bank))),
+        [&pm] (const juce::File& f) { return pm.saveBankCopy (f, f.getFileNameWithoutExtension()); },
+        [&pm, bank, banks] (const juce::File& f) {
+            const auto changed = pm.isModified() ? str (pm.currentName()) : std::string();
+            const auto t = m::savedBankCopy (str (bank), str (f.getFileName()), str (folderText (f, banks, "Banks")), changed);
+            return text (m::withBanksWarning (t, f.getParentDirectory() != banks));
+        });
+}
+
+// ---- The Load menu ----
 
 void PresetActions::showLoadMenu (juce::Component& target)
 {
+    // The grey text on the right says what each kind of file is (JUCE draws it where a shortcut would go).
+    const auto item = [] (int id, const juce::String& label, const juce::String& explanation) {
+        juce::PopupMenu::Item i (label);
+        i.itemID = id;
+        i.shortcutKeyDescription = explanation;
+        return i;
+    };
     juce::PopupMenu menu;
-    menu.addItem (1, "Program file...");
-    menu.addItem (2, "Bank file...");
+    menu.addItem (item (1, "Program file...", "both parts and all settings"));
+    menu.addItem (item (2, "Bank file...", juce::String (presets.bankSize()) + " programs, shown in the Browser"));
     menu.addSeparator();
     const auto& schema = presets.getSchema();
     for (int t = 0; t < schema.numTones(); ++t)
-        menu.addItem (10 + t, "Tone into " + capitalised (schema.toneKey (t)) + "...");
+        menu.addItem (item (10 + t, "Tone file into " + capitalised (schema.toneKey (t)) + "...", "one part's sound"));
 
     runMenu (std::move (menu), target, [weak = juce::WeakReference<PresetActions> (this)] (int choice) { handleLoadMenuResult (weak, choice); });
-}
-
-void PresetActions::showSaveMenu (juce::Component& target)
-{
-    juce::PopupMenu menu;
-    menu.addItem (1, "Program as...");
-    menu.addItem (2, "Bank as...");
-    menu.addItem (3, "Store in this slot (user banks)", presets.bankStatus() == BankStatus::User && ! presets.isDetached(), false);
-    menu.addSeparator();
-    const auto& schema = presets.getSchema();
-    for (int t = 0; t < schema.numTones(); ++t)
-        menu.addItem (10 + t, capitalised (schema.toneKey (t)) + " tone as...");
-
-    runMenu (std::move (menu), target,
-             [weak = juce::WeakReference<PresetActions> (this), gen = presets.bankGeneration()] (int choice) { handleSaveMenuResult (weak, choice, gen); });
-}
-
-void PresetActions::showSaveAsMenu (juce::Component& target)
-{
-    juce::PopupMenu menu;
-    menu.addItem (1, "Program file...");
-    menu.addItem (2, "Bank file (a copy of this bank)...");
-    if (presets.bankStatus() == BankStatus::User)
-    {
-        juce::PopupMenu slots;
-        for (int s = 0; s < presets.bankSize(); ++s)
-            slots.addItem (100 + s, presets.positionName (s) + "  " + presets.programName (s));
-        menu.addSeparator();
-        menu.addSubMenu ("Store in slot of this user bank", slots);
-    }
-    runMenu (std::move (menu), target,
-             [weak = juce::WeakReference<PresetActions> (this), gen = presets.bankGeneration()] (int choice) { handleSaveAsMenuResult (weak, choice, gen); });
 }
 
 void PresetActions::runMenu (juce::PopupMenu menu, juce::Component& target, std::function<void (int)> done, int minimumWidth)
@@ -187,7 +379,10 @@ void PresetActions::runMenu (juce::PopupMenu menu, juce::Component& target, std:
         menuRunner (std::move (menu), target, std::move (done));
         return;
     }
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target).withMinimumWidth (minimumWidth), std::move (done));
+    auto options = juce::PopupMenu::Options().withMinimumWidth (minimumWidth);
+    if (target.isShowing())
+        options = options.withTargetComponent (target);
+    menu.showMenuAsync (options, std::move (done));
 }
 
 bool PresetActions::bankChangedSince (std::optional<std::uint32_t> generation, const juce::String& message)
@@ -207,24 +402,6 @@ void PresetActions::handleLoadMenuResult (juce::WeakReference<PresetActions> act
     actions->handleLoadChoice (choice);
 }
 
-void PresetActions::handleSaveMenuResult (juce::WeakReference<PresetActions> actions, int choice, std::optional<std::uint32_t> generation)
-{
-    if (choice == 0 || actions == nullptr)
-        return;
-    if (choice == 3 && actions->bankChangedSince (generation, "The bank changed; nothing was saved."))
-        return;
-    actions->handleSaveChoice (choice);
-}
-
-void PresetActions::handleSaveAsMenuResult (juce::WeakReference<PresetActions> actions, int choice, std::optional<std::uint32_t> generation)
-{
-    if (choice == 0 || actions == nullptr)
-        return;
-    if (choice >= 100 && actions->bankChangedSince (generation, "The bank changed; nothing was saved."))
-        return;
-    actions->handleSaveAsChoice (choice);
-}
-
 void PresetActions::handleLoadChoice (int choice)
 {
     if (choice == 1)
@@ -235,35 +412,13 @@ void PresetActions::handleLoadChoice (int choice)
         loadToneFile (choice - 10);
 }
 
-void PresetActions::handleSaveChoice (int choice)
-{
-    if (choice == 1)
-        saveProgramAs();
-    else if (choice == 2)
-        saveBankAs();
-    else if (choice == 3)
-        report (presets.storeInBank (presets.currentIndex()));
-    else if (choice >= 10 && choice - 10 < presets.getSchema().numTones())
-        saveToneAs (choice - 10);
-}
-
-void PresetActions::handleSaveAsChoice (int choice)
-{
-    if (choice == 1)
-        saveProgramAs();
-    else if (choice == 2)
-        saveBankAs();
-    else if (choice >= 100 && choice - 100 < presets.bankSize())
-        storeInSlot (choice - 100);
-}
-
 std::vector<ui::model::SlotInfo> slotInfos (const PresetManager& presets)
 {
     std::vector<ui::model::SlotInfo> list;
     for (int s = 0; s < presets.bankSize(); ++s)
     {
-        const auto m = presets.slotMeta (s);
-        list.push_back ({ m.name.toStdString(), m.category.toStdString() });
+        const auto meta = presets.slotMeta (s);
+        list.push_back ({ meta.name.toStdString(), meta.category.toStdString() });
     }
     return list;
 }

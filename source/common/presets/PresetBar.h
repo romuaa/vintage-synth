@@ -1,7 +1,7 @@
 #pragma once
 
-// A plain preset bar until the custom UI exists (M7): bank and position, program name with a
-// modified marker, previous / next, Load, Save and Init menus. All logic lives in PresetManager;
+// The preset bar: bank and position, program name with a modified marker, previous / next, the Load menu,
+// Save (PresetActions::save) and Init. All logic lives in PresetManager;
 // the bar only calls it, so presets work without any editor open. File dialogs are asynchronous
 // (never modal), start in the user preset folders without creating them, and are never shown by tests.
 // The dialogs and menus of Load and Save are PresetActions (shared with the Vintage Browser).
@@ -33,7 +33,8 @@ public:
         user bank is gone "bank not found: Mine  --  Lead *". */
     juce::String describe() const;
 
-    /** The Load and Save menus' results are PresetActions::handleLoadMenuResult / handleSaveMenuResult. */
+    /** The Load menu's result is PresetActions::handleLoadMenuResult. Save is PresetActions::save: in place into the
+        user's bank, else the Save window (docs/architecture.md 6b.6, R11). */
     /** The program menu's choice: a slot + 1, or kOpenBrowserChoice; nothing for 0 or when the bar is gone. */
     /** `generation`: the bank's generation when the menu opened; if the bank changed since, nothing is loaded. */
     static void handleProgramMenuResult (juce::Component::SafePointer<PresetBar> bar, int choice, std::optional<std::uint32_t> generation = {});
@@ -50,9 +51,6 @@ public:
     juce::Button& getInitButton() noexcept { return init; }
     juce::Component& getBankLabel() noexcept { return bankLabel; }
 
-    /** Save stores in place (a user bank, not detached) and otherwise opens the Save as menu, instead of the
-        Save menu. Set by the Vintage editor; the second plugin's bar keeps its menu. */
-    bool smartSave = false;
     /** The Vintage top bar's layout: the program name takes the room (no Init button, a short bank label). */
     void setCompactLayout (bool compact);
     PresetActions& getActions() noexcept { return actions; }

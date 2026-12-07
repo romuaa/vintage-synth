@@ -1,5 +1,7 @@
 #include "common/ui/pages/BrowserPage.h"
 
+#include "common/ui/models/SaveModel.h"
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -15,6 +17,7 @@ juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_st
 constexpr int kStripX = 12, kStripY = 8, kStripW = 1224, kStripH = 68;
 constexpr int kGridX = 12, kGridY = 88;
 constexpr int kPanelX = 888, kPanelY = 88, kPanelW = 348, kPanelH = 578;
+constexpr int kLineY = kPanelY + kPanelH + 8, kLineH = 30; // the Current program line: under the grid, full width
 } // namespace
 
 // =================================================================================================
@@ -624,6 +627,70 @@ private:
     PreparedText captionText, valueText;
 };
 
+// The "Current program" line (docs/architecture.md 6b.6): what is current and where it is kept. Display only; the
+// program's position and name in bold. Its text is its accessibility name.
+class BrowserPage::CurrentLine final : public juce::Component
+{
+public:
+    explicit CurrentLine (const Theme& t) : fonts (t)
+    {
+        setTitle ("Current program");
+        setComponentID ("browser.current");
+    }
+    void setParts (const model::LineParts& p)
+    {
+        const auto t = utf8 (p.text());
+        if (t == text)
+            return;
+        parts = p;
+        text = t;
+        setTitle (text);
+        layoutText();
+        repaint();
+        if (auto* h = getAccessibilityHandler())
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::titleChanged);
+    }
+    const juce::String& getText() const noexcept { return text; }
+    void resized() override { layoutText(); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (colour (Tok::BgPanel));
+        g.fillRoundedRectangle (r, kRadiusControl);
+        g.setColour (colour (Tok::BgTrack));
+        g.drawRoundedRectangle (r.reduced (0.5f), kRadiusControl, 1.0f);
+        g.setColour (colour (Tok::TextSecondary));
+        lead.draw (g);
+        tail.draw (g);
+        g.setColour (colour (Tok::TextPrimary));
+        bold.draw (g);
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::staticText);
+    }
+
+private:
+    void layoutText()
+    {
+        // Three runs side by side, measured once per change (never in paint).
+        auto area = getLocalBounds().toFloat().reduced (12.0f, 0.0f);
+        const auto run = [&area] (PreparedText& out, const std::string& s, const juce::Font& f) {
+            const auto str = utf8 (s);
+            const float w = juce::jmin (area.getWidth(), PreparedText::widthOf (str, f) + 1.0f);
+            out.setLine (str, f, area.removeFromLeft (w), juce::Justification::centredLeft);
+        };
+        run (lead, parts.lead, fonts.text);
+        run (bold, parts.bold, fonts.textBold);
+        tail.setLine (utf8 (parts.tail), fonts.text, area, juce::Justification::centredLeft);
+    }
+
+    PaintFonts fonts;
+    model::LineParts parts;
+    juce::String text;
+    PreparedText lead, bold, tail;
+};
+
 class BrowserPage::ToneSourceSwitch final : public juce::Component
 {
 public:
@@ -722,12 +789,14 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
 
     info = std::make_unique<SelectedInfo> (c.theme);
     toneSwitch = std::make_unique<ToneSourceSwitch> (c.theme);
+    currentLine = std::make_unique<CurrentLine> (c.theme);
 
     addAndMakeVisible (grid);
     addAndMakeVisible (chips);
     addAndMakeVisible (bank);
     addAndMakeVisible (search);
     addAndMakeVisible (panel);
+    addAndMakeVisible (*currentLine);
     panel.addAndMakeVisible (*info);
     panel.addAndMakeVisible (*toneSwitch);
     for (auto* l : { &takeLabel, &programsLabel, &toneFilesLabel, &banksLabel, &upperNote, &readOnlyNote })
@@ -738,11 +807,10 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
         panel.addAndMakeVisible (*l);
     }
     takeLabel.setText ("Take only the sound of one part:", juce::dontSendNotification);
-    programsLabel.setText ("Your programs", juce::dontSendNotification);
-    toneFilesLabel.setText ("Tone files (the part you are editing)", juce::dontSendNotification);
-    banksLabel.setText ("Banks", juce::dontSendNotification);
-    readOnlyNote.setText ("Factory programs are read-only: Save as... stores a copy in your user area.", juce::dontSendNotification);
+    programsLabel.setText ("Save the program", juce::dontSendNotification);
+    banksLabel.setText ("Banks (" + juce::String (presets.bankSize()) + " programs)", juce::dontSendNotification);
     readOnlyNote.setMinimumHorizontalScale (1.0f);
+    readOnlyNote.setJustificationType (juce::Justification::topLeft);
     for (auto* b : { &loadProgram, &toLower, &toUpper, &saveButton, &saveAs, &initButton, &saveTone, &loadToneFile, &importBank, &exportBank })
         panel.addAndMakeVisible (*b);
 
@@ -769,13 +837,13 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     loadProgram.onClick = [this] { loadSelected(); };
     toLower.onClick = [this] { loadToneInto (0); };
     toUpper.onClick = [this] { loadToneInto (1); };
-    saveButton.onClick = [this] { actions.save (saveButton); };
-    saveAs.onClick = [this] { actions.showSaveAsMenu (saveAs); };
+    saveButton.onClick = [this] { actions.save (saveButton); }; // in place into your bank, else the Save window (R11)
+    saveAs.onClick = [this] { actions.saveAs (saveAs); };
     initButton.onClick = [this] { presets.initialise(); };
-    saveTone.onClick = [this] { actions.saveToneAs (editedPart ? editedPart() : 0); };
+    saveTone.onClick = [this] { actions.saveToneFile (editedPart ? editedPart() : 0); };
     loadToneFile.onClick = [this] { actions.loadToneFile (editedPart ? editedPart() : 0); };
     importBank.onClick = [this] { actions.loadBankFile(); };
-    exportBank.onClick = [this] { actions.saveBankAs(); };
+    exportBank.onClick = [this] { actions.saveBankCopy(); };
 
     setHelp (grid, "ui.program_cell", "Program", c.help);
     setHelp (chips, "ui.category", "Category", c.help);
@@ -788,9 +856,10 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     setHelp (saveButton, "ui.save", "Save", c.help);
     setHelp (saveAs, "ui.save_as", "Save as", c.help);
     setHelp (initButton, "ui.init", "Init", c.help);
-    setHelp (importBank, "ui.import_bank", "Import", c.help);
-    setHelp (exportBank, "ui.export_bank", "Export bank", c.help);
-    setHelp (saveTone, "ui.save_tone", "Save tone", c.help);
+    setHelp (importBank, "ui.import_bank", "Load bank file", c.help);
+    setHelp (exportBank, "ui.export_bank", "Save a copy", c.help);
+    setHelp (saveTone, "ui.save_tone", "Save tone file", c.help);
+    setHelp (*currentLine, "ui.current_program", "Current program", c.help);
     setHelp (loadToneFile, "ui.load_tone_file", "Load tone file", c.help);
     bank.setTitle ("Bank");
 
@@ -801,6 +870,7 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     chips.setExplicitFocusOrder (3);
     grid.setExplicitFocusOrder (4);
     panel.setExplicitFocusOrder (5);
+    currentLine->setExplicitFocusOrder (6); // read after the panel; static text, not a Tab stop
 
     selected = presets.isDetached() ? 0 : presets.currentIndex();
     presets.changes().addChangeListener (this);
@@ -831,8 +901,8 @@ juce::String BrowserPage::bankText() const
 {
     switch (presets.bankStatus())
     {
-        case presets::BankStatus::Factory: return "Factory (read-only)";
-        case presets::BankStatus::User: return presets.bankName();
+        case presets::BankStatus::Factory: return "Factory (cannot be changed)";
+        case presets::BankStatus::User: return "Your bank: " + presets.bankName();
         case presets::BankStatus::Pending: return presets.bankName() + " (loading)";
         case presets::BankStatus::Missing: return "bank not found: " + presets.bankName();
     }
@@ -930,10 +1000,59 @@ void BrowserPage::refreshState()
     }
     upperHeard = heard;
     upperNote.setText (heard ? juce::String() : juce::String ("Upper tone: not heard in this program (Whole mode)."), juce::dontSendNotification);
-    const bool factory = presets.bankStatus() != presets::BankStatus::User;
-    readOnlyNote.setVisible (factory);
+    // The note under the panel says what the bank shown is and what Save does there.
+    const auto status = presets.bankStatus();
+    if (status == presets::BankStatus::User)
+    {
+        const auto reference = presets.createSessionInfo().getProperty ("bank").toString(); // the file name, when it is in Banks/
+        readOnlyNote.setText (utf8 (model::yourBankNote (presets.bankName().toStdString(), reference.toStdString())), juce::dontSendNotification);
+    }
+    else
+        readOnlyNote.setText (model::kFactoryNote, juce::dontSendNotification);
+
+    // The Current program line (R13): what is current and where it is kept.
+    model::CurrentProgram now;
+    now.yourBank = status == presets::BankStatus::User || status == presets::BankStatus::Pending;
+    now.linked = ! detached;
+    now.modified = presets.isModified();
+    now.name = presets.currentName().toStdString();
+    now.position = presets.positionName (presets.currentIndex()).toStdString();
+    now.bankName = presets.bankName().toStdString();
+    if (! now.linked && ! now.modified && programFileOrigin && presets.currentName() == programFileName)
+        now.fromProgramFile = true;
+    else if (now.linked || now.modified)
+        programFileOrigin = false; // that program file's program is not the current one any more
+    currentLine->setParts (model::currentProgramParts (now));
+    refreshToneHeading();
     if (extraLine != nullptr)
         extraLine->setText (extraTextFor ? extraTextFor (selected) : juce::String());
+}
+
+void BrowserPage::refreshToneHeading()
+{
+    const int part = editedPart ? editedPart() : 0;
+    if (part == headingPart)
+        return;
+    headingPart = part;
+    const auto key = presets.getSchema().toneKey (juce::jlimit (0, juce::jmax (0, presets.getSchema().numTones() - 1), part));
+    toneFilesLabel.setText ("One part's sound (tone file): " + key.substring (0, 1).toUpperCase() + key.substring (1), juce::dontSendNotification);
+}
+
+juce::Component& BrowserPage::getCurrentLine() noexcept
+{
+    return *currentLine;
+}
+
+juce::String BrowserPage::currentLineText() const
+{
+    return currentLine->getText();
+}
+
+void BrowserPage::noteProgramFile()
+{
+    programFileOrigin = true;
+    programFileName = presets.currentName();
+    refreshState();
 }
 
 bool BrowserPage::infosStale() const
@@ -975,6 +1094,7 @@ void BrowserPage::mirrorIdle (double)
         bank.setButtonText (bankText());
         refreshState();
     }
+    refreshToneHeading(); // the edited part may have changed (the top bar's part switch)
 }
 
 void BrowserPage::selectSlot (int slot)
@@ -1006,16 +1126,16 @@ void BrowserPage::showBankMenu()
 {
     juce::PopupMenu menu;
     const auto status = presets.bankStatus();
-    menu.addItem (1, "Factory (read-only)", true, status == presets::BankStatus::Factory);
+    menu.addItem (1, "Factory (cannot be changed)", true, status == presets::BankStatus::Factory);
     if (status == presets::BankStatus::User)
-        menu.addItem (2, presets.bankName(), false, true);
+        menu.addItem (2, "Your bank: " + presets.bankName(), false, true);
     menu.addSeparator();
     menu.addItem (3, "Load bank file...");
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bank),
-                        [safe = juce::Component::SafePointer<BrowserPage> (this)] (int result) {
-                            if (safe != nullptr && result > 0)
-                                safe->chooseBank (result);
-                        });
+    menu.addItem (4, "New bank file...");
+    actions.runMenu (std::move (menu), bank, [safe = juce::Component::SafePointer<BrowserPage> (this)] (int result) {
+        if (safe != nullptr && result > 0)
+            safe->chooseBank (result);
+    });
 }
 
 void BrowserPage::chooseBank (int choice)
@@ -1030,6 +1150,8 @@ void BrowserPage::chooseBank (int choice)
     }
     else if (choice == 3)
         actions.loadBankFile();
+    else if (choice == 4)
+        actions.saveIntoNewBank ({}); // the current program into A1 of a new bank of yours, which is then shown (R16)
 }
 
 void BrowserPage::resized()
@@ -1084,6 +1206,7 @@ void BrowserPage::resized()
     exportBank.setBounds (x + half + 12, y, half, 32);
     y += extra ? 38 : 44;
     readOnlyNote.setBounds (x, y, w, 32);
+    currentLine->setBounds (kGridX, kLineY, kStripW, kLineH);
 }
 
 void BrowserPage::paint (juce::Graphics& g)

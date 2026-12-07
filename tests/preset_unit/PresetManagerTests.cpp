@@ -1789,18 +1789,28 @@ TEST_CASE ("Menu results after the bar is gone, or a dismissed menu, do nothing"
     juce::WeakReference<PresetActions> bar (&const_cast<PresetBar&> (ed->getBar()).getActions());
     REQUIRE (bar != nullptr);
     // Dismissed (0) while open: nothing.
+    // A bank file of yours that the slot menu of the Save window's "Into a bank file of yours..." names.
+    const auto file = (rig.temp / "Banks").getChildFile ("menu.vsbank");
+    REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), file, "Menu").isEmpty());
+    REQUIRE (rig.presets().loadBankFile (file).isEmpty());
+    rig.presets().setBank ({}, juce::File());
+    rig.presets().selectProgram (2);
+    const auto fileBefore = file.loadFileAsString();
+    juce::StringArray names;
+    for (int s = 0; s < rig.presets().bankSize(); ++s)
+        names.add (rig.presets().programName (s));
     PresetActions::handleLoadMenuResult (bar, 0);
-    PresetActions::handleSaveMenuResult (bar, 0);
-    PresetActions::handleSaveAsMenuResult (bar, 0);
+    PresetActions::handleBankFileSlotResult (bar, file, 0, names, "X");
     // The editor closes while a menu is open; JUCE then calls back with 0 (or anything): nothing.
     editor.reset();
     CHECK (bar == nullptr);
     for (int choice : { 0, 1, 2, 3, 10, 11, 100, 105 })
     {
         PresetActions::handleLoadMenuResult (bar, choice);
-        PresetActions::handleSaveMenuResult (bar, choice);
-        PresetActions::handleSaveAsMenuResult (bar, choice);
+        PresetActions::handleBankFileSlotResult (bar, file, choice, names, "X");
     }
+    CHECK (file.loadFileAsString() == fileBefore);
+    CHECK (rig.presets().isFactoryBank());
     CHECK (sameValues (rig.raw(), before));
     CHECK (rig.presets().currentIndex() == 2);
 }
