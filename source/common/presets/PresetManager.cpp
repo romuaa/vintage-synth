@@ -170,6 +170,12 @@ juce::String PresetManager::currentAuthor() const { const juce::ScopedLock sl (l
 bool PresetManager::isFactoryBank() const { const juce::ScopedLock sl (lock); return status == BankStatus::Factory; }
 BankStatus PresetManager::bankStatus() const { const juce::ScopedLock sl (lock); return status; }
 
+juce::File PresetManager::bankFile() const
+{
+    const juce::ScopedLock sl (lock);
+    return status == BankStatus::User ? userBankFile : juce::File();
+}
+
 juce::String PresetManager::bankName() const
 {
     const juce::ScopedLock sl (lock);
@@ -613,13 +619,13 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
         if (userFile == juce::File())
         {
             status = BankStatus::Factory;
-            bankFile = juce::File();
+            userBankFile = juce::File();
             bank = factory;
         }
         else
         {
             status = BankStatus::User;
-            bankFile = userFile;
+            userBankFile = userFile;
             bank = std::move (b);
             bank.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
         }
@@ -749,7 +755,7 @@ juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::St
     {
         const juce::ScopedLock sl (lock);
         // A copy written onto the bank's own file would leave the name shown different from the file's.
-        if (status == BankStatus::User && file == bankFile)
+        if (status == BankStatus::User && file == userBankFile)
             return "That is the file of the bank shown. Choose another file name for the copy.";
         b = bank; // the stored programs: never the current, unsaved changes
     }
@@ -788,7 +794,7 @@ juce::String PresetManager::showUserBank (Bank&& b, const juce::File& file, int 
         ++generation;
         bank = std::move (b);
         status = BankStatus::User;
-        bankFile = file;
+        userBankFile = file;
         bankReference.clear();
         setCurrent (slot, bank.programs[static_cast<size_t> (slot)].meta, false, false); // `lock` is re-entrant
     }
@@ -854,7 +860,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name)
             return "Factory programs cannot be changed. Use Save to keep your version as your own program.";
         updated = bank;
         gen = generation;
-        file = bankFile;
+        file = userBankFile;
     }
     if (file == juce::File())
         return "The bank has no file.";
@@ -871,7 +877,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name)
         const juce::ScopedLock sl (lock);
         if (restores.load (std::memory_order_acquire) != seen)
             return restoredMeanwhile (file);
-        if (gen != generation || bankFile != file)
+        if (gen != generation || userBankFile != file)
             return "The bank changed while it was being written.";
         bank = std::move (asRead);
         ++generation;
@@ -907,7 +913,7 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
             return "Factory programs cannot be renamed."; // the factory bank never changes
         updated = bank;
         gen = generation;
-        file = bankFile;
+        file = userBankFile;
     }
     if (file == juce::File())
         return "The bank has no file.";
@@ -921,7 +927,7 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
         // that the message thread, applying a program under `writer`, waits for in a parameter callback. A
         // restore meanwhile advanced the generation: then nothing is renamed in memory.
         const juce::ScopedLock sl (lock);
-        if (gen != generation || bankFile != file)
+        if (gen != generation || userBankFile != file)
             return "The bank changed while it was being written.";
         bank = std::move (updated);
         ++generation;
@@ -940,7 +946,7 @@ juce::ValueTree PresetManager::createSessionInfo() const
     const juce::ScopedLock sl (lock);
     juce::String reference;
     if (status == BankStatus::User)
-        reference = bankFile.getParentDirectory() == locations.banks() ? bankFile.getFileName() : juce::String(); // a plain name, never a path
+        reference = userBankFile.getParentDirectory() == locations.banks() ? userBankFile.getFileName() : juce::String(); // a plain name, never a path
     else if (status == BankStatus::Pending || status == BankStatus::Missing)
         reference = bankReference;
     const bool isUser = status != BankStatus::Factory;
@@ -1052,7 +1058,7 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
         const juce::ScopedLock sl (lock);
         ++generation;
         bank = factory;
-        bankFile = juce::File();
+        userBankFile = juce::File();
         status = userBank ? BankStatus::Pending : BankStatus::Factory;
         bankReference = userBank ? reference : juce::String();
         bankDisplayName = userBank ? displayName : juce::String();
@@ -1115,7 +1121,7 @@ void PresetManager::resolvePendingBank()
             status = BankStatus::User;
             bank = std::move (loaded);
             bank.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
-            bankFile = file;
+            userBankFile = file;
             bankReference.clear();
         }
         else

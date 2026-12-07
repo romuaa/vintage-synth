@@ -569,3 +569,17 @@ TEST_CASE ("R22: the session's Preset child has the same properties as before", 
     CHECK (static_cast<int> (pm.createSessionInfo().getProperty ("program")) == 2);
     CHECK (pm.createSessionInfo().getProperty ("bank").toString() == "N.vsbank");
 }
+
+TEST_CASE ("bankFile(): empty in the factory bank, the user bank's file after a bank was created or loaded", "[presets][save-rules]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    CHECK (pm.bankFile() == juce::File());
+    const auto file = bankFileIn (rig, "Getter");
+    REQUIRE (pm.createBankFile (file, "Getter Bank", 3).isEmpty());
+    CHECK (pm.bankFile() == file);
+    pm.setBank ({}, juce::File());
+    CHECK (pm.bankFile() == juce::File());
+    REQUIRE (pm.loadBankFile (file).isEmpty());
+    CHECK (pm.bankFile() == file);
+}

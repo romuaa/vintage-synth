@@ -122,6 +122,9 @@ public:
     juce::String bankName() const;
     bool isFactoryBank() const;
     BankStatus bankStatus() const;
+    /** The file of the user bank shown (status User); juce::File() in the factory bank and while a session's bank is
+        pending or missing. A copy under the manager's small lock; message thread or any non-audio thread. */
+    juce::File bankFile() const;
     /** The stored name of a slot of the bank shown, in every bank and also for the current slot (the current
         program's own name is currentName()). */
     juce::String programName (int index) const;
@@ -363,7 +366,7 @@ private:
     Locations locations;
     Bank bank;
     BankStatus status = BankStatus::Factory;
-    juce::File bankFile;         // status User
+    juce::File userBankFile;         // status User
     juce::String bankReference;  // status Pending / Missing: the file name the session named
     juce::String bankDisplayName; // status Pending / Missing: the bank's name as the session had it
     std::uint32_t generation = 0; // bumped by every bank change: a stale lookup result is dropped
