@@ -763,13 +763,13 @@ juce::String PresetManager::showUserBank (Bank&& b, const juce::File& file, int 
     return {};
 }
 
-juce::String PresetManager::createBankFile (const juce::File& file, const juce::String& name, int slot)
+juce::String PresetManager::createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& programName)
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
     const auto seen = restores.load (std::memory_order_acquire); // before the capture: see restores
     auto p = captureProgram();
-    p.meta.name = sanitiseName (p.meta.name);
+    p.meta.name = sanitiseName (programName.isNotEmpty() ? programName : p.meta.name);
     auto b = makeInitBank (schema); // 64 Init programs (the contract's "blank")
     b.name = sanitiseName (name.isNotEmpty() ? name : file.getFileNameWithoutExtension());
     b.programs[static_cast<size_t> (slot)] = p;

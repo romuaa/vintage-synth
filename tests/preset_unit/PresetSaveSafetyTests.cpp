@@ -208,7 +208,7 @@ TEST_CASE ("Saves: a state saved on another thread during a bank save is never h
         REQUIRE (pm.isModified());
         const auto f = inBanks (rig, "n" + juce::String (i % 4));
         if (i % 2 == 0 || ! f.existsAsFile())
-            REQUIRE (pm.createBankFile (f, "N", 7).isEmpty());
+            REQUIRE (pm.createBankFile (f, "N", 7, "Seven").isEmpty());
         else
             REQUIRE (pm.storeInBankFile (f, 7, "Seven").isEmpty());
     }

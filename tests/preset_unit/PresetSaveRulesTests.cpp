@@ -418,6 +418,29 @@ TEST_CASE ("R16: a new bank file holds the current sound in the slot and blank p
     CHECK (other.presets().currentName() == pm.currentName());
 }
 
+TEST_CASE ("R16: a new bank file stores the program under the name given; the bank keeps its own name", "[presets][save-rules]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    REQUIRE (pm.selectProgram (kSlotDual));
+    rig.setAll (randomProgram (rig.schema(), 21, "Ignored").values);
+    const auto file = bankFileIn (rig, "Named");
+    REQUIRE (pm.createBankFile (file, "The Bank", 4, "My Program").isEmpty());
+    CHECK (pm.bankName() == "The Bank");
+    CHECK (pm.currentName() == "My Program");
+    CHECK (pm.slotMeta (4).name == "My Program");
+    CHECK (pm.programName (4) == "My Program");
+    const auto onDisk = readBank (rig, file);
+    CHECK (onDisk.name == "The Bank");
+    CHECK (onDisk.programs[4].meta.name == "My Program");
+    // Without a name the program keeps its own.
+    REQUIRE (pm.selectProgram (2));
+    const auto own = pm.currentName();
+    REQUIRE (pm.createBankFile (bankFileIn (rig, "Unnamed"), "Other Bank", 5).isEmpty());
+    CHECK (pm.currentName() == own);
+    CHECK (readBank (rig, bankFileIn (rig, "Unnamed")).programs[5].meta.name == own);
+}
+
 TEST_CASE ("R17: storing into a bank file that is not shown changes only that slot, and shows the file", "[presets][save-rules]")
 {
     PresetRig rig;
