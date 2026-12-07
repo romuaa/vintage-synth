@@ -542,6 +542,10 @@ In short (the design note has the full statements):
   Browser group "Start from scratch" (R23). It and every way of loading a bank file ask before
   they discard a changed program (R24; this closes bug B-4). The question is the editor's and
   never blocks the host; the manager and the host's calls are unchanged.
+- Added on 2026-12-07 after the independent review of step 2: R25 to R30 of the design note (a
+  window or question whose program was replaced closes without saving; a confirmation is never cut
+  off; the save folders are created when a save starts; a missing bank is named "Factory"; a failed
+  save keeps the window's choices; a program file's name is the file's name).
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,

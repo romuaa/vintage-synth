@@ -235,6 +235,43 @@ whose bank is missing).
   is the editor's: the manager's functions and a host's calls do not ask. The question never blocks
   the host (no modal loop). (Owner, 2026-12-07, F35.)
 
+**Added on 2026-12-07 after the independent review of the editor step** (orchestrator's calls,
+for the owner's review; `docs/decisions.md`)
+
+- **R25.** The Save window and the discard question belong to the program they were opened for.
+  When the current program is replaced while one of them is open (a host or MIDI program change, a
+  session restore, another editor action), the window closes and the question is dismissed as
+  Cancel, nothing is saved or discarded, and the help line says: "The program changed; nothing was
+  saved." (for the question: nothing is shown). An edit of a parameter does not count: the window
+  stays, and Save stores the sound as it is when Save is pressed.
+- **R26.** A confirmation (R13) is never cut off. While it shows, it has the whole width of the
+  help row. The warning of R19 is its own message, shown after the confirmation it belongs to, for
+  its own 8 seconds. Every text of the table "Confirmation texts" fits at 100 % with a bank name
+  and a program name of 24 characters; a longer name is shortened in the middle, never the
+  sentence's end.
+- **R27.** The Banks, Programs and Tones folders are created when the user starts a save that
+  suggests them (when the file dialog is about to open), so the first new bank of a new user lands
+  in `Banks/` and gets no warning of R19. Nothing is created by opening the editor or by loading.
+- **R28.** While the session's bank is missing or still pending, the grid shows the factory
+  programs, and everything that names "the bank shown" names it "Factory": the title and suggested
+  name of "Save a copy...", its confirmation and the bank name written into the copy.
+- **R29.** A save that fails (the error is shown as before, nothing changes) leaves the Save
+  window open, or opens it again, with the place, the slot, the part and the name as the user set
+  them.
+- **R30.** For a program file, the name stored is the file's name (R6): the Name field is the
+  suggested file name, and a name changed in the file dialog wins.
+- **Texts.** Names inside sentences are in double quotes everywhere (R14's example and the
+  your-bank note included). Texts the editor adds to this note's tables: the question window's
+  title "Unsaved changes"; the help line's label "SAVED" before a confirmation; "The bank changed;
+  nothing was saved." and "The bank file changed; nothing was saved."; the slot menu's header
+  'Save "X" into which slot? It replaces the program named.'; 'your bank "X" is unchanged' when a
+  new bank is made from a bank of the user's; the your-bank note's variant "(outside the Banks
+  folder)"; B-Side's `ui.init`: "Starts a new sound: every parameter goes to its default and both
+  tables are removed. Nothing is saved or stored; unsaved changes are asked about first."
+- **Screen reader.** What will be replaced (R14) is part of the slot chooser's description and is
+  announced when it changes; the factory line of the Save window is a readable text element; the
+  part switch is a group of radio buttons (9.2.2).
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."
@@ -312,7 +349,7 @@ Picture: `04-browser-factory-changed.png`. Changes against today (`07-browser.pn
 | Section "Start from scratch" (new; R23) | "Init (blank)" under "Your programs" | its own heading "Start from scratch"; button "New blank program"; asks first when the program is changed (R24) |
 | Section "Tone files (the part you are editing)" | Save tone..., Load tone file... | heading "One part's sound (tone file): Lower"; buttons "Save tone file...", "Load tone file..." |
 | Section "Banks" | Import..., Export bank... | heading "Banks (64 programs)"; buttons "Load bank file...", "Save a copy..." |
-| Note under the panel | "Factory programs are read-only: Save as... stores a copy in your user area." (factory only) | factory: "Factory programs cannot be changed. Save keeps your version as your own program." Your bank: "Your bank 'My Bank' (My Bank.vsbank). Save writes into it." |
+| Note under the panel | "Factory programs are read-only: Save as... stores a copy in your user area." (factory only) | factory: "Factory programs cannot be changed. Save keeps your version as your own program." Your bank: "Your bank "My Bank" (My Bank.vsbank). Save writes into it." |
 
 **Current program line** (help `ui.current_program`):
 
