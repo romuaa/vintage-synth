@@ -3,6 +3,7 @@
 // what the bank shows after a store, the host being told, files that must not be written.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "PresetTestHelpers.h"
 #include "../support/StoredBankScript.h"
@@ -910,3 +911,123 @@ TEST_CASE ("Saves: a bank file in a read-only folder is refused; nothing changes
     t.refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
 }
 #endif
+
+// ---------------------------------------------------------------------------------------------------
+// R25 made exact (docs/ui/save-design.md, 2026-12-08): a save names the program it expects and the manager compares
+// it in the same `writer` scope that captures the sound. Every event that replaces the program on any thread is put
+// right before the capture by the test hook (deterministic: a host thread is joined inside the hook).
+// ---------------------------------------------------------------------------------------------------
+TEST_CASE ("Saves: a save that names its program writes nothing when another program is current at the capture (R25 made exact)", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto session = makeSession (rig); // the user bank "Session" shown, slot 9
+    const auto shownBank = inBanks (rig, "Session");
+    const auto otherBank = inBanks (rig, "Other");
+    REQUIRE (pm.saveBankCopy (otherBank, "Other").isEmpty());
+    REQUIRE (pm.selectProgram (4));
+    rig.setAll (randomProgram (rig.schema(), 4321, "Mine").values);
+    const auto expected = pm.programEpoch();
+
+    struct Save
+    {
+        const char* what;
+        juce::File file;
+        std::function<juce::String (std::optional<std::uint32_t>)> run;
+    };
+    const std::vector<Save> saves {
+        { "storeInBank", shownBank, [&] (std::optional<std::uint32_t> e) { return pm.storeInBank (5, "Five", e); } },
+        { "storeInBankFile", otherBank, [&] (std::optional<std::uint32_t> e) { return pm.storeInBankFile (otherBank, 7, "Seven", e); } },
+        { "createBankFile", inBanks (rig, "New"), [&] (std::optional<std::uint32_t> e) { return pm.createBankFile (inBanks (rig, "New"), "New", 3, {}, e); } },
+        { "saveProgramFile", rig.temp / "P.vsprog", [&] (std::optional<std::uint32_t> e) { return pm.saveProgramFile (rig.temp / "P.vsprog", "P", e); } },
+        { "saveToneFile", rig.temp / "T.vstone", [&] (std::optional<std::uint32_t> e) { return pm.saveToneFile (rig.temp / "T.vstone", 0, "T", e); } },
+    };
+    const auto& save = saves[static_cast<size_t> (GENERATE (0, 1, 2, 3, 4))];
+    INFO (save.what);
+    const auto bytesBefore = save.file.existsAsFile() ? save.file.loadFileAsString() : juce::String();
+    const auto unwritten = [&] { return save.file.existsAsFile() ? save.file.loadFileAsString() == bytesBefore : bytesBefore.isEmpty(); };
+
+    struct State
+    {
+        juce::String name;
+        int index;
+        bool detached, modified;
+        BankStatus status;
+        std::uint32_t generation;
+        bool operator== (const State& o) const
+        {
+            return name == o.name && index == o.index && detached == o.detached && modified == o.modified && status == o.status && generation == o.generation;
+        }
+    };
+    const auto state = [&] { return State { pm.currentName(), pm.currentIndex(), pm.isDetached(), pm.isModified(), pm.bankStatus(), pm.bankGeneration() }; };
+
+    // `event` runs once, right before the save takes `writer` for its capture; afterwards the save must refuse.
+    bool fired = false;
+    std::optional<State> after;
+    const auto refusedAfter = [&] (std::function<void()> event) {
+        pm.setBeforeCaptureHookForTest ([&, event] {
+            if (fired)
+                return;
+            fired = true;
+            event();
+            after = state();
+        });
+        const auto r = save.run (expected);
+        pm.setBeforeCaptureHookForTest ({});
+        REQUIRE (fired);
+        CHECK (r == kProgramChangedNothingSaved);
+        CHECK (unwritten());
+        REQUIRE (after.has_value());
+        CHECK (state() == *after); // the save changed nothing after the event
+    };
+
+    SECTION ("the expected program is current: the save goes on")
+    {
+        CHECK (save.run (expected).isEmpty());
+        CHECK_FALSE (unwritten());
+    }
+    SECTION ("a stale epoch (the program was replaced before the save began)")
+    {
+        REQUIRE (pm.selectProgram (6));
+        const auto before = state();
+        CHECK (save.run (expected) == kProgramChangedNothingSaved);
+        CHECK (unwritten());
+        CHECK (state() == before);
+    }
+    SECTION ("a host restores a session on its own thread between the caller's check and the capture")
+    {
+        refusedAfter ([&] {
+            std::thread host ([&] { rig.proc.setStateInformation (session.state.getData(), static_cast<int> (session.state.getSize())); });
+            host.join();
+        });
+        checkSessionKept (rig, session);
+    }
+    SECTION ("a host program change, queued on the host's thread and applied by pollRequests")
+    {
+        refusedAfter ([&] {
+            std::thread host ([&] { pm.requestProgram (7); });
+            host.join();
+            pm.pollRequests();
+            REQUIRE (pm.currentIndex() == 7);
+        });
+    }
+    SECTION ("a MIDI program change, applied by pollRequests")
+    {
+        refusedAfter ([&] {
+            pm.getGate().postMidiProgram (11);
+            pm.pollRequests();
+            REQUIRE (pm.currentIndex() == 11);
+        });
+    }
+    SECTION ("a bank switch (setBank)")
+    {
+        refusedAfter ([&] { pm.setBank ({}, juce::File()); });
+    }
+    SECTION ("an edit of a parameter is not a new program: the save goes on with the sound as it is then")
+    {
+        pm.setBeforeCaptureHookForTest ([&] { rig.set ("lower.vcf.cutoff", 0.25f); });
+        CHECK (save.run (expected).isEmpty());
+        pm.setBeforeCaptureHookForTest ({});
+        CHECK_FALSE (unwritten());
+    }
+}

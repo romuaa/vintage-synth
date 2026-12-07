@@ -41,9 +41,15 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace vs::presets
 {
+/** What a save that names the program it expects (an `expectedEpoch`, see PresetManager::programEpoch) returns when
+    another program is current by the time it captures the sound: nothing was written (docs/ui/save-design.md, R25
+    made exact). The editor shows it as R25's message. */
+inline constexpr const char* kProgramChangedNothingSaved = "The program changed; nothing was saved.";
+
 /** The child of a session's state tree that holds the tables (createTablesInfo). */
 inline constexpr const char* kTablesInfoType = "Tables";
 
@@ -143,9 +149,11 @@ public:
     /** Advances whenever the current program is REPLACED or its link to a slot is changed by something other than a
         save: choosing a program (the grid, the bar, a host or MIDI program change), Init, loading a program file, a
         bank switch (setBank, so also loading a bank file) and a session restore (withParametersHeld and
-        restoreSessionInfo, any thread). It does NOT advance for an edit of a parameter, for loading a tone file or a
-        table, for a save that keeps the program current (storeInBank, storeInBankFile, createBankFile,
-        saveProgramFile, saveBankCopy, saveToneFile), for a rename, nor when a pending session bank is found. The
+        restoreSessionInfo, any thread). Always advanced while `writer` is held, so a save that captures the sound
+        under `writer` compares it exactly (the `expectedEpoch` of the save functions). It does NOT advance for an
+        edit of a parameter, for loading a tone file or a table, for a save that keeps the program current
+        (storeInBank, storeInBankFile, createBankFile, saveProgramFile, saveBankCopy, saveToneFile), for a rename,
+        nor when a pending session bank is found or reported missing (the sound stays; see resolvePendingBank). The
         Save window and the discard question remember it and give up when it differs (R25). One atomic load: any
         thread except that nothing on the audio thread uses it. */
     std::uint32_t programEpoch() const noexcept { return epoch.load (std::memory_order_acquire); }
@@ -166,39 +174,46 @@ public:
     void requestProgram (int index);
 
     // ---- Files (message thread). Each returns an empty string on success, else a message. ----
+    // `expectedEpoch` (the saves that capture the current sound): the programEpoch() the caller's choice belongs to
+    // (the Save window's, R25). It is compared in the same `writer` scope that captures the sound; when another
+    // program is current, nothing is written and the message is kProgramChangedNothingSaved. Empty: not checked.
     // A host may restore a session on another thread while a save writes its file. saveProgramFile,
     // createBankFile, storeInBankFile and storeInBank then still write the file, but change nothing else: the
     // bank (also a pending one), link, name and flag stay as the restore set them, and the message says that
     // the file was written but a session was restored meanwhile. That is the one case where a message follows
     // a file that was written. What a save changes in the manager changes in one step for a state saved on any
     // thread (under writerLock() and the manager's lock together).
+    /** True for the message of a save whose file was written while a session was restored (nothing else changed). */
+    static bool isRestoredMeanwhile (const juce::String& message);
     /** The file's program becomes the current one, unmodified and in no slot (isDetached). */
     juce::String loadProgramFile (const juce::File& file);
     /** Writes the current program. Afterwards it is the file's program: in no slot, unmodified, named `name`
         (or the program's own name), and the host is told (its current program is 0 now). The bank shown and
         the slot it came from are unchanged. */
-    juce::String saveProgramFile (const juce::File& file, const juce::String& name = {});
+    juce::String saveProgramFile (const juce::File& file, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
     juce::String loadToneFile (const juce::File& file, int part);
-    juce::String saveToneFile (const juce::File& file, int part, const juce::String& name = {});
+    juce::String saveToneFile (const juce::File& file, int part, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
     juce::String loadBankFile (const juce::File& file);
     /** Writes a copy of the bank shown: its 64 STORED programs (not the current, unsaved changes), named `name`
         in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
-        the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). */
+        the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). It does
+        not capture the current sound, so it names no program it expects. */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
     /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `storedName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown
         (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be
         written. The bank shown after this, storeInBankFile and storeInBank is the file as it reads back (the
         parameters that are not part of a program at their defaults), bit for bit. */
-    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName = {});
+    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName = {},
+                                 std::optional<std::uint32_t> expectedEpoch = {});
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
         atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. */
-    juce::String storeInBankFile (const juce::File& file, int slot, const juce::String& name = {});
+    juce::String storeInBankFile (const juce::File& file, int slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
     /** Stores the current sound (named `name` if given) into slot `index` of the current user bank and writes
         the bank file at once. In the factory bank it is refused (the factory bank is never written). If the
         file cannot be written nothing changes (and the message says why). */
-    juce::String storeInBank (int index, const juce::String& name = {});
+    juce::String storeInBank (int index, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
     /** Renames slot `index` of the current user bank (written to the bank file at once; if that fails nothing
         changes) and the current program's name if it is linked to that slot. In the factory bank (also while
         a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
@@ -221,7 +236,8 @@ public:
     Tone captureTone (int part) const;
     /** Replaces the bank shown (no sound change). userFile: the bank's file, or juce::File() for the factory
         bank. A changed (modified) sound that is kept becomes unlinked (isDetached): it is not stored in any slot
-        of the new bank. A caller that does not keep the sound selects a program afterwards. */
+        of the new bank. A caller that does not keep the sound selects a program afterwards. Takes `writer` (then
+        `lock`): never call it while holding `lock`. */
     void setBank (Bank bank, const juce::File& userFile);
 
     // ---- Requests from other threads; call regularly on the message thread (a timer does) ----
@@ -296,6 +312,12 @@ public:
     /** Test hook: whether the poll timer runs (it is started by the constructor, on any thread). */
     bool isPolling() const noexcept { return isTimerRunning(); }
 
+    /** Test hook (nothing in the plugin sets it): called by every save that captures the current sound right before
+        it takes `writer` for the capture, on the thread of the save. A test restores a session from there (on
+        another thread, joined) to reach the moment a host's restore can come between a caller's own check and the
+        capture. Empty: one test of an empty function per such save. */
+    void setBeforeCaptureHookForTest (std::function<void()> hook) { beforeCaptureHook = std::move (hook); }
+
     /** Test hook (message thread; nothing in the plugin sets it): called right after a save has written its
         file, before the manager takes in what the save changes. A test restores a session from there to reach
         the moment a host's restore can come between the two. Empty: one test of an empty function per
@@ -340,13 +362,15 @@ private:
     static juce::String restoredMeanwhile (const juce::File& file);
     /** captureProgram for a caller that holds `writer`. */
     Program captureHeld() const;
-    /** What a save writes and the restore counter it follows, read in one `writer` scope (see restores). */
+    /** What a save writes and the restore counter it follows, read in one `writer` scope (see restores). `refused`:
+        the program current then was not the expected one (nothing was captured; nothing may be written). */
     struct Captured
     {
         Program program;
         std::uint32_t restoresSeen = 0;
+        bool refused = false;
     };
-    Captured captureForSave() const;
+    Captured captureForSave (std::optional<std::uint32_t> expectedEpoch) const;
     /** renameProgram without telling anyone (it tells the host whatever the outcome). */
     juce::String renameSlot (int slot, const juce::String& name);
 
@@ -374,7 +398,8 @@ private:
     // which storeInBank and renameProgram check.)
     std::atomic<std::uint32_t> restores { 0 };
     // Advanced wherever the current program is replaced (see programEpoch()): applyProgram, setBank, and the two
-    // restore steps, so on any thread a host calls on; read on the message thread. Never touched by the audio thread.
+    // restore steps, so on any thread a host calls on; always under `writer`, so captureForSave compares it exactly.
+    // Read on the message thread. Never touched by the audio thread.
     std::atomic<std::uint32_t> epoch { 0 };
 
     mutable juce::CriticalSection writer; // serialises parameter writers (see writerLock()); also taken by the captures
@@ -396,7 +421,8 @@ private:
     std::unique_ptr<std::atomic<std::uint32_t>[]> tableGenerations;
     int numTableGenerations = 0;
 
-    std::function<void()> afterWriteHook; // setAfterWriteHookForTest
+    std::function<void()> afterWriteHook;    // setAfterWriteHookForTest
+    std::function<void()> beforeCaptureHook; // setBeforeCaptureHookForTest
 
     juce::ChangeBroadcaster broadcaster;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetManager)

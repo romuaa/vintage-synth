@@ -607,12 +607,21 @@ Tone PresetManager::captureTone (int part) const
     return toneOf (schema, captureProgram(), part); // under `writer`: a tone file is wholly one sound
 }
 
-PresetManager::Captured PresetManager::captureForSave() const
+PresetManager::Captured PresetManager::captureForSave (std::optional<std::uint32_t> expectedEpoch) const
 {
+    if (beforeCaptureHook)
+        beforeCaptureHook();
     // One `writer` scope: the counter and the sound are read together, so the sound is wholly one state (a restore
     // writes the parameters and advances the counter under `writer`) and the counter is the one that state followed.
+    // The epoch is compared in the same scope (R25 made exact): everything that replaces the program advances it under
+    // `writer`, so the sound captured here belongs to the expected program exactly when the epoch is the expected one.
     const juce::ScopedLock w (writer);
     Captured c;
+    if (expectedEpoch.has_value() && *expectedEpoch != epoch.load (std::memory_order_acquire))
+    {
+        c.refused = true;
+        return c;
+    }
     c.restoresSeen = restores.load (std::memory_order_acquire);
     c.program = captureHeld();
     return c;
@@ -621,6 +630,9 @@ PresetManager::Captured PresetManager::captureForSave() const
 void PresetManager::setBank (Bank b, const juce::File& userFile)
 {
     {
+        // Under `writer` too: the epoch advances where a save's capture compares it (captureForSave), so the change of
+        // link is ordered against every save on any thread, not only through the message thread.
+        const juce::ScopedLock w (writer);
         const juce::ScopedLock sl (lock);
         epoch.fetch_add (1, std::memory_order_acq_rel); // the bank and the link change (programEpoch)
         ++generation;
@@ -697,9 +709,11 @@ juce::String PresetManager::loadProgramFile (const juce::File& file)
     return {};
 }
 
-juce::String PresetManager::saveProgramFile (const juce::File& file, const juce::String& name)
+juce::String PresetManager::saveProgramFile (const juce::File& file, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
 {
-    auto [p, seen] = captureForSave(); // see restores
+    auto [p, seen, refused] = captureForSave (expectedEpoch); // see restores
+    if (refused)
+        return kProgramChangedNothingSaved;
     if (name.isNotEmpty())
         p.meta.name = sanitiseName (name);
     if (auto e = writeFile (file, toJson (schema, p)); e.isNotEmpty())
@@ -735,11 +749,14 @@ juce::String PresetManager::loadToneFile (const juce::File& file, int part)
     return {};
 }
 
-juce::String PresetManager::saveToneFile (const juce::File& file, int part, const juce::String& name)
+juce::String PresetManager::saveToneFile (const juce::File& file, int part, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
 {
     if (part < 0 || part >= schema.numTones())
         return "No such part.";
-    auto t = captureTone (part);
+    const auto c = captureForSave (expectedEpoch); // under `writer`: a tone file is wholly one sound
+    if (c.refused)
+        return kProgramChangedNothingSaved;
+    auto t = toneOf (schema, c.program, part);
     if (name.isNotEmpty())
         t.meta.name = sanitiseName (name);
     return writeFile (file, toJson (schema, t));
@@ -773,10 +790,14 @@ juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::St
     return writeFile (file, toJson (schema, b)); // nothing else changes
 }
 
-juce::String PresetManager::restoredMeanwhile (const juce::File& file)
+namespace
 {
-    return errorFor (file, "The file was written, but a session was restored meanwhile, so nothing else changed");
+constexpr const char* kRestoredMeanwhile = "The file was written, but a session was restored meanwhile, so nothing else changed";
 }
+
+juce::String PresetManager::restoredMeanwhile (const juce::File& file) { return errorFor (file, kRestoredMeanwhile); }
+
+bool PresetManager::isRestoredMeanwhile (const juce::String& message) { return message.startsWith (kRestoredMeanwhile); }
 
 juce::String PresetManager::bankAsWritten (const Bank& b, const juce::File& file, std::string& text, Bank& asRead) const
 {
@@ -812,11 +833,14 @@ juce::String PresetManager::showUserBank (Bank&& b, const juce::File& file, int 
     return {};
 }
 
-juce::String PresetManager::createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName)
+juce::String PresetManager::createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName,
+                                            std::optional<std::uint32_t> expectedEpoch)
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
-    auto [p, seen] = captureForSave(); // see restores
+    auto [p, seen, refused] = captureForSave (expectedEpoch); // see restores
+    if (refused)
+        return kProgramChangedNothingSaved;
     p.meta.name = sanitiseName (storedName.isNotEmpty() ? storedName : p.meta.name);
     auto b = makeInitBank (schema); // 64 Init programs (the contract's "blank")
     b.name = sanitiseName (name.isNotEmpty() ? name : file.getFileNameWithoutExtension());
@@ -830,7 +854,7 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
     return showUserBank (std::move (asRead), file, slot, seen);
 }
 
-juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, const juce::String& name)
+juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
@@ -840,7 +864,9 @@ juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, c
     auto parsed = parseBank (schema, data); // the strict reader: a file that is no bank of this instrument is refused whole
     if (! parsed.ok)
         return errorFor (file, parsed.error);
-    auto [p, seen] = captureForSave(); // after the file is read (no file I/O under `writer`); see restores
+    auto [p, seen, refused] = captureForSave (expectedEpoch); // after the file is read (no file I/O under `writer`); see restores
+    if (refused)
+        return kProgramChangedNothingSaved;
     p.meta.name = sanitiseName (name.isNotEmpty() ? name : p.meta.name);
     auto updated = std::move (parsed.value);
     updated.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
@@ -854,11 +880,13 @@ juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, c
     return showUserBank (std::move (asRead), file, slot, seen);
 }
 
-juce::String PresetManager::storeInBank (int i, const juce::String& name)
+juce::String PresetManager::storeInBank (int i, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
 {
     if (i < 0 || i >= bankSize())
         return "No such slot.";
-    auto [p, seen] = captureForSave(); // see restores
+    auto [p, seen, refused] = captureForSave (expectedEpoch); // see restores
+    if (refused)
+        return kProgramChangedNothingSaved;
     p.meta.name = sanitiseName (name.isNotEmpty() ? name : p.meta.name);
     Bank updated;
     std::uint32_t gen = 0;
