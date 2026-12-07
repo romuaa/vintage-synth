@@ -107,6 +107,18 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-2 step 1 (the preset manager's rules): calls after the independent review (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | A save that a host's session restore overtakes (the restore runs on the host's thread while the file is being written) writes its file and then changes nothing else: no bank shown, no link, no name; it returns a message that says so. | The restored session is the newer state. The review showed the manager otherwise calling the session's sound "slot 7 of the new bank, unchanged" and dropping the session's bank. The lock is not held across the file write: a host thread never waits for our disk. |
+| 2 | After a store, the bank in memory is what a reload of its file gives, bit for bit, also for the parameters that are not part of a program (master volume, the limiter). | R2: the grid shows what the bank holds. Before, memory kept the current values of those parameters and the file their defaults (not audible: a program apply never writes them). |
+| 3 | A read-only file is not overwritten by any save. | The write (a temporary file renamed over the target) replaced a read-only file on macOS and dropped its flag; Windows would have refused. Now both refuse, before anything is written. |
+| 4 | A copy of the bank cannot be written onto the file of the bank shown. | The name in memory and the name in the file would differ afterwards. |
+| 5 | A session without preset information (saved before presets existed) restores in no slot. | Its name, "Untitled", is not slot A1's name (R9). Before, it was linked to A1. Same sound. |
+| 6 | While a session's bank is pending, Init keeps the slot and the link survives when the bank is found; while it is missing, the factory rules apply (no store, no rename). | Pending is a user bank that is not read yet; missing shows the factory bank. |
+| 7 | Not fixed here, listed in `TODO.md`: a reopened song in a user bank whose slot was rewritten since (B-5); a save onto a symbolic link (T-16). | Both are behaviour of 0.10.0 and outside the contract; B-5 needs a check that it never marks an untouched song as changed. |
+
 ## B-2 and T-12, the saving contract (6b.6): orchestrator's calls (2026-12-07, all review)
 
 | # | Call | Reason |
