@@ -87,6 +87,9 @@ public:
     void commit();
     /** Esc, Cancel, the close button: writes nothing. */
     void cancel();
+    /** Hidden (the frame closed the window without commit or cancel): it no longer acts on the manager's changes,
+        so a window that is gone never says that nothing was saved. */
+    void visibilityChanged() override;
 
     const model::SaveState& state() const noexcept { return saveState; }
     /** The rows of "Where should it go?" shown now. */

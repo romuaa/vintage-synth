@@ -2005,3 +2005,18 @@ TEST_CASE ("NOT SAVED stays its whole time: a hover does not end it, the hovered
         CHECK (announced[0] == "NOT SAVED: " + juce::String (m::kProgramChanged));
     }
 }
+
+TEST_CASE ("R25: a Save window the frame closed (no commit, no cancel) says nothing when the program changes later", "[ui][save][stale]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ReviewRig rig;
+    Heard heard;
+    heard.install (rig.bar().getActions());
+    REQUIRE (rig.pm().selectProgram (3));
+    rig.set ("lower.vcf.cutoff", 0.3f);
+    rig.openWindow();
+    rig.frame().closeDialog(); // kept alive by the frame until the next dialog opens
+    REQUIRE (rig.pm().selectProgram (4));
+    CHECK (heard.messages.isEmpty()); // no "The program changed; nothing was saved." for a window that is gone
+    CHECK_FALSE (rig.frame().getHelpLine().isMessage());
+}

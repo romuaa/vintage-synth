@@ -659,6 +659,14 @@ void SaveWindow::choosePart (int p)
     refresh();
 }
 
+void SaveWindow::visibilityChanged()
+{
+    if (isVisible() || finished)
+        return;
+    finished = true;
+    presets.changes().removeChangeListener (this);
+}
+
 void SaveWindow::cancel()
 {
     finished = true;
