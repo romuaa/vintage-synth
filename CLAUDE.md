@@ -22,16 +22,9 @@ presets, docs, commit messages or briefs. The look, layout and naming are our ow
 | What lives where | [`docs/layout.md`](docs/layout.md) |
 | How work is done here and why | [`docs/development-practices.md`](docs/development-practices.md) |
 
-Skills in `.claude/skills/`:
-
-| Skill | Use when |
-|---|---|
-| `build` | Configuring or building, or checking binary architectures |
-| `validate-plugin` | Running tests, pluginval, the VST3 validator, golden renders |
-| `add-parameter` | Adding or changing any parameter, preset field or saved state |
-| `realtime-review` | Writing or reviewing any code reachable from `processBlock` |
-| `release` | Version bumps, packaging, publishing a release |
-| `orchestrate` | Starting or resuming milestone work with agents (`/orchestrate`) |
+Skills in `.claude/skills/`: `build`, `validate-plugin`, `add-parameter`, `realtime-review`,
+`release` and `orchestrate` (`/orchestrate`). Use the one that matches the task; the rules below
+name the two that are mandatory.
 
 ## Fixed facts
 
@@ -46,9 +39,9 @@ never assumed: ask the owner, then record the answer there.
   (MSVC, static runtime), Linux x86_64 and ARM64 (GCC, glibc 2.35 floor).
 - **Identity:** company "Exitium"; Vintage `com.exitium.vintagesynth`, codes `Exit` / `Vsy1`;
   B-Side `com.exitium.bside`, code `Bsy1`. **Never change these after the first release.**
-- **Versions 0.9.0 and 0.10.0 are public betas:** parameter IDs and the state format freeze at 1.0.0.
-- **Releases:** one unsigned zip per plugin and platform, no installers; both plugins are a
-  public beta (`docs/architecture.md` section 10; skill `release`).
+- **Releases:** 0.9.0 and 0.10.0 are public betas of both plugins; parameter IDs and the state
+  format freeze at 1.0.0. One unsigned zip per plugin and platform, no installers
+  (`docs/architecture.md` section 10; skill `release`).
 - **Budget:** 32 voices at 2× oversampling under 15 % of one core at 48 kHz, effects included.
 - **B-Side reference emulator:** a developer tool outside the repository; never linked, shipped
   or named here. Only generated reference data is committed.
@@ -77,10 +70,8 @@ never assumed: ask the owner, then record the answer there.
 
 ## Task list
 
-**`TODO.md` is always kept up to date.** It is how the project's tasks are managed: three lists
-(features, bugs of the latest release, other tasks such as dependency updates, refactoring and
-cleanup), each item with the status Todo, In progress or Done. Its own first section says how
-the lists work.
+**`TODO.md` is always kept up to date.** It is the project's task list; its first section says
+how the lists, statuses and IDs work.
 
 - A feature request, a reported bug or a task that comes up (from the owner, an issue, a review
   or your own work) is added in the same turn, not later.
@@ -123,8 +114,7 @@ Clang accepts; `long` is 32 bits on Windows. The full trap list is in
 
 ## Definition of done (per change)
 
-1. `scripts/preflight.sh` passes in full: universal build, all tests, pluginval strictness 10,
-   VST3 validator, sanitizers, Linux ARM64 container, security scan, repository hygiene.
+1. `scripts/preflight.sh` passes in full (no `--quick`, no `--only`).
 2. Windows and Linux x86_64: one dispatched CI run per merge-ready branch (orchestrator). If a
    change cannot get one, list it in `docs/status.md` as merged without that verification.
 3. Audio-thread code was reviewed with the skill `realtime-review`; parameter or state changes
@@ -145,14 +135,11 @@ comparison for pushed or behind, `gh pr view` / `gh pr checks` for pull requests
 ## Ending a turn: "What I need from you"
 
 When a turn stops because the next step belongs to the person you work for, end it with a
-section titled **"What I need from you"**:
-
-- A numbered list; each item is one concrete action or one decision.
-- Each item says what to do, where (command, file, app, URL) and what to send back.
-- The most blocking or quickest item comes first.
-- A decision lists its options and marks the recommended one.
-- Every request goes in this section, even if it was mentioned earlier in the turn.
-- After the list, one line on what you carry on with meanwhile, or "Blocked until #1".
+section titled **"What I need from you"**: a numbered list, the most blocking or quickest item
+first. Each item is one action or one decision and says what to do, where (command, file, app,
+URL) and what to send back; a decision lists its options and marks the recommended one. Every
+request goes there, even if it was mentioned earlier. After the list, one line on what you carry
+on with meanwhile, or "Blocked until #1".
 
 When nothing is needed, end with "Nothing needed from you right now" and say whether the work
 is finished or still going, and what comes next.

@@ -538,6 +538,10 @@ In short (the design note has the full statements):
 - Suggested names, the warning outside `Banks/`, no host rename of factory programs, the refusal
   text: R18 to R21.
 - **No change** to file formats, parameter IDs, `stateVersion` or the session's `Preset` child (R22).
+- Added on 2026-12-07 (owner decision F35): Init is the button "New blank program" in its own
+  Browser group "Start from scratch" (R23). It and every way of loading a bank file ask before
+  they discard a changed program (R24; this closes bug B-4). The question is the editor's and
+  never blocks the host; the manager and the host's calls are unchanged.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,
@@ -548,8 +552,8 @@ In short (the design note has the full statements):
    host (`currentIndex`, as today for a session whose bank is missing): the host's program list
    needs an index, and no rule changes that.
 2. **Editor** (`PresetActions.*`, `PresetBar.*`, `BrowserPage.*`, the new `SaveWindow` and its
-   JUCE-free model, `EditorFrame`'s timed message, both help text files): R11 to R14, R18, R19, the
-   Current program line, labels and menus. Keyboard and screen-reader roles as in 9.2 and 9.6.
+   JUCE-free model, `EditorFrame`'s timed message, both help text files): R11 to R14, R18, R19, R23,
+   R24, the Current program line, labels and menus. Keyboard and screen-reader roles as in 9.2 and 9.6.
 
 **Gates**
 1. One test per rule that fails without it, as the design note's table "New tests" lists; R1 runs
