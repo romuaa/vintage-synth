@@ -276,3 +276,117 @@ TEST_CASE ("Saves: the host is told when a program file is saved and when its re
     }
     rig.proc.removeListener (&host);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Files that are not written (F5, F6)
+// ---------------------------------------------------------------------------------------------------
+namespace
+{
+/** What the manager shows, to compare before and after an action that must change nothing. */
+struct ManagerState
+{
+    BankStatus status;
+    std::uint32_t generation;
+    bool detached, modified;
+    int index;
+    juce::String name, bankName;
+    std::vector<float> sound;
+    bool operator== (const ManagerState& o) const
+    {
+        return status == o.status && generation == o.generation && detached == o.detached && modified == o.modified && index == o.index
+               && name == o.name && bankName == o.bankName && sameValues (sound, o.sound);
+    }
+};
+
+ManagerState stateOf (PresetRig& rig)
+{
+    auto& pm = rig.presets();
+    return { pm.bankStatus(), pm.bankGeneration(), pm.isDetached(), pm.isModified(), pm.currentIndex(), pm.currentName(), pm.bankName(), rig.raw() };
+}
+
+/** Makes a file or folder read-only for the scope and gives write access back before the temporary folder is
+    deleted (Windows deletes no read-only file). `effective` is false where read-only does not stop a write:
+    a user with root rights on Linux or macOS, and a folder on Windows (its read-only attribute is ignored). */
+struct ReadOnlyScope
+{
+    juce::File f;
+    bool effective = false;
+    explicit ReadOnlyScope (const juce::File& file) : f (file)
+    {
+        REQUIRE (f.setReadOnly (true, false));
+        effective = ! f.hasWriteAccess();
+    }
+    ~ReadOnlyScope() { f.setReadOnly (false, false); }
+    ReadOnlyScope (const ReadOnlyScope&) = delete;
+    ReadOnlyScope& operator= (const ReadOnlyScope&) = delete;
+};
+} // namespace
+
+TEST_CASE ("Saves: a read-only file is refused before anything is written; file and state unchanged", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shownFile = inBanks (rig, "Shown");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, shownFile, "Shown").isEmpty());
+    REQUIRE (pm.selectProgram (3));
+    rig.setAll (randomProgram (rig.schema(), 5, "Mine").values);
+
+    // Existing files of every kind, written by the manager.
+    const auto program = (rig.temp / "Programs").getChildFile ("ro.vsprog");
+    const auto tone = (rig.temp / "Tones").getChildFile ("ro.vstone");
+    const auto bank = inBanks (rig, "ro");
+    {
+        const auto keep = stateOf (rig);
+        REQUIRE (pm.saveToneFile (tone, 0, "Tone").isEmpty());
+        REQUIRE (pm.saveBankCopy (bank, "Bank").isEmpty());
+        REQUIRE (pm.saveProgramFile (program, "Prog").isEmpty());
+        // Back to the same state: the shown bank, slot 3, changed.
+        pm.setBank ({}, juce::File());
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm, shownFile, "Shown").isEmpty());
+        REQUIRE (pm.selectProgram (3));
+        rig.setAll (randomProgram (rig.schema(), 5, "Mine").values);
+        REQUIRE (stateOf (rig).sound == keep.sound);
+    }
+
+    const auto refused = [&] (const juce::File& f, const std::function<juce::String()>& action)
+    {
+        INFO (f.getFileName());
+        const ReadOnlyScope ro (f);
+        if (! ro.effective)
+            SKIP ("read-only does not stop a write here (a user with root rights)");
+        const auto bytes = readText (f);
+        const auto before = stateOf (rig);
+        CHECK (action() == "The file is read-only: " + f.getFileName());
+        CHECK (readText (f) == bytes);
+        CHECK (stateOf (rig) == before);
+        CHECK_FALSE (f.hasWriteAccess()); // still read-only
+    };
+    SECTION ("program file") { refused (program, [&] { return pm.saveProgramFile (program, "Other"); }); }
+    SECTION ("tone file") { refused (tone, [&] { return pm.saveToneFile (tone, 1, "Other"); }); }
+    SECTION ("bank copy") { refused (bank, [&] { return pm.saveBankCopy (bank, "Other"); }); }
+    SECTION ("new bank file") { refused (bank, [&] { return pm.createBankFile (bank, "Other", 4, "Four"); }); }
+    SECTION ("store into a bank file") { refused (bank, [&] { return pm.storeInBankFile (bank, 4, "Four"); }); }
+    SECTION ("store into the bank shown") { refused (shownFile, [&] { return pm.storeInBank (4, "Four"); }); }
+}
+
+TEST_CASE ("Saves: a copy of the bank cannot be written onto the file of the bank shown", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shownFile = inBanks (rig, "Shown");
+    REQUIRE (pm.createBankFile (shownFile, "Shown Bank", 0, "Zero").isEmpty());
+    rig.set ("lower.vcf.cutoff", 0.3f);
+    const auto bytes = readText (shownFile);
+    const auto before = stateOf (rig);
+    // The same file, also named by another path to it.
+    for (const auto& f : { shownFile, (rig.temp / "Banks").getChildFile ("..").getChildFile ("Banks").getChildFile ("Shown.vsbank") })
+    {
+        CHECK (pm.saveBankCopy (f, "Renamed By Copy") == "That is the file of the bank shown. Choose another file name for the copy.");
+        CHECK (readText (shownFile) == bytes);
+        CHECK (stateOf (rig) == before);
+    }
+    // Another file is fine; the factory bank's copy may go anywhere.
+    CHECK (pm.saveBankCopy (inBanks (rig, "Elsewhere"), "Copy").isEmpty());
+    pm.setBank ({}, juce::File());
+    CHECK (pm.saveBankCopy (shownFile, "Factory Copy").isEmpty());
+}

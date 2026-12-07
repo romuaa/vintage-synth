@@ -26,7 +26,8 @@
 //
 // User files live under <documents>/Exitium/<product>/{Programs,Tones,Banks}/. Directories are
 // created by the first save into them, never earlier, and nothing is ever written anywhere else
-// (a save writes exactly the file it is given, through a temporary file next to it). All three
+// (a save writes exactly the file it is given, through a temporary file next to it; a file that exists
+// and is read-only is refused, never replaced). All three
 // directories are overridable (Locations), so tests never touch the real user directory.
 // A session stores its user bank as a plain file name inside Banks/ (never a path); a bank
 // loaded from elsewhere is used, but a session saved with it reports it as not found later.
@@ -165,7 +166,7 @@ public:
     juce::String loadBankFile (const juce::File& file);
     /** Writes a copy of the bank shown: its 64 STORED programs (not the current, unsaved changes), named `name`
         in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
-        the modified flag or bankGeneration. */
+        the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
     /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `programName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown

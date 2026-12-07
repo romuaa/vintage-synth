@@ -621,6 +621,10 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
 // ---------------------------------------------------------------------------------------------
 juce::String PresetManager::writeFile (const juce::File& file, const std::string& text) const
 {
+    // A read-only file is left alone: the temporary file below would be moved over it on some systems (and
+    // drop the flag) and be refused on others. Checked before anything is written.
+    if (file.exists() && ! file.hasWriteAccess())
+        return "The file is read-only: " + file.getFileName();
     // Never write what this instrument's own reader would refuse (a save that cannot be loaded again).
     if (text.size() > schema.instrument().fileCap())
         return errorFor (file, "Not saved: the file would be " + juce::String (static_cast<juce::int64> (text.size())) + " bytes, more than the "
@@ -718,6 +722,9 @@ juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::St
     Bank b;
     {
         const juce::ScopedLock sl (lock);
+        // A copy written onto the bank's own file would leave the name shown different from the file's.
+        if (status == BankStatus::User && file == bankFile)
+            return "That is the file of the bank shown. Choose another file name for the copy.";
         b = bank; // the stored programs: never the current, unsaved changes
     }
     if (name.isNotEmpty())
