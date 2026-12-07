@@ -107,6 +107,15 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-2 and T-12, the saving contract (6b.6): orchestrator's calls (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The design note `docs/ui/save-design.md` is the contract by reference (its rules R1 to R22 and its texts); section 6b.6 adds the steps and the gates. | The owner approved that note as written (F34); a second copy of 22 rules would drift from it. |
+| 2 | Two steps: the preset manager's rules first, the editor second. | The manager's rules can be tested without any window, and they alone already stop a factory slot from looking overwritten; the editor step then only changes what the user is shown and asked. |
+| 3 | The fixtures of release 0.10.0 are written by the release's code (tag `v0.10.0` built with the dependencies pinned at that tag), not by loading the shipped binaries in a host. | Program, tone and bank files are written from the editor, which no host API reaches; the tag is the source the release names in its `SOURCE.txt`. Each fixture carries what the release itself read back. |
+| 4 | A program that is in no slot still reports slot 0 to the host. | The host's program list needs an index, and it is so today for a session whose bank is missing. With R5 to R7 this state becomes common: a host shows slot 1's name beside a program from a file. To look at with B-3 (a host does not resend a program it believes is current). |
+
 ## T-15, a program apply that throws: judgement calls (2026-12-07, all review)
 
 | # | Call | Reason |
