@@ -168,12 +168,12 @@ public:
         in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
         the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
-    /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `programName`
+    /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `storedName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown
         (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be
         written. The bank shown after this, storeInBankFile and storeInBank is the file as it reads back (the
         parameters that are not part of a program at their defaults), bit for bit. */
-    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& programName = {});
+    juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName = {});
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
         atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. */
@@ -318,7 +318,7 @@ private:
     /** The message of a save whose file was written while a session was restored: nothing else changed. */
     static juce::String restoredMeanwhile (const juce::File& file);
     /** renameProgram without telling anyone (it tells the host whatever the outcome). */
-    juce::String renameSlot (int index, const juce::String& name);
+    juce::String renameSlot (int slot, const juce::String& name);
 
     juce::AudioProcessorValueTreeState& apvts;
     Schema schema;

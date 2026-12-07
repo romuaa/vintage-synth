@@ -168,9 +168,11 @@ TEST_CASE ("Saves: a session restored while the file is written stays as restore
 // bank file made here holds the program in slot 7 and Init elsewhere, so a saved state that names one of them
 // must be linked to slot 7, unchanged. Anything else is half the old state and half the new (the new bank with
 // the old link or flag: restored, it would call the factory program's sound slot 2 of the new bank, or call
-// the stored program changed). The window it looks for is short, so this test mostly guards the rule; the
-// deterministic tests above cover the restore. Interleavings are left to the
-// scheduler: on a correct manager this cannot fail; on a wrong one it fails unless no save lands in the window.
+// the stored program changed). It does catch a torn state: with the earlier locking restored (the bank changed
+// in one scope, the link and the flag in another) it failed 4 of 20 runs in an independent review. It cannot
+// catch every one, as the window is short; the deterministic tests above cover the restore. Interleavings are
+// left to the scheduler: on a correct manager this cannot fail; on a wrong one it fails unless no save lands in
+// the window.
 TEST_CASE ("Saves: a state saved on another thread during a bank save is never half old, half new", "[presets][save-safety][serial]")
 {
     PresetRig rig;
