@@ -1,0 +1,239 @@
+plugin	bside
+kind	tone
+loadedIntoPart	1
+file.name	Dry Snare
+file.category	Percussion
+file.author	Exitium
+file.table	0	bside-table 1
+file.table	1	[wave1]
+file.table	2	    wave pulse+gate +0 ticks 12
+file.table	3	vib:
+file.table	4	    pitch +0.12 ticks 2
+file.table	5	    pitch -0.12 ticks 2
+file.table	6	    jump vib
+file.table	7	[pulse1]
+file.table	8	    set 512
+name	Init
+category	Init
+author	Exitium
+modified	1
+detached	0
+currentIndex	0
+bankStatus	Factory
+bankName	Factory
+isFactoryBank	1
+param	master.volume	-5.99999905	0xc0bffffe
+param	key.mode	0	0x00000000
+param	key.split_point	60	0x42700000
+param	mix.balance	0	0x00000000
+param	fx.chorus.mode	0	0x00000000
+param	fx.chorus.mix	0.5	0x3f000000
+param	fx.delay.time	0.861881912	0x3f5ca44b
+param	fx.delay.feedback	0.368421048	0x3ebca1af
+param	fx.delay.damping	0.300000012	0x3e99999a
+param	fx.delay.ping_pong	1	0x3f800000
+param	fx.delay.level	0	0x00000000
+param	fx.reverb.decay	0.504860103	0x3f013e83
+param	fx.reverb.damping	0.5	0x3f000000
+param	fx.reverb.predelay	0.099999994	0x3dcccccc
+param	fx.reverb.level	0	0x00000000
+param	arp.mode	0	0x00000000
+param	arp.target	2	0x40000000
+param	arp.rate	3	0x40400000
+param	arp.swing	50	0x42480000
+param	arp.gate	50	0x42480000
+param	arp.hold	0	0x00000000
+param	arp.tempo	120	0x42f00000
+param	arp.pattern	0	0x00000000
+param	arp.octaves	1	0x3f800000
+param	seq.length	16	0x41800000
+param	seq.step01.note	0	0x00000000
+param	seq.step01.type	0	0x00000000
+param	seq.step01.velocity	0.800000012	0x3f4ccccd
+param	seq.step02.note	0	0x00000000
+param	seq.step02.type	0	0x00000000
+param	seq.step02.velocity	0.800000012	0x3f4ccccd
+param	seq.step03.note	0	0x00000000
+param	seq.step03.type	0	0x00000000
+param	seq.step03.velocity	0.800000012	0x3f4ccccd
+param	seq.step04.note	0	0x00000000
+param	seq.step04.type	0	0x00000000
+param	seq.step04.velocity	0.800000012	0x3f4ccccd
+param	seq.step05.note	0	0x00000000
+param	seq.step05.type	0	0x00000000
+param	seq.step05.velocity	0.800000012	0x3f4ccccd
+param	seq.step06.note	0	0x00000000
+param	seq.step06.type	0	0x00000000
+param	seq.step06.velocity	0.800000012	0x3f4ccccd
+param	seq.step07.note	0	0x00000000
+param	seq.step07.type	0	0x00000000
+param	seq.step07.velocity	0.800000012	0x3f4ccccd
+param	seq.step08.note	0	0x00000000
+param	seq.step08.type	0	0x00000000
+param	seq.step08.velocity	0.800000012	0x3f4ccccd
+param	seq.step09.note	0	0x00000000
+param	seq.step09.type	0	0x00000000
+param	seq.step09.velocity	0.800000012	0x3f4ccccd
+param	seq.step10.note	0	0x00000000
+param	seq.step10.type	0	0x00000000
+param	seq.step10.velocity	0.800000012	0x3f4ccccd
+param	seq.step11.note	0	0x00000000
+param	seq.step11.type	0	0x00000000
+param	seq.step11.velocity	0.800000012	0x3f4ccccd
+param	seq.step12.note	0	0x00000000
+param	seq.step12.type	0	0x00000000
+param	seq.step12.velocity	0.800000012	0x3f4ccccd
+param	seq.step13.note	0	0x00000000
+param	seq.step13.type	0	0x00000000
+param	seq.step13.velocity	0.800000012	0x3f4ccccd
+param	seq.step14.note	0	0x00000000
+param	seq.step14.type	0	0x00000000
+param	seq.step14.velocity	0.800000012	0x3f4ccccd
+param	seq.step15.note	0	0x00000000
+param	seq.step15.type	0	0x00000000
+param	seq.step15.velocity	0.800000012	0x3f4ccccd
+param	seq.step16.note	0	0x00000000
+param	seq.step16.type	0	0x00000000
+param	seq.step16.velocity	0.800000012	0x3f4ccccd
+param	master.limiter	1	0x3f800000
+param	master.limiter.ceiling	-0.999999762	0xbf7ffffc
+param	lower.osc1.wave	3	0x40400000
+param	lower.osc1.coarse	0	0x00000000
+param	lower.osc1.fine	0	0x00000000
+param	lower.osc1.pw	50	0x42480000
+param	lower.osc1.attack	0	0x00000000
+param	lower.osc1.decay	0	0x00000000
+param	lower.osc1.sustain	15	0x41700000
+param	lower.osc1.release	6	0x40c00000
+param	lower.osc1.sync	0	0x00000000
+param	lower.osc1.ring	0	0x00000000
+param	lower.osc1.filter	1	0x3f800000
+param	lower.osc2.wave	0	0x00000000
+param	lower.osc2.coarse	0	0x00000000
+param	lower.osc2.fine	0	0x00000000
+param	lower.osc2.pw	50	0x42480000
+param	lower.osc2.attack	0	0x00000000
+param	lower.osc2.decay	0	0x00000000
+param	lower.osc2.sustain	15	0x41700000
+param	lower.osc2.release	6	0x40c00000
+param	lower.osc2.sync	0	0x00000000
+param	lower.osc2.ring	0	0x00000000
+param	lower.osc2.filter	1	0x3f800000
+param	lower.osc3.wave	0	0x00000000
+param	lower.osc3.coarse	0	0x00000000
+param	lower.osc3.fine	0	0x00000000
+param	lower.osc3.pw	50	0x42480000
+param	lower.osc3.attack	0	0x00000000
+param	lower.osc3.decay	0	0x00000000
+param	lower.osc3.sustain	15	0x41700000
+param	lower.osc3.release	6	0x40c00000
+param	lower.osc3.sync	0	0x00000000
+param	lower.osc3.ring	0	0x00000000
+param	lower.osc3.filter	1	0x3f800000
+param	lower.osc3.mute	0	0x00000000
+param	lower.filter.cutoff	1024	0x44800000
+param	lower.filter.resonance	0	0x00000000
+param	lower.filter.mode	1	0x3f800000
+param	lower.filter.key_follow	0	0x00000000
+param	lower.filter.topology	0	0x00000000
+param	lower.chip.model	1	0x3f800000
+param	lower.chip.variation	50	0x42480000
+param	lower.chip.volume	15	0x41700000
+param	lower.chip.resolution	0	0x00000000
+param	lower.chip.volume_dc	0	0x00000000
+param	lower.restart.policy	0	0x00000000
+param	lower.tick.rate	0	0x00000000
+param	lower.tick.free_hz	50	0x42480000
+param	lower.tick.mult	1	0x3f800000
+param	lower.tick.sync	2	0x40000000
+param	lower.macro.pw_offset	0	0x00000000
+param	lower.macro.cutoff_offset	0	0x00000000
+param	lower.macro.sweep_depth	100	0x42c80000
+param	lower.vel.volume	0.5	0x3f000000
+param	lower.vel.cutoff	0	0x00000000
+param	lower.vibrato.rate	5.5	0x40b00000
+param	lower.mod.wheel_vibrato	0.300000012	0x3e99999a
+param	lower.assign.mode	0	0x00000000
+param	lower.assign.unison_voices	1	0x3f800000
+param	lower.unison.detune	0.300000012	0x3e99999a
+param	lower.porta.time	0	0x00000000
+param	lower.porta.mode	0	0x00000000
+param	lower.bend.range	2	0x40000000
+param	lower.mix.pan	0	0x00000000
+param	lower.mix.level	3.57627869e-07	0x34c00000
+param	upper.osc1.wave	4	0x40800000
+param	upper.osc1.coarse	0	0x00000000
+param	upper.osc1.fine	0	0x00000000
+param	upper.osc1.pw	94.5	0x42bd0000
+param	upper.osc1.attack	0	0x00000000
+param	upper.osc1.decay	0	0x00000000
+param	upper.osc1.sustain	15	0x41700000
+param	upper.osc1.release	6	0x40c00000
+param	upper.osc1.sync	0	0x00000000
+param	upper.osc1.ring	0	0x00000000
+param	upper.osc1.filter	0	0x00000000
+param	upper.osc2.wave	4	0x40800000
+param	upper.osc2.coarse	0	0x00000000
+param	upper.osc2.fine	0	0x00000000
+param	upper.osc2.pw	50	0x42480000
+param	upper.osc2.attack	0	0x00000000
+param	upper.osc2.decay	0	0x00000000
+param	upper.osc2.sustain	15	0x41700000
+param	upper.osc2.release	6	0x40c00000
+param	upper.osc2.sync	0	0x00000000
+param	upper.osc2.ring	0	0x00000000
+param	upper.osc2.filter	0	0x00000000
+param	upper.osc3.wave	0	0x00000000
+param	upper.osc3.coarse	0	0x00000000
+param	upper.osc3.fine	0	0x00000000
+param	upper.osc3.pw	50	0x42480000
+param	upper.osc3.attack	0	0x00000000
+param	upper.osc3.decay	0	0x00000000
+param	upper.osc3.sustain	15	0x41700000
+param	upper.osc3.release	6	0x40c00000
+param	upper.osc3.sync	0	0x00000000
+param	upper.osc3.ring	0	0x00000000
+param	upper.osc3.filter	1	0x3f800000
+param	upper.osc3.mute	0	0x00000000
+param	upper.filter.cutoff	448.292999	0x43e02581
+param	upper.filter.resonance	0	0x00000000
+param	upper.filter.mode	1	0x3f800000
+param	upper.filter.key_follow	0	0x00000000
+param	upper.filter.topology	0	0x00000000
+param	upper.chip.model	1	0x3f800000
+param	upper.chip.variation	50	0x42480000
+param	upper.chip.volume	15	0x41700000
+param	upper.chip.resolution	0	0x00000000
+param	upper.chip.volume_dc	0	0x00000000
+param	upper.restart.policy	0	0x00000000
+param	upper.tick.rate	0	0x00000000
+param	upper.tick.free_hz	50	0x42480000
+param	upper.tick.mult	2	0x40000000
+param	upper.tick.sync	2	0x40000000
+param	upper.macro.pw_offset	0	0x00000000
+param	upper.macro.cutoff_offset	-28.800005	0xc1e66669
+param	upper.macro.sweep_depth	100	0x42c80000
+param	upper.vel.volume	0.5	0x3f000000
+param	upper.vel.cutoff	0	0x00000000
+param	upper.vibrato.rate	5.5	0x40b00000
+param	upper.mod.wheel_vibrato	0.300000012	0x3e99999a
+param	upper.assign.mode	0	0x00000000
+param	upper.assign.unison_voices	1	0x3f800000
+param	upper.unison.detune	0.300000012	0x3e99999a
+param	upper.porta.time	0	0x00000000
+param	upper.porta.mode	0	0x00000000
+param	upper.bend.range	2	0x40000000
+param	upper.mix.pan	0	0x00000000
+param	upper.mix.level	3.20000076	0x404cccd0
+param	chip.clock	0	0x00000000
+tableLines	lower	0
+tableLines	upper	9
+table	upper	0	bside-table 1
+table	upper	1	[wave1]
+table	upper	2	    wave pulse+gate +0 ticks 12
+table	upper	3	vib:
+table	upper	4	    pitch +0.12 ticks 2
+table	upper	5	    pitch -0.12 ticks 2
+table	upper	6	    jump vib
+table	upper	7	[pulse1]
+table	upper	8	    set 512
