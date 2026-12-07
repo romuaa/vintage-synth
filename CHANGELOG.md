@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### Fixed
+- Both plugins: if an error is thrown while a program, a tone, a session or a table is being applied, the audio no
+  longer stays on the old values from then on, later edits are seen as edits again, and the host gets the end of
+  each parameter edit that was begun. No known case in our own code; the error itself is reported as before.
+
 ### Dependencies
 - JUCE 9.0.6 (was 9.0.5), still under AGPLv3; `THIRD-PARTY.txt` names the new version. Its bundled components are
   unchanged for our plugins (the framework's own inventory differs only in a component we do not use).

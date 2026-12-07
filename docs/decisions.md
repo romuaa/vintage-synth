@@ -107,6 +107,15 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## T-15, a program apply that throws: judgement calls (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | After an exception inside a program apply, a state restore or a table change, the hold on the parameters ends and the audio reads what was written so far: a partly applied set, until the next apply. | The alternative was a hold that never ends: the audio stays on the old values for good and user edits are no longer seen as edits. No known code of ours throws there. |
+| 2 | The exception is not caught: it propagates as before. | Hiding it would hide a defect. |
+| 3 | One catch-all exists, in the destructor of the scope that ends a parameter's change gesture, and only on the path where an exception is already propagating. | A second exception from a gesture listener at that moment would end the process (`std::terminate`); the first exception still propagates, so nothing is hidden. |
+| 4 | The same scope rule covers the "apply in progress" counter and each parameter's change gesture, which the task did not name. | Both had the same hole (found by the implementer and by the independent review): edits looked like preset writes for good; the host saw "begin edit" without "end edit". |
+
 ## B-Side editor step E1a: judgement calls (2026-11-30, all review)
 
 - `Panel` lost `final` so that `KeyboardPanel` can derive from it (the contract's file list was extended).
