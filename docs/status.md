@@ -6,8 +6,8 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-04): release 0.10.0 is published. Next: the two
-dependency pull requests, then S5.**
+**RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
+updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
   the draft). Tag `v0.10.0` points at `1497c88` (checked with `git ls-remote --tags
@@ -34,8 +34,8 @@ dependency pull requests, then S5.**
      it (all seven steps, 30m16s, JUCE built from scratch). CI run 47439685082 on
      `bfc04a6` (`targets=no-macos`): every job green at the first attempt (Windows x64 and
      ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs, the seven distro
-     checks). The commit after it changes records only. **Waits for the owner's merge
-     word;** then close 62 and 63 if the host has not closed them.
+     checks). The commit after it changes records only. **Merged on 2026-12-07 (the
+     owner's "merge 66").**
   2. Bug B-2 of `TODO.md` (a factory program can be overwritten), the owner's order (F33).
   3. S5 (owner decision F1): its contract first. A finding to take in: pulse-width and
      filter movement that keeps running across notes (from the bank's survey).
