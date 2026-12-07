@@ -118,6 +118,9 @@ dated log below has the reasons.
 | 5 | A session without preset information (saved before presets existed) restores in no slot. | Its name, "Untitled", is not slot A1's name (R9). Before, it was linked to A1. Same sound. |
 | 6 | While a session's bank is pending, Init keeps the slot and the link survives when the bank is found; while it is missing, the factory rules apply (no store, no rename). | Pending is a user bank that is not read yet; missing shows the factory bank. |
 | 7 | Not fixed here, listed in `TODO.md`: a reopened song in a user bank whose slot was rewritten since (B-5); a save onto a symbolic link (T-16). | Both are behaviour of 0.10.0 and outside the contract; B-5 needs a check that it never marks an untouched song as changed. |
+| 8 | A rename takes the small lock only, never the writer lock (second review). | A host that renames on its own thread while it holds a lock of its own would deadlock against a program apply, which calls the host back under the writer lock (reproduced in a test). The VST3 wrapper never calls the rename, but the manager promises "any thread". |
+| 9 | A save reads the sound under the writer lock (no file access inside it). | Without it a save overtaken by a restore could write a file that mixes two sounds (seen 1 to 6 times in 400 runs). |
+| 10 | No read-only check before a write on Windows; the system's own refusal applies there. | The check asks the file's security descriptor on Windows and says "read-only" when that cannot be read (network shares), which would refuse writable files. **Not verified** until a CI run: that Windows refuses to replace a read-only file. |
 
 ## B-2 and T-12, the saving contract (6b.6): orchestrator's calls (2026-12-07, all review)
 
