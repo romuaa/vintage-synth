@@ -11,6 +11,7 @@
 #include "common/ui/pages/BrowserPage.h"
 
 #include <algorithm>
+#include <thread>
 #include <utility>
 
 using namespace bs::itest;
@@ -450,4 +451,107 @@ TEST_CASE ("B-Side: a program change closes the Save window and the question (R2
     const auto name = pm.currentName();
     said.pendingAnswers[0] (true);
     CHECK (pm.currentName() == name);
+}
+
+TEST_CASE ("B-Side: R25 beyond a program change: a session restore, a host's restore on its own thread, a reopened window and the question", "[bside-ui][save][stale]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    const auto file = rig.makeUserBank();
+    REQUIRE (pm.selectProgram (2));
+    rig.change (27.0f);
+    juce::MemoryBlock session; // the session's sound: program 2, changed
+    rig.proc.getStateInformation (session);
+    REQUIRE (pm.selectProgram (3));
+    rig.change (31.0f);
+    rig.tick();
+    Said said;
+    said.install (rig.bar().getActions());
+    said.install (rig.page().getActions());
+    const auto before = file.loadFileAsString();
+    const auto restore = [&] { rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize())); };
+    const auto saidProgramChanged = [&] { return said.messages.contains (m::kProgramChanged); };
+
+    SECTION ("a session restore while the window is open closes it; nothing is stored")
+    {
+        rig.openWindow();
+        restore();
+        rig.tick();
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+    }
+    SECTION ("a host restores on its own thread (nobody tells the window), then Save: nothing is stored")
+    {
+        auto& w = rig.openWindow();
+        std::thread host (restore);
+        host.join();
+        REQUIRE (rig.frame().isDialogOpen());
+        w.commit();
+        CHECK (said.errors.isEmpty());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+    }
+    SECTION ("a host restores right before the manager captures the sound: nothing is stored, no window opens again")
+    {
+        bool fired = false;
+        pm.setBeforeCaptureHookForTest ([&] {
+            if (fired)
+                return;
+            fired = true;
+            std::thread host (restore);
+            host.join();
+        });
+        auto& w = rig.openWindow();
+        w.chooseSlot (9);
+        w.commit();
+        pm.setBeforeCaptureHookForTest ({});
+        REQUIRE (fired);
+        CHECK (said.errors.isEmpty());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+        CHECK_FALSE (rig.frame().isDialogOpen());
+    }
+    SECTION ("a window opened again after a failed save closes when the host changes the program")
+    {
+        const auto banks = pm.getLocations().banks();
+        REQUIRE (banks.setReadOnly (true));
+        auto& w = rig.openWindow();
+        w.chooseSlot (9);
+        w.commit();
+        REQUIRE (banks.setReadOnly (false));
+        REQUIRE (said.errors.size() == 1);
+        REQUIRE (rig.frame().isDialogOpen()); // R29
+        rig.proc.setCurrentProgram (7);
+        rig.tick();
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+    }
+    SECTION ("the question is dismissed as Cancel by a session restore; a late Discard does nothing")
+    {
+        said.discardAnswer.reset();
+        rig.page().getInitButton().onClick();
+        REQUIRE (said.pendingAnswers.size() == 1);
+        restore();
+        rig.tick();
+        CHECK_FALSE (rig.page().getActions().isAsking());
+        const auto name = pm.currentName();
+        said.pendingAnswers[0] (true);
+        CHECK (pm.currentName() == name);
+        CHECK (said.messages.isEmpty()); // the question says nothing when it is dismissed
+    }
+    SECTION ("the question after a host's restore on its own thread (no change message yet): Discard does nothing")
+    {
+        said.discardAnswer.reset();
+        rig.page().getInitButton().onClick();
+        REQUIRE (said.pendingAnswers.size() == 1);
+        std::thread host (restore);
+        host.join();
+        const auto name = pm.currentName();
+        said.pendingAnswers[0] (true);
+        CHECK (name != "Init");
+        CHECK (pm.currentName() == name);
+    }
 }
