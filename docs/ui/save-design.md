@@ -294,6 +294,16 @@ for the owner's review; `docs/decisions.md`)
   opened later.
 - The place rows of the Save window shorten a long bank name in the middle, as confirmations do.
 
+**Added on 2026-12-08 after the third review of the editor step**
+
+- A "NOT SAVED" message stays for its full 8 seconds: a hover does not end it (the help text of
+  the hovered control follows it). It is announced to a screen reader when it appears.
+- The notice of a reopened window goes away, and the window returns to its usual height, once a
+  place is chosen. When another bank of the user's is shown than the one chosen before, the notice
+  reads: "The bank you chose is not shown now; choose where to save."
+- Save in place reads the program it belongs to before anything else, so a session restored during
+  the click gives "The program changed; nothing was saved." and never another error.
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."
