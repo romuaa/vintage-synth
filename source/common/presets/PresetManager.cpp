@@ -273,7 +273,9 @@ void PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
 void PresetManager::withParametersHeld (const std::function<void()>& restore)
 {
     const juce::ScopedLock w (writer);
-    restores.fetch_add (1, std::memory_order_acq_rel); // the sound is replaced: a save under way must not claim it (see restores)
+    // The sound is replaced: a save under way must not claim it (see restores). The shell holds `writer` across
+    // this and restoreSessionInfo, and both advance the counter: a caller may restore either step alone.
+    restores.fetch_add (1, std::memory_order_acq_rel);
     const ApplyingScope scope (applying);
     const ApplyGate::ScopedHold hold (gate);
     restore();
@@ -1014,7 +1016,9 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
     // host program list show. No file is touched here: a user bank is looked up later, on the
     // message thread (resolvePendingBank). Every value is untrusted and parsed with bounds.
     const juce::ScopedLock w (writer);
-    restores.fetch_add (1, std::memory_order_acq_rel); // the bank, link, name and flag are replaced (see restores)
+    // The bank, link, name and flag are replaced (see restores). Also advanced here, not only in withParametersHeld:
+    // this step may run alone (the shell holds `writer` across both).
+    restores.fetch_add (1, std::memory_order_acq_rel);
     Meta meta;
     int slot = 0;
     bool wasModified = true;

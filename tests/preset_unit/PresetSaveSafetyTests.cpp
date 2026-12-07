@@ -60,8 +60,8 @@ void restoreDuringNextWrite (PresetRig& rig, const SavedSession& session, bool& 
 }
 
 /** The manager shows exactly what the restored session set: its user bank pending (then found), slot 9 linked,
-    unchanged, its name and its sound. */
-void checkSessionKept (PresetRig& rig, const SavedSession& session)
+    unchanged, its name and (if `withSound`) its sound. */
+void checkSessionKept (PresetRig& rig, const SavedSession& session, bool withSound = true)
 {
     auto& pm = rig.presets();
     CHECK (pm.bankStatus() == BankStatus::Pending);
@@ -71,7 +71,8 @@ void checkSessionKept (PresetRig& rig, const SavedSession& session)
     CHECK (pm.currentIndex() == 9);
     CHECK_FALSE (pm.isModified());
     CHECK (pm.currentName() == session.name);
-    CHECK (rig.differences (session.sound).isEmpty());
+    if (withSound)
+        CHECK (rig.differences (session.sound).isEmpty());
     pm.pollRequests();
     CHECK (pm.bankStatus() == BankStatus::User);
     CHECK (pm.bankName() == "Session Bank");
@@ -165,6 +166,61 @@ TEST_CASE ("Saves: a session restored while the file is written stays as restore
         CHECK (readBankFile (rig, file).programs[5].meta.name == "Five");
         checkSessionKept (rig, session);
     }
+    pm.setAfterWriteHookForTest ({});
+}
+
+// The counter that tells a save about a restore is advanced by both steps of a restore. The shell holds the writer
+// lock across both (withParametersHeld, then restoreSessionInfo), but restoreSessionInfo alone replaces the bank,
+// the link, the name and the flag: a save under way must leave those as restored, also when the parameters were
+// not restored at all. Here only the session's information is restored (the sound stays the edited one).
+TEST_CASE ("Saves: a session's information restored alone while the file is written stays as restored", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto session = makeSession (rig);
+    const auto info = pm.createSessionInfo();
+    bool fired = false;
+    pm.setAfterWriteHookForTest ([&pm, &info, &fired] {
+        if (fired)
+            return;
+        fired = true;
+        const juce::ScopedLock w (pm.writerLock());
+        pm.restoreSessionInfo (info);
+    });
+
+    juce::String r;
+    SECTION ("saveProgramFile")
+    {
+        makeChangedSound (rig);
+        r = pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("Alone.vsprog"), "Alone");
+    }
+    SECTION ("createBankFile")
+    {
+        makeChangedSound (rig);
+        r = pm.createBankFile (inBanks (rig, "New"), "New", 7);
+    }
+    SECTION ("storeInBankFile")
+    {
+        const auto file = inBanks (rig, "Other");
+        fired = true; // not the copy
+        REQUIRE (pm.saveBankCopy (file, "Other").isEmpty());
+        fired = false;
+        makeChangedSound (rig);
+        r = pm.storeInBankFile (file, 7, "Seven");
+    }
+    SECTION ("storeInBank")
+    {
+        const auto file = inBanks (rig, "Shown");
+        fired = true; // not the copy
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Shown").isEmpty());
+        fired = false;
+        REQUIRE (pm.selectProgram (3));
+        rig.setAll (randomProgram (rig.schema(), 99, "Mine").values);
+        r = pm.storeInBank (5, "Five");
+    }
+    REQUIRE (fired);
+    CHECK (r.contains (kRestoredMeanwhile));
+    checkSessionKept (rig, session, false);
     pm.setAfterWriteHookForTest ({});
 }
 
