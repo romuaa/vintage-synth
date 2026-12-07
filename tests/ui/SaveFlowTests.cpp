@@ -78,6 +78,7 @@ struct Said
     {
         a.setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
         a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setWarningHandler ([this] (const juce::String& t) { messages.add (t); }); // R26: a message of its own
         a.setDiscardAsker ([this] (const juce::String& q, std::function<void (bool)> answerNow) {
             questions.add (q);
             if (discardAnswer.has_value())
@@ -326,9 +327,8 @@ TEST_CASE ("Save model: the confirmation sentences (R13) and the sentence for a 
     CHECK (m::savedBankCopy ("Factory", "Factory copy.vsbank", "Banks folder", "Copper Fanfare")
            == "Saved a copy of \"Factory\" as Factory copy.vsbank (Banks folder). The grid still shows \"Factory\". Your unsaved changes to "
               "\"Copper Fanfare\" are not in the copy.");
-    CHECK (m::withBanksWarning ("Saved.", false) == "Saved.");
-    CHECK (m::withBanksWarning ("Saved.", true)
-           == "Saved. Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
+    CHECK (m::banksWarning (false).empty());
+    CHECK (m::banksWarning (true) == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
 }
 
 // =================================================================================================
@@ -483,7 +483,8 @@ TEST_CASE ("Save window: Cancel, the close button and Esc write nothing; Save wr
     CHECK (said.requests[0].title == "Name the new bank file (64 programs)");
     CHECK (said.requests[0].suggestedName == "My bank");
     CHECK (said.requests[0].extension == ".vsbank");
-    CHECK_FALSE (rig.banks().exists());
+    CHECK (rig.banks().isDirectory()); // R27: made when the save's file dialog was about to open
+    CHECK (rig.banks().findChildFiles (juce::File::findFiles, false).isEmpty()); // nothing is written
     CHECK (said.messages.isEmpty());
 }
 
@@ -524,10 +525,11 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         said.clear();
         said.answer = (rig.temp / "elsewhere").getChildFile ("Away.vsbank");
         actions.saveIntoNewBank ({});
-        REQUIRE (said.messages.size() == 1);
-        CHECK (said.messages[0].endsWith (
-            "(elsewhere folder). The grid now shows it; your bank \"Second\" is unchanged. Songs find banks only in the Banks folder, so this one "
-            "will be reported as not found when a song is reopened."));
+        // R26: the warning of R19 is a message of its own, after the confirmation.
+        REQUIRE (said.messages.size() == 2);
+        CHECK (said.messages[0].endsWith ("(elsewhere folder). The grid now shows it; your bank \"Second\" is unchanged."));
+        CHECK (said.messages[1]
+               == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
     }
     SECTION ("into a slot of your bank: in place, and another slot replacing a program")
     {
@@ -609,11 +611,12 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         REQUIRE (said.requests.size() == 1);
         CHECK (said.requests[0].title == "Save a copy of the bank \"Factory\" (64 programs)");
         CHECK (said.requests[0].suggestedName == "Factory copy");
-        REQUIRE (said.messages.size() == 1);
+        REQUIRE (said.messages.size() == 2);
         CHECK (said.messages[0]
-               == "Saved a copy of \"Factory\" as Factory copy.vsbank (" + rig.temp.dir.getFileName() + " folder). The grid still shows \"Factory\". "
-                  "Your unsaved changes to \"" + programName + "\" are not in the copy. Songs find banks only in the Banks folder, so this one will "
-                  "be reported as not found when a song is reopened.");
+               == "Saved a copy of \"Factory\" as Factory copy.vsbank (" + juce::String (m::shortFolder (rig.temp.dir.getFileName().toStdString() + " folder"))
+                      + "). The grid still shows \"Factory\". Your unsaved changes to \"" + programName + "\" are not in the copy.");
+        CHECK (said.messages[1]
+               == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
         CHECK (pm.isFactoryBank());
     }
     CHECK (said.errors.isEmpty());

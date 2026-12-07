@@ -41,6 +41,7 @@ struct Said
     {
         a.setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
         a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setWarningHandler ([this] (const juce::String& t) { messages.add (t); }); // R26: a message of its own
         a.setDiscardAsker ([this] (const juce::String& q, std::function<void (bool)> answerNow) {
             questions.add (q);
             if (discardAnswer.has_value())
@@ -227,8 +228,8 @@ TEST_CASE ("B-Side save: confirmations for a new bank, a program file and a tone
     said.clear();
     said.answer = rig.temp.dir.getChildFile ("Away.bsbank");
     rig.bar().getActions().saveIntoNewBank ({});
-    REQUIRE (said.messages.size() == 1);
-    CHECK (said.messages[0].endsWith ("Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened."));
+    REQUIRE (said.messages.size() == 2); // R26: the confirmation, then the warning as a message of its own
+    CHECK (said.messages[1] == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
 
     said.clear();
     const auto folder = pm.getLocations().programs().getChildFile ("Taken.bsprog");
@@ -413,4 +414,40 @@ TEST_CASE ("B-Side: New blank program has its own group, and it and every bank f
     page.getInitButton().onClick();
     CHECK (pageSaid.questions.size() == asked);
     CHECK (pm.currentName() == "Init");
+}
+
+TEST_CASE ("B-Side: a program change closes the Save window and the question (R25)", "[bside-ui][save][discard]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (3));
+    Said said;
+    said.install (rig.bar().getActions());
+    said.install (rig.page().getActions());
+    rig.change (31.0f);
+    rig.tick();
+
+    // R25: the window closes when another program is loaded, and nothing is saved.
+    auto& w = rig.openWindow();
+    (void) w;
+    const auto epoch = pm.programEpoch();
+    REQUIRE (pm.selectProgram (5));
+    CHECK (pm.programEpoch() != epoch);
+    rig.tick();
+    CHECK_FALSE (rig.frame().isDialogOpen());
+
+    // R25: an open question is dismissed the same way, and answering it later does nothing.
+    rig.change (32.0f);
+    said.discardAnswer.reset();
+    rig.page().getInitButton().onClick();
+    REQUIRE (said.pendingAnswers.size() == 1);
+    CHECK (rig.page().getActions().isAsking());
+    REQUIRE (pm.selectProgram (2));
+    rig.tick();
+    CHECK_FALSE (rig.page().getActions().isAsking());
+    const auto name = pm.currentName();
+    said.pendingAnswers[0] (true);
+    CHECK (pm.currentName() == name);
 }

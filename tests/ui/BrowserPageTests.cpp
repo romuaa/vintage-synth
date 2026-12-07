@@ -813,7 +813,6 @@ TEST_CASE ("Save window and menus: a choice that names a slot is refused when th
 
     SECTION ("the Save window's slot of your bank (R14)")
     {
-        const auto before = readText (file);
         rig.set ("lower.vcf.cutoff", 0.9f);
         bar.getActions().saveAs (bar.getSaveButton());
         auto* window = dynamic_cast<ui::SaveWindow*> (frame.getDialog());
@@ -821,7 +820,9 @@ TEST_CASE ("Save window and menus: a choice that names a slot is refused when th
         REQUIRE (window->choosePlace (ui::model::SavePlace::YourBank));
         window->chooseSlot (5);
         CHECK (window->replacesText() == "Replaces A6 \"" + pm.programName (5) + "\"");
-        pm.setBank ({}, juce::File()); // the bank changes while the window is open
+        // The bank changes while the window is open, the program does not (a host renames another slot): R14 refuses.
+        REQUIRE (pm.renameProgram (9, "Renamed Elsewhere").isEmpty());
+        const auto before = readText (file);
         window->commit();
         CHECK_FALSE (frame.isDialogOpen());
         REQUIRE (dialogs.errors.size() == 1);

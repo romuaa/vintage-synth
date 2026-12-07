@@ -125,6 +125,7 @@ target_sources(VintageSynthTests PRIVATE
     ui/BrowserModelTests.cpp
     ui/BrowserPageTests.cpp
     ui/SaveFlowTests.cpp
+    ui/SaveFlowReviewTests.cpp
     ui/PaintAllocationTests.cpp
     ui/AccessibilityInventoryTests.cpp
     ui/SharedHookTests.cpp
