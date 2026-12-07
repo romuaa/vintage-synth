@@ -339,7 +339,7 @@ step_linux() { need_docker; "$here/linux-check.sh" --tests "$TIER"; }
 step_linux_sanitize() { need_docker; "$here/linux-check.sh" --sanitize --tests "$TIER"; }
 
 # VST3 validator. Built once from the SDK commit pinned in build.yml (same steps and options as the CI
-# job), cached by SHA outside the repository. It is run directly against the bundle the `mac` step
+# job, scripts/ci/vst3-validator.sh), cached by SHA outside the repository. It is run directly against the bundle the `mac` step
 # built (rather than via -DVS_VST3_VALIDATOR in the mac configure) so that step's build tree stays
 # the plain, CI-identical configuration; the pass criterion is the same as the ctest tests
 # `vst3_validator` and `vst3_validator_bside`: exit 0 and "Result: N tests passed, 0 tests failed"
