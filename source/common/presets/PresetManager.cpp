@@ -31,6 +31,43 @@ bool parseFlag (const juce::var& v, bool fallback)
     return fallback;
 }
 
+/** One parameter change gesture for the scope. `end()` is the normal end, called where the plain call was,
+    so an exception from `endChangeGesture` itself propagates as before. If the scope is left without it (the
+    write between begin and end threw), the destructor ends the gesture so the host never sees a begin without
+    an end. The catch-all is the one allowed here: an exception is already propagating then, a second one
+    from a gesture listener must not reach `std::terminate`, and nothing is hidden (the first still propagates).
+    Not copyable or movable. */
+class GestureScope
+{
+public:
+    explicit GestureScope (juce::AudioProcessorParameter& param) : p (param) { p.beginChangeGesture(); }
+    GestureScope (const GestureScope&) = delete;
+    GestureScope& operator= (const GestureScope&) = delete;
+    GestureScope (GestureScope&&) = delete;
+    GestureScope& operator= (GestureScope&&) = delete;
+    ~GestureScope() noexcept
+    {
+        if (done)
+            return;
+        try
+        {
+            p.endChangeGesture();
+        }
+        catch (...)
+        {
+        }
+    }
+    void end()
+    {
+        done = true;
+        p.endChangeGesture();
+    }
+
+private:
+    juce::AudioProcessorParameter& p;
+    bool done = false;
+};
+
 /** Counts a write in progress (PresetManager::applying) for the scope; declared before the ApplyGate hold so
     that it ends after it, as the explicit calls did. Not copyable or movable. */
 class ApplyingScope
@@ -226,9 +263,9 @@ void PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
         // normalised representation can carry them).
         if (sameBits (raw[static_cast<size_t> (i)]->load (std::memory_order_relaxed), target))
             continue;
-        p->beginChangeGesture();
+        GestureScope gesture (*p);
         p->setValueNotifyingHost (p->convertTo0to1 (target));
-        p->endChangeGesture();
+        gesture.end();
     }
     if (tableUpdates != nullptr)
         commitTables (*tableUpdates); // same hold: a block reads the parameters and the tables as one set
