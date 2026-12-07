@@ -625,6 +625,9 @@ juce::String PresetManager::writeFile (const juce::File& file, const std::string
     // drop the flag) and be refused on others. Checked before anything is written.
     if (file.exists() && ! file.hasWriteAccess())
         return "The file is read-only: " + file.getFileName();
+    // A folder is never replaced (moving the temporary file onto an empty folder replaces it on Linux).
+    if (file.isDirectory())
+        return errorFor (file, "That is a folder, not a file");
     // Never write what this instrument's own reader would refuse (a save that cannot be loaded again).
     if (text.size() > schema.instrument().fileCap())
         return errorFor (file, "Not saved: the file would be " + juce::String (static_cast<juce::int64> (text.size())) + " bytes, more than the "
