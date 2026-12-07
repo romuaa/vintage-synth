@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 - CI: the compiler-cache action v1.2.26 and the code-scanning upload action v4.39.5, both pinned by commit.
 
 ### Project
+- `README.md` is shorter and introduces both plugins first. The details moved to their own files under `docs/`:
+  features of each plugin, installing, building, testing, the roadmap and third-party components.
 - `TODO.md`: the project's task list (feature requests, bugs of the latest release, other tasks; each Todo,
   In progress or Done). `CLAUDE.md` makes keeping it current a rule.
 - Records after the publication of 0.10.0 (2026-12-04): README, this file's header, `CLAUDE.md`, `docs/status.md`.

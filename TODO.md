@@ -55,6 +55,7 @@ decided is in [`docs/decisions.md`](docs/decisions.md). This file holds only the
 
 | ID | Plugin | Item | Status | Notes |
 |---|---|---|---|---|
+| T-18 | Both | A shorter README that introduces both plugins first and links to the rest; the details moved to their own files under `docs/` | In progress | Owner, 2026-12-07. Branch `docs/readme-refactor`. New: `docs/vintage-synth.md`, `b-side.md`, `installing.md`, `building.md`, `testing.md`, `roadmap.md`, `third-party.md`. |
 | T-13 | Both | Rename the release from "Exitium Vintage Synth and Exitium B-Side" to "Exitium Synths & FX" | In progress | Owner, 2026-12-04 and 05 (F33): more instruments and effect plugins are expected; the name must show whole on the releases page. The published 0.10.0 is renamed too (title only; tag and files unchanged). Left to do: the release title and texts of the release run (`docs/architecture.md` section 10 first). |
 | T-4 | Vintage | Retake the eight pictures in `docs/images/` | Todo | They predate the product-name block in the editor. |
 | T-5 | Vintage | Go through the factory programs | Todo | Owner, 2026-11-19: some programs sound exactly the same. Deferred ("later"). |
