@@ -31,6 +31,9 @@ struct Said
 {
     juce::StringArray messages, errors;
     juce::File answer;
+    juce::StringArray questions;                   // R24: each question asked, in order
+    std::optional<bool> discardAnswer { true };   // answers at once (true: Discard changes); empty: keeps the callback
+    std::vector<std::function<void (bool)>> pendingAnswers;
     std::vector<vs::presets::PresetActions::FileRequest> requests;
     std::vector<juce::PopupMenu> menus;
     std::vector<std::function<void (int)>> menuCallbacks;
@@ -38,6 +41,13 @@ struct Said
     {
         a.setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
         a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setDiscardAsker ([this] (const juce::String& q, std::function<void (bool)> answerNow) {
+            questions.add (q);
+            if (discardAnswer.has_value())
+                answerNow (*discardAnswer);
+            else
+                pendingAnswers.push_back (std::move (answerNow));
+        });
         a.setFileSource ([this] (const vs::presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
             requests.push_back (r);
             if (answer != juce::File())
@@ -312,4 +322,95 @@ TEST_CASE ("B-Side save: the window keeps Tab inside it; Esc from every control 
     }
     CHECK (controls == 11);
     CHECK (rig.pm().isModified());
+}
+
+namespace
+{
+struct ProgramSnapshot
+{
+    std::vector<float> values;
+    juce::String name;
+    int index = 0;
+    bool detached = false, modified = false;
+    bool operator== (const ProgramSnapshot& o) const
+    {
+        return values == o.values && name == o.name && index == o.index && detached == o.detached && modified == o.modified;
+    }
+};
+
+ProgramSnapshot snapshotOf (SaveRig& rig)
+{
+    ProgramSnapshot s;
+    auto& schema = rig.pm().getSchema();
+    for (int i = 0; i < schema.numParams(); ++i)
+        s.values.push_back (rig.proc.getState().getRawParameterValue (schema.spec (i).id)->load());
+    s.name = rig.pm().currentName();
+    s.index = rig.pm().currentIndex();
+    s.detached = rig.pm().isDetached();
+    s.modified = rig.pm().isModified();
+    return s;
+}
+} // namespace
+
+TEST_CASE ("B-Side: New blank program has its own group, and it and every bank file route ask before discarding a changed program (R23, R24)", "[bside-ui][save][discard]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.page();
+    CHECK (page.scratchHeadingText() == "Start from scratch");
+    CHECK (page.getInitButton().getButtonText() == "New blank program");
+    CHECK (page.getInitButton().getY() > page.getSaveButton().getBottom());
+
+    const auto file = rig.makeUserBank();
+    pm.setBank ({}, juce::File());
+    Said barSaid, pageSaid;
+    barSaid.install (rig.bar().getActions());
+    pageSaid.install (page.getActions());
+    barSaid.discardAnswer.reset();
+    pageSaid.discardAnswer.reset();
+    pageSaid.answer = barSaid.answer = file;
+    rig.change (31.0f);
+    rig.tick();
+    const auto before = snapshotOf (rig);
+    const auto question = "Discard your unsaved changes to \"" + before.name + "\"?";
+
+    page.getInitButton().onClick();
+    REQUIRE (pageSaid.questions.size() == 1);
+    CHECK (pageSaid.questions[0] == question);
+    CHECK (snapshotOf (rig) == before);
+    pageSaid.pendingAnswers.back() (false);
+    CHECK (snapshotOf (rig) == before);
+
+    rig.bar().getActions().handleLoadChoice (2);
+    CHECK (barSaid.questions.size() == 1);
+    barSaid.pendingAnswers.back() (false);
+    page.getImportButton().onClick();
+    CHECK (pageSaid.questions.size() == 2);
+    pageSaid.pendingAnswers.back() (false);
+    page.chooseBank (3);
+    CHECK (pageSaid.questions.size() == 3);
+    pageSaid.pendingAnswers.back() (false);
+    CHECK (barSaid.requests.empty());
+    CHECK (pageSaid.requests.empty());
+    CHECK (snapshotOf (rig) == before);
+
+    page.getImportButton().onClick(); // the previous one was answered Cancel: asks again
+    REQUIRE (pageSaid.pendingAnswers.size() == 4);
+    pageSaid.pendingAnswers.back() (true);
+    CHECK (pageSaid.requests.size() == 1);
+    CHECK (pm.bankFile() == file);
+
+    // Init: Discard starts blank; an unchanged program starts blank without a question.
+    rig.change (31.0f);
+    page.getInitButton().onClick();
+    REQUIRE (pageSaid.pendingAnswers.size() == 5);
+    pageSaid.pendingAnswers.back() (true);
+    CHECK (pm.currentName() == "Init");
+    pm.selectProgram (2);
+    REQUIRE_FALSE (pm.isModified());
+    const auto asked = pageSaid.questions.size();
+    page.getInitButton().onClick();
+    CHECK (pageSaid.questions.size() == asked);
+    CHECK (pm.currentName() == "Init");
 }

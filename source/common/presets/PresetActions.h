@@ -67,8 +67,24 @@ public:
     /** Shows a menu (through the runner). The callback is dropped if this object is gone when it fires. */
     void runMenu (juce::PopupMenu menu, juce::Component& target, std::function<void (int)> done, int minimumWidth = 0);
 
+    // ---- The question before a changed program is discarded (R24; docs/ui/save-design.md) ----
+    /** How the question is asked: `answer(true)` = "Discard changes", `answer(false)` = "Cancel" (also Esc and a
+        closed window). Default: an asynchronous alert window (no modal loop) whose default button is Cancel.
+        Tests install an asker that keeps the question and the callback instead of showing anything. */
+    using DiscardAsker = std::function<void (const juce::String& question, std::function<void (bool discard)> answer)>;
+    void setDiscardAsker (DiscardAsker asker) { discardAsker = std::move (asker); }
+    /** The text of the question for the current program: Discard your unsaved changes to "<name>"? */
+    juce::String discardQuestion() const;
+    /** Runs `proceed` now when the current program is not changed (PresetManager::isModified()); otherwise asks
+        first and runs it only on "Discard changes". The one helper of every action that replaces a changed
+        program (R24): Init and every way of loading a bank file. Never asks for the manager's own calls. */
+    void confirmDiscard (std::function<void()> proceed);
+    /** "New blank program": confirmDiscard, then PresetManager::initialise(). */
+    void newBlankProgram();
+
     // ---- Loading (each asks for a file, then calls the manager and reports its message) ----
     void loadProgramFile();
+    /** Asks first when the program is changed (R24), before the file dialog opens. */
     void loadBankFile();
     void loadToneFile (int part);
 
@@ -138,6 +154,9 @@ private:
     MenuRunner menuRunner;
     std::function<void (const juce::String&)> onError, onMessage;
     std::function<void (juce::Component&)> openSaveWindow;
+    DiscardAsker discardAsker;
+    juce::Component::SafePointer<juce::AlertWindow> discardWindow; // the default question, while it is open
+    bool asking = false;                                           // one question at a time
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Component::SafePointer<juce::Component> lastOpener; // where the slot menu of a bank file opens
     juce::Component menuAnchor;                               // ... when that control is gone (never on screen)

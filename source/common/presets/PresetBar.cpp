@@ -74,7 +74,7 @@ PresetBar::PresetBar (PresetManager& manager) : presets (manager), actions (mana
     // Everything asynchronous (menus, file choosers) holds a SafePointer and checks it first.
     previous.onClick = [this] { presets.selectPrevious(); };
     next.onClick = [this] { presets.selectNext(); };
-    init.onClick = [this] { presets.initialise(); };
+    init.onClick = [this] { actions.newBlankProgram(); };
     load.onClick = [this] { actions.showLoadMenu (load); };
     save.onClick = [this] { actions.save (save); }; // in place into the user's bank, else the Save window (6b.6, R11)
     nameButton->onClick = [this] { showProgramMenu(); };

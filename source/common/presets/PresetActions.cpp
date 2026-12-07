@@ -17,7 +17,54 @@ juce::String text (const std::string& s) { return juce::String::fromUTF8 (s.c_st
 
 PresetActions::PresetActions (PresetManager& manager) : presets (manager) {}
 
-PresetActions::~PresetActions() = default;
+PresetActions::~PresetActions()
+{
+    if (discardWindow != nullptr)
+        discardWindow->exitModalState (0); // the editor closes with a question open: Cancel, nothing changes
+}
+
+juce::String PresetActions::discardQuestion() const
+{
+    return "Discard your unsaved changes to \"" + presets.currentName() + "\"?";
+}
+
+void PresetActions::confirmDiscard (std::function<void()> proceed)
+{
+    if (! presets.isModified())
+    {
+        proceed();
+        return;
+    }
+    if (asking)
+        return; // a question is open already
+    asking = true;
+    auto answer = [weak = juce::WeakReference<PresetActions> (this), next = std::move (proceed)] (bool discard) {
+        if (auto* self = weak.get())
+        {
+            self->asking = false;
+            self->discardWindow = nullptr;
+            if (discard)
+                next();
+        }
+    };
+    const auto question = discardQuestion();
+    if (discardAsker)
+    {
+        discardAsker (question, std::move (answer));
+        return;
+    }
+    // Default: a window that does not block (no modal loop); Cancel answers Return and Esc.
+    auto* window = new juce::AlertWindow ("Unsaved changes", question, juce::MessageBoxIconType::QuestionIcon);
+    window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
+    window->addButton ("Discard changes", 1);
+    discardWindow = window;
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([done = std::move (answer)] (int result) { done (result == 1); }), true);
+}
+
+void PresetActions::newBlankProgram()
+{
+    confirmDiscard ([this] { presets.initialise(); });
+}
 
 void PresetActions::report (const juce::String& error)
 {
@@ -126,9 +173,11 @@ void PresetActions::loadProgramFile()
 
 void PresetActions::loadBankFile()
 {
-    auto& pm = presets;
-    chooseAndLoad (text (m::titleLoadBank (pm.bankSize())), pm.getLocations().banks(), "*" + pm.getSchema().instrument().bankExtension,
-                   [&pm] (const juce::File& f) { return pm.loadBankFile (f); });
+    confirmDiscard ([this] {
+        auto& pm = presets;
+        chooseAndLoad (text (m::titleLoadBank (pm.bankSize())), pm.getLocations().banks(), "*" + pm.getSchema().instrument().bankExtension,
+                       [&pm] (const juce::File& f) { return pm.loadBankFile (f); });
+    });
 }
 
 void PresetActions::loadToneFile (int part)

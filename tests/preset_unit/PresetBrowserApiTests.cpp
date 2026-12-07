@@ -43,6 +43,9 @@ UserBank makeUserBank (PresetRig& rig, unsigned seed = 77)
 struct FakeDialogs
 {
     juce::File answer;
+    juce::StringArray questions;                   // R24: each question asked, in order
+    std::optional<bool> discardAnswer { true };   // answers at once (true: Discard changes); empty: keeps the callback
+    std::vector<std::function<void (bool)>> pendingAnswers;
     std::vector<PresetActions::FileRequest> requests;
     juce::StringArray errors;
     void install (PresetActions& a)
@@ -53,6 +56,13 @@ struct FakeDialogs
                 done (answer);
         });
         a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setDiscardAsker ([this] (const juce::String& q, std::function<void (bool)> answerNow) {
+            questions.add (q);
+            if (discardAnswer.has_value())
+                answerNow (*discardAnswer);
+            else
+                pendingAnswers.push_back (std::move (answerNow));
+        });
     }
 };
 } // namespace

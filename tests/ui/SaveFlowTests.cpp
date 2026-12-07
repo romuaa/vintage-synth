@@ -68,6 +68,9 @@ struct Said
 {
     juce::StringArray messages, errors;
     juce::File answer;
+    juce::StringArray questions;                   // R24: each question asked, in order
+    std::optional<bool> discardAnswer { true };   // answers at once (true: Discard changes); empty: keeps the callback
+    std::vector<std::function<void (bool)>> pendingAnswers;
     std::vector<presets::PresetActions::FileRequest> requests;
     std::vector<juce::PopupMenu> menus;
     std::vector<std::function<void (int)>> menuCallbacks;
@@ -75,6 +78,13 @@ struct Said
     {
         a.setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
         a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setDiscardAsker ([this] (const juce::String& q, std::function<void (bool)> answerNow) {
+            questions.add (q);
+            if (discardAnswer.has_value())
+                answerNow (*discardAnswer);
+            else
+                pendingAnswers.push_back (std::move (answerNow));
+        });
         a.setFileSource ([this] (const presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
             requests.push_back (r);
             if (answer != juce::File())
@@ -869,4 +879,175 @@ TEST_CASE ("Save window and Current program line: paint allocates nothing (9.5)"
 #else
     SKIP ("allocation counting is not built in this configuration");
 #endif
+}
+
+namespace
+{
+/** Everything "the program" is: every parameter, the name, the slot and the changed flag. */
+struct ProgramSnapshot
+{
+    std::vector<float> values;
+    juce::String name;
+    int index = 0;
+    bool detached = false, modified = false;
+    bool operator== (const ProgramSnapshot& o) const
+    {
+        return values == o.values && name == o.name && index == o.index && detached == o.detached && modified == o.modified;
+    }
+};
+
+ProgramSnapshot snapshotOf (SaveRig& rig)
+{
+    ProgramSnapshot s;
+    auto& schema = rig.pm().getSchema();
+    for (int i = 0; i < schema.numParams(); ++i)
+        s.values.push_back (rig.proc.getState().getRawParameterValue (schema.spec (i).id)->load());
+    s.name = rig.pm().currentName();
+    s.index = rig.pm().currentIndex();
+    s.detached = rig.pm().isDetached();
+    s.modified = rig.pm().isModified();
+    return s;
+}
+} // namespace
+
+TEST_CASE ("Browser: Init has its own group \"Start from scratch\" with the button \"New blank program\", apart from saving (R23)", "[ui][save][browser][init]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& page = rig.page();
+    CHECK (page.scratchHeadingText() == "Start from scratch");
+    CHECK (page.programsHeadingText() == "Save the program");
+    CHECK (page.getInitButton().getButtonText() == "New blank program");
+    // It sits below the save group's buttons (its own heading between), not beside them.
+    CHECK (page.getInitButton().getY() > page.getSaveButton().getBottom());
+    CHECK (page.getInitButton().getY() > page.getSaveAsButton().getBottom());
+    CHECK (page.getInitButton().getTitle() == "New blank program");
+    CHECK (page.getInitButton().isAccessible());
+}
+
+TEST_CASE ("R24: New blank program asks first when the program is changed; Cancel changes nothing, Discard starts blank", "[ui][save][init][discard]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    Said said;
+    said.install (rig.page().getActions());
+    said.discardAnswer.reset(); // the question stays open until the test answers it
+    REQUIRE (rig.pm().selectProgram (5));
+    rig.set ("lower.vcf.cutoff", 0.77f);
+    rig.tick();
+    REQUIRE (rig.pm().isModified());
+    const auto name = rig.pm().currentName();
+    const auto before = snapshotOf (rig);
+
+    rig.page().getInitButton().onClick();
+    REQUIRE (said.questions.size() == 1);
+    CHECK (said.questions[0] == "Discard your unsaved changes to \"" + name + "\"?");
+    CHECK (snapshotOf (rig) == before); // nothing yet
+
+    said.pendingAnswers.back() (false); // Cancel
+    CHECK (snapshotOf (rig) == before);
+
+    rig.page().getInitButton().onClick();
+    REQUIRE (said.questions.size() == 2);
+    said.pendingAnswers.back() (true); // Discard changes
+    CHECK (rig.pm().currentName() == "Init");
+    CHECK (rig.pm().isModified());
+    CHECK (std::abs (rig.get ("lower.vcf.cutoff") - 0.77f) > 0.01f);
+
+    // An unchanged program: no question at all.
+    REQUIRE (rig.pm().selectProgram (5));
+    REQUIRE_FALSE (rig.pm().isModified());
+    rig.page().getInitButton().onClick();
+    CHECK (said.questions.size() == 2);
+    CHECK (rig.pm().currentName() == "Init");
+}
+
+TEST_CASE ("R24: the top bar's Init asks the same question", "[ui][save][init][discard]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    Said said;
+    said.install (rig.bar().getActions());
+    said.discardAnswer = false;
+    rig.set ("lower.vcf.cutoff", 0.77f);
+    const auto before = snapshotOf (rig);
+    rig.bar().getInitButton().onClick();
+    CHECK (said.questions.size() == 1);
+    CHECK (snapshotOf (rig) == before);
+}
+
+TEST_CASE ("R24: every way of loading a bank file asks before the file dialog opens; Cancel changes nothing, Discard opens it", "[ui][save][bank][discard]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    const auto file = rig.makeUserBank();
+    rig.pm().setBank ({}, juce::File());
+    Said barSaid, pageSaid;
+    barSaid.install (rig.bar().getActions());
+    pageSaid.install (rig.page().getActions());
+    barSaid.discardAnswer.reset();
+    pageSaid.discardAnswer.reset();
+    barSaid.answer = pageSaid.answer = file;
+    rig.set ("lower.vcf.cutoff", 0.77f);
+    rig.tick();
+    const auto before = snapshotOf (rig);
+
+    // The three routes: the bar's Load menu, the Browser's button and the bank chooser's entry.
+    const std::vector<std::pair<const char*, std::function<void()>>> routes {
+        { "top bar Load > Bank file", [&] { rig.bar().getActions().handleLoadChoice (2); } },
+        { "Browser Load bank file", [&] { rig.page().getImportButton().onClick(); } },
+        { "bank chooser Load bank file", [&] { rig.page().chooseBank (3); } },
+    };
+    for (const auto& [label, run] : routes)
+    {
+        INFO (label);
+        auto& said = std::string (label).find ("top bar") == 0 ? barSaid : pageSaid;
+        const auto asked = said.questions.size();
+        run();
+        REQUIRE (said.questions.size() == asked + 1);
+        CHECK (said.questions[said.questions.size() - 1] == "Discard your unsaved changes to \"" + before.name + "\"?");
+        CHECK (said.requests.empty()); // the file dialog has not opened
+        CHECK (snapshotOf (rig) == before);
+        said.pendingAnswers.back() (false); // Cancel
+        CHECK (said.requests.empty());
+        CHECK (snapshotOf (rig) == before);
+    }
+
+    // Discard: the file dialog opens and the bank is loaded.
+    rig.page().getImportButton().onClick();
+    REQUIRE (pageSaid.pendingAnswers.size() == 3);
+    pageSaid.pendingAnswers.back() (true);
+    CHECK (pageSaid.requests.size() == 1);
+    CHECK (rig.pm().bankStatus() == presets::BankStatus::User);
+    CHECK (rig.pm().bankFile() == file);
+    CHECK (rig.pm().bankName() == "My Bank");
+
+    // An unchanged program: no question.
+    rig.pm().setBank ({}, juce::File());
+    REQUIRE (rig.pm().selectProgram (3));
+    REQUIRE_FALSE (rig.pm().isModified());
+    const auto asked = pageSaid.questions.size();
+    rig.page().getImportButton().onClick();
+    CHECK (pageSaid.questions.size() == asked);
+    CHECK (pageSaid.requests.size() == 2);
+}
+
+TEST_CASE ("R24: the actions object going away with a question open does nothing afterwards", "[ui][save][init][discard]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    std::function<void (bool)> late;
+    REQUIRE (rig.pm().selectProgram (5));
+    const auto name = rig.pm().currentName();
+    REQUIRE (name != "Init");
+    {
+        presets::PresetActions own (rig.pm());
+        own.setDiscardAsker ([&late] (const juce::String&, std::function<void (bool)> answer) { late = std::move (answer); });
+        rig.set ("lower.vcf.cutoff", 0.77f);
+        own.newBlankProgram();
+        REQUIRE (late);
+    }
+    late (true); // Discard, but nobody is there any more
+    CHECK (rig.pm().currentName() == name);
+    CHECK (rig.pm().isModified());
 }
