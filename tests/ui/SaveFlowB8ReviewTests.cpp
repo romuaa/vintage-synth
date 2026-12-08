@@ -1,0 +1,460 @@
+// Independent review of B-8 (R31: a save addresses the slot of the current sound, not a host's queued program request).
+// Sequences the change's own tests leave out: a Save window committed between the request and the poll, two requests,
+// a request for the current slot, a detached program, the factory bank, a pending session bank, a host restore after
+// the request, and what the host is told meanwhile. Two hidden tests document defects next to R31 (not fixed by B-8).
+//
+// Every host call runs on a thread of its own that is joined at once (the request is queued, never applied there); the
+// poll is called by the test. No sleeps, no assertion on another thread's progress or on time.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "EditorRig.h"
+#include "../preset_unit/PresetTestHelpers.h"
+#include "../support/UserBank.h"
+#include "common/ui/SaveWindow.h"
+#include "common/ui/models/SaveModel.h"
+#include "common/ui/pages/BrowserPage.h"
+
+#include <cmath>
+#include <thread>
+#include <vector>
+
+using namespace vs;
+using namespace vs::itest;
+using namespace vs::ptest;
+
+namespace
+{
+constexpr int kBrowserPage = 6;
+
+struct B8Rig : EditorRig
+{
+    TempDir temp;
+    juce::StringArray messages, errors;
+    B8Rig()
+    {
+        proc.getPresets().setLocations ({ temp.dir });
+        proc.getPresets().getGate().setTimeouts (0, 0);
+        editor->setVisible (true);
+        editor->selectPage (kBrowserPage, 0);
+        tick();
+        bar().getActions().setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
+        bar().getActions().setErrorHandler ([this] (const juce::String& t) { errors.add (t); });
+    }
+    presets::PresetManager& pm() { return proc.getPresets(); }
+    presets::PresetBar& bar() { return editor->getBar(); }
+    ui::BrowserPage& browser() { return editor->getBrowserPage(); }
+    ui::SaveWindow* window() { return dynamic_cast<ui::SaveWindow*> (editor->getFrame().getDialog()); }
+    ui::SaveWindow* openWindow()
+    {
+        bar().getActions().saveAs (bar().getSaveButton());
+        return window();
+    }
+    juce::File bankFile() { return pm().getLocations().banks().getChildFile ("mine.vsbank"); }
+
+    /** A host's setCurrentProgram from its own thread (queued), joined before it returns. */
+    void hostRequests (int slot)
+    {
+        std::thread ([this, slot] { proc.setCurrentProgram (slot); }).join();
+    }
+    /** A host's setStateInformation from its own thread, joined before it returns. */
+    void hostRestores (const juce::MemoryBlock& state)
+    {
+        std::thread ([this, &state] { proc.setStateInformation (state.getData(), static_cast<int> (state.getSize())); }).join();
+    }
+    juce::MemoryBlock hostSaves()
+    {
+        juce::MemoryBlock state;
+        std::thread ([this, &state] { proc.getStateInformation (state); }).join();
+        return state;
+    }
+
+    std::vector<float> slotValues (int slot)
+    {
+        std::vector<float> v;
+        for (int i = 0; i < pm().getSchema().numParams(); ++i)
+            v.push_back (pm().slotValue (slot, i));
+        return v;
+    }
+    std::vector<float> soundValues()
+    {
+        std::vector<float> v;
+        const auto& schema = pm().getSchema();
+        for (int i = 0; i < schema.numParams(); ++i)
+            v.push_back (proc.getState().getRawParameterValue (schema.spec (i).id)->load());
+        return v;
+    }
+    /** Every non-excluded parameter equal within a normalised round trip of its range. */
+    bool same (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        const auto& schema = pm().getSchema();
+        for (int i = 0; i < schema.numParams(); ++i)
+        {
+            const auto k = static_cast<size_t> (i);
+            if (! schema.isExcluded (i) && std::abs (a[k] - b[k]) > 2.0e-6f * (schema.spec (i).hi - schema.spec (i).lo))
+                return false;
+        }
+        return true;
+    }
+    int menuTick()
+    {
+        int slot = -1;
+        for (const auto& g : bar().programMenuModel().groups)
+            for (const auto& e : g.entries)
+                if (e.ticked)
+                    slot = e.slot;
+        return slot;
+    }
+    bool barShows (int slot) { return bar().describe().contains ("  " + pm().positionName (slot) + "  "); }
+
+    /** A user bank in Banks/, slot 5 chosen and edited. */
+    void userBankWithSlot5Edited()
+    {
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm(), bankFile(), "Mine").isEmpty());
+        REQUIRE (pm().selectProgram (5));
+        set ("lower.vcf.cutoff", 0.37f);
+        REQUIRE (pm().isModified());
+        tick();
+    }
+    /** Everything the editor and the host show agrees that `slot` of the user bank is current and unmodified. */
+    void checkAllShow (int slot)
+    {
+        INFO ("bar: " << bar().describe() << "; current line: " << browser().currentLineText());
+        CHECK (pm().linkedIndex() == slot);
+        CHECK (pm().currentIndex() == slot);
+        CHECK (proc.getCurrentProgram() == slot);
+        CHECK_FALSE (pm().isDetached());
+        CHECK_FALSE (pm().isModified());
+        CHECK (pm().currentName() == pm().programName (slot));
+        CHECK (proc.getProgramName (proc.getCurrentProgram()) == pm().currentName());
+        CHECK (barShows (slot));
+        CHECK (menuTick() == slot);
+        CHECK (browser().getGrid().current() == slot);
+        CHECK (browser().selectedSlot() == slot);
+        CHECK (browser().currentLineText().contains (pm().positionName (slot)));
+        CHECK (same (soundValues(), slotValues (slot)));
+    }
+};
+} // namespace
+
+// Item (b) of the review: the Save window is open when the host's request arrives (or is opened after it), and Save is
+// pressed before the poll. It stores into slot 5, the slot of the sound (a save "in place": the confirmation says so),
+// program 7 is untouched in memory and on disk, and the poll then applies program 7 over the just-saved 5 with every
+// display and the host agreeing.
+TEST_CASE ("B-8 review: a Save window committed between a host's program request and the poll stores into the slot of the current sound and the request then wins everywhere", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    const auto name5 = pm.currentName();
+    const auto name7 = pm.programName (7);
+    REQUIRE (name5 != name7);
+    const auto stored7 = rig.slotValues (7);
+    const auto edited = rig.soundValues();
+
+    ui::SaveWindow* w = nullptr;
+    SECTION ("opened before the request")
+    {
+        w = rig.openWindow();
+        REQUIRE (w != nullptr);
+        rig.hostRequests (7);
+    }
+    SECTION ("opened after the request")
+    {
+        rig.hostRequests (7);
+        w = rig.openWindow();
+        REQUIRE (w != nullptr);
+    }
+    REQUIRE (pm.currentIndex() == 7);
+    REQUIRE (pm.linkedIndex() == 5);
+    CHECK (w->slot() == 5);
+    CHECK (w->replacesText().contains (pm.positionName (5)));
+    w->commit();
+    rig.tick();
+    INFO ("messages: " << rig.messages.joinIntoString (" | ") << "; errors: " << rig.errors.joinIntoString (" | "));
+    CHECK (rig.errors.isEmpty());
+    REQUIRE (rig.messages.size() == 1);
+    CHECK (rig.messages[0] == juce::String (ui::model::savedInPlace (name5.toStdString(), pm.positionName (5).toStdString(), "Mine")));
+    CHECK (rig.same (rig.slotValues (5), edited));
+    CHECK (rig.same (rig.slotValues (7), stored7));
+    CHECK (pm.programName (7) == name7);
+    {
+        std::string data;
+        REQUIRE (presets::readPresetFile (rig.bankFile(), pm.getSchema().instrument().fileCap(), true, data).isEmpty());
+        const auto onDisk = presets::parseBank (pm.getSchema(), data);
+        REQUIRE (onDisk.ok);
+        CHECK (onDisk.value.programs[7].meta.name == name7);
+        CHECK (rig.same (onDisk.value.programs[7].values, stored7));
+        CHECK (rig.same (onDisk.value.programs[5].values, edited));
+    }
+    // Until the poll: the saved program 5 is current for the editor, program 7 for the host.
+    CHECK (rig.barShows (5));
+    CHECK (rig.browser().getGrid().current() == 5);
+    CHECK_FALSE (pm.isModified());
+    CHECK (rig.proc.getCurrentProgram() == 7);
+
+    pm.pollRequests();
+    rig.tick();
+    rig.checkAllShow (7);
+    CHECK (rig.same (rig.soundValues(), stored7));
+}
+
+// Item (g): two requests queued before a poll. The host sees the last one, Save in place still goes to slot 5, and the
+// poll applies only the last request; neither requested slot is written.
+TEST_CASE ("B-8 review: two host program requests queued in a row leave Save in place on the slot of the current sound and the poll applies the last", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    const auto stored7 = rig.slotValues (7), stored9 = rig.slotValues (9);
+    const auto edited = rig.soundValues();
+    rig.hostRequests (7);
+    rig.hostRequests (9);
+    CHECK (rig.proc.getCurrentProgram() == 9);
+    CHECK (pm.linkedIndex() == 5);
+    rig.bar().getActions().save (rig.bar().getSaveButton());
+    INFO ("messages: " << rig.messages.joinIntoString (" | ") << "; errors: " << rig.errors.joinIntoString (" | "));
+    CHECK (rig.errors.isEmpty());
+    CHECK (rig.messages.joinIntoString (" | ").contains (" into " + pm.positionName (5) + " of your bank"));
+    CHECK (rig.same (rig.slotValues (5), edited));
+    CHECK (rig.same (rig.slotValues (7), stored7));
+    CHECK (rig.same (rig.slotValues (9), stored9));
+    pm.pollRequests();
+    rig.tick();
+    rig.checkAllShow (9);
+}
+
+// Item (h): the host asks for the slot that is already current. Save in place stores the edit there; the poll reloads
+// that slot, which now holds the edit: the sound stays, unmodified. Without a save the poll reloads the stored program
+// (the host asked for it), and the edit is gone: that is the host's program change, not a save.
+TEST_CASE ("B-8 review: a host request for the slot that is already current keeps a Save in place and reloads the slot at the poll", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    const auto stored5 = rig.slotValues (5);
+    const auto edited = rig.soundValues();
+    rig.hostRequests (5);
+    CHECK (pm.currentIndex() == 5);
+    CHECK (pm.linkedIndex() == 5);
+    SECTION ("saved before the poll")
+    {
+        rig.bar().getActions().save (rig.bar().getSaveButton());
+        CHECK (rig.errors.isEmpty());
+        CHECK (rig.same (rig.slotValues (5), edited));
+        pm.pollRequests();
+        rig.tick();
+        rig.checkAllShow (5);
+        CHECK (rig.same (rig.soundValues(), edited));
+    }
+    SECTION ("not saved")
+    {
+        pm.pollRequests();
+        rig.tick();
+        rig.checkAllShow (5);
+        CHECK (rig.same (rig.soundValues(), stored5));
+    }
+}
+
+// Items (c) and (d): a program in no slot, and the factory bank. Save does not store in place but opens the Save window,
+// whose "your bank" slot is not the requested one (no user bank shown, or the program is unlinked); Init leaves no slot.
+// Nothing is written anywhere until the window's Save, and no factory program changes.
+TEST_CASE ("B-8 review: with a host request queued a detached program or a factory program opens the Save window and Init leaves no slot", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    bool expectUserBank = false;
+    SECTION ("detached in a user bank")
+    {
+        REQUIRE (pm.selectProgram (5));
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty()); // a changed sound stays, unlinked (R8)
+        REQUIRE (pm.isDetached());
+        expectUserBank = true;
+    }
+    SECTION ("factory bank")
+    {
+        REQUIRE (pm.selectProgram (5));
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        REQUIRE_FALSE (pm.isDetached());
+    }
+    const auto stored7 = rig.slotValues (7);
+    const auto fileBefore = rig.bankFile().existsAsFile() ? rig.bankFile().loadFileAsString() : juce::String();
+    rig.tick();
+    rig.hostRequests (7);
+    REQUIRE (pm.currentIndex() == 7);
+    rig.tick();
+    CHECK_FALSE (rig.barShows (7));
+
+    rig.bar().getActions().save (rig.bar().getSaveButton());
+    auto* w = rig.window();
+    REQUIRE (w != nullptr); // not stored in place
+    CHECK (w->state().userBank == expectUserBank);
+    CHECK_FALSE ((w->state().linked && w->state().currentSlot == 7));
+    if (expectUserBank)
+        CHECK (w->slot() != 7); // the requested slot is never offered as "this program's own"
+    w->cancel();
+    CHECK (rig.messages.isEmpty());
+    CHECK (rig.errors.isEmpty());
+    CHECK (rig.same (rig.slotValues (7), stored7));
+    CHECK ((rig.bankFile().existsAsFile() ? rig.bankFile().loadFileAsString() : juce::String()) == fileBefore);
+
+    pm.initialise();
+    CHECK (pm.isDetached()); // factory: D4; detached: stays in no slot
+    CHECK (pm.currentName() == "Init");
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.linkedIndex() == 7);
+    CHECK_FALSE (pm.isDetached());
+}
+
+// Item (e): the session's user bank is still pending (restored, not yet looked up) when the host's request arrives.
+// Save does not store in place (the bank is not read yet); Init keeps the restored slot, not the requested one. The poll
+// finds the bank first, then applies the request in it.
+TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init keeps the restored slot and the poll applies the request in the found bank", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    const auto session = rig.hostSaves();
+    rig.hostRestores (session);
+    REQUIRE (pm.bankStatus() == presets::BankStatus::Pending);
+    REQUIRE (pm.linkedIndex() == 5);
+    REQUIRE_FALSE (pm.isDetached());
+    rig.hostRequests (7);
+    REQUIRE (pm.currentIndex() == 7);
+    rig.tick();
+    CHECK (rig.barShows (5));
+
+    rig.bar().getActions().save (rig.bar().getSaveButton());
+    auto* w = rig.window();
+    REQUIRE (w != nullptr); // a pending bank is not stored into in place
+    w->cancel();
+
+    pm.initialise();
+    CHECK (pm.linkedIndex() == 5);
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.currentName() == "Init");
+
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.bankStatus() == presets::BankStatus::User);
+    CHECK (pm.bankName() == "Mine");
+    rig.checkAllShow (7);
+}
+
+// Item (i): a host restores a session on its own thread after its program request and before the poll. The restore is
+// the later of the two and replaces the program: the request is dropped (the host is told the restored program), a save
+// that read the counter before the restore is refused (R25), and the poll applies nothing more.
+TEST_CASE ("B-8 review: a host restore after a queued program request drops the request and refuses a save begun before it", "[ui][save][stale][epoch][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (3));
+    const auto session = rig.hostSaves(); // slot 3, unmodified
+    REQUIRE (pm.selectProgram (5));
+    rig.set ("lower.vcf.cutoff", 0.37f);
+    const auto stored5 = rig.slotValues (5), stored7 = rig.slotValues (7);
+    const auto epoch = pm.programEpoch();
+
+    rig.hostRequests (7);
+    rig.hostRestores (session);
+    CHECK (pm.currentIndex() == 3);
+    CHECK (rig.proc.getCurrentProgram() == 3);
+    CHECK (pm.linkedIndex() == 3);
+    CHECK (pm.storeInBank (pm.linkedIndex(), {}, epoch) == juce::String (presets::kProgramChangedNothingSaved));
+    pm.pollRequests(); // finds the session's bank; no program request is left
+    rig.tick();
+    rig.checkAllShow (3);
+    CHECK (rig.same (rig.slotValues (5), stored5));
+    CHECK (rig.same (rig.slotValues (7), stored7));
+}
+
+// Item (l): what the host reads between its request and the poll. It is told the program it asked for, with that
+// program's name from its list; the plugin's own name for the sound (bar, Browser) is still the current program's.
+TEST_CASE ("B-8 review: between a host's program request and the poll the host reads the requested program and its name", "[presets][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    const auto name5 = pm.currentName();
+    rig.hostRequests (7);
+    int seen = -1;
+    juce::String seenName;
+    int count = 0;
+    std::thread ([&] {
+        seen = rig.proc.getCurrentProgram();
+        seenName = rig.proc.getProgramName (seen);
+        count = rig.proc.getNumPrograms();
+    }).join();
+    CHECK (seen == 7);
+    CHECK (seenName == pm.programName (7));
+    CHECK (count == pm.bankSize());
+    CHECK (pm.currentName() == name5);
+    rig.tick();
+    CHECK (rig.bar().describe().contains (name5));
+}
+
+// Hidden: documents a defect next to R31, not fixed by B-8 (review of B-8, item 7a). A host that saves its state
+// between its program request and the poll gets the OLD program in the state (createSessionInfo writes the applied
+// slot, name, flag and parameters; the queued request is not recorded). The running instance then applies the request,
+// and the host believes program 7 is current; reopening that state gives the edited program 5 instead. The assertions
+// state the behaviour the review proposes (the state written while a request is queued reopens on the program the host
+// was told). Fails until that is fixed; run it with the tag [b8-review-state-while-queued].
+TEST_CASE ("B-8 review: a state a host saves between its program request and the poll reopens on the program the host was told", "[.][b8-review-state-while-queued]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    rig.hostRequests (7);
+    const auto session = rig.hostSaves(); // the host saves its project now; it was told program 7
+    pm.pollRequests();
+    REQUIRE (pm.linkedIndex() == 7);
+    rig.hostRestores (session); // the project reopened (or the host's undo of a later change)
+    pm.pollRequests();
+    rig.tick();
+    CHECK (rig.proc.getCurrentProgram() == 7);
+    CHECK (pm.linkedIndex() == 7);
+    CHECK (pm.currentName() == pm.programName (7));
+}
+
+// Hidden: documents a defect next to R31, not fixed by B-8 (review of B-8, item 7b). A program the user picks in the
+// editor (or steps to with next/previous) while a host's request is queued is applied, then replaced by the older host
+// request at the next poll, about 30 ms later: the user's choice is lost, and between the two the host is told the
+// requested program while the editor shows the user's. The assertions state the behaviour the review proposes: the
+// later action wins (a choice made on the message thread supersedes a request queued before it). Fails until that is
+// fixed; run it with the tag [b8-review-user-pick].
+TEST_CASE ("B-8 review: a program the user picks while a host's program request is queued stays after the poll", "[.][b8-review-user-pick]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    rig.userBankWithSlot5Edited();
+    rig.hostRequests (7);
+    int expected = -1;
+    SECTION ("picked in the Browser")
+    {
+        rig.browser().selectSlot (3);
+        rig.browser().loadSelected();
+        expected = 3;
+    }
+    SECTION ("next")
+    {
+        pm.selectNext();
+        expected = pm.linkedIndex();
+    }
+    CHECK (rig.proc.getCurrentProgram() == expected); // what the host is told right after the user's choice
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.linkedIndex() == expected);
+    CHECK (rig.proc.getCurrentProgram() == expected);
+}
