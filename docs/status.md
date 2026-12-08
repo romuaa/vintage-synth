@@ -7,7 +7,28 @@ first when resuming.
 ## Where the project is (2026-12-04) — read this first when resuming
 
 **RESUME EXACTLY HERE (written 2026-12-08): pull request 69 (B-2, B-4, T-12, T-15; branch
-`bugs/b2-b3-programs`) is open and waits for its CI result and the owner's word. Then S5.**
+`bugs/b2-b3-programs`) is open; T-23 and T-24 are fixed on it; it waits for the owner's word on
+the second CI run and then on the merge. Then S5.**
+- **T-23 and T-24 are fixed (2026-12-08, later the same day).** Both in tests only, no product
+  code. T-23: the cause is the framework's range conversion, a fused multiply-add with Apple
+  Clang and GCC on arm64 and two rounded steps with MSVC and on x86_64 (an arm64 build with
+  `-ffp-contract=off` gives the 85 distinct mismatch lines of the CI log exactly); the fixture
+  tests stay bit for bit on macOS arm64 and pass within 2 ulp of the parameter's range
+  elsewhere (`tests/support/FixtureFloatCompare.h`; `docs/decisions.md`, "T-23 and T-24").
+  T-24: the three tests make the bank file read-only, not the folder
+  (`tests/support/FailingSave.h`). An implementer each (opus, sonnet), one independent review
+  (opus: both "mergeable after small fixes"; it corrected the reason for the bound: one
+  conversion gives at most 1 ulp, the framework keeping an approximately equal old value the
+  second, so 2 has no margin), one fix round. The orchestrator's full `scripts/preflight.sh`
+  passed on `e6eb565` (all seven steps, 21m18s, full tier; the eleven fixture tests and the
+  four changed save tests seen in its log). **Not verified: Windows x64 and ARM64 and Linux
+  x86_64**, where both failures were: only the second CI run can show them fixed
+  (`gh workflow run build.yml --ref bugs/b2-b3-programs -f targets=no-macos`, on the owner's
+  word). T-24's result on Windows rests on an existing test of the same store that passed
+  there in run 48006107833. New from the review: T-25. The agents' worktrees are removed;
+  **also to delete after the merge of 69:** branches `tests/t23-fixture-compare`,
+  `tests/t24-failed-save`, `review/t23-t24` (local, all contained in or superseded by the
+  pull request's branch). The bullet below is the state before these fixes.
 - **Where the session of 2026-12-08 stopped.** Pull request 68 (T-14) is merged (`0b9fca3`);
   `main` was merged into the branch of pull request 69 (`43b52c1`; conflicts in the records
   only, both sides kept; after it only the docs and scan steps of the gate were rerun, the
