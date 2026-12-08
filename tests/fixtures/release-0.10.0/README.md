@@ -103,8 +103,11 @@ and `managerSlotValues`) bit for bit. Elsewhere such a value passes when it is w
 recorded one, M being max(|lo|, |hi|) of the parameter's range and ulp(M) the spacing of float at M. NaN or
 infinity passes only with identical bits. The reason is the framework's range conversion (JUCE's
 `start + (end - start) * proportion`, and the snap to an interval): Apple Clang and GCC on arm64 compute it
-as one fused multiply-add, MSVC and x86_64 as a rounded multiply and a rounded add, so the last digits of a
-loaded value differ by at most 2 ulp(M) (the argument is in `tests/support/FixtureFloatCompare.h`).
+as one fused multiply-add, MSVC and x86_64 as a rounded multiply and a rounded add. One conversion then
+differs by at most 1 ulp(M) (measured for every proportion and every range of both instruments). A loaded
+value can carry one more, because the framework keeps an old raw value that is approximately equal to the
+new one, so 2 ulp(M) is the largest gap found over repeated loads, with no margin; these fixtures show at
+most 1 ulp(M). The details are in `tests/support/FixtureFloatCompare.h`.
 Everything else (names, categories, flags, counts, tables, bank status, the sessions' children and
 properties) is compared exactly on every platform.
 

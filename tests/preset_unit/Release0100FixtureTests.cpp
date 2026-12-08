@@ -534,5 +534,12 @@ TEST_CASE ("Release 0.10.0 fixtures: the float comparison keeps to its bound in 
         CHECK (fixturecompare::kDefaultFloatMode == FloatMode::RangeUlps);
     #endif
     }
+#else
+    SECTION ("the default is forced by VS_FIXTURE_FLOAT_MODE: say so in the output")
+    {
+        // A local stand-in build (for example -ffp-contract=off) may force the mode; it must never pass unnoticed.
+        WARN ("VS_FIXTURE_FLOAT_MODE is set: the release 0.10.0 fixture comparison is forced to \""
+              << fixturecompare::modeName (fixturecompare::kDefaultFloatMode) << "\" on this platform");
+    }
 #endif
 }
