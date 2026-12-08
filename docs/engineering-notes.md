@@ -3,6 +3,28 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## Saving (B-2, T-12): what the reviews and the gate taught (2026-12-08)
+
+- **A fix round can add the worst defect.** "A failed save keeps the window's choices" reopened the
+  Save window after a session restore, and the reopened window took the restored session as its
+  program: the restored sound was saved under the old name. Rule: a window or question belongs to
+  the program it was opened for, and the comparison is made where the sound is captured, under the
+  same lock, not in the editor before the call.
+- **A counter that says "the program was replaced" must change in the same locked step as the
+  state read with it.** Advanced earlier than the bank status, a reader saw the new program
+  together with the old bank and reported the wrong error.
+- **Only the Linux sanitizer step runs the editor tests under a sanitizer** (macOS skips them
+  under the address sanitizer). Three reviews ran the quick gate and the macOS sanitizer step and
+  missed a test helper that cast JUCE's modal manager to a type it is not (undefined behaviour;
+  seven tests stopped). Rule: a review of editor code runs `scripts/preflight.sh --only
+  linux-sanitize`; a test helper reaches a protected member through a member pointer, never
+  through a downcast.
+- **Tests that inject every dialog prove nothing about the real ones.** The first save tests
+  stayed green with the default question's buttons swapped. Rule: one test per default handler
+  that runs the real window.
+- **A test that waits on a timer or on another thread's turn fails under load sooner or later**
+  (T-21 in CI on the same day). Run the timer's callback, or use a hook at the exact point.
+
 ## Packaging for both plugins (2026-12-01)
 
 | Problem | Cause | Fix / rule |

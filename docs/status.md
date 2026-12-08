@@ -15,7 +15,10 @@ updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
   restored session saved under the old name through the reopened Save window; fixed, and the
   "program changed" check now runs inside the manager where the sound is captured). The
   fixtures of release 0.10.0 (`tests/fixtures/release-0.10.0/`) load as the release read
-  them. **Not verified:** Windows and Linux x86_64 (no CI run on this branch yet; one local
+  them. The orchestrator's full `scripts/preflight.sh` passed on `17c95f8` (all seven steps,
+  20m35s); the run before it failed in the Linux sanitizer step on a test helper's undefined
+  behaviour (`docs/engineering-notes.md`), fixed in the tests only. **Not verified:** Windows
+  and Linux x86_64 (no CI run on this branch yet; one local
   name that hides a member function is accepted by GCC, MSVC unknown); real file dialogs,
   the windows inside a real host and a screen reader (T-22, the owner's trial); the moment
   between the two steps of a session restore has no deterministic test (a probe of 1500
