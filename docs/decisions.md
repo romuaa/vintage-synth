@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## T-23 and T-24, tests that failed on Windows and x86_64 only: orchestrator's calls (2026-12-08, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The release 0.10.0 fixture tests compare float parameter values bit for bit on macOS arm64 only, where the fixtures were recorded. Elsewhere a value passes within 2 ulp(M) of the recorded one, M being the larger of the range's two ends in size and ulp(M) the spacing of float there. Everything that is not a float parameter value stays exact everywhere. | The framework's range conversion is one fused multiply-add with Apple Clang and GCC on arm64 and two rounded steps with MSVC and on x86_64 (CI run 48006107833; reproduced on arm64 with contraction switched off, the same 85 lines). The values are not wrong on either side, so the product is not changed. One conversion differs by at most 1 ulp(M) (measured for every proportion and all 23 ranges); the framework keeping an approximately equal old value can add one more. |
+| 2 | The bound is counted at the scale of the parameter's range, not in steps of the value itself. | Near zero one rounding at the range's scale is hundreds of millions of the value's own steps (0 against 3.6e-7 for a level of -24 to 6 dB); a count of the value's steps would have to be so large that it tested nothing. The first brief asked for that and was wrong. |
+| 3 | 2 ulp(M) has no margin and is the largest gap found, not a proven bound; it is not widened in advance, and `tick.free_hz`, whose conversion goes through the maths library, gets no special case. | No gate is loosened beyond what the difference needs. The largest step-wise range is 2047, where the bound is about 2.4e-4: no wrong step, choice or switch can pass. If a platform ever exceeds it, that is a new finding with its own decision. |
+| 4 | A failed save is provoked in the three editor tests by a read-only bank file, not a read-only folder; no test hook was added to the preset manager. The read-only folder stays covered at manager level on macOS and Linux, now also for the store into the bank shown. | A read-only folder does not stop a write on Windows. A read-only file is refused everywhere (a check before writing on macOS and Linux, the system's refusal to replace it on Windows), and an existing test of the same store passed on Windows x64 and ARM64 in the failed run. A real failure is better evidence than an injected one. |
+| 5 | The reviewer's report that the test executables are not built with warnings as errors in CI and in the Linux step is not acted on in this pull request (T-25). | It is older than this change and needs its own check of which targets carry the setting. |
+
 ## B-2 step 2 (the editor): calls after the independent review (2026-12-07, all review)
 
 | # | Call | Reason |

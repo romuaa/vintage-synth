@@ -38,6 +38,10 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 ### Project
 - CI: the shell code of the build workflow moved into named scripts under `scripts/ci/`; each workflow step is
   now a one-line call. What the jobs do, the triggers, the pinned actions and the runner images are unchanged.
+- Tests: the files written by release 0.10.0 are compared bit for bit on macOS arm64, where they were recorded,
+  and within two rounding steps of each parameter's range on the other systems (their compilers round the
+  framework's range conversion differently in the last digits); a failed save is provoked with a read-only file,
+  which stops a write on every system. Found by the first CI run of the saving work.
 - `README.md` is shorter and introduces both plugins first. The details moved to their own files under `docs/`:
   features of each plugin, installing, building, testing, the roadmap and third-party components.
 - `TODO.md`: the project's task list (feature requests, bugs of the latest release, other tasks; each Todo,

@@ -3,6 +3,29 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## Tests that passed here and failed on Windows and x86_64 (T-23, T-24, 2026-12-08)
+
+- **The same float arithmetic rounds differently per compiler and processor.** `a + b * c` is one
+  fused operation with Apple Clang and GCC on arm64 and two rounded ones with MSVC and on x86_64.
+  The framework's range conversion is such an expression, so a loaded parameter value (and every
+  default) differs in its last digits between systems: -6 dB reads as -5.99999905 where it is
+  fused. A test that compared values recorded on this Mac bit for bit failed on four CI jobs.
+  Rule: a value recorded on one system is compared bit for bit only on that system; elsewhere
+  within a bound argued from the arithmetic and counted at the scale of the range, never in steps
+  of the value itself (near zero those are hundreds of millions).
+- **A build with `-ffp-contract=off` on arm64 stands in for those systems.** It reproduced the CI
+  failure line for line. This Mac cannot run x86_64 code, so this is the local check for a
+  rounding difference.
+- **A written bound can be right for the wrong reason.** The author argued 2 ulp from one
+  conversion; the reviewer measured 1 for one conversion and found the second in the load path
+  (the framework keeps an old value that is approximately equal). Rule: measure a bound
+  exhaustively where the input space allows it, and follow the whole path, not the one formula.
+- **A read-only folder does not stop a write on Windows; a read-only file does on every system.**
+  Rule: provoke a failed save with a read-only file (`tests/support/FailingSave.h`); a test that
+  needs the folder case is for macOS and Linux only.
+- **A local override that loosens a gate must show in the output.** The switch that forces the
+  tolerant comparison prints a warning in the test's output.
+
 ## Saving (B-2, T-12): what the reviews and the gate taught (2026-12-08)
 
 - **A fix round can add the worst defect.** "A failed save keeps the window's choices" reopened the
@@ -185,6 +208,8 @@ only the most general ones. When something new bites, add a row to a dated secti
 is a rule, a line here.
 
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
+- A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
+- A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
 - Any stage that adds delay must be added to the reported latency.
 - JUCE's VST3 wrapper adds 2080 "MIDI CC" params + "Bypass"; exclude them when counting ours.
 - Wrap `JUCE_PLUGIN_ARTEFACT_FILE` in `$<GENEX_EVAL:…>`; tests take include dirs/defines from the plugin target.
