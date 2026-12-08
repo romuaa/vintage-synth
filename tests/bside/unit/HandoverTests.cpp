@@ -140,24 +140,59 @@ TEST_CASE ("handover: with the writer publishing flat out, the reader only ever 
 {
     auto h = std::make_unique<ProgramHandover>();
     std::atomic<bool> stop { false };
-    std::atomic<std::uint32_t> written { 0 };
+    std::atomic<std::int64_t> written { 0 }; // 64-bit: the writer may publish for as long as the time limit
     std::thread writer ([&] {
         std::uint32_t tag = 1;
         while (! stop.load (std::memory_order_relaxed))
         {
             h->publish (stamped (tag));
-            written.store (tag, std::memory_order_release);
+            written.fetch_add (1, std::memory_order_release);
             ++tag;
             if ((tag & 63u) == 0u)
                 std::this_thread::yield();
         }
     });
 
-    long long torn = 0, reads = 0, regressions = 0, failedClaims = 0;
-    long long lastTag = 0;
-    const auto start = std::chrono::steady_clock::now();
-    while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds (1500))
+    // Joins the writer on every way out of the test, also when the code under test throws (a joinable
+    // std::thread that is destroyed ends the process).
+    struct WriterGuard
     {
+        std::atomic<bool>& stop;
+        std::thread& thread;
+        ~WriterGuard()
+        {
+            stop = true;
+            if (thread.joinable())
+                thread.join();
+        }
+    } writerGuard { stop, writer };
+
+    // Scheduling: the test never assumes the writer got its turn. The reader first waits for the writer's first
+    // publish, then reads for at least 1.5 s (sustained concurrency) and on until the writer has published more than
+    // kMinWrites programs and the reader has done more than kMinReads reads; the time limit ends a stuck test with a
+    // failure and a message, not a hang.
+    using Clock = std::chrono::steady_clock;
+    constexpr std::int64_t kMinReads = 1000, kMinWrites = 1000;
+    constexpr auto kMinDuration = std::chrono::milliseconds (1500);
+    constexpr auto kLimit = std::chrono::seconds (10);
+    const auto deadline = Clock::now() + kLimit;
+    bool timedOut = false;
+    while (written.load (std::memory_order_acquire) == 0 && ! timedOut)
+    {
+        std::this_thread::yield();
+        timedOut = Clock::now() > deadline;
+    }
+
+    std::int64_t torn = 0, reads = 0, regressions = 0, failedClaims = 0;
+    long long lastTag = 0;
+    const auto start = Clock::now();
+    while (! timedOut && (Clock::now() - start < kMinDuration || reads <= kMinReads || written.load() <= kMinWrites))
+    {
+        if (Clock::now() > deadline)
+        {
+            timedOut = true;
+            break;
+        }
         const Program* p = h->beginAcquire();
         if (p == nullptr)
         {
@@ -185,10 +220,14 @@ TEST_CASE ("handover: with the writer publishing flat out, the reader only ever 
             h->abort();
     }
     stop = true;
-    writer.join();
-    INFO ("reads " << reads << ", failed claims " << failedClaims << ", writer published " << written.load());
+    writer.join(); // the guard does the same if an exception gets here first, and does nothing once the thread is joined
+    INFO ("reads " << reads << ", failed claims " << failedClaims << ", writer published " << written.load() << ", limit "
+                   << kLimit.count() << " s");
+    if (timedOut)
+        FAIL ("the writer and the reader did not both make enough progress within the time limit (a scheduling problem or a stuck test)");
     CHECK (torn == 0);
     CHECK (regressions == 0);
-    CHECK (reads > 1000);
-    CHECK (written.load() > 1000);
+    // No check on reads or written: they are the loop's exit condition. What can fail here: the time-limit FAIL (the writer
+    // or the reader made too little progress), torn == 0 (a claimed program with mixed tags, or one that changed while
+    // claimed) and regressions == 0 (the program in use went back to an older tag).
 }

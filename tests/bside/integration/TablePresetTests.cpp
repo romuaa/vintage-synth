@@ -891,12 +891,33 @@ TEST_CASE ("B-Side tables: duplicate Tables and Preset children of a hostile ses
     CHECK (b.compiled (1) == prog::emptyProgram()); // its missing "upper" means no table
 }
 
+namespace
+{
+/** Stops and joins a worker thread on every way out of a test, also when the code under test throws (a joinable
+ *  std::thread that is destroyed ends the process). */
+struct ThreadJoiner
+{
+    std::atomic<bool>& stop;
+    std::thread& thread;
+    ~ThreadJoiner()
+    {
+        stop = true;
+        if (thread.joinable())
+            thread.join();
+    }
+};
+} // namespace
+
 TEST_CASE ("B-Side tables: parameters and tables of an apply are one consistent set for the audio thread", "[bside][tables][threads][handover][slow][serial]")
 {
     // The reader does what a block does (presets/ApplyGate.h, program/ProgramHandover.h): read the
     // parameters and the table inside one seqlock window, and use them only if the window held. The
     // writer applies programs whose split point and table carry the same number. A block that used
     // a new table with an old split point (or the reverse) is the failure.
+    // Scheduling: the test never assumes the audio thread got its turn. The applier first waits until the audio thread
+    // has used a set, then applies for at least 2 s (sustained concurrency) and on until it has applied more than 500
+    // programs and the audio thread has used more than 1000 sets and seen more than 100 table changes; a time limit ends
+    // a stuck test with a failure and a message, not a hang.
     Rig rig;
     auto& pm = rig.presets();
     auto& gate = pm.getGate();
@@ -913,7 +934,7 @@ TEST_CASE ("B-Side tables: parameters and tables of an apply are one consistent 
     }
 
     std::atomic<bool> stop { false };
-    std::atomic<long long> used { 0 }, held { 0 }, inconsistent { 0 }, failedClaims { 0 }, changes { 0 };
+    std::atomic<std::int64_t> used { 0 }, held { 0 }, inconsistent { 0 }, failedClaims { 0 }, changes { 0 }; // 64-bit: they grow while the applier waits
     std::thread audio ([&] {
         int lastTag = -1;
         while (! stop.load (std::memory_order_relaxed))
@@ -958,23 +979,38 @@ TEST_CASE ("B-Side tables: parameters and tables of an apply are one consistent 
         }
     });
 
-    const auto start = std::chrono::steady_clock::now();
-    int applied = 0;
-    while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds (2000))
+    ThreadJoiner audioGuard { stop, audio };
+
+    using Clock = std::chrono::steady_clock;
+    constexpr auto kLimit = std::chrono::seconds (10);
+    const auto deadline = Clock::now() + kLimit;
+    bool timedOut = false;
+    while (used.load() == 0 && ! timedOut)
+    {
+        std::this_thread::yield();
+        timedOut = Clock::now() > deadline;
+    }
+    const auto start = Clock::now();
+    std::int64_t applied = 0;
+    while (! timedOut && (Clock::now() - start < std::chrono::milliseconds (2000) || applied <= 500 || used.load() <= 1000 || changes.load() <= 100))
     {
         pm.applyProgram (programs[static_cast<size_t> (applied % 100)], 5, false, false);
         ++applied;
         if ((applied & 7) == 0)
+        {
             std::this_thread::yield();
+            timedOut = Clock::now() > deadline;
+        }
     }
     stop = true;
-    audio.join();
+    audio.join(); // the guard does the same if an exception gets here first, and does nothing once the thread is joined
     INFO ("applied " << applied << ", blocks using a set " << used.load() << ", held " << held.load() << ", failed claims " << failedClaims.load()
-                     << ", table changes seen " << changes.load());
+                     << ", table changes seen " << changes.load() << ", limit " << kLimit.count() << " s");
+    if (timedOut)
+        FAIL ("the applier and the audio thread did not both make enough progress within the time limit (a scheduling problem or a stuck test)");
     CHECK (inconsistent.load() == 0);
-    CHECK (applied > 500);
-    CHECK (used.load() > 1000);
-    CHECK (changes.load() > 100);
+    // No checks on applied, used or changes: they are the loop's exit condition. What can fail: the time-limit FAIL,
+    // inconsistent == 0 (a set whose parameter and table differ, or a torn table) and the gate left held after the last apply.
     CHECK (gate.holdDepth() == 0);
 }
 
@@ -1000,7 +1036,7 @@ TEST_CASE ("B-Side tables: two parts in one seqlock window commit both tables or
     }
 
     std::atomic<bool> stop { false };
-    std::atomic<long long> used { 0 }, aborted { 0 }, inconsistent { 0 }, bothClaimed { 0 };
+    std::atomic<std::int64_t> used { 0 }, aborted { 0 }, inconsistent { 0 }, bothClaimed { 0 }; // 64-bit: they grow while the applier waits
     std::thread audio ([&] {
         while (! stop.load (std::memory_order_relaxed))
         {
@@ -1038,25 +1074,42 @@ TEST_CASE ("B-Side tables: two parts in one seqlock window commit both tables or
                 ++inconsistent;
         }
     });
-    const auto start = std::chrono::steady_clock::now();
-    int applied = 0;
-    // At least 1.5 s; then on until the abort path has run at least once (on a loaded machine or under a
-    // sanitizer the two threads may not collide within 1.5 s), 20 s at most.
-    const auto elapsed = [&] { return std::chrono::steady_clock::now() - start; };
-    while (elapsed() < std::chrono::milliseconds (1500) || (aborted.load() == 0 && elapsed() < std::chrono::seconds (20)))
+    ThreadJoiner audioGuard { stop, audio };
+
+    // Scheduling: the test never assumes the audio thread got its turn. The applier first waits until the audio thread
+    // has made a first step (a set used or an abort), then applies for at least 1.5 s (sustained concurrency) and on until
+    // it has applied more than 500 programs, the audio thread has used more than 1000 sets and the abort path has run at
+    // least once (the two threads must collide for that, which depends on scheduling and on sanitizers, so the limit is
+    // 20 s); a time limit ends a stuck test with a failure and a message, not a hang.
+    using Clock = std::chrono::steady_clock;
+    constexpr auto kLimit = std::chrono::seconds (20);
+    const auto deadline = Clock::now() + kLimit;
+    bool timedOut = false;
+    while (used.load() + aborted.load() == 0 && ! timedOut)
+    {
+        std::this_thread::yield();
+        timedOut = Clock::now() > deadline;
+    }
+    const auto start = Clock::now();
+    std::int64_t applied = 0;
+    while (! timedOut && (Clock::now() - start < std::chrono::milliseconds (1500) || applied <= 500 || used.load() <= 1000 || aborted.load() == 0))
     {
         pm.applyProgram (programs[static_cast<size_t> (applied % 100)], 5, false, false);
         ++applied;
         if ((applied & 7) == 0)
+        {
             std::this_thread::yield();
+            timedOut = Clock::now() > deadline;
+        }
     }
     stop = true;
-    audio.join();
-    INFO ("applied " << applied << ", blocks using a set " << used.load() << ", aborted " << aborted.load());
+    audio.join(); // the guard does the same if an exception gets here first, and does nothing once the thread is joined
+    INFO ("applied " << applied << ", blocks using a set " << used.load() << ", aborted " << aborted.load() << ", limit " << kLimit.count() << " s");
+    if (timedOut)
+        FAIL ("the applier and the audio thread did not both make enough progress, or the abort path did not run, within the time limit (a scheduling problem or a stuck test)");
     CHECK (inconsistent.load() == 0);
-    CHECK (applied > 500);
-    CHECK (used.load() > 1000);
-    CHECK (aborted.load() > 0); // the abort path of both parts really ran
+    // No checks on applied, used or aborted: they are the loop's exit condition. What can fail: the time-limit FAIL (also
+    // when the abort path of both parts never ran) and inconsistent == 0 (one part's old table kept, or an old parameter mixed in).
 }
 
 TEST_CASE ("B-Side tables: applying programs and restoring states with tables while the audio thread renders", "[bside][tables][threads][realtime][slow][serial]")
@@ -1069,7 +1122,7 @@ TEST_CASE ("B-Side tables: applying programs and restoring states with tables wh
 
     std::atomic<bool> stop { false };
     std::atomic<bool> finite { true };
-    std::atomic<long long> blocks { 0 };
+    std::atomic<std::int64_t> blocks { 0 }; // 64-bit: it grows while the applier waits
     std::thread audio ([&] {
         juce::AudioBuffer<float> buffer (2, 256);
         juce::MidiBuffer midi;
@@ -1086,18 +1139,37 @@ TEST_CASE ("B-Side tables: applying programs and restoring states with tables wh
             ++blocks;
         }
     });
-    const auto start = std::chrono::steady_clock::now();
-    int n = 0;
-    while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds (1500))
+    ThreadJoiner audioGuard { stop, audio };
+
+    // Scheduling: the test never assumes the audio thread got its turn. The applier first waits for the first rendered
+    // block, then applies and restores for at least 1.5 s (sustained concurrency) and on until it has done more than 5
+    // rounds and the audio thread has rendered more than 10 blocks; a time limit ends a stuck test with a failure and a
+    // message, not a hang.
+    using Clock = std::chrono::steady_clock;
+    constexpr auto kLimit = std::chrono::seconds (10);
+    const auto deadline = Clock::now() + kLimit;
+    bool timedOut = false;
+    while (blocks.load() == 0 && ! timedOut)
+    {
+        std::this_thread::yield();
+        timedOut = Clock::now() > deadline;
+    }
+    const auto start = Clock::now();
+    std::int64_t n = 0;
+    while (! timedOut && (Clock::now() - start < std::chrono::milliseconds (1500) || n <= 5 || blocks.load() <= 10))
     {
         rig.presets().applyProgram (programWith (rig.schema(), (n & 1) != 0 ? kTableA : kTableB, (n & 2) != 0 ? kTableC : kTableA), 1, false);
         const auto mb = rig.state();
         rig.proc.setStateInformation (mb.getData(), static_cast<int> (mb.getSize()));
         ++n;
+        timedOut = Clock::now() > deadline;
     }
     stop = true;
-    audio.join();
+    audio.join(); // the guard does the same if an exception gets here first, and does nothing once the thread is joined
+    INFO ("rounds " << n << ", blocks rendered " << blocks.load() << ", limit " << kLimit.count() << " s");
+    if (timedOut)
+        FAIL ("the applier and the audio thread did not both make enough progress within the time limit (a scheduling problem or a stuck test)");
+    // No checks on n or blocks: they are the loop's exit condition. What can fail: the time-limit FAIL and finite
+    // (a non-finite sample rendered while programs and states were swapped).
     CHECK (finite.load());
-    CHECK (blocks.load() > 10);
-    CHECK (n > 5);
 }
