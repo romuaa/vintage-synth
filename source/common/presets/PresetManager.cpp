@@ -473,7 +473,8 @@ void PresetManager::applyProgram (const Program& program, int slot, bool markMod
         // Parameters, tables and the program's name change together for anyone saving state meanwhile.
         const juce::ScopedLock w (writer);
         // Advanced first, not last as in setBank and restoreSessionInfo: safe because this runs on the message thread
-        // only (applyIndices asserts it), which is where every reader of programEpoch() runs; a save compares under `writer`.
+        // only (applyIndices has a debug-build assertion for it), which is where every reader of programEpoch() runs; a
+        // save compares under `writer`.
         epoch.fetch_add (1, std::memory_order_acq_rel); // the program is replaced (programEpoch)
         applyIndices (indices, program.values, &tableUpdates);
         setCurrent (slot, program.meta, markModified, slot < 0);

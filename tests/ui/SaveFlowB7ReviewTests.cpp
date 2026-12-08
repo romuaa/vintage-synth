@@ -20,7 +20,6 @@
 using namespace vs;
 using namespace vs::itest;
 using namespace vs::ptest;
-namespace m = vs::ui::model;
 
 namespace
 {
@@ -150,8 +149,11 @@ TEST_CASE ("B-7 review: a Save window opened while a host restores sessions on i
 // then currentIndex() reports the QUEUED slot while the name, sound and link are still the current program's. Save in
 // place reads the counter, then currentIndex(), and stores the current sound into that slot: the edited program of
 // slot 5 replaces the stored program of slot 7, and R25 does not stop it (the counter has not changed). The Save
-// window likewise opens with slot 7 as the current slot. Hidden ([.]): it fails today; run it by name.
-TEST_CASE ("B-7 review: Save in place while a host's program request is queued stores the sound into the requested slot", "[.][ui][save][stale][b7-review-known-bug]")
+// window likewise opens with slot 7 as the current slot. Hidden ([.]) because it documents the open bug B-8 and fails
+// until B-8 is fixed; run it by name or with the tag [b8]. It carries no [ui] or [save] tag on purpose: Catch2 runs a
+// hidden test that a tag filter names, so `[ui][save]` would pick it up. The change that fixes B-8 unhides it and
+// gives it its tags back.
+TEST_CASE ("B-7 review: Save in place while a host's program request is queued stores the sound into the requested slot", "[.][b8][b7-review-known-bug]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B7Rig rig;

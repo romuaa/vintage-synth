@@ -1052,7 +1052,8 @@ TEST_CASE ("Saves: a save that names its program writes nothing when another pro
 // ---------------------------------------------------------------------------------------------------
 namespace
 {
-/** Stops and joins threads on every way out of a scope (a failed REQUIRE throws). */
+/** Stops and joins threads on every way out of a scope (a failed REQUIRE throws). The normal path joins them itself
+    first, without setting `stop`; this only matters when the scope is left early. */
 struct JoinAllOnExit
 {
     std::vector<std::thread>& threads;
@@ -1085,9 +1086,12 @@ struct ReaderTally
 // manager's lock, which the restore holds until after it advanced the counter, so a name of a later restore always
 // comes with a changed counter and the sample is dropped. On the old two-step restore a sample read between the two
 // steps is kept and is wrong. Whether a run hits that window depends on the scheduler, so this test is not certain to
-// catch the old code: on the development Mac (18 cores) it did in 300 of 300 runs (the readers contend for the lock,
-// which keeps the writer waiting between its two steps; a single reader caught it in about 1 run of 5). On a machine
-// with fewer cores it may catch it less often. It never fails a correct manager.
+// catch the old code (the counts on the development Mac are in the B-7 pull request; on a machine with fewer cores it
+// may catch it less often). It never fails a correct manager.
+// Nothing here depends on scheduling: the writer does its fixed number of restores and is joined without a time limit
+// (the test runner's timeout guards against a hang), and every reader takes one more sample after the writer finished,
+// which is kept by construction (no restore runs any more). The readers yield now and then, so that on a machine with
+// few cores the writer is not starved by three threads spinning on the manager's lock (its locks need not be fair).
 TEST_CASE ("Saves: a session restored on a host thread changes the program counter, name and bank in one step (B-7)", "[presets][save-safety]")
 {
     PresetRig rig;
@@ -1113,52 +1117,50 @@ TEST_CASE ("Saves: a session restored on a host thread changes the program count
 
     constexpr std::uint32_t kRestores = 20000;
     constexpr int kReaders = 3;
-    std::atomic<bool> stop { false };
-    std::atomic<int> readersReady { 0 };
+    constexpr long kSamplesPerYield = 16;
+    std::atomic<bool> stop { false }, writerFinished { false };
     std::atomic<std::uint32_t> done { 0 };
     std::vector<ReaderTally> tallies (static_cast<size_t> (kReaders));
     std::vector<std::thread> threads;
-    bool timedOut = false;
     {
         const JoinAllOnExit joiner { threads, stop };
         for (int r = 0; r < kReaders; ++r)
             threads.emplace_back ([&, r] {
                 auto& t = tallies[static_cast<size_t> (r)];
-                readersReady.fetch_add (1);
-                while (! stop.load (std::memory_order_relaxed))
+                for (long n = 1;; ++n)
                 {
+                    // Read before the sample: when set, no restore runs during this sample, so it is kept.
+                    const bool last = writerFinished.load (std::memory_order_acquire) || stop.load (std::memory_order_relaxed);
                     const auto e1 = pm.programEpoch();
                     const auto name = pm.currentName();
                     const auto status = pm.bankStatus();
-                    if (pm.programEpoch() != e1)
-                        continue; // a restore completed meanwhile: the sample is not of one moment
-                    ++t.kept;
-                    const bool isB = ((e1 - start) & 1u) != 0;
-                    if (name == (isB ? nameB : nameA) && status == (isB ? BankStatus::Pending : BankStatus::Factory))
-                        continue;
-                    if (t.wrong++ == 0)
+                    if (pm.programEpoch() == e1) // else a restore completed meanwhile: the sample is not of one moment
                     {
-                        t.firstWrongStep = e1 - start;
-                        t.firstWrongName = name;
+                        ++t.kept;
+                        const bool isB = ((e1 - start) & 1u) != 0;
+                        if ((name != (isB ? nameB : nameA) || status != (isB ? BankStatus::Pending : BankStatus::Factory)) && t.wrong++ == 0)
+                        {
+                            t.firstWrongStep = e1 - start;
+                            t.firstWrongName = name;
+                        }
                     }
+                    if (last)
+                        return;
+                    if (n % kSamplesPerYield == 0)
+                        std::this_thread::yield();
                 }
             });
         threads.emplace_back ([&] {
-            while (readersReady.load() < kReaders && ! stop.load()) // the restores start once every reader runs
-                std::this_thread::yield();
-            for (std::uint32_t k = 1; k <= kRestores && ! stop.load(); ++k)
+            for (std::uint32_t k = 1; k <= kRestores && ! stop.load (std::memory_order_relaxed); ++k)
             {
                 restore ((k & 1u) != 0 ? infoB : infoA);
                 done.store (k);
             }
+            writerFinished.store (true, std::memory_order_release);
         });
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds (60);
-        while (done.load() < kRestores && ! timedOut) // waits for the writer, never assumes it ran
-        {
-            std::this_thread::sleep_for (std::chrono::milliseconds (1));
-            timedOut = std::chrono::steady_clock::now() > deadline;
-        }
-    } // every thread stopped and joined
+        for (auto& t : threads) // the normal path: no time limit; the readers end after the writer
+            t.join();
+    }
 
     long kept = 0, wrong = 0;
     juce::String first;
@@ -1171,9 +1173,9 @@ TEST_CASE ("Saves: a session restored on a host thread changes the program count
     }
     INFO ("restores done: " << done.load() << " of " << kRestores << "; samples kept: " << kept << ", wrong: " << wrong
                             << (first.isEmpty() ? juce::String() : "; first wrong: " + first));
-    if (timedOut)
-        FAIL ("the host thread did not finish its restores within 60 s");
-    CHECK (kept > 0);
+    CHECK (done.load() == kRestores);
+    for (const auto& t : tallies)
+        CHECK (t.kept > 0); // by construction: each reader's last sample, after the writer finished
     CHECK (wrong == 0);
     CHECK (pm.programEpoch() - start == kRestores);
     CHECK (pm.currentName() == nameA); // kRestores is even: A was restored last
