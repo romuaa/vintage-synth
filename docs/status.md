@@ -11,13 +11,24 @@ first when resuming.
 - **Where the session of 2026-12-08 stopped.** Pull request 68 (T-14) is merged (`0b9fca3`);
   `main` was merged into the branch of pull request 69 (`43b52c1`; conflicts in the records
   only, both sides kept; after it only the docs and scan steps of the gate were rerun, the
-  merge brought no plugin code). **CI run 48006107833** on `43b52c1` (`targets=no-macos`,
-  `tests=full`, the owner's "ci 69") was still running when this was written: **check its
-  result first** (`gh run view 48006107833`). If only the unstable test T-21 or the
-  validation tool's crash T-11 fails, re-run the failed jobs once (`gh run rerun
-  48006107833 --failed`); anything else is a real finding (first suspect: the local name in
-  `PresetActions.cpp` that hides a member function, MSVC unknown). Record the result here
-  and in the pull request. **Open with the owner:** the word to merge pull request 69; the
+  merge brought no plugin code). **CI run 48006107833** on `43b52c1` (`targets=no-macos`, `tests=full`, the owner's "ci 69")
+  **failed, with two real findings, both in tests (T-23, T-24 in `TODO.md`); do not re-run
+  it before they are fixed.** Everything compiled on all four systems, MSVC included. Only
+  the plan job and Linux ARM64 passed; the seven distro checks failed only because the
+  Linux x86_64 job uploaded no bundle. (1) **T-23:** the ten "Release 0.10.0 fixtures"
+  tests fail on Windows x64, Windows ARM64, Linux x86_64 and in the Linux sanitizer job
+  (x86_64): they compare loaded values bit for bit with values recorded on arm64, and
+  these systems give values one to four steps of the last digit away (`master.volume`
+  -6.0 against -5.99999905; also `master.limiter.ceiling`, `mix.level`, `osc1/2.fine`,
+  `macro.cutoff_offset`). The local gate is arm64 only, so it could not see this.
+  (2) **T-24:** three tests fail on Windows only, because the save they expect to fail
+  succeeds there (a folder made read-only does not stop a write on Windows):
+  `tests/ui/SaveFlowReviewTests.cpp:443`, `tests/ui/SaveFlowReview2Tests.cpp:187`,
+  `tests/bside/ui/SaveFlowTests.cpp:516`. T-21 and T-11 did not occur. The failed jobs'
+  log is not kept; read it again with `gh run view 48006107833 --log-failed`. **Next:**
+  fix T-23 and T-24 (an implementer and an independent reviewer; T-23 touches a gate,
+  which must not be loosened beyond what the platform difference needs), the full local
+  gate, then ask the owner before the second CI run. **Open with the owner:** the word to merge pull request 69; the
   trial of the new saving in a host (T-22, `scripts/dev-host.sh`); whether B-7 is fixed
   before or after the merge (recommended: after, in its own pull request with a locking
   review); the answers for B-3. **Cleanup after the merge of 69:** branches
@@ -35,8 +46,8 @@ first when resuming.
   them. The orchestrator's full `scripts/preflight.sh` passed on `17c95f8` (all seven steps,
   20m35s); the run before it failed in the Linux sanitizer step on a test helper's undefined
   behaviour (`docs/engineering-notes.md`), fixed in the tests only. **Not verified:** Windows
-  and Linux x86_64 (CI run 48006107833, see above; one local
-  name that hides a member function is accepted by GCC, MSVC unknown); real file dialogs,
+  and Linux x86_64 (CI run 48006107833 failed in tests, see above; the code
+  compiles with MSVC); real file dialogs,
   the windows inside a real host and a screen reader (T-22, the owner's trial); the moment
   between the two steps of a session restore has no deterministic test (a probe of 1500
   clicks gives 0 wrong results). Found on the way and open in `TODO.md`: B-5, B-6, T-16,
