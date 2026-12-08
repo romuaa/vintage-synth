@@ -6,9 +6,22 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 (B-2, B-4, T-12, T-15; branch
-`bugs/b2-b3-programs`) is open; T-23 and T-24 are fixed on it; it waits for the owner's word on
-the second CI run and then on the merge. Then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 (B-2, B-4, T-12, T-15, with T-23
+and T-24; branch `bugs/b2-b3-programs`) has a green CI run and is merged on the owner's word
+("merge when green"). Next, in order: the cleanup listed below; T-21 in its own pull request
+(branch `tests/t21-cutoff-text-threads`, commit `1ab14d4`, needs an independent review first);
+B-7 in its own pull request with a review of the locking; then S5.**
+- **CI run 48054224495 on `d9ff73c` (`targets=no-macos`, 2026-12-08) is green in its second
+  attempt.** First attempt: Windows ARM64, Linux x86_64, Linux ARM64, the sanitizers and all
+  seven distribution checks passed; Windows x64 failed in the smoke tests on the unstable test
+  T-21 only (`tests/bside/ui/CutoffTextTests.cpp(377): CHECK( writes.load() > 100 )`, with
+  `0 > 100`), after its eleven fixture tests and three changed save tests had passed. On the
+  owner's choice the Windows x64 job alone was run again: smoke tests, the validation tool and
+  the slow tests passed, and the Windows and Linux bundle jobs passed. T-23 and T-24 are so
+  confirmed on Windows x64 and ARM64 and Linux x86_64 and ARM64. The records written after the
+  run (this bullet, `TODO.md`, `docs/decisions.md`) changed no code. **T-21 is not fixed on
+  `main`:** a run can fail on it again on Windows; its fix waits on its own branch. New task
+  T-26: four more tests with the same weakness.
 - **T-23 and T-24 are fixed (2026-12-08, later the same day).** Both in tests only, no product
   code. T-23: the cause is the framework's range conversion, a fused multiply-add with Apple
   Clang and GCC on arm64 and two rounded steps with MSVC and on x86_64 (an arm64 build with
