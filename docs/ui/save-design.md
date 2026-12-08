@@ -304,6 +304,15 @@ for the owner's review; `docs/decisions.md`)
 - Save in place reads the program it belongs to before anything else, so a session restored during
   the click gives "The program changed; nothing was saved." and never another error.
 
+**Added on 2026-12-08 after the review of B-7 (bug B-8)**
+
+- **R31.** A save is about the sound you hear, so it addresses the slot that sound is linked to.
+  A program change that the host has asked for and the plugin has not applied yet does not count:
+  until it is applied, Save in place, the Save window's "your bank" slot and its "will replace"
+  text all name the slot of the current sound, never the requested one. The host's own program
+  list may already show the requested program. Once the request is applied, the program has
+  changed and R25 holds for anything opened before.
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."

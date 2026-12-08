@@ -546,6 +546,10 @@ In short (the design note has the full statements):
   window or question whose program was replaced closes without saving; a confirmation is never cut
   off; the save folders are created when a save starts; a missing bank is named "Factory"; a failed
   save keeps the window's choices; a program file's name is the file's name).
+- Added on 2026-12-08 after the review of B-7 (bug B-8): R31. A save addresses the slot the current
+  sound is linked to; a host's program request that is not applied yet does not count. The manager
+  gives the save flow that slot apart from the one it reports to the host
+  (`PresetManager::currentIndex` keeps reporting the requested program).
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,
