@@ -441,7 +441,7 @@ TEST_CASE ("R29: a save that cannot be written reports an error, confirms nothin
         return *w;
     };
 
-    SECTION ("into your bank, its folder not writable")
+    SECTION ("into your bank, its file read-only")
     {
         const auto file = rig.makeUserBank();
         REQUIRE (pm.selectProgram (3));
