@@ -124,7 +124,7 @@ public:
         (R31). For the save flow (Save in place, the Save window's "your bank" slot and its "will replace"
         text), Init's slot and the editor's displays of the current program (position, the grid's mark),
         which pair it with currentName() and isModified(). Changes only when a program is applied, stored
-        or restored. Meaningful only while ! isDetached() (detached: 0). One atomic load; any thread. */
+        or restored, or when the sound leaves its slot (then 0). Meaningful only while ! isDetached(). One atomic load; any thread. */
     int linkedIndex() const noexcept { return index.load (std::memory_order_relaxed); }
     /** True when the sound belongs to no slot of the bank shown (docs/architecture.md 6b.6): after loading or
         saving a program file, after Init in the factory bank, after a changed sound was kept across a bank

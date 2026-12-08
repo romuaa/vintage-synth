@@ -6,11 +6,22 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). In flight:
-pull request 70 (T-21, branch `tests/t21-cutoff-text-threads`: gate passed, waits for the
-owner's word on its CI run) and B-7 (branch `bugs/b7-restore-one-step`, which contains the
-T-21 branch: fixed and reviewed; needs its pull request, one CI run on the owner's word, then
-the merge; 70 merges first). Then B-8 in its own pull request, then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). Three
+branches wait for CI and the merge, each containing the one before: pull request 70 (T-21,
+`tests/t21-cutoff-text-threads`), pull request 71 (B-7, `bugs/b7-restore-one-step`) and B-8
+(`bugs/b8-queued-program-save`). One CI run on the last one covers all three; the owner decides
+the runs. Merge in that order. Then B-10 (no decision needed), B-9 (needs the owner's decision),
+then S5.**
+- **B-8 is fixed on its branch (2026-12-08), rule R31.** A save addresses the slot of the
+  current sound, not a program the host has asked for and the plugin has not applied yet
+  (`PresetManager::linkedIndex`); the Save window, "New blank program", the top bar and the
+  Browser follow the same slot. The contract first (two commits), an implementer (opus), one
+  independent review (opus: "mergeable after small fixes", all in records and contract text;
+  it added eight tests and two hidden ones). Nothing changed on the audio thread; the thread
+  sanitizer reports nothing. **Found beside it:** B-9 (state saved while a request is queued),
+  B-10 (an editor choice replaced by a queued request), B-11 (the blank program's slot during
+  a restore); B-9 and B-10 have hidden tests that fail until they are fixed. **To delete after
+  the merge:** `review/b8` (local, contained in the branch).
 - **B-7 is fixed on its branch (2026-12-08).** `PresetManager::restoreSessionInfo` replaces
   everything a reader sees in one locked step and advances the program counter last; the Save
   window, the discard question and the loading of a bank file read the counter first; a bank
