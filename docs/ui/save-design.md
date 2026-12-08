@@ -312,6 +312,15 @@ for the owner's review; `docs/decisions.md`)
   text all name the slot of the current sound, never the requested one. The host's own program
   list may already show the requested program. Once the request is applied, the program has
   changed and R25 holds for anything opened before.
+  While the request is queued, the editor's displays of the current program (the top bar's
+  position and the tick in its program menu, the Browser's current mark, its selection and its
+  Current program line) show the slot of the current sound, and move to the requested slot when
+  the request is applied. "New blank program" (R7) keeps the slot of the current sound. The host
+  is told the requested program (its number, and that slot's name in its list); next and previous
+  step from it. A state the host saves meanwhile holds the current sound with its slot, name and
+  flag, not the request (known, bug B-9). A session restored meanwhile drops the request. A choice
+  made in the editor meanwhile is applied and then replaced by the request when that is applied
+  (known, bug B-10). A MIDI Program Change is never reported before it is applied.
 
 ### The Save window (D1 "window", recommended)
 
