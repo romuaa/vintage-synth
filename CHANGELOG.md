@@ -5,7 +5,27 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### Changed
+- Both plugins, saving (the Browser and the top bar): Save and Save as... open a Save window that says what each
+  choice saves and where: a slot of your bank, a new bank file, a bank file of yours, a program file, or one part's
+  sound as a tone file. A slot's program is named before it is replaced. Every save is confirmed in one sentence in
+  the help line; a save that could not be done says "NOT SAVED" there.
+- The Browser shows which program is current and whether it is changed, in a line under the grid. Its headings and
+  buttons say what they do: "Save the program", "One part's sound (tone file)", "Banks (64 programs)" with "Load bank
+  file..." and "Save a copy...", and "Start from scratch" with "New blank program" (was "Init (blank)").
+- "New blank program" and loading a bank file ask before they discard a program with unsaved changes.
+- The folders for your banks, programs and tones are created the first time you save.
+
 ### Fixed
+- Both plugins: the factory bank can no longer look overwritten. A grid cell, the program menu and the host's
+  program list always show what the bank holds; a factory program that you changed, renamed, replaced by a file or
+  by "New blank program" is shown as your own program, in no slot, until you save it somewhere. "Save a copy..." of
+  a bank writes the file and changes nothing else (it used to make the copy the current bank without saying so). A
+  host can no longer rename a factory program. Files and sessions saved with 0.9.0 and 0.10.0 load as before; a
+  session that held a renamed program in a factory slot opens with the same sound, shown in no slot.
+- Both plugins: a save can no longer store one program's sound under another's name when the host changes the
+  program or restores a session while the Save window is open or a file is being written; a read-only file or a
+  folder is refused before anything is written.
 - Both plugins: if an error is thrown while a program, a tone, a session or a table is being applied, the audio no
   longer stays on the old values from then on, later edits are seen as edits again, and the host gets the end of
   each parameter edit that was begun. No known case in our own code; the error itself is reported as before.

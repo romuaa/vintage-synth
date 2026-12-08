@@ -8,6 +8,19 @@ first when resuming.
 
 **RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
 updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
+- **B-2, B-4, T-12 and T-15 are built (2026-12-08), branch `bugs/b2-b3-programs`.** The
+  saving design (`docs/ui/save-design.md`, R1 to R30; the owner's F34 and F35) in two steps:
+  the preset manager (reviewed independently twice) and the editor (reviewed three times; the
+  second review found a high-severity defect that the first fix round had introduced, a
+  restored session saved under the old name through the reopened Save window; fixed, and the
+  "program changed" check now runs inside the manager where the sound is captured). The
+  fixtures of release 0.10.0 (`tests/fixtures/release-0.10.0/`) load as the release read
+  them. **Not verified:** Windows and Linux x86_64 (no CI run on this branch yet; one local
+  name that hides a member function is accepted by GCC, MSVC unknown); real file dialogs,
+  the windows inside a real host and a screen reader (T-22, the owner's trial); the moment
+  between the two steps of a session restore has no deterministic test (a probe of 1500
+  clicks gives 0 wrong results). Found on the way and open in `TODO.md`: B-5, B-6, T-16,
+  T-17, T-21.
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
   the draft). Tag `v0.10.0` points at `1497c88` (checked with `git ls-remote --tags
