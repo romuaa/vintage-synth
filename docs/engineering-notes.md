@@ -3,6 +3,23 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## Requests that wait for the message thread (B-8, B-10, 2026-12-08)
+
+- **A queue that outlives the user's next action applies stale intent.** A host request and a
+  MIDI Program Change wait up to a poll period (longer while an apply waits for the audio
+  thread). Whatever the user does in between must decide what happens to them; here it drops
+  them. Clear with an exchange BEFORE the replacement starts: clearing after it loses a
+  request that arrived during the replacement, which is the newer one.
+- **One drop point.** Five entry points replace the program; the first fix cleared the queue
+  in four and one cleared it too late (after a bank switch that notifies the host). One
+  helper, called first in each, and a test that stores a request from inside the host's
+  notification, found by the review.
+- **Two paths with the same meaning need the same rule.** The host's program request and
+  MIDI Program Change travel different queues; the first fix covered one.
+- **A test that expects the old behaviour is not sacred.** Three tests asserted that a queued
+  request wins over "New blank program". The rule reversed that; the tests were rewritten to
+  the new outcome and the review checked that each still asserts as much as before.
+
 ## A counter that guards a save: order of writes and reads (B-7, 2026-12-08)
 
 - **A change counter protects only what is read after it.** The Save window read the names
@@ -251,6 +268,7 @@ is a rule, a line here.
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
+- A queued request is dropped or kept by an explicit rule when the user acts; clear it with an exchange before the replacement starts, never after.
 - A change counter is read before what it guards and advanced last by its writer, inside the same lock.
 - A hidden Catch2 test runs when a tag filter names one of its other tags; give a known-bug test `[.]` and one tag of its own.
 - A test never asserts that another thread ran: wait for it, with a time limit that fails with a message. Its counters are 64-bit and its thread is joined on every exit path.

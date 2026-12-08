@@ -17,6 +17,9 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 - The folders for your banks, programs and tones are created the first time you save.
 
 ### Fixed
+- Both plugins: a program you chose in the editor (the Browser, the menu, next and previous, "New blank
+  program", a loaded file) in the instant after a program change from the host or from MIDI is no longer replaced
+  by that older change a moment later. Next and previous step from the program the top bar shows.
 - Both plugins: Save pressed in the instant after the host changed the program, before the plugin had applied
   the change, stored the edited program over the program the host asked for. It now stores into the slot of the
   program you edited; the host's program is left as it was and is applied as usual. The top bar and the Browser

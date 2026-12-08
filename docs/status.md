@@ -6,12 +6,23 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). Three
-branches wait for CI and the merge, each containing the one before: pull request 70 (T-21,
-`tests/t21-cutoff-text-threads`), pull request 71 (B-7, `bugs/b7-restore-one-step`) and B-8
-(`bugs/b8-queued-program-save`). One CI run on the last one covers all three; the owner decides
-the runs. Merge in that order. Then B-10 (no decision needed), B-9 (needs the owner's decision),
-then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). Four
+branches wait for one CI run and the merge, each containing the one before: pull request 70
+(T-21, `tests/t21-cutoff-text-threads`), 71 (B-7, `bugs/b7-restore-one-step`), 72 (B-8,
+`bugs/b8-queued-program-save`) and B-10 (`bugs/b10-editor-choice-wins`). The owner's word
+(2026-12-08): one run on the last one, and when it is green merge 70, 71, 72 and B-10 in that
+order. Then B-9 (owner decided: the requested program is added to the saved state), then S5.**
+- **B-10 is fixed on its branch (2026-12-08), rule R32.** An action in the editor that replaces
+  the program drops a host program request queued before it and a MIDI Program Change not yet
+  applied, once, before the replacement starts (`PresetManager::dropPendingRequests`); next and
+  previous step from the slot the editor shows. The contract first (three commits), an
+  implementer (opus), one independent review (opus: "mergeable after small fixes"; it added
+  six tests and three hidden ones), one fix round, which also brought MIDI under the rule;
+  that part was read by the orchestrator and has tests that fail on the code before it, but
+  no second independent review. Nothing changed on the audio thread's side; the thread
+  sanitizer reports nothing. **Found beside it:** B-12 (a program set from inside a parameter
+  notification), with a hidden test. **To delete after the merge:** `review/b10` (local,
+  contained in the branch).
 - **B-8 is fixed on its branch (2026-12-08), rule R31.** A save addresses the slot of the
   current sound, not a program the host has asked for and the plugin has not applied yet
   (`PresetManager::linkedIndex`); the Save window, "New blank program", the top bar and the
