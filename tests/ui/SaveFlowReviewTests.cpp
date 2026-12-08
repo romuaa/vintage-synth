@@ -102,10 +102,18 @@ struct ReviewRig : EditorRig
 };
 
 /** Runs the callbacks of dismissed modal components now (what the message loop does next). JUCE keeps
-    handleAsyncUpdate protected; the cast only reaches it (no member of the derived type is touched). */
+    handleAsyncUpdate protected; run() reaches it through a member pointer formed in this class (see there). */
 struct ModalFlush : juce::ModalComponentManager
 {
-    static void run() { static_cast<ModalFlush*> (juce::ModalComponentManager::getInstance())->handleAsyncUpdate(); }
+    static void run()
+    {
+        // No cast: the singleton is a ModalComponentManager, not this type (a downcast to it is undefined behaviour,
+        // rejected by UBSan's vptr check). &ModalFlush::handleAsyncUpdate names the protected member through this
+        // class, which the language allows here; its type is void (ModalComponentManager::*)(), called on the real
+        // object.
+        auto* manager = juce::ModalComponentManager::getInstance();
+        (manager->*(&ModalFlush::handleAsyncUpdate))();
+    }
 };
 
 /** What the message timer does when its time is up (its own callback, run now): no wall clock in a test. */

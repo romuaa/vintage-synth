@@ -82,7 +82,14 @@ struct Rig2 : EditorRig
 
 struct Flush : juce::ModalComponentManager
 {
-    static void run() { static_cast<Flush*> (juce::ModalComponentManager::getInstance())->handleAsyncUpdate(); }
+    static void run()
+    {
+        // No cast: the singleton is a ModalComponentManager, not this type (a downcast to it is undefined behaviour,
+        // rejected by UBSan's vptr check). &Flush::handleAsyncUpdate names the protected member through this class, which
+        // the language allows here; its type is void (ModalComponentManager::*)(), called on the real object.
+        auto* manager = juce::ModalComponentManager::getInstance();
+        (manager->*(&Flush::handleAsyncUpdate))();
+    }
 };
 
 void dismissAllModals()
