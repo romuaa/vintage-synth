@@ -20,7 +20,9 @@ then S5.**
   it added eight tests and two hidden ones). Nothing changed on the audio thread; the thread
   sanitizer reports nothing. **Found beside it:** B-9 (state saved while a request is queued),
   B-10 (an editor choice replaced by a queued request), B-11 (the blank program's slot during
-  a restore); B-9 and B-10 have hidden tests that fail until they are fixed. **To delete after
+  a restore); B-9 and B-10 have hidden tests that fail until they are fixed. The
+  orchestrator's full `scripts/preflight.sh` passed on `c13af92` (all seven steps, 25m58s,
+  full tier). **Not verified:** Windows (MSVC) and Linux x86_64, until the CI run. **To delete after
   the merge:** `review/b8` (local, contained in the branch).
 - **B-7 is fixed on its branch (2026-12-08).** `PresetManager::restoreSessionInfo` replaces
   everything a reader sees in one locked step and advances the program counter last; the Save
