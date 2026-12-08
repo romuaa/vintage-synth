@@ -6,11 +6,24 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 (B-2, B-4, T-12, T-15, with T-23
-and T-24; branch `bugs/b2-b3-programs`) has a green CI run and is merged on the owner's word
-("merge when green"). Next, in order: the cleanup listed below; T-21 in its own pull request
-(branch `tests/t21-cutoff-text-threads`, commit `1ab14d4`, needs an independent review first);
-B-7 in its own pull request with a review of the locking; then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). In flight:
+T-21 (branch `tests/t21-cutoff-text-threads`, fixed and reviewed; needs the full local gate,
+its pull request, one CI run on the owner's word, then the merge) and B-7 (branch
+`bugs/b7-restore-one-step`, worktree `.claude/worktrees/b7`: an implementer, then a review of
+the locking, in its own pull request). Then S5.**
+- **Pull request 69 is merged (2026-12-08, merge commit `4499586`) and the cleanup is done.**
+  Deleted: `bugs/b2-b3-programs`, `bugs/b2-editor`, `review/b2-editor`, `-2`, `-3`,
+  `review/t23-t24`, `tests/t23-fixture-compare`, `tests/t24-failed-save`; the worktrees
+  `b2-editor`, `b2-review` and `t21` are removed. **Kept:** `review/b2-editor-4` (local; its
+  one test, Save in place clicked between the two steps of a host's restore, is on no other
+  branch; decide when B-7 has its own test), `bugs/b3-diag` (local), `bside/s3a-modela`,
+  `study/crossmod-aliasing`.
+- **T-21 is fixed on its branch (2026-12-08), test code only.** An implementer (sonnet), one
+  independent review (opus: "mergeable after small fixes"), one fix round. On this Mac the
+  reviewer ran it 300 times in a row, in 24 parallel loops and with every core loaded, all
+  passing; a writer thread that starts 200 ms late, which is what failed on Windows, passes,
+  and the old test fails on it. **Not verified:** Windows and GCC, until the CI run. T-26
+  lists four more tests with the same weakness.
 - **CI run 48054224495 on `d9ff73c` (`targets=no-macos`, 2026-12-08) is green in its second
   attempt.** First attempt: Windows ARM64, Linux x86_64, Linux ARM64, the sanitizers and all
   seven distribution checks passed; Windows x64 failed in the smoke tests on the unstable test
@@ -19,9 +32,8 @@ B-7 in its own pull request with a review of the locking; then S5.**
   owner's choice the Windows x64 job alone was run again: smoke tests, the validation tool and
   the slow tests passed, and the Windows and Linux bundle jobs passed. T-23 and T-24 are so
   confirmed on Windows x64 and ARM64 and Linux x86_64 and ARM64. The records written after the
-  run (this bullet, `TODO.md`, `docs/decisions.md`) changed no code. **T-21 is not fixed on
-  `main`:** a run can fail on it again on Windows; its fix waits on its own branch. New task
-  T-26: four more tests with the same weakness.
+  run (this bullet, `TODO.md`, `docs/decisions.md`) changed no code. T-21 was not fixed by pull
+  request 69; see the bullet above.
 - **T-23 and T-24 are fixed (2026-12-08, later the same day).** Both in tests only, no product
   code. T-23: the cause is the framework's range conversion, a fused multiply-add with Apple
   Clang and GCC on arm64 and two rounded steps with MSVC and on x86_64 (an arm64 build with
