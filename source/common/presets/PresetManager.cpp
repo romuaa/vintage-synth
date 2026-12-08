@@ -557,7 +557,8 @@ void PresetManager::initialise()
     // A user bank keeps the slot (Save stores the blank program there); the factory bank has no slot to
     // store it in, so the program leaves it. A pending bank is a user bank that is not read yet.
     const bool inFactory = bankStatus() == BankStatus::Factory;
-    applyProgram (makeInitProgram (schema), isDetached() || inFactory ? -1 : currentIndex(), true);
+    // The slot of the current sound, not a host request still queued (R31).
+    applyProgram (makeInitProgram (schema), isDetached() || inFactory ? -1 : linkedIndex(), true);
 }
 
 void PresetManager::requestProgram (int i)

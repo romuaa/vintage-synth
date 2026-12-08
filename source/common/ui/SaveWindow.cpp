@@ -340,7 +340,7 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     generationAtOpen = pm.bankGeneration();
     saveState.userBank = pm.bankStatus() == presets::BankStatus::User;
     saveState.linked = ! pm.isDetached();
-    saveState.currentSlot = pm.currentIndex();
+    saveState.currentSlot = pm.linkedIndex(); // the current sound's slot, never a queued host request (R31)
     saveState.bankName = pm.bankName().toStdString();
     saveState.programName = pm.currentName().toStdString();
     saveState.positions = presets::positionNames (pm);

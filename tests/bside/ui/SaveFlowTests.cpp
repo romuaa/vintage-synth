@@ -12,6 +12,7 @@
 #include "common/ui/pages/BrowserPage.h"
 
 #include <algorithm>
+#include <cmath>
 #include <thread>
 #include <utility>
 
@@ -555,4 +556,54 @@ TEST_CASE ("B-Side: R25 beyond a program change: a session restore, a host's res
         CHECK (name != "Init");
         CHECK (pm.currentName() == name);
     }
+}
+
+// Review of B-8 (R31) in B-Side's editor, which shares the bar, the Browser and the save flow but has pages of its own:
+// while a host's program request from another thread is queued, Save in place stores into the slot of the current sound,
+// the bar and the Browser show that slot, and once the poll applies the request every display follows it.
+TEST_CASE ("B-Side save: while a host's program request is queued Save in place and the displays use the slot of the current sound (R31)", "[bside-ui][save][r31]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.bar().getActions());
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (5));
+    const auto name5 = pm.currentName(), name7 = pm.programName (7);
+    REQUIRE (name5 != name7);
+    rig.change (37.0f);
+    REQUIRE (pm.isModified());
+    const auto hz = rig.proc.getState().getRawParameterValue ("lower.tick.free_hz")->load();
+    const int hzIndex = pm.getSchema().indexOf ("lower.tick.free_hz");
+    REQUIRE (hzIndex >= 0);
+    const auto stored7 = pm.slotValue (7, hzIndex);
+    rig.tick();
+
+    std::thread ([&rig] { rig.proc.setCurrentProgram (7); }).join();
+    REQUIRE (pm.currentIndex() == 7);
+    rig.tick();
+    const auto pos5 = pm.positionName (5), pos7 = pm.positionName (7);
+    INFO ("bar: " << rig.bar().describe() << "; current line: " << rig.page().currentLineText());
+    CHECK (rig.bar().describe().contains ("  " + pos5 + "  "));
+    CHECK (rig.page().getGrid().current() == 5);
+    CHECK (rig.page().currentLineText().contains (pos5));
+
+    rig.bar().getActions().save (rig.bar().getSaveButton());
+    INFO ("messages: " << said.messages.joinIntoString (" | ") << "; errors: " << said.errors.joinIntoString (" | "));
+    CHECK (said.errors.isEmpty());
+    CHECK (said.messages.joinIntoString (" | ").contains (" into " + pos5 + " of your bank"));
+    CHECK (pm.programName (7) == name7);
+    CHECK_FALSE (pm.slotValue (7, hzIndex) < stored7);
+    CHECK_FALSE (pm.slotValue (7, hzIndex) > stored7);
+    CHECK (std::abs (pm.slotValue (5, hzIndex) - hz) <= 1.0e-3f * std::max (1.0f, std::abs (hz)));
+
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.linkedIndex() == 7);
+    CHECK (pm.currentName() == name7);
+    CHECK (rig.bar().describe().contains ("  " + pos7 + "  "));
+    CHECK (rig.page().getGrid().current() == 7);
+    CHECK (rig.page().selectedSlot() == 7);
+    CHECK (rig.page().currentLineText().contains (pos7));
 }

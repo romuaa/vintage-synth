@@ -10,6 +10,8 @@
 #include "common/presets/PresetFiles.h"
 #include "vintage/presets/VintagePresets.h"
 
+#include <thread>
+
 using namespace vs;
 using namespace vs::presets;
 using namespace vs::ptest;
@@ -55,6 +57,44 @@ void restoreSession (PresetManager& pm, const juce::ValueTree& info)
         pm.restoreSessionInfo (info);
     }
     pm.sessionRestored();
+}
+/** The stored values of `slot` of the bank shown, by schema index. */
+std::vector<float> slotValues (PresetRig& rig, int slot)
+{
+    std::vector<float> v;
+    for (int i = 0; i < rig.schema().numParams(); ++i)
+        v.push_back (rig.presets().slotValue (slot, i));
+    return v;
+}
+
+/** Parameters outside the excluded set whose value in `a` and `b` differ (to a normalised round trip's precision). */
+juce::StringArray valueDifferences (PresetRig& rig, const std::vector<float>& a, const std::vector<float>& b)
+{
+    juce::StringArray bad;
+    for (int i = 0; i < rig.schema().numParams(); ++i)
+        if (! rig.schema().isExcluded (i) && ! rig.matches (i, a[static_cast<size_t> (i)], b[static_cast<size_t> (i)]))
+            bad.add (rig.schema().spec (i).id);
+    return bad;
+}
+
+/** A host's setCurrentProgram from a thread of its own: queued, not applied (no poll here). Joined before it returns. */
+void requestFromHostThread (PresetRig& rig, int slot)
+{
+    std::thread host ([&rig, slot] { rig.proc.setCurrentProgram (slot); });
+    host.join();
+}
+
+/** A user bank shown with slot 5 chosen and edited (a cutoff the stored programs do not have). Returns the bank file. */
+juce::File userBankWithSlot5Edited (PresetRig& rig)
+{
+    auto& pm = rig.presets();
+    const auto file = bankFileIn (rig, "Mine");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.set ("lower.vcf.cutoff", 0.37f);
+    REQUIRE (pm.isModified());
+    REQUIRE (pm.programName (5) != pm.programName (7));
+    return file;
 }
 } // namespace
 
@@ -656,4 +696,93 @@ TEST_CASE ("R28: gridBankName is the bank whose programs the grid shows, never a
     REQUIRE (pm.bankStatus() == BankStatus::Missing);
     CHECK (pm.bankName() == "Mine");
     CHECK (pm.gridBankName() == "Factory");
+}
+
+// R31 (B-8): a host's program request from another thread is queued until the message thread polls. Until then the host
+// sees the requested slot (currentIndex) while the sound, its name and flag are still the linked program's (linkedIndex).
+// Once polled the request is applied: the program changed, the counter advanced, and a save carrying the old counter is
+// refused (R25).
+TEST_CASE ("R31: while a host's program request is queued currentIndex is the requested slot and linkedIndex the current sound's; once applied a save with the old counter is refused", "[presets][save-rules][epoch][r31]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto file = userBankWithSlot5Edited (rig);
+    const auto name5 = pm.currentName();
+    const auto name7 = pm.programName (7);
+    const auto stored5 = slotValues (rig, 5);
+    const auto epoch = pm.programEpoch();
+
+    requestFromHostThread (rig, 7);
+    CHECK (pm.currentIndex() == 7);
+    CHECK (pm.linkedIndex() == 5);
+    CHECK (rig.proc.getCurrentProgram() == 7); // what the host sees
+    CHECK (pm.currentName() == name5);
+    CHECK (pm.isModified());
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.programEpoch() == epoch); // a queued request has not replaced anything yet
+
+    pm.pollRequests();
+    CHECK (pm.currentIndex() == 7);
+    CHECK (pm.linkedIndex() == 7);
+    CHECK (pm.currentName() == name7);
+    CHECK_FALSE (pm.isModified());
+    CHECK (pm.programEpoch() != epoch);
+    const auto fileBefore = file.loadFileAsString();
+    CHECK (pm.storeInBank (5, {}, epoch) == juce::String (kProgramChangedNothingSaved));
+    CHECK (valueDifferences (rig, slotValues (rig, 5), stored5).isEmpty());
+    CHECK (pm.programName (5) == name5);
+    CHECK (file.loadFileAsString() == fileBefore);
+}
+
+TEST_CASE ("R31: a store in place while a host's program request is queued lands in the linked slot and leaves the requested program as it was", "[presets][save-rules][r31]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto file = userBankWithSlot5Edited (rig);
+    const auto name5 = pm.currentName();
+    const auto name7 = pm.programName (7);
+    const auto stored7 = slotValues (rig, 7);
+    const auto edited = rig.raw();
+    const auto epoch = pm.programEpoch();
+
+    requestFromHostThread (rig, 7);
+    REQUIRE (pm.currentIndex() == 7);
+    // In place, as Save does: the slot of the current sound, under the counter read first.
+    CHECK (pm.storeInBank (pm.linkedIndex(), {}, epoch).isEmpty());
+    CHECK (valueDifferences (rig, slotValues (rig, 5), edited).isEmpty());
+    CHECK (pm.programName (5) == name5);
+    CHECK (valueDifferences (rig, slotValues (rig, 7), stored7).isEmpty());
+    CHECK (pm.programName (7) == name7);
+    CHECK (pm.linkedIndex() == 5);
+    CHECK_FALSE (pm.isModified());
+    // The file holds the same: slot 7 untouched.
+    {
+        const auto onDisk = readBank (rig, file);
+        CHECK (onDisk.programs[7].meta.name == name7);
+        CHECK (valueDifferences (rig, onDisk.programs[7].values, stored7).isEmpty());
+        CHECK (valueDifferences (rig, onDisk.programs[5].values, edited).isEmpty());
+    }
+
+    // The request is still pending and is applied by the poll: program 7 as it was stored.
+    CHECK (pm.currentIndex() == 7);
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 7);
+    CHECK (pm.currentName() == name7);
+    CHECK_FALSE (pm.isModified());
+    CHECK (rig.differences (stored7).isEmpty());
+}
+
+TEST_CASE ("R31 and R7: Init while a host's program request is queued keeps the slot of the current sound", "[presets][save-rules][r31]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    requestFromHostThread (rig, 7);
+    REQUIRE (pm.currentIndex() == 7);
+    pm.initialise();
+    CHECK (pm.linkedIndex() == 5); // Init's program is linked to the slot it replaced, not to the requested one
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.currentName() == "Init");
+    pm.pollRequests(); // the request still wins
+    CHECK (pm.linkedIndex() == 7);
 }

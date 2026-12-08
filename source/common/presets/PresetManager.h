@@ -113,9 +113,19 @@ public:
     juce::CriticalSection& writerLock() noexcept { return writer; }
 
     // ---- State (any thread; text values are copies) ----
-    /** The current slot (the queued one, if a host asked from another thread). A program that is in
+    /** The slot the HOST sees as current: the slot of a program the host asked for from another thread
+        (requestProgram) and pollRequests() has not applied yet, else linkedIndex(). For the host's
+        getCurrentProgram and for stepping to the next or previous program (the request wins anyway). Never
+        for "what am I editing or saving": while a request is queued, the name, sound and modified flag
+        are still those of the program in linkedIndex() (docs/ui/save-design.md, R31). A program that is in
         no slot (detached, see isDetached) reports slot 0: the host program list needs an index. */
     int currentIndex() const noexcept;
+    /** The slot the current sound is linked to: the applied program's slot, ignoring a queued host request
+        (R31). For the save flow (Save in place, the Save window's "your bank" slot and its "will replace"
+        text), Init's slot and the editor's displays of the current program (position, the grid's mark),
+        which pair it with currentName() and isModified(). Changes only when a program is applied, stored
+        or restored, or when the sound leaves its slot (then 0). Meaningful only while ! isDetached(). One atomic load; any thread. */
+    int linkedIndex() const noexcept { return index.load (std::memory_order_relaxed); }
     /** True when the sound belongs to no slot of the bank shown (docs/architecture.md 6b.6): after loading or
         saving a program file, after Init in the factory bank, after a changed sound was kept across a bank
         switch (setBank), for a session restored in the factory bank whose name is not that slot's, and when a
@@ -170,6 +180,7 @@ public:
     // ---- Selecting and applying (message thread) ----
     /** Loads program `index` of the current bank into the instrument. False if out of range. */
     bool selectProgram (int index, bool tellHost = true);
+    /** Step from currentIndex(), i.e. from a program the host asked for if one is queued (the request wins anyway). */
     bool selectNext() { return selectProgram ((currentIndex() + 1) % bankSize()); }
     bool selectPrevious() { return selectProgram ((currentIndex() + bankSize() - 1) % bankSize()); }
     /** All parameters at their defaults, named "Init"; the program counts as modified. In a user bank it keeps

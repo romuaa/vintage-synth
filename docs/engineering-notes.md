@@ -17,7 +17,14 @@ Things that went wrong or surprised us, the fix, and the rule that follows from 
   `[.][ui][save]` is skipped by a plain run and by ctest, but `"[ui][save]"` runs it. A test
   that documents an open bug carries only `[.]` and a tag of its own (`[b8]`).
 - **A queued request is state too.** `currentIndex()` reports a host's queued program before
-  it is applied; the save flow took it for the slot of the sound it was saving (B-8).
+  it is applied; the save flow took it for the slot of the sound it was saving (B-8). One
+  accessor had two meanings: what the host is told and what the user is editing. They are two
+  functions now (`currentIndex`, `linkedIndex`); a new caller picks by asking which it pairs
+  the slot with, the host's list or the current name and sound.
+- **A test that calls the fixed function directly does not test the callers.** Two of the
+  author's B-8 tests passed on the old code with only the new accessor added: they stored
+  into `linkedIndex()` themselves. The review found it by running the tests on the old code
+  file by file, not all at once.
 
 ## A test that depended on thread scheduling (T-21, 2026-12-08)
 

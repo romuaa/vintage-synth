@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-8, a save while a host's program request is queued: orchestrator's calls (2026-12-08, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | A save addresses the slot of the current sound; the queued request does not count (R31). The other option, refusing a save while a request is queued, was not taken. | The user saves what they hear and edited; a refusal for 30 ms would look like a save that sometimes does nothing. The host's program is untouched and applied right after. |
+| 2 | The host keeps being told the requested program at once (`currentIndex`); the editor's displays of the current program show the slot of the current sound until the request is applied (`linkedIndex`). | The host must see what it set. A display that pairs the requested slot with the old program's name and changed mark was wrong. |
+| 3 | Next and previous keep stepping from the requested program. | The request wins at the next poll anyway; this changes with B-10. |
+| 4 | Three defects found beside B-8 are their own bugs (B-9, B-10, B-11), not part of its pull request. B-9 waits for the owner: it adds a property to the session state or changes what a state holds. | They are older, also in 0.10.0, and each is a choice of behaviour. |
+| 5 | The B-8 branch contains the B-7 branch, which contains the T-21 branch. | B-8 was found by B-7's review and changes the same files and records. One CI run on the last branch covers all three; they merge in order. |
+
 ## B-7, the session restore in one step: orchestrator's calls (2026-12-08, all review)
 
 | # | Call | Reason |

@@ -17,6 +17,10 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 - The folders for your banks, programs and tones are created the first time you save.
 
 ### Fixed
+- Both plugins: Save pressed in the instant after the host changed the program, before the plugin had applied
+  the change, stored the edited program over the program the host asked for. It now stores into the slot of the
+  program you edited; the host's program is left as it was and is applied as usual. The top bar and the Browser
+  no longer show the requested slot next to the previous program's name in that instant.
 - Both plugins: a Save window or a discard question opened at the very moment a host restores a session can no
   longer belong to the restored program while showing the previous program's name. Its Save is refused with the
   message that the program changed.
