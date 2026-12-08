@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Pull request 69, its CI result and what follows: owner's decisions (2026-12-08)
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | The second CI run for pull request 69 is dispatched ("ci 69"). | Owner. T-23 and T-24 can only be confirmed there. |
+| 2 | Pull request 69 is merged when its run is green ("merge when green"), said twice; the second time after the owner knew that Windows x64 would pass only on a second attempt of the same run. | Owner. |
+| 3 | The Windows x64 job of run 48054224495, which failed on the unstable test T-21 only, is run again alone; no new full run, and the T-21 fix does not go on the branch of pull request 69 (option A of two). | Owner. A whole run costs about an hour; the failure is not in the change. |
+| 4 | T-21 gets its own pull request after the merge of 69. | Follows from 3. |
+| 5 | B-7 is fixed after the merge of 69, in its own pull request, with a review of the locking. | Owner ("after"). |
+
 ## T-23 and T-24, tests that failed on Windows and x86_64 only: orchestrator's calls (2026-12-08, all review)
 
 | # | Call | Reason |
