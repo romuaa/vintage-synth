@@ -16,6 +16,7 @@
 #include "bside/params/PartMappings.h"
 
 #include <atomic>
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -325,12 +326,17 @@ TEST_CASE ("Cutoff text: two processors with different models show different tex
 
 TEST_CASE ("Cutoff text: reading the text from another thread while the model changes gives the text of one of the models", "[cutoff][bside-ui]")
 {
-    // The writer runs for as long as the reader does (it stops only after the reader's last iteration), so every read can meet
-    // a write. Each text must equal the text of one of the four (model, variation) combinations the writer cycles through (the
-    // reader loads the two atomics separately). A data race itself is only caught by the sanitizer builds (the tsan-like
-    // ASan/UBSan steps of preflight); this test catches a text built from torn or stale static state.
+    // The writer runs for as long as the reader does (it stops only after the reader is done), so reads can meet writes. Each
+    // text must equal the text of one of the four (model, variation) combinations the writer cycles through (the reader loads
+    // the two atomics separately). A data race itself is only caught by the sanitizer builds (the tsan-like ASan/UBSan steps
+    // of preflight); this test catches a text built from torn or stale static state.
+    // Scheduling: the test never assumes the writer got its turn. The reader first waits until the writer has written, then
+    // reads at least kIterations times and goes on until the writer has made more than kMinWrites writes and a register was
+    // read with two different texts (two models), or the time limit is hit (a failure with a message, not a hang).
+    using Clock = std::chrono::steady_clock;
     constexpr double kVariations2[] { 0.0, 1.0 };
-    constexpr int kRegisters = 64, kIterations = 40000;
+    constexpr int kRegisters = 64, kIterations = 40000, kMinWrites = 100;
+    constexpr auto kLimit = std::chrono::seconds (10);
     std::array<std::array<std::array<juce::String, kRegisters>, 2>, 2> expected; // [model][variation index][register slot]
     for (int m = 0; m < 2; ++m)
         for (int vi = 0; vi < 2; ++vi)
@@ -350,13 +356,24 @@ TEST_CASE ("Cutoff text: reading the text from another thread while the model ch
             c.variationPercent.store ((i & 2) != 0 ? 100.0f : 0.0f);
             ++i;
             writes.store (i);
+            if (i < 1000)
+                std::this_thread::yield(); // lets a single-core or loaded machine switch back to the reader early on
         }
     });
-    int seenTexts = 0;
-    juce::String previous;
-    for (int i = 0; i < kIterations; ++i)
+    const auto deadline = Clock::now() + kLimit;
+    bool timedOut = false;
+    while (writes.load() == 0 && ! timedOut)
     {
-        const int r = i % kRegisters;
+        std::this_thread::yield();
+        timedOut = Clock::now() > deadline;
+    }
+    int seenTexts = 0, reads = 0;
+    bool twoTextsForOneRegister = false;
+    std::array<juce::String, kRegisters> firstText;
+    juce::String previous;
+    while (! timedOut && (reads < kIterations || writes.load() <= kMinWrites || ! twoTextsForOneRegister))
+    {
+        const int r = reads % kRegisters;
         const auto t = c.text (r * 32);
         bool ok = false;
         for (int m = 0; m < 2; ++m)
@@ -370,12 +387,28 @@ TEST_CASE ("Cutoff text: reading the text from another thread while the model ch
         if (t != previous)
             ++seenTexts;
         previous = t;
+        auto& first = firstText[static_cast<size_t> (r)];
+        if (first.isEmpty())
+            first = t;
+        else if (t != first)
+            twoTextsForOneRegister = true;
+        ++reads;
+        if ((reads & 255) == 0)
+        {
+            std::this_thread::yield(); // give the writer a turn on a busy machine
+            timedOut = Clock::now() > deadline;
+        }
     }
     readerDone = true;
     writer.join();
+    INFO ("reads " << reads << ", writes " << writes.load() << ", writer wait/limit " << kLimit.count() << " s");
+    if (timedOut)
+        FAIL ("the writer thread did not make enough writes with enough reads within the time limit (a scheduling problem or a stuck test)");
     CHECK (bad.load() == 0);
-    CHECK (writes.load() > 100);       // the writer really ran during the reads
-    CHECK (seenTexts > kRegisters);    // and the reader saw texts of more than one model
+    CHECK (reads >= kIterations);
+    CHECK (writes.load() > kMinWrites);   // the writer really ran during the reads
+    CHECK (twoTextsForOneRegister);       // the reader saw the texts of more than one model
+    CHECK (seenTexts > kRegisters);
 }
 
 TEST_CASE ("Cutoff text: more units, parentheses with a unit, space-grouped thousands, other space characters", "[cutoff][bside-ui]")
