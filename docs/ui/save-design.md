@@ -319,8 +319,14 @@ for the owner's review; `docs/decisions.md`)
   is told the requested program (its number, and that slot's name in its list); next and previous
   step from it. A state the host saves meanwhile holds the current sound with its slot, name and
   flag, not the request (known, bug B-9). A session restored meanwhile drops the request. A choice
-  made in the editor meanwhile is applied and then replaced by the request when that is applied
-  (known, bug B-10). A MIDI Program Change is never reported before it is applied.
+  made in the editor meanwhile is governed by R32. A MIDI Program Change is never reported before it is applied.
+- **R32.** The later action wins. When the user replaces the program in the editor (a program
+  chosen in the Browser, the menu or with next and previous, "New blank program", a loaded
+  program file, a bank switch that replaces the sound) while a host's program request is still
+  queued, the request is dropped: the user's program stays, and the host is told the user's
+  program from then on. A request that arrives after the user's action is queued and applied as
+  usual. Next and previous step from the slot the editor shows (the slot of the current sound).
+  A discard question (R24) that is answered "keep" drops nothing.
 
 ### The Save window (D1 "window", recommended)
 

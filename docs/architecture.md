@@ -553,6 +553,9 @@ In short (the design note has the full statements):
   the editor's displays of the current program. `PresetManager::currentIndex` is the slot the host
   is told (`getCurrentProgram`), and next and previous step from it. The session state records
   `linkedIndex`.
+- Added on 2026-12-08 (bug B-10): R32. An action in the editor that replaces the program drops a
+  host program request queued before it; next and previous step from `linkedIndex`. The request
+  function a host calls stays one atomic store.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,
