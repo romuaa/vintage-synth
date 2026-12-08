@@ -6,6 +6,7 @@
 
 #include "BSideEditorRig.h"
 #include "../../support/UserBank.h"
+#include "../../support/FailingSave.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
 #include "common/ui/pages/BrowserPage.h"
@@ -515,12 +516,12 @@ TEST_CASE ("B-Side: R25 beyond a program change: a session restore, a host's res
     }
     SECTION ("a window opened again after a failed save closes when the host changes the program")
     {
-        const auto banks = pm.getLocations().banks();
-        REQUIRE (banks.setReadOnly (true));
+        vs::tsupport::ReadOnlyFileScope readOnly (file);
+        REQUIRE (readOnly.stopsWrites());
         auto& w = rig.openWindow();
         w.chooseSlot (9);
         w.commit();
-        REQUIRE (banks.setReadOnly (false));
+        readOnly.release();
         REQUIRE (said.errors.size() == 1);
         REQUIRE (rig.frame().isDialogOpen()); // R29
         rig.proc.setCurrentProgram (7);

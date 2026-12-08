@@ -8,6 +8,7 @@
 #include "EditorRig.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "../support/UserBank.h"
+#include "../support/FailingSave.h"
 #include "common/ui/PaintFonts.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
@@ -447,12 +448,13 @@ TEST_CASE ("R29: a save that cannot be written reports an error, confirms nothin
         rig.set ("lower.vcf.cutoff", 0.2f);
         const auto before = state();
         const auto bytes = readText (file);
-        REQUIRE (rig.banks().setReadOnly (true));
+        vs::tsupport::ReadOnlyFileScope readOnly (file);
+        REQUIRE (readOnly.stopsWrites());
         auto& w = rig.openWindow();
         w.chooseSlot (9);
         w.setNameText ("Typed Name");
         w.commit();
-        REQUIRE (rig.banks().setReadOnly (false));
+        readOnly.release();
         CHECK (heard.errors.size() == 1);
         CHECK (heard.messages.isEmpty());
         CHECK (state() == before);
