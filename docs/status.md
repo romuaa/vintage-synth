@@ -6,8 +6,25 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
-updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 (B-2, B-4, T-12, T-15; branch
+`bugs/b2-b3-programs`) is open and waits for its CI result and the owner's word. Then S5.**
+- **Where the session of 2026-12-08 stopped.** Pull request 68 (T-14) is merged (`0b9fca3`);
+  `main` was merged into the branch of pull request 69 (`43b52c1`; conflicts in the records
+  only, both sides kept; after it only the docs and scan steps of the gate were rerun, the
+  merge brought no plugin code). **CI run 48006107833** on `43b52c1` (`targets=no-macos`,
+  `tests=full`, the owner's "ci 69") was still running when this was written: **check its
+  result first** (`gh run view 48006107833`). If only the unstable test T-21 or the
+  validation tool's crash T-11 fails, re-run the failed jobs once (`gh run rerun
+  48006107833 --failed`); anything else is a real finding (first suspect: the local name in
+  `PresetActions.cpp` that hides a member function, MSVC unknown). Record the result here
+  and in the pull request. **Open with the owner:** the word to merge pull request 69; the
+  trial of the new saving in a host (T-22, `scripts/dev-host.sh`); whether B-7 is fixed
+  before or after the merge (recommended: after, in its own pull request with a locking
+  review); the answers for B-3. **Cleanup after the merge of 69:** branches
+  `bugs/b2-b3-programs`, `bugs/b2-editor`, `review/b2-editor` and `review/b2-editor-2` to
+  `-4`; worktrees `.claude/worktrees/b2-editor` and `b2-review`. Kept on purpose:
+  `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`. **After that:**
+  the S5 contract (F-1; needs the owner's scope decisions first), then the rest of T-13.
 - **B-2, B-4, T-12 and T-15 are built (2026-12-08), branch `bugs/b2-b3-programs`.** The
   saving design (`docs/ui/save-design.md`, R1 to R30; the owner's F34 and F35) in two steps:
   the preset manager (reviewed independently twice) and the editor (reviewed three times; the
@@ -18,7 +35,7 @@ updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
   them. The orchestrator's full `scripts/preflight.sh` passed on `17c95f8` (all seven steps,
   20m35s); the run before it failed in the Linux sanitizer step on a test helper's undefined
   behaviour (`docs/engineering-notes.md`), fixed in the tests only. **Not verified:** Windows
-  and Linux x86_64 (no CI run on this branch yet; one local
+  and Linux x86_64 (CI run 48006107833, see above; one local
   name that hides a member function is accepted by GCC, MSVC unknown); real file dialogs,
   the windows inside a real host and a screen reader (T-22, the owner's trial); the moment
   between the two steps of a session restore has no deterministic test (a probe of 1500
