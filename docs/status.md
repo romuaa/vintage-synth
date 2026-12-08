@@ -21,7 +21,9 @@ order. Then B-9 (owner decided: the requested program is added to the saved stat
   that part was read by the orchestrator and has tests that fail on the code before it, but
   no second independent review. Nothing changed on the audio thread's side; the thread
   sanitizer reports nothing. **Found beside it:** B-12 (a program set from inside a parameter
-  notification), with a hidden test. **To delete after the merge:** `review/b10` (local,
+  notification), with a hidden test. The orchestrator's full `scripts/preflight.sh` passed on
+  `9896f1e` (all seven steps, 32m01s, full tier). **Not verified:** Windows (MSVC) and Linux
+  x86_64, until the CI run dispatched on this branch for all four. **To delete after the merge:** `review/b10` (local,
   contained in the branch).
 - **B-8 is fixed on its branch (2026-12-08), rule R31.** A save addresses the slot of the
   current sound, not a program the host has asked for and the plugin has not applied yet
