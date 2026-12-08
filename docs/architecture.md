@@ -726,9 +726,9 @@ is not raised.
    equals the number ctest labels `slow`, and likewise `[serial]` against `RUN_SERIAL`. A script
    checks this before every test run of the gates, locally and in CI (`scripts/check-tiers.sh`);
    it fails when a label is lost or split. (Comparing `-L slow` with `-LE slow` proves nothing:
-   the two are complements by definition.) The local docs check also reads `build.yml` itself:
-   each build row has one smoke-tier ctest call that always runs and one slow-test call that
-   runs only with `tests=full`.
+   the two are complements by definition.) The local docs check also reads `build.yml` and the scripts it
+   calls (`scripts/ci/`): each build row has one smoke-tier ctest call that always runs and one
+   slow-test call that runs only with `tests=full`.
 3. Step times before and after are reported for every step that runs tests.
 4. `scripts/preflight.sh` passes in full.
 5. One dispatched CI run with `tests=full` (orchestrator). Targets, with a warm cache: a smoke

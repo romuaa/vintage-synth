@@ -54,7 +54,10 @@ How the work is run day to day is the skill
   and only then creates a draft release with checksums. A person installs from the draft and
   publishes it. The design is section 10 of `architecture.md`.
 - **One script for CI and for the local gate** (`scripts/package-release.sh`,
-  `scripts/sanitize-targets.sh`), so the two cannot drift apart.
+  `scripts/sanitize-targets.sh`, `scripts/linux-check/packages.txt`), so the two cannot drift apart.
+- **No shell in the workflow files.** A step that is more than one command calls a script under
+  `scripts/ci/` (run as `bash <file>`, `set -euo pipefail`, inputs as arguments or documented
+  environment variables, `${{ }}` values passed through `env:`). The local docs check reads them.
 
 ## DevOps and supply chain
 

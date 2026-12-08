@@ -156,6 +156,16 @@ dated log below has the reasons.
 | 3 | One catch-all exists, in the destructor of the scope that ends a parameter's change gesture, and only on the path where an exception is already propagating. | A second exception from a gesture listener at that moment would end the process (`std::terminate`); the first exception still propagates, so nothing is hidden. |
 | 4 | The same scope rule covers the "apply in progress" counter and each parameter's change gesture, which the task did not name. | Both had the same hole (found by the implementer and by the independent review): edits looked like preset writes for good; the host saw "begin edit" without "end edit". |
 
+## T-14, the workflow cleanup: orchestrator's calls (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The shell of `build.yml` moves into scripts under `scripts/ci/`; no composite action and no reusable workflow. | Almost all repetition was shell, which the scripts now share; the rest is one-line `uses:` steps. Scripts can be read, linted and partly run on a developer's machine; a composite action cannot. |
+| 2 | Four jobs gain a small sparse checkout, and the plan job's checkout runs in every run, not only in a release run. | A script must exist on the runner before a step can call it. The checkout is read-only and comes before every artifact download. |
+| 3 | The three pluginval steps are one step with the system as an argument; the Linux packages come from `scripts/linux-check/packages.txt`. | One copy of each; the installed package sets were compared and are the same. |
+| 4 | Behaviour that looked wrong was kept and listed as tasks (T-19, T-20), not fixed here. | The task is "same function"; a fix inside a refactor cannot be told apart from an accident. |
+| 5 | The scripts run under `set -euo pipefail`; steps that had no `shell:` ran without `pipefail` and without `-u` before. | One convention for all scripts. The review looked for every place where this changes an outcome and found one (a listing piped into `head`), which was rewritten. |
+
 ## B-Side editor step E1a: judgement calls (2026-11-30, all review)
 
 - `Panel` lost `final` so that `KeyboardPanel` can derive from it (the contract's file list was extended).

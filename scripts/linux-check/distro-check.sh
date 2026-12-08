@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs INSIDE a distribution container (started by the "linux-distros" job in
-# .github/workflows/build.yml, which mounts the working directory at /w).
+# .github/workflows/build.yml through scripts/ci/run-in-distro.sh, which mounts the working directory at /w).
 #
 #   distro-check.sh <pkg-manager: apt|dnf|pacman|none> <expect: pass|fail> "<runtime packages>" <bundle dir>...
 #

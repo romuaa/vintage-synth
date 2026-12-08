@@ -36,6 +36,8 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 - CI: the compiler-cache action v1.2.26 and the code-scanning upload action v4.39.5, both pinned by commit.
 
 ### Project
+- CI: the shell code of the build workflow moved into named scripts under `scripts/ci/`; each workflow step is
+  now a one-line call. What the jobs do, the triggers, the pinned actions and the runner images are unchanged.
 - `README.md` is shorter and introduces both plugins first. The details moved to their own files under `docs/`:
   features of each plugin, installing, building, testing, the roadmap and third-party components.
 - `TODO.md`: the project's task list (feature requests, bugs of the latest release, other tasks; each Todo,

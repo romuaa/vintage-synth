@@ -6,12 +6,13 @@
 #      scripts/preflight/names.sha256, a list of hashes: the names are not stored in the repository.
 #   2. No "Claude-Session:" trailer in the commit messages of the current branch (relative to main).
 #   3. Every workflow YAML parses; trigger policy over every workflow (workflow_dispatch only, plus
-#      the security.yml allow-list; self-tested by test-workflow-triggers.sh); the JSON row strings inside build.yml are valid JSON; and the
-#      "plan" step of build.yml, run for every `targets` value and every `tests` value, selects exactly the documented
+#      the security.yml allow-list; self-tested by test-workflow-triggers.sh); the JSON row strings of the CI plan
+#      (scripts/ci/plan.sh) are valid JSON; and the plan script, run for every `targets` value and every `tests` value, selects exactly the documented
 #      rows, jobs and test tier (the table below), refuses release=true with tests=smoke, and writes the
-#      tier into the run summary, so the `if:` conditions and the docs cannot drift apart; and build.yml's use of
-#      the tier is read as text: one always-run -LE slow step and one -L slow step with if: tests == full per build
-#      row, the sanitizer job takes the tier from the plan.
+#      tier into the run summary, so the `if:` conditions and the docs cannot drift apart; and the use of the
+#      tier is read as text (build.yml and scripts/ci/run-tests.sh, sanitizer-tests.sh): one always-run smoke step
+#      (-LE slow) and one slow step (-L slow) with if: tests == full per build row, the sanitizer job takes the
+#      tier from the plan.
 #      resources/release/IDENTITY.txt and IDENTITY-BSIDE.txt agree with CMakeLists.txt (bundle identifier, class
 #      IDs from the manufacturer and plugin code) and share nothing; no workflow turns B-Side off in a release run.
 #   4. Source layout: source/common includes nothing from an instrument directory; the JUCE-free
@@ -86,21 +87,25 @@ else
   else
     fail "trigger policy self-test: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
   fi
-  # JSON row strings: every '{...}' single-quoted shell literal that starts with {"name" in build.yml.
+  # JSON row strings: every '{...}' single-quoted shell literal that starts with {"name" in the plan script.
   n=0
   while IFS= read -r row; do
     n=$((n + 1))
-    printf '%s' "$row" | ruby -rjson -e 'JSON.parse(STDIN.read)' 2>/dev/null || fail "invalid JSON row in build.yml: $row"
-  done < <(grep -o "'{\"name\":[^']*}'" .github/workflows/build.yml | sed "s/^'//; s/'\$//")
-  [[ $n -ge 5 ]] && ok "$n JSON matrix rows in build.yml are valid JSON" || fail "expected at least 5 JSON rows in build.yml, found $n"
+    printf '%s' "$row" | ruby -rjson -e 'JSON.parse(STDIN.read)' 2>/dev/null || fail "invalid JSON row in scripts/ci/plan.sh: $row"
+  done < <(grep -o "'{\"name\":[^']*}'" scripts/ci/plan.sh | sed "s/^'//; s/'\$//")
+  [[ $n -ge 5 ]] && ok "$n JSON matrix rows in scripts/ci/plan.sh are valid JSON" || fail "expected at least 5 JSON rows in scripts/ci/plan.sh, found $n"
 
-  # Run the plan step for every target and compare with the documented table.
-  ruby -ryaml -e '
+  # Run the plan script for every target and compare with the documented table. The workflow's step with the id
+  # `plan` of the job `plan` must be the call of exactly that script.
+  plan_run=$(ruby -ryaml -e '
     y = YAML.load_file(".github/workflows/build.yml")
     step = y["jobs"]["plan"]["steps"].find { |s| s["id"] == "plan" }
-    File.write(ARGV[0], step["run"])' "$tmp/plan.sh" 2>/dev/null
-  if [[ ! -s $tmp/plan.sh ]]; then
-    fail "build.yml has no job 'plan' with a step id 'plan'"
+    puts step["run"].to_s.strip if step' 2>/dev/null)
+  cp scripts/ci/plan.sh "$tmp/plan.sh" 2>/dev/null
+  if [[ $plan_run != "bash scripts/ci/plan.sh" ]]; then
+    fail "build.yml: the step 'plan' of the job 'plan' is '$plan_run', expected 'bash scripts/ci/plan.sh'"
+  elif [[ ! -s $tmp/plan.sh ]]; then
+    fail "scripts/ci/plan.sh is missing"
   elif ! command -v jq >/dev/null 2>&1; then
     echo "docs-check: skip: jq not found (needed to run the CI plan step)"
   else
@@ -177,39 +182,50 @@ if command -v ruby >/dev/null 2>&1; then
   fi
 fi
 
-# How build.yml USES the plan's `tests` output (contract 7.1.5 item 2): in the build job exactly one ctest step runs
-# the smoke tier (-LE slow, always) and exactly one runs the slow tests (-L slow, only with tests=full); the
-# sanitizer job takes the tier from the plan and only `smoke` adds -LE slow. Plain text matching.
+# How the plan's `tests` output is USED (contract 7.1.5 item 2). In build.yml no step runs ctest inline: the build
+# job has exactly one step `run-tests.sh smoke` (always runs) and exactly one `run-tests.sh slow` (only with
+# tests=full); the sanitizer job takes the tier from the plan (TESTS) and has one step `sanitizer-tests.sh`. In the
+# scripts: run-tests.sh gives `smoke` -LE slow and `slow` -L slow and passes that label to every ctest call;
+# sanitizer-tests.sh adds -LE slow only when TESTS is smoke and never runs -L slow. Plain text matching.
 if command -v ruby >/dev/null 2>&1; then
   tier_report=$(ruby -ryaml -e '
     y = YAML.load_file(".github/workflows/build.yml")
     bad = []
-    ct = ->(job) { y["jobs"][job]["steps"].select { |s| s["run"].to_s.include?("ctest") } }
-    b = ct.("build")
-    smoke = b.select { |s| s["run"] =~ /-LE slow/ }
-    slow = b.select { |s| s["run"] =~ /(^|[ ])-L slow/ }
-    bad << "build job: #{b.size} ctest steps, expected 2" unless b.size == 2
-    bad << "build job: #{smoke.size} smoke-tier steps (-LE slow), expected 1" unless smoke.size == 1
+    calls = ->(job, script) { y["jobs"][job]["steps"].select { |s| s["run"].to_s.include?(script) } }
+    inline = ->(job) { y["jobs"][job]["steps"].select { |s| s["run"].to_s.include?("ctest") } }
+    bad << "build job: a step runs ctest inline (#{inline.("build").size}); the tiers run through scripts/ci/run-tests.sh" unless inline.("build").empty?
+    b = calls.("build", "scripts/ci/run-tests.sh")
+    smoke = b.select { |s| s["run"].strip == "bash scripts/ci/run-tests.sh smoke" }
+    slow = b.select { |s| s["run"].strip == "bash scripts/ci/run-tests.sh slow" }
+    bad << "build job: #{b.size} run-tests.sh steps, expected 2" unless b.size == 2
+    bad << "build job: #{smoke.size} smoke-tier steps, expected 1" unless smoke.size == 1
     bad << "build job: the smoke-tier step has an if: (#{smoke[0]["if"].inspect}), it must always run" if smoke.size == 1 && smoke[0].key?("if")
-    bad << "build job: #{slow.size} slow-test steps (-L slow), expected 1" unless slow.size == 1
+    bad << "build job: #{slow.size} slow-test steps, expected 1" unless slow.size == 1
     if slow.size == 1 && slow[0]["if"].to_s.strip != "needs.plan.outputs.tests == '"'"'full'"'"'"
       bad << "build job: the slow-test step has if: #{slow[0]["if"].inspect}, expected needs.plan.outputs.tests == '"'"'full'"'"'"
     end
-    bad << "build job: a ctest step runs both tiers or neither" if (smoke & slow).any? || b.size != (smoke | slow).size
     sj = y["jobs"]["linux-sanitizers"]
-    sc = ct.("linux-sanitizers")
-    bad << "sanitizer job: #{sc.size} ctest steps, expected 1" unless sc.size == 1
+    sc = calls.("linux-sanitizers", "scripts/ci/sanitizer-tests.sh")
+    bad << "sanitizer job: a step runs ctest inline" unless inline.("linux-sanitizers").empty?
+    bad << "sanitizer job: #{sc.size} sanitizer-tests.sh steps, expected 1" unless sc.size == 1
     bad << "sanitizer job: TESTS is not taken from needs.plan.outputs.tests" unless sj["env"].to_h["TESTS"].to_s.delete(" ") == "${{needs.plan.outputs.tests}}"
-    if sc.size == 1
-      r = sc[0]["run"]
-      bad << "sanitizer job: -LE slow must appear once, only as tier_args when TESTS is smoke" unless r.scan(/-LE slow/).size == 1 && r.include?("[[ \"$TESTS\" == smoke ]] && tier_args=(-LE slow)")
-      bad << "sanitizer job: ctest does not use tier_args, or runs -L slow" unless r.include?("\"${tier_args[@]}\"") && r !~ /(^|[ ])-L slow/
+    rt = File.readlines("scripts/ci/run-tests.sh").reject { |l| l.strip.start_with?("#") }.join
+    bad << "run-tests.sh: the smoke case must set -LE slow (once) and call check-tiers.sh" unless rt =~ /^\s*smoke\)[^\n]*check-tiers\.sh[^\n]*label=\(-LE slow\)/ && rt.scan(/-LE slow/).size == 1
+    bad << "run-tests.sh: the slow case must set -L slow (once)" unless rt =~ /^\s*slow\)[^\n]*label=\(-L slow\)/ && rt.scan(/(^|[ (])-L slow/).size == 1
+    ct = rt.lines.select { |l| l.include?("ctest ") && !l.strip.start_with?("#") }
+    bad << "run-tests.sh: every ctest call must take \"${label[@]}\" (#{ct.size} calls)" unless ct.size == 2 && ct.all? { |l| l.include?("\"${label[@]}\"") }
+    st = File.readlines("scripts/ci/sanitizer-tests.sh").reject { |l| l.strip.start_with?("#") }.join
+    bad << "sanitizer-tests.sh: -LE slow must appear once, only as tier_args when TESTS is smoke" unless st.scan(/-LE slow/).size == 1 && st.include?("[[ \"$TESTS\" == smoke ]] && tier_args=(-LE slow)")
+    bad << "sanitizer-tests.sh: ctest does not use tier_args, or runs -L slow" unless st.include?("\"${tier_args[@]}\"") && st !~ /(^|[ ])-L slow/
+    Dir["scripts/ci/*.sh"].sort.each do |f|
+      next if %w[run-tests.sh sanitizer-tests.sh].include?(File.basename(f))
+      File.readlines(f).each { |l| bad << "#{f}: runs ctest outside run-tests.sh and sanitizer-tests.sh" if !l.strip.start_with?("#") && l.include?("ctest") }
     end
     puts bad' 2>&1)
   if [[ -z $tier_report ]]; then
-    ok "build.yml tiers: build job = one always-run -LE slow step + one -L slow step only with tests=full; sanitizer job takes the tier from the plan"
+    ok "CI tiers: build job = one always-run smoke step (-LE slow) + one slow step (-L slow) only with tests=full, through scripts/ci/run-tests.sh; sanitizer job takes the tier from the plan"
   else
-    fail "build.yml tiers: $tier_report"
+    fail "CI tiers: $tier_report"
   fi
 fi
 

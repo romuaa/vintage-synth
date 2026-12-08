@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sourced (never run) by the three places that build and run the sanitizer tests: scripts/preflight.sh
 # (mac-sanitize), scripts/linux-check/inner.sh (linux-sanitize) and the linux-sanitizers job of
-# .github/workflows/build.yml. One list, one selection rule, one report, so a test executable cannot
+# .github/workflows/build.yml (scripts/ci/sanitizer-build.sh). One list, one selection rule, one report, so a test executable cannot
 # be left out of one of them without anybody noticing.
 #
 #   san_select <build dir>   after configuring: fills SAN_TARGETS with the test targets to build.
