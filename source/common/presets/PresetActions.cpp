@@ -360,7 +360,9 @@ void PresetActions::save (juce::Component& opener)
         saveAs (opener);
         return;
     }
-    const int slot = presets.currentIndex();
+    // The slot of the sound being saved (R31): a program the host asked for and the poll has not applied yet is not
+    // it. Once applied it advances the epoch read above, and storeInBank refuses (R25).
+    const int slot = presets.linkedIndex();
     const auto name = presets.currentName();
     const auto error = presets.storeInBank (slot, {}, epoch);
     if (error.isNotEmpty())
@@ -392,7 +394,7 @@ void PresetActions::storeInSlot (int slot, const juce::String& name, std::option
         return;
     }
     const bool wasLinked = ! presets.isDetached() && presets.bankStatus() == BankStatus::User;
-    const int wasSlot = presets.currentIndex();
+    const int wasSlot = presets.linkedIndex(); // the slot of the current sound, not a queued request (R31)
     const auto replaced = str (presets.programName (slot));
     const auto stored = name.isNotEmpty() ? name : presets.currentName();
     const auto error = presets.storeInBank (slot, name, guard.epoch);

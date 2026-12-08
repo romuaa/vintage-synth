@@ -874,7 +874,7 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     panel.setExplicitFocusOrder (5);
     currentLine->setExplicitFocusOrder (6); // read after the panel; static text, not a Tab stop
 
-    selected = presets.isDetached() ? 0 : presets.currentIndex();
+    selected = presets.isDetached() ? 0 : presets.linkedIndex(); // the current sound's slot, not a queued host request (R31)
     presets.changes().addChangeListener (this);
     ctx.mirror.addIdleClient (this);
     setSize (1248, 712);
@@ -983,7 +983,9 @@ juce::String BrowserPage::extraLineText() const
 void BrowserPage::refreshState()
 {
     const bool detached = presets.isDetached();
-    grid.setState (selected, detached ? -1 : presets.currentIndex(), presets.isModified());
+    // The mark pairs the slot with the current program's modified flag: the slot of that program, never a host request still
+    // queued (R31); it moves when the request is applied.
+    grid.setState (selected, detached ? -1 : presets.linkedIndex(), presets.isModified());
     const auto meta = presets.slotMeta (selected);
     const auto group = model::groupOfSlot (groups, selected);
     const auto categoryName = meta.category.trim().isEmpty() ? juce::String (model::kUncategorised) : meta.category.trim();
@@ -1019,7 +1021,7 @@ void BrowserPage::refreshState()
     now.linked = ! detached;
     now.modified = presets.isModified();
     now.name = presets.currentName().toStdString();
-    now.position = presets.positionName (presets.currentIndex()).toStdString();
+    now.position = presets.positionName (presets.linkedIndex()).toStdString(); // with now.name: the same program (R31)
     now.bankName = presets.bankName().toStdString();
     if (! now.linked && ! now.modified && programFileOrigin && presets.currentName() == programFileName)
         now.fromProgramFile = true;
@@ -1077,7 +1079,7 @@ void BrowserPage::mirrorIdle (double)
     if (presets.bankGeneration() != seenGeneration || infos.empty() || (changed && infosStale()))
         refreshBank();
     const bool detached = presets.isDetached();
-    const int current = presets.currentIndex();
+    const int current = presets.linkedIndex(); // the applied program (R31): the selection follows once a host request is applied
     StateKey key;
     key.current = current;
     key.detached = detached;

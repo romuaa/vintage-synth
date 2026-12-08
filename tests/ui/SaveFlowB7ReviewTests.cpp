@@ -10,7 +10,9 @@
 #include "common/ui/models/SaveModel.h"
 #include "common/ui/pages/BrowserPage.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <cstdint>
 #include <random>
@@ -144,16 +146,13 @@ TEST_CASE ("B-7 review: a Save window opened while a host restores sessions on i
     CHECK (wrong == 0);
 }
 
-// Found by this review, not changed by B-7 (present on 4499586 too). A host's setCurrentProgram on its own thread is
+// B-8 (found by the review of B-7; present on 4499586 and in 0.10.0). A host's setCurrentProgram on its own thread is
 // queued (requestProgram) and applied by the next poll on the message thread; it does not advance the counter. Until
-// then currentIndex() reports the QUEUED slot while the name, sound and link are still the current program's. Save in
-// place reads the counter, then currentIndex(), and stores the current sound into that slot: the edited program of
-// slot 5 replaces the stored program of slot 7, and R25 does not stop it (the counter has not changed). The Save
-// window likewise opens with slot 7 as the current slot. Hidden ([.]) because it documents the open bug B-8 and fails
-// until B-8 is fixed; run it by name or with the tag [b8]. It carries no [ui] or [save] tag on purpose: Catch2 runs a
-// hidden test that a tag filter names, so `[ui][save]` would pick it up. The change that fixes B-8 unhides it and
-// gives it its tags back.
-TEST_CASE ("B-7 review: Save in place while a host's program request is queued stores the sound into the requested slot", "[.][b8][b7-review-known-bug]")
+// then currentIndex() reports the QUEUED slot (the host must see the program it asked for) while the name, sound and
+// link are still the current program's. Save in place used currentIndex() and stored the edited program of slot 5 into
+// slot 7, and R25 did not stop it (the counter had not changed). R31: a save addresses the slot of the current sound
+// (linkedIndex()), so the sound goes into slot 5, program 7 is untouched, and the request is still applied by the poll.
+TEST_CASE ("R31: Save in place while a host's program request is queued stores the sound into the slot of the current sound and leaves the requested program untouched", "[ui][save][stale][r31]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B7Rig rig;
@@ -168,19 +167,130 @@ TEST_CASE ("B-7 review: Save in place while a host's program request is queued s
     const auto name5 = pm.currentName();
     const auto name7 = pm.programName (7);
     REQUIRE (name5 != name7);
+    const auto& schema = pm.getSchema();
+    std::vector<float> stored7;
+    for (int i = 0; i < schema.numParams(); ++i)
+        stored7.push_back (pm.slotValue (7, i));
     rig.set ("lower.vcf.cutoff", 0.37f); // the user's edit of program 5
     REQUIRE (pm.isModified());
+    int cutoff = -1;
+    for (int i = 0; i < schema.numParams(); ++i)
+        if (schema.spec (i).id == juce::String ("lower.vcf.cutoff"))
+            cutoff = i;
+    REQUIRE (cutoff >= 0);
+    const float edited = rig.proc.getState().getRawParameterValue ("lower.vcf.cutoff")->load();
 
     std::thread host ([&] { rig.proc.setCurrentProgram (7); }); // queued: not the message thread
     host.join();
-    INFO ("currentIndex " << pm.currentIndex() << ", name \"" << pm.currentName() << "\"");
+    REQUIRE (pm.currentIndex() == 7); // the host sees the program it asked for
+    REQUIRE (pm.linkedIndex() == 5);
 
-    if (auto* w = rig.openWindow())
-    {
-        CHECK (w->state().currentSlot == 5); // the window is about program 5
-        w->cancel();
-    }
     actions.save (rig.bar().getSaveButton()); // the user's Save (in place) before the next poll
     INFO ("messages: " << messages.joinIntoString (" | ") << "; errors: " << errors.joinIntoString (" | "));
+    CHECK (errors.isEmpty());
+    CHECK (messages.size() == 1);
+    CHECK (messages.joinIntoString (" | ").contains (" into " + pm.positionName (5) + " of your bank"));
+    CHECK_FALSE (messages.joinIntoString (" | ").contains (" into " + pm.positionName (7) + " "));
+    CHECK (pm.programName (5) == name5);
+    // Within a normalised round trip of the parameter's range (the bank shown is the file as read back).
+    const auto close = [&schema] (int i, float a, float b) { return std::abs (a - b) <= 2.0e-6f * (schema.spec (i).hi - schema.spec (i).lo); };
+    CHECK (close (cutoff, pm.slotValue (5, cutoff), edited));
     CHECK (pm.programName (7) == name7); // program 7 is not overwritten by program 5
+    bool same7 = true;
+    for (int i = 0; i < schema.numParams(); ++i)
+        same7 = same7 && close (i, pm.slotValue (7, i), stored7[static_cast<size_t> (i)]);
+    CHECK (same7);
+
+    // The request is still applied: program 7, as stored, unmodified.
+    rig.tick();
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 7);
+    CHECK (pm.currentIndex() == 7);
+    CHECK (pm.currentName() == name7);
+    CHECK_FALSE (pm.isModified());
+}
+
+// R31 for the Save window: opened while a host's request is queued, its "your bank" slot and its Replaces text are about
+// the slot of the current sound. When the request is applied while it is open, the program has changed: the window
+// closes with R25's message and nothing is saved.
+TEST_CASE ("R31: a Save window opened while a host's program request is queued names the slot of the current sound and closes when the request is applied", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B7Rig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.bar().getActions();
+    juce::StringArray messages;
+    actions.setMessageHandler ([&] (const juce::String& t) { messages.add (t); });
+    const auto file = pm.getLocations().banks().getChildFile ("mine.vsbank");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    const auto name5 = pm.currentName();
+    rig.set ("lower.vcf.cutoff", 0.37f);
+    const auto fileBefore = file.loadFileAsString();
+
+    std::thread host ([&] { rig.proc.setCurrentProgram (7); });
+    host.join();
+    REQUIRE (pm.currentIndex() == 7);
+
+    auto* w = rig.openWindow();
+    REQUIRE (w != nullptr);
+    CHECK (w->state().currentSlot == 5);
+    CHECK (w->place() == ui::model::SavePlace::YourBank);
+    CHECK (w->slot() == 5);
+    CHECK (w->replacesText() == "Replaces " + pm.positionName (5) + " \"" + name5 + "\"");
+
+    pm.pollRequests(); // the request is applied while the window is open: the program changed (R25)
+    rig.tick();
+    CHECK_FALSE (rig.editor->getFrame().isDialogOpen());
+    CHECK (messages.contains (ui::model::kProgramChanged));
+    CHECK (file.loadFileAsString() == fileBefore);
+    CHECK (pm.currentIndex() == 7);
+    CHECK (pm.linkedIndex() == 7);
+}
+
+// R31 for the displays that pair a slot with the current program's name and modified flag: while a host's request is
+// queued the name and flag are still the current program's, so the bar's position, its menu's tick, the Browser's
+// current mark and its Current program line show that program's slot; once the request is applied they all move.
+TEST_CASE ("R31: while a host's program request is queued the bar and the Browser show the slot of the current sound", "[ui][save][stale][r31]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B7Rig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.editor->getBrowserPage();
+    const auto file = pm.getLocations().banks().getChildFile ("mine.vsbank");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.set ("lower.vcf.cutoff", 0.37f);
+    rig.tick();
+    const auto ticked = [&rig] {
+        int slot = -1;
+        for (const auto& g : rig.bar().programMenuModel().groups)
+            for (const auto& e : g.entries)
+                if (e.ticked)
+                    slot = e.slot;
+        return slot;
+    };
+    const auto pos5 = pm.positionName (5), pos7 = pm.positionName (7);
+    REQUIRE (rig.bar().describe().contains ("  " + pos5 + "  "));
+
+    std::thread host ([&] { rig.proc.setCurrentProgram (7); });
+    host.join();
+    REQUIRE (pm.currentIndex() == 7);
+    page.selectSlot (3); // a change of the Browser's own selection refreshes its state
+    rig.tick();
+    INFO ("bar: " << rig.bar().describe() << "; current line: " << page.currentLineText());
+    CHECK (rig.bar().describe().contains ("  " + pos5 + "  "));
+    CHECK_FALSE (rig.bar().describe().contains ("  " + pos7 + "  "));
+    CHECK (ticked() == 5);
+    CHECK (page.getGrid().current() == 5);
+    CHECK (page.currentLineText().contains (pos5));
+    CHECK_FALSE (page.currentLineText().contains (pos7));
+
+    pm.pollRequests(); // applied: the program changed, every display follows
+    rig.tick();
+    CHECK (rig.bar().describe().contains ("  " + pos7 + "  "));
+    CHECK (ticked() == 7);
+    CHECK (page.getGrid().current() == 7);
+    CHECK (page.selectedSlot() == 7);
+    CHECK (page.currentLineText().contains (pos7));
 }

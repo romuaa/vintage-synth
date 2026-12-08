@@ -107,7 +107,8 @@ juce::String PresetBar::bankText() const
 
 juce::String PresetBar::positionText() const
 {
-    return presets.isDetached() ? juce::String ("--") : presets.positionName (presets.currentIndex());
+    // Shown next to the current program's name: its own slot, not a host request still queued (R31).
+    return presets.isDetached() ? juce::String ("--") : presets.positionName (presets.linkedIndex());
 }
 
 juce::String PresetBar::describe() const
@@ -179,7 +180,7 @@ juce::Button& PresetBar::getNameButton() noexcept
 
 ui::model::ProgramMenu PresetBar::programMenuModel() const
 {
-    return ui::model::programMenu (slotInfos (presets), positionNames (presets), presets.isDetached() ? -1 : presets.currentIndex(),
+    return ui::model::programMenu (slotInfos (presets), positionNames (presets), presets.isDetached() ? -1 : presets.linkedIndex(),
                                    bankUnavailableText (presets));
 }
 
