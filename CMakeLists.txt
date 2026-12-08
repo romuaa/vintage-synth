@@ -82,7 +82,8 @@ set(VS_COMMON_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/KeyboardPanel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/EffectsPage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/ArpSeqPage.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/BrowserPage.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/pages/BrowserPage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/common/ui/SaveWindow.cpp)
 set(VS_VINTAGE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/PluginProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/source/vintage/presets/VintagePresets.cpp

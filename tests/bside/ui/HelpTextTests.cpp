@@ -7,12 +7,14 @@
 #include "BSideEditorRig.h"
 #include "BSideUiData.h"
 #include "common/ui/HelpTexts.h"
+#include "common/ui/SaveWindow.h"
 
 #include <algorithm>
 #include <functional>
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <utility>
 
 using namespace bs::itest;
 using vs::ui::HelpTexts;
@@ -127,6 +129,15 @@ TEST_CASE ("Help texts: every help id the editor uses exists, on every page and 
         rig.tick();
         walkAll (*rig.editor);
     }
+    // The Save window (6b.6) is made when it opens: its ui.save_* ids count once it is open (both choices: the slot row shows
+    // only in a user bank, so that id is counted from the program choice's rows that exist).
+    {
+        auto& bar = rig.editor->getBar();
+        bar.getActions().saveAs (bar.getSaveButton());
+        REQUIRE (rig.editor->getFrame().isDialogOpen());
+        walkAll (*rig.editor);
+        rig.editor->getFrame().closeDialog();
+    }
     for (const auto& e : help.entries())
         if (e.id.rfind ("ui.", 0) == 0)
         {
@@ -160,5 +171,30 @@ TEST_CASE ("Help texts: the page hints exist in the file and are what the help l
         INFO ("page " << page << ": " << shown);
         CHECK (shown.rfind (std::string (titles[page]) + ":", 0) == 0);
         CHECK (std::find (hints.begin(), hints.end(), shown) != hints.end());
+    }
+}
+
+TEST_CASE ("Help texts: the save texts of docs/ui/save-design.md (B-Side's variants with the table)", "[ui][help][bside-ui]")
+{
+    const auto help = HelpTexts::parse (embedded());
+    const std::pair<const char*, const char*> expected[] = {
+        { "ui.save", "Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version." },
+        { "ui.save_as", "Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed." },
+        { "ui.init", "Starts a new sound: every parameter goes to its default and both tables are removed. Nothing is saved or stored; unsaved changes are asked about first." },
+        { "ui.bank", "The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours." },
+        { "ui.import_bank", "Shows a bank file of yours in the grid and loads its first program." },
+        { "ui.export_bank", "Writes the 64 programs of the bank shown to a new bank file. The grid keeps showing this bank." },
+        { "ui.save_tone", "Saves only the sound of the part you are editing, with its table, as a tone file. You can load it later into either part." },
+        { "ui.current_program", "The program you hear now and where it is kept. A * means it has changes that are not saved there yet." },
+        { "ui.save_what", "The program is both parts' sounds, their tables and all settings. A tone is the sound of one part, with its table." },
+        { "ui.save_where", "Where your version goes. Factory programs cannot be changed, so it goes into a bank of yours or a file of its own." },
+        { "ui.save_name", "The name stored with the program. It is also suggested as the file name." },
+        { "ui.save_slot", "The slot of your bank to save into. The program in it now is named beside it and will be replaced." },
+    };
+    for (const auto& [id, text] : expected)
+    {
+        INFO (id);
+        REQUIRE (help.countOf (id) == 1);
+        CHECK (*help.find (id) == text);
     }
 }

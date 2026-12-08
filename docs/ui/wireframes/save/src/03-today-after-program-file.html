@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// TODAY: after "Save as > Program file" named "My Climb" from the changed factory A3.
+page({
+  title: 'Save, today (0.10.0): after "Save as > Program file" named "My Climb"', part: null, rail: 6,
+  program: { slot: 'A3', name: 'My Climb' },
+  help: ['Program', 'One program. Click selects it; double-click or Enter loads it, and the arrow keys move.'],
+  notes: [
+    '- <b>1</b> The factory slot A3 now shows "My Climb", without the changed dot. It looks as if the factory program was replaced.',
+    '- <b>2</b> The top bar says A3 of the factory bank is "My Climb".',
+    '- The session saves it this way, so it comes back when the song is reopened.',
+    '- Loading a program file, Init and a rename by the host do the same.'
+  ],
+  count: 'Today. No change is drawn here.'
+});
+browser({ bankBtn: 'Factory (read-only)', current: 'A3', dot: false, selected: 'A3', names: { A3: 'My Climb' }, flagged: { A3: true },
+  note: 'Factory programs are read-only: Save as... stores a copy in your user area.' });
+mark(340, 166, 1);
+ring(492, 6, 330, 36); mark(400, 12, 2);
+</script></body></html>

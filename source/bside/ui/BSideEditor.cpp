@@ -7,6 +7,7 @@
 #include "bside/ui/SharedPageHooks.h"
 #include "bside/ui/TableMarkSource.h"
 #include "bside/ui/TablePage.h"
+#include "common/ui/SaveWindow.h"
 #include "common/ui/pages/ArpSeqPage.h"
 #include "common/ui/pages/BrowserPage.h"
 #include "common/ui/pages/EffectsPage.h"
@@ -75,7 +76,6 @@ BSideEditor::BSideEditor (BSideProcessor& p)
     frame.onPageChosen = [this] (int page) { selectPage (page, frame.getPart()); };
     frame.onPartChosen = [this] (int part) { selectPage (frame.getPage(), part); };
     frame.onSizeMenu = [this] { showSizeMenu(); };
-    bar.smartSave = true;        // Save: in place for a user bank, else Save as (9.3.7)
     bar.setCompactLayout (true); // the program name gets the room
     bar.onOpenBrowser = [this] { selectPage (static_cast<int> (BSidePage::Browser), frame.getPart()); };
 
@@ -160,6 +160,7 @@ void BSideEditor::buildPages()
     registry.setContext (name (BSidePage::Browser), -1);
     browser = std::make_unique<vs::ui::BrowserPage> (ctx, owner.getPresets(), [this] { return frame.getPart(); });
     frame.addPageComponent (static_cast<int> (BSidePage::Browser), -1, *browser);
+    vs::ui::connectSaveFlow (frame, ctx, bar, *browser, [this] { return frame.getPart(); }); // Save window and confirmations (6b.6)
 
     installSharedPageHooks (*arpSeq, *browser, services); // B-Side's note and line on two shared pages
     registry.setContext ("frame", -1);

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorWalk.h"
+#include "common/ui/SaveWindow.h"
 
 #include <set>
 
@@ -54,6 +55,8 @@ const Allowed kAllowList[] {
     { "PianoRollView", Kind::Display, "the arpeggio preview (role image with a text summary of the notes); nothing to operate" },
     { "OutputMeter", Kind::Display, "level meter (progress bar with the level as its value); its click opens the output settings, which the LIMIT button and the arrow button open from the keyboard" },
     { "ResizableCornerComponent", Kind::Alternative, "the corner resize grip is for the mouse; the Size button and its menu set the same sizes from the keyboard" },
+    { "CurrentLine", Kind::Display, "the Browser's Current program line (static text named by its sentence, help on hover); nothing to operate" },
+    { "SaveWindow", Kind::Container, "the Save window (role dialog): its radios, part switch, name field, slot chooser and buttons are checked; Esc closes it" },
     { "OutputPopover", Kind::Container, "the output settings dialog: its controls are checked, Esc closes it" },
     { "Scrim", Kind::Container, "hidden from accessibility; a click outside the open output settings closes them, Esc does the same from the keyboard" },
 };
@@ -74,15 +77,23 @@ bool takesClicks (const juce::Component& c)
     return onThis && c.isEnabled();
 }
 
-/** The components the Tab key visits, starting from the editor's default component. */
+/** The components the Tab key visits, starting from the editor's default component. A dialog that keeps the focus
+    inside it (a focus container: the Save window) is walked from its own first control: Tab cycles through it. */
 std::set<const juce::Component*> focusOrder (juce::Component& root)
 {
     std::set<const juce::Component*> visited;
-    auto traverser = root.createFocusTraverser();
-    REQUIRE (traverser != nullptr);
-    auto* c = traverser->getDefaultComponent (&root);
-    for (int guard = 0; c != nullptr && guard < 2000 && visited.insert (c).second; ++guard)
-        c = traverser->getNextComponent (c);
+    const auto walk = [&visited] (juce::Component& container) {
+        auto traverser = container.createFocusTraverser();
+        REQUIRE (traverser != nullptr);
+        auto* c = traverser->getDefaultComponent (&container);
+        for (int guard = 0; c != nullptr && guard < 2000 && visited.insert (c).second; ++guard)
+            c = traverser->getNextComponent (c);
+    };
+    walk (root);
+    forEachVisible (root, [&] (juce::Component& c) {
+        if (&c != &root && c.isFocusContainer())
+            walk (c);
+    });
     return visited;
 }
 
@@ -172,6 +183,17 @@ TEST_CASE ("Accessibility inventory: every clickable component on every page has
     rig.editor->getFrame().openOutputPopover();
     sweep ("output settings open");
     rig.editor->getFrame().closeOutputPopover();
+    // The Save window (6b.6), opened by the top bar's Save in the factory bank, then with "One tone" chosen.
+    auto& bar = rig.editor->getBar();
+    bar.getActions().saveAs (bar.getSaveButton());
+    REQUIRE (rig.editor->getFrame().isDialogOpen());
+    sweep ("Save window open");
+    auto* window = dynamic_cast<vs::ui::SaveWindow*> (rig.editor->getFrame().getDialog());
+    REQUIRE (window != nullptr);
+    window->chooseWhat (vs::ui::model::SaveWhat::Tone);
+    sweep ("Save window, one tone");
+    window->cancel();
+    CHECK_FALSE (rig.editor->getFrame().isDialogOpen());
 
     INFO (counts.clickable << " clickable components, " << counts.containers << " containers, " << counts.displays << " displays, " << counts.targets
                            << " keyboard targets");
@@ -179,7 +201,7 @@ TEST_CASE ("Accessibility inventory: every clickable component on every page has
     CHECK (counts.nameBlocks > 30); // one on each page of each sweep
     // The inventory reaches the kinds of control this test exists for.
     for (const char* name : { "Slider", "SegmentedSwitch", "Toggle", "PowerSwitch", "KeyboardStrip", "ProgramGrid", "ChipStrip", "ToneSourceSwitch",
-                              "PartSwitch", "Button", "GraphHandle" })
+                              "PartSwitch", "RadioButton", "TextEditor", "Button", "GraphHandle" })
     {
         bool found = false;
         for (const auto& t : counts.targetTypes)

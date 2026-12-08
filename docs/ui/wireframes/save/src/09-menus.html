@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// PROPOSED: the bank chooser menu, the top bar's Load menu, and the Save as menu of D1 "menu" (the alternative).
+page({
+  title: 'Save, proposed: the bank menu, the Load menu, and the menu alternative (D1 "menu")', part: null, rail: 6,
+  program: { slot: 'A3', name: 'Synced Climb', modified: true },
+  notes: [
+    '- <b>Bank menu</b> (Browser): the factory bank says it cannot be changed; your bank says it is yours; New bank file... makes one (D2).',
+    '- <b>Load menu</b> (top bar): each kind of file is explained in grey on the right.',
+    '- <b>D1 "menu"</b>: if the owner prefers a menu to the window, Save as... opens this one. No name field and no explanation beside each choice.'
+  ],
+  count: 'Three menus, drawn open at once for the picture only.'
+});
+browser({ bankBtn: 'Factory (cannot be changed)', current: 'A3', dot: true, selected: 'A3', proposed: true,
+  note: 'Factory programs cannot be changed. Save keeps your version as your own program.',
+  currentLine: '<span style="color:#A9AFB8">Current program:</span> <b>A3 "Synced Climb" *</b>, changed. Factory programs cannot be changed: Save keeps your version as your own.' });
+menu(136, 108, 260, [
+  { t: 'Factory (cannot be changed)', tick: true },
+  { t: 'Your bank: My Bank' },
+  { sep: true },
+  { t: 'Load bank file...' },
+  { t: 'New bank file...' }
+]);
+menu(822, 40, 380, [
+  { t: 'Program file...', r: 'both parts and all settings' },
+  { t: 'Bank file...', r: '64 programs, shown in the Browser' },
+  { sep: true },
+  { t: 'Tone file into Lower...', r: 'one part\'s sound' },
+  { t: 'Tone file into Upper...', r: 'one part\'s sound' }
+]);
+menu(560, 360, 430, [
+  { t: 'Save "Synced Climb *"', head: true },
+  { t: 'Factory programs cannot be changed: choose a place of your own', head: true },
+  { sep: true },
+  { t: 'Program into a bank file of yours...' },
+  { t: 'Program into a new bank file (yours in A1)...' },
+  { t: 'Program as a program file (one program, .bsprog)...' },
+  { sep: true },
+  { t: 'Lower tone only, as a tone file (.bstone)...' },
+  { t: 'Upper tone only, as a tone file (.bstone)...' }
+]);
+bubble(136, 250, 240, '<b>Bank menu</b> (the bank button)');
+bubble(1210, 176, 140, '<b>Load...</b> menu (top bar)');
+bubble(560, 330, 260, '<b>D1 "menu"</b>: the alternative to the window');
+</script></body></html>

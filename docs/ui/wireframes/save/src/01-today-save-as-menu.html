@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// TODAY: the factory bank, the current program A3 changed, the Browser's Save as menu open.
+page({
+  title: 'Save, today (0.10.0): a changed factory program, Save as... opened', part: null, rail: 6,
+  program: { slot: 'A3', name: 'Synced Climb', modified: true },
+  help: ['Save as', 'Saves the sound as a program file, as a copy of the bank, or into a slot of your own bank.'],
+  notes: [
+    '- As built in both plugins (shared code). The program A3 was edited (the dot, the *).',
+    '- <b>1</b> "Bank file (a copy of this bank)" does not say that the copy becomes the bank shown, that its name is suggested from the program, or that the changed sound is not in it.',
+    '- <b>2</b> "Program file" names the factory slot after the file (next picture but one).',
+    '- <b>3</b> The note is the only explanation, and it goes away after a bank copy.',
+    '- Nothing says what a program, a tone or a bank is.'
+  ],
+  count: 'Today. No change is drawn here.'
+});
+browser({ bankBtn: 'Factory (read-only)', current: 'A3', dot: true, selected: 'A3',
+  note: 'Factory programs are read-only: Save as... stores a copy in your user area.', hiSave: 'saveas' });
+menu(1040, 456, 300, [
+  { t: 'Program file...' },
+  { t: 'Bank file (a copy of this bank)...', hi: true }
+]);
+mark(1012, 452, 2); mark(1012, 480, 1);
+ring(1006, 628, 336, 40); mark(976, 636, 3);
+</script></body></html>

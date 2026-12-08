@@ -2,6 +2,8 @@
 
 #include "common/ui/controls/BoundComponent.h"
 
+#include <cmath>
+
 namespace vs::ui
 {
 // ---- PartSwitch ----
@@ -328,9 +330,22 @@ void HelpLine::show (const juce::String& label, const juce::String& t)
 
 void HelpLine::showHint (const juce::String& hint)
 {
-    if (hint == text)
+    if (hint == text && ! message)
         return;
+    message = false;
     text = hint;
+    setDescription (text);
+    repaint();
+    if (auto* h = getAccessibilityHandler())
+        h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+}
+
+void HelpLine::showMessage (const juce::String& m, const juce::String& label)
+{
+    text = m;
+    messageWord = label;
+    messageWordWidth = labelWidth (label); // measured here: paint() measures nothing
+    message = true;
     setDescription (text);
     repaint();
     if (auto* h = getAccessibilityHandler())
@@ -347,11 +362,26 @@ void HelpLine::setBanner (const juce::String& warning)
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
 }
 
+float HelpLine::labelWidth (const juce::String& label) const
+{
+    return juce::jmax (52.0f, std::ceil (PreparedText::widthOf (label, fonts.smallBold)) + 10.0f);
+}
+
+float HelpLine::messageTextWidth (const juce::String& label) const
+{
+    return static_cast<float> (getWidth()) - 2.0f * static_cast<float> (metrics::kGutter) - labelWidth (label);
+}
+
+bool HelpLine::messageFits (const juce::String& t, const juce::String& label) const
+{
+    return PreparedText::widthOf (t, fonts.text) <= messageTextWidth (label);
+}
+
 void HelpLine::paint (juce::Graphics& g)
 {
     g.fillAll (colour (Tok::BgWindow));
     auto r = getLocalBounds().toFloat().reduced (static_cast<float> (metrics::kGutter), 0.0f);
-    if (banner.isNotEmpty())
+    if (banner.isNotEmpty() && ! message) // a confirmation has the whole row (R26)
     {
         auto pill = r.removeFromRight (560.0f).reduced (0.0f, 3.0f);
         g.setColour (colour (Tok::Warn));
@@ -363,7 +393,7 @@ void HelpLine::paint (juce::Graphics& g)
     }
     g.setFont (fonts.smallBold);
     g.setColour (colour (Tok::AccentGlobal));
-    g.drawText (helpWord, r.removeFromLeft (40.0f), juce::Justification::centredLeft, false);
+    g.drawText (message ? messageWord : helpWord, r.removeFromLeft (message ? messageWordWidth : 40.0f), juce::Justification::centredLeft, false);
     g.setColour (colour (Tok::TextPrimary));
     g.setFont (fonts.text);
     g.drawText (text, r, juce::Justification::centredLeft, true);

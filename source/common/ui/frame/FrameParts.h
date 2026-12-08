@@ -118,7 +118,17 @@ public:
     explicit HelpLine (const Theme& t);
     void show (const juce::String& label, const juce::String& text);
     void showHint (const juce::String& hint);
+    /** A message (docs/architecture.md 6b.6 R13; "Message labels" of docs/ui/save-design.md): `text` after `label`
+        ("SAVED" before a confirmation, "NOT SAVED", "NOTE") instead of "HELP". A message has the whole row (R26). */
+    void showMessage (const juce::String& message, const juce::String& label);
+    bool isMessage() const noexcept { return message; }
     juce::String getText() const { return text; }
+    /** The word before the text: "HELP", or the label of the message shown. */
+    juce::String getLabel() const { return message ? messageWord : helpWord; }
+    /** The width, in this row's own coordinates, a message's text has after `label` (R26 made exact: measured). */
+    float messageTextWidth (const juce::String& label) const;
+    /** True if `text` shown as a message after `label` is drawn whole (nothing cut at its end). */
+    bool messageFits (const juce::String& text, const juce::String& label) const;
     /** A warning kept at the right of the row (empty: none), e.g. "Upper is not heard ...". */
     void setBanner (const juce::String& warning);
     juce::String getBanner() const { return banner; }
@@ -127,8 +137,13 @@ public:
 
 private:
     PaintFonts fonts;
+    /** The label's box: as wide as "SAVED" always was (52 px), wider for a longer label. */
+    float labelWidth (const juce::String& label) const;
     const juce::String helpWord { "HELP" };
+    juce::String messageWord;
+    float messageWordWidth = 52.0f;
     juce::String text, banner;
+    bool message = false;
 };
 
 /** The hover bubble (600 ms after the pointer rests on a control), max 320 px wide. */

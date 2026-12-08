@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// PROPOSED: after "Into a new bank file" named "My bank" (D2 blank, D3 show).
+page({
+  title: 'Save, proposed: after saving into a new bank file', part: null, rail: 6,
+  program: { slot: 'A1', name: 'Synced Climb' },
+  notes: [
+    '- The help line says what was saved, where, and what is current now (R13). It stays 8 seconds or until the next hover.',
+    '- The new bank is shown: your program in A1, the rest Init (D2 "blank"), linked and unchanged.',
+    '- The factory bank is unchanged: choose it in the bank menu to see it.',
+    '- Save now writes into A1 of "My bank".'
+  ],
+  count: 'No new controls; the message uses the help line.'
+});
+topProgram('A1', 'My bank', 'Synced Climb', false);
+browser({ bankBtn: 'Your bank: My bank', current: 'A1', dot: false, selected: 'A1', proposed: true, author: '   by you', blankRest: true,
+  names: { A1: 'Synced Climb' }, cats: { A1: 'Lead' },
+  note: 'Your bank "My bank" (My bank.bsbank). Save writes into it.',
+  currentLine: '<span style="color:#A9AFB8">Current program:</span> <b>A1 "Synced Climb"</b>, your bank "My bank".' });
+helpMessage('Saved "Synced Climb" into A1 of the new bank "My bank" (Banks folder). The grid now shows it; the factory bank is unchanged.');
+</script></body></html>

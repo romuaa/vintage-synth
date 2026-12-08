@@ -11,6 +11,7 @@
 #include "common/ui/controls/SegmentedSwitch.h"
 #include "common/ui/controls/Slider.h"
 #include "common/ui/frame/FrameParts.h"
+#include "common/ui/models/SaveModel.h"
 
 namespace vs::ui
 {
@@ -89,6 +90,44 @@ public:
     void closeOutputPopover();
     bool isOutputPopoverOpen() const { return popover.isVisible(); }
 
+    /** A timed message in the help line (docs/architecture.md 6b.6, R13): shown for `ms` milliseconds or until
+        another control is hovered or focused, whichever comes first, after the label of its `kind` ("SAVED" only
+        before a confirmation). A "NOT SAVED" message is not ended by a hover or focus: it stays its whole time and
+        the hovered control's help follows it; it is announced to a screen reader when it appears (third review). */
+    void showMessage (const juce::String& text, int ms, model::MessageKind kind = model::MessageKind::Note);
+    /** How a "NOT SAVED" message is announced to a screen reader. Default: AccessibilityHandler::postAnnouncement
+        (high priority). Tests install one that records the text. */
+    void setAnnouncer (std::function<void (const juce::String&)> announcer) { announce = std::move (announcer); }
+    /** A message that follows the one showing now (R26: the warning of R19 after its confirmation), for `ms` of its
+        own; shown at once if no message is showing. A new showMessage drops what is queued. Hovering a control ends
+        the message showing now (unless it is "NOT SAVED") and the next one takes its place: the queued warning is
+        never dropped by a hover. */
+    void queueMessage (const juce::String& text, int ms, model::MessageKind kind = model::MessageKind::Note);
+    /** True if `text` fits the help row whole after the label of `kind` (R26 made exact: measured before it is shown). */
+    bool messageFits (const juce::String& text, model::MessageKind kind) const;
+    /** Messages waiting behind the one showing (tests). */
+    int queuedMessageCount() const noexcept { return static_cast<int> (queuedMessages.size()); }
+    bool isShowingMessage() const noexcept { return helpLine.isMessage(); }
+    /** How long the message shown now stays, as it asked (0: none): its timer's interval. */
+    int messageMilliseconds() const noexcept;
+    /** Ends the message (its timer does this; a test calls it to end a message without waiting): the next queued
+        message is shown for its own time, else the help line shows the hovered control's help, or the page hint. */
+    void endMessage();
+    /** The timer that ends the message shown (tests run its callback instead of waiting: its interval is the time). */
+    juce::Timer& getMessageTimer() noexcept;
+
+    /** A dialog inside the editor window (the Save window), built like the output popover but modal: the frame
+        behind it is dimmed and takes no clicks. One at a time (opening one closes the other and the popover). The
+        dialog gets the keyboard focus; closeDialog() gives it back to `returnFocusTo` if that is still there. A
+        closed dialog is kept (hidden, not a child) until the next one opens or the frame goes, so it may close
+        itself from inside one of its own callbacks. */
+    void openDialog (std::unique_ptr<juce::Component> dialog, juce::Component* returnFocusTo);
+    void closeDialog();
+    juce::Component* getDialog() const noexcept { return dialog.get(); }
+    bool isDialogOpen() const noexcept { return dialog != nullptr; }
+    /** The control closeDialog() last gave the focus back to (tests). */
+    juce::Component* lastFocusReturn() const noexcept { return focusReturnedTo.getComponent(); }
+
     HelpLine& getHelpLine() noexcept { return helpLine; }
     HelpBubble& getHelpBubble() noexcept { return bubble; }
     OutputMeter& getMeter() noexcept { return meter; }
@@ -115,6 +154,7 @@ public:
 private:
     class LimitChip;
     class Scrim;
+    class MessageTimer;
 
     void timerCallback() override;
     void globalFocusChanged (juce::Component* focused) override;
@@ -122,6 +162,7 @@ private:
     juce::Component* helpSourceAt (juce::Component* c) const;
     void showHint();
     bool isPartPage() const;
+    void showQueuedMessage();
 
     UiContext& ctx;
     PaintFonts fonts;
@@ -139,8 +180,20 @@ private:
     juce::TextButton chevron { "v" }, sizeButton { "Size" };
     HelpLine helpLine;
     HelpBubble bubble;
-    std::unique_ptr<Scrim> scrim;
+    std::unique_ptr<Scrim> scrim, dialogScrim;
     OutputPopover popover;
+    std::unique_ptr<juce::Component> dialog, closedDialog;
+    juce::Component::SafePointer<juce::Component> returnFocus, focusReturnedTo;
+    std::unique_ptr<MessageTimer> messageTimer;
+    struct QueuedMessage
+    {
+        juce::String text;
+        int ms = 0;
+        model::MessageKind kind = model::MessageKind::Note;
+    };
+    std::vector<QueuedMessage> queuedMessages;
+    model::MessageKind shownKind = model::MessageKind::Note; // the kind of the message showing (if one is)
+    std::function<void (const juce::String&)> announce;
     struct PageEntry
     {
         int page, part; // part -1: a global page (one component for both parts)

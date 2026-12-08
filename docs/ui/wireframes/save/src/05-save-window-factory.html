@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Save design wireframe</title>
+<link rel="stylesheet" href="../../bside/src/wire.css"><script src="../../bside/src/wire.js"></script><script src="save.js"></script></head>
+<body><script>
+// PROPOSED: Save from a changed factory program opens the Save window (D1 "window").
+page({
+  title: 'Save, proposed: the Save window for a changed factory program', part: null, rail: 6,
+  program: { slot: 'A3', name: 'Synced Climb', modified: true },
+  help: ['Where', 'Where your version goes. Factory programs cannot be changed, so it goes into a bank of yours or a file of its own.'],
+  notes: [
+    '- Opened by Save (top bar or Browser) because A3 is a factory program (R11).',
+    '- Each choice says in one line what it is. The factory bank is never a choice (R12).',
+    '- "Into your bank" is missing: no bank of yours is open. "Into a new bank file" is preselected.',
+    '- The name is stored with the program and suggested as the file name.',
+    '- Save... opens the system file dialog next; nothing is written before.'
+  ],
+  count: 'New window: 2 + 3 choices, a part switch, a name field, Cancel, Save.'
+});
+browser({ bankBtn: 'Factory (cannot be changed)', current: 'A3', dot: true, selected: 'A3', proposed: true,
+  note: 'Factory programs cannot be changed. Save keeps your version as your own program.',
+  currentLine: '<span style="color:#A9AFB8">Current program:</span> <b>A3 "Synced Climb" *</b>, changed. Factory programs cannot be changed: Save keeps your version as your own.' });
+saveWindow({ what: 'program', part: 'lower', name: 'Synced Climb', where: 1, h: 440,
+  places: [
+    { label: 'Into a bank file of yours...', expl: 'you choose the file, then the slot' },
+    { label: 'Into a new bank file...', expl: 'a new bank of 64; yours goes into A1' },
+    { label: 'As a program file...', expl: 'one program in one file (.bsprog)' }
+  ],
+  factoryLine: 'Factory programs cannot be changed. Your version is saved as your own.' });
+</script></body></html>

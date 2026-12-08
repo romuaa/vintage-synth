@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "PresetTestHelpers.h"
+#include "../support/UserBank.h"
 
 #include <chrono>
 #include <thread>
@@ -324,7 +325,7 @@ TEST_CASE ("Table manager: nothing is saved that this instrument's own reader wo
     auto schema = Schema::fromProcessor (rig.proc, { "lower.", "upper." }, { "master.volume", "master.limiter", "master.limiter.ceiling" }, inst);
     PresetManager pm (rig.proc.getState(), schema, makeInitBank (schema), rig.presets().getGate(), Locations { rig.temp.dir });
     const auto bankFile = (rig.temp / "b").withFileExtension (".tbank");
-    const auto error = pm.saveBankFile (bankFile, "Too big");
+    const auto error = vs::tsupport::adoptAsUserBank (pm, bankFile, "Too big");
     CHECK (error.contains ("Not saved"));
     CHECK (error.contains ("20000"));
     CHECK_FALSE (bankFile.exists());
@@ -385,7 +386,7 @@ TEST_CASE ("Table manager: files carry the tables; a rejected file changes nothi
     CHECK (t.sink->calls.size() == callsBefore);
 
     // A user bank: save, edit a slot, reload; selecting a slot applies its tables.
-    REQUIRE (t.pm->saveBankFile ((t.rig.temp / "b").withFileExtension (".tbank"), "Mine").isEmpty());
+    REQUIRE (vs::tsupport::adoptAsUserBank (*t.pm, (t.rig.temp / "b").withFileExtension (".tbank"), "Mine").isEmpty());
     CHECK (t.pm->setTable (0, { "ok slot five" }).isEmpty());
     REQUIRE (t.pm->storeInBank (5).isEmpty());
     t.pm->applyProgram (t.programWithTables ({}, {}), 0, true);

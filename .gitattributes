@@ -4,3 +4,5 @@ tests/bside/reference/** -text
 # The combined-waveform measurements likewise (tests/bside/shapes/MANIFEST, the trace SHA-256 in every .bsref).
 tests/bside/shapes/** -text
 tests/bside/golden/** -text
+# Files written by release 0.10.0 (tests/fixtures/release-0.10.0/README.md): kept byte for byte.
+tests/fixtures/release-0.10.0/** -text

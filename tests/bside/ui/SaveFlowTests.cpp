@@ -1,0 +1,558 @@
+// B-Side's save flow (docs/architecture.md 6b.6, docs/ui/save-design.md R11 to R14, R18, R19): the shared Save window,
+// confirmations, Current program line and Load menu run in B-Side's editor with its own files (.bsprog, .bstone, .bsbank).
+// The model itself is tested once, in tests/ui/SaveFlowTests.cpp.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "BSideEditorRig.h"
+#include "../../support/UserBank.h"
+#include "../../support/FailingSave.h"
+#include "common/ui/SaveWindow.h"
+#include "common/ui/models/SaveModel.h"
+#include "common/ui/pages/BrowserPage.h"
+
+#include <algorithm>
+#include <thread>
+#include <utility>
+
+using namespace bs::itest;
+namespace m = vs::ui::model;
+
+namespace
+{
+constexpr int kBrowserPage = 6;
+
+struct TempDir
+{
+    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("bs_save_" + juce::Uuid().toString());
+    TempDir() { dir.createDirectory(); }
+    ~TempDir() { dir.deleteRecursively(); }
+};
+
+struct Said
+{
+    juce::StringArray messages, errors;
+    juce::File answer;
+    juce::StringArray questions;                   // R24: each question asked, in order
+    std::optional<bool> discardAnswer { true };   // answers at once (true: Discard changes); empty: keeps the callback
+    std::vector<std::function<void (bool)>> pendingAnswers;
+    std::vector<vs::presets::PresetActions::FileRequest> requests;
+    std::vector<juce::PopupMenu> menus;
+    std::vector<std::function<void (int)>> menuCallbacks;
+    void install (vs::presets::PresetActions& a)
+    {
+        a.setMessageHandler ([this] (const juce::String& t) { messages.add (t); });
+        a.setErrorHandler ([this] (const juce::String& e) { errors.add (e); });
+        a.setWarningHandler ([this] (const juce::String& t) { messages.add (t); }); // R26: a message of its own
+        a.setDiscardAsker ([this] (const juce::String& q, std::function<void (bool)> answerNow) {
+            questions.add (q);
+            if (discardAnswer.has_value())
+                answerNow (*discardAnswer);
+            else
+                pendingAnswers.push_back (std::move (answerNow));
+        });
+        a.setFileSource ([this] (const vs::presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
+            requests.push_back (r);
+            if (answer != juce::File())
+                done (answer);
+        });
+        a.setMenuRunner ([this] (juce::PopupMenu menu, juce::Component&, std::function<void (int)> done) {
+            menus.push_back (std::move (menu));
+            menuCallbacks.push_back (std::move (done));
+        });
+    }
+    void clear()
+    {
+        messages.clear();
+        errors.clear();
+        requests.clear();
+    }
+};
+
+struct SaveRig : EditorRig
+{
+    TempDir temp;
+    SaveRig()
+    {
+        proc.getPresets().setLocations ({ temp.dir });
+        proc.getPresets().getGate().setTimeouts (0, 0);
+        editor->setVisible (true);
+        showPage (*this, kBrowserPage, 0);
+    }
+    vs::presets::PresetManager& pm() { return proc.getPresets(); }
+    vs::ui::BrowserPage& page() { return editor->getBrowserPage(); }
+    vs::ui::EditorFrame& frame() { return editor->getFrame(); }
+    vs::presets::PresetBar& bar() { return editor->getBar(); }
+    void change (float hz) { set ("lower.tick.free_hz", hz); }
+    juce::File makeUserBank()
+    {
+        const auto file = pm().getLocations().banks().getChildFile ("mine.bsbank");
+        REQUIRE (vs::tsupport::adoptAsUserBank (pm(), file, "My Bank").isEmpty());
+        REQUIRE (pm().selectProgram (0));
+        return file;
+    }
+    vs::ui::SaveWindow& openWindow()
+    {
+        bar().getActions().saveAs (bar().getSaveButton());
+        auto* w = dynamic_cast<vs::ui::SaveWindow*> (frame().getDialog());
+        REQUIRE (w != nullptr);
+        return *w;
+    }
+};
+
+bool pressKey (juce::Component& focused, const juce::KeyPress& key)
+{
+    for (auto* c = &focused; c != nullptr; c = c->getParentComponent())
+        if (c->keyPressed (key))
+            return true;
+    return false;
+}
+
+std::vector<juce::Component*> tabOrder (juce::Component& container)
+{
+    std::vector<juce::Component*> order;
+    auto traverser = container.createKeyboardFocusTraverser();
+    REQUIRE (traverser != nullptr);
+    auto* c = traverser->getDefaultComponent (&container);
+    for (int guard = 0; c != nullptr && guard < 100 && std::find (order.begin(), order.end(), c) == order.end(); ++guard)
+    {
+        order.push_back (c);
+        c = traverser->getNextComponent (c);
+    }
+    return order;
+}
+} // namespace
+
+TEST_CASE ("B-Side save: Save stores in place only in a slot of your bank, else opens the Save window (R11, R13)", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& frame = rig.frame();
+    REQUIRE (pm.selectProgram (2));
+    rig.change (31.0f);
+    rig.bar().getSaveButton().onClick();
+    REQUIRE (frame.isDialogOpen());
+    CHECK_FALSE (pm.getLocations().banks().exists());
+    CHECK (pm.isModified());
+    dynamic_cast<vs::ui::SaveWindow*> (frame.getDialog())->cancel();
+    CHECK (frame.lastFocusReturn() == &rig.bar().getSaveButton());
+
+    const auto file = rig.makeUserBank();
+    REQUIRE (pm.selectProgram (4));
+    rig.change (32.0f);
+    const auto name = pm.currentName();
+    rig.bar().getSaveButton().onClick();
+    CHECK_FALSE (frame.isDialogOpen());
+    CHECK_FALSE (pm.isModified());
+    REQUIRE (frame.isShowingMessage());
+    CHECK (frame.getHelpLine().getText() == "Saved \"" + name + "\" into A5 of your bank \"My Bank\".");
+    CHECK (frame.messageMilliseconds() == 8000);
+    CHECK (file.existsAsFile());
+}
+
+TEST_CASE ("B-Side save: the window's places, defaults and B-Side's file kinds; never the factory bank (R12, R14, R18)", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    REQUIRE (pm.selectProgram (2));
+    rig.change (31.0f);
+    {
+        auto& w = rig.openWindow();
+        CHECK (w.factoryLineShown());
+        CHECK (w.place() == m::SavePlace::NewBank);
+        CHECK (w.getPlaceButton (m::SavePlace::YourBank) == nullptr);
+        REQUIRE (w.getPlaceButton (m::SavePlace::ProgramFile) != nullptr);
+        CHECK (w.getPlaceButton (m::SavePlace::ProgramFile)->getTitle() == "As a program file..., one program in one file (.bsprog)");
+        w.chooseWhat (m::SaveWhat::Tone);
+        REQUIRE (w.getPlaceButton (m::SavePlace::ToneFile) != nullptr);
+        CHECK (w.getPlaceButton (m::SavePlace::ToneFile)->getTitle()
+               == "As a tone file..., one part's sound (.bstone); load it later into either part");
+        CHECK (w.nameText() == pm.currentName() + " Lower");
+        for (const auto& r : w.rows())
+            CHECK (m::asciiLower (r.label).find ("factory") == std::string::npos);
+        w.cancel();
+    }
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (5));
+    rig.change (33.0f);
+    auto& w = rig.openWindow();
+    CHECK_FALSE (w.factoryLineShown());
+    CHECK (w.place() == m::SavePlace::YourBank);
+    CHECK (w.replacesText() == "Replaces A6 \"" + pm.programName (5) + "\"");
+    CHECK (w.saveButtonText() == "Save");
+    w.cancel();
+}
+
+TEST_CASE ("B-Side save: confirmations for a new bank, a program file and a tone file; a failure is an error only (R13, R19)", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.bar().getActions());
+    REQUIRE (pm.selectProgram (2));
+    rig.change (31.0f);
+    const auto programName = pm.currentName();
+
+    said.answer = pm.getLocations().banks().getChildFile ("My bank.bsbank");
+    rig.openWindow().commit();
+    REQUIRE (said.requests.size() == 1);
+    CHECK (said.requests[0].extension == ".bsbank");
+    CHECK (said.requests[0].suggestedName == "My bank");
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.messages[0]
+           == "Saved \"" + programName + "\" into A1 of the new bank \"My bank\" (Banks folder). The grid now shows it; the factory bank is unchanged.");
+
+    said.clear();
+    said.answer = pm.getLocations().programs().getChildFile ("Chip Lead.bsprog");
+    auto& w = rig.openWindow();
+    REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
+    w.setNameText ("Chip Lead");
+    w.commit();
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.requests[0].extension == ".bsprog");
+    CHECK (said.messages[0] == "Saved the program \"Chip Lead\" as Chip Lead.bsprog (Programs folder). Current program: that file, in no slot.");
+    rig.tick();
+    CHECK (rig.page().currentLineText() == "Current program: \"Chip Lead\", in no slot of this bank (from a program file). Save asks where to keep it.");
+
+    said.clear();
+    said.answer = pm.getLocations().tones().getChildFile ("Chip Lead Lower.bstone");
+    auto& t = rig.openWindow();
+    t.chooseWhat (m::SaveWhat::Tone);
+    t.commit();
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.requests[0].extension == ".bstone");
+    CHECK (said.requests[0].suggestedName == "Chip Lead Lower");
+    CHECK (said.messages[0] == "Saved the Lower part's sound as Chip Lead Lower.bstone (Tones folder). Nothing else changed.");
+
+    said.clear();
+    said.answer = rig.temp.dir.getChildFile ("Away.bsbank");
+    rig.bar().getActions().saveIntoNewBank ({});
+    REQUIRE (said.messages.size() == 2); // R26: the confirmation, then the warning as a message of its own
+    CHECK (said.messages[1] == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
+
+    said.clear();
+    const auto folder = pm.getLocations().programs().getChildFile ("Taken.bsprog");
+    REQUIRE (folder.createDirectory());
+    said.answer = folder;
+    rig.bar().getActions().saveProgramFile ("Taken");
+    CHECK (said.messages.isEmpty());
+    CHECK (said.errors.size() == 1);
+}
+
+TEST_CASE ("B-Side save: the Current program line, the Browser's texts and the Load menu", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.page();
+    REQUIRE (pm.selectProgram (2));
+    rig.tick();
+    const auto name = pm.currentName();
+    CHECK (page.currentLineText() == "Current program: A3 \"" + name + "\", factory bank.");
+    rig.change (31.0f);
+    rig.tick();
+    CHECK (page.currentLineText() == "Current program: A3 \"" + name + "\" *, changed. Factory programs cannot be changed: Save keeps your version as your own.");
+    CHECK (page.noteText() == "Factory programs cannot be changed. Save keeps your version as your own program.");
+    CHECK (page.programsHeadingText() == "Save the program");
+    CHECK (page.banksHeadingText() == "Banks (64 programs)");
+    CHECK (page.toneHeadingText() == "One part's sound (tone file): Lower");
+    pm.initialise();
+    rig.tick();
+    CHECK (page.currentLineText() == "Current program: \"Init\" *, in no slot of this bank. Save asks where to keep it.");
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (10));
+    rig.tick();
+    CHECK (page.currentLineText() == "Current program: B3 \"" + pm.currentName() + "\", your bank \"My Bank\".");
+    CHECK (page.noteText() == "Your bank \"My Bank\" (mine.bsbank). Save writes into it.");
+
+    Said said;
+    said.install (rig.bar().getActions());
+    rig.bar().getActions().showLoadMenu (rig.bar().getLoadButton());
+    REQUIRE (said.menus.size() == 1);
+    std::vector<std::pair<juce::String, juce::String>> items;
+    for (juce::PopupMenu::MenuItemIterator it (said.menus[0]); it.next();)
+        if (! it.getItem().isSeparator)
+            items.emplace_back (it.getItem().text, it.getItem().shortcutKeyDescription);
+    const std::vector<std::pair<juce::String, juce::String>> expected {
+        { "Program file...", "both parts and all settings" },
+        { "Bank file...", "64 programs, shown in the Browser" },
+        { "Tone file into Lower...", "one part's sound" },
+        { "Tone file into Upper...", "one part's sound" },
+    };
+    CHECK (items == expected);
+}
+
+TEST_CASE ("B-Side save: the window keeps Tab inside it; Esc from every control closes it and the focus goes back", "[bside-ui][save][a11y]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    rig.makeUserBank();
+    rig.change (31.0f);
+    auto& opener = rig.page().getSaveAsButton();
+    size_t controls = 0;
+    for (size_t index = 0;; ++index)
+    {
+        rig.page().getActions().saveAs (opener);
+        auto* w = dynamic_cast<vs::ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        const auto order = tabOrder (*w);
+        controls = order.size();
+        CHECK (w->isKeyboardFocusContainer());
+        auto traverser = w->getCloseButton().createKeyboardFocusTraverser(); // what Tab and Shift+Tab use from inside the window
+        REQUIRE (traverser != nullptr);
+        for (auto* c : order)
+        {
+            CHECK (w->isParentOf (c));
+            auto* next = traverser->getNextComponent (c);
+            auto* previous = traverser->getPreviousComponent (c);
+            CHECK ((next == nullptr || w->isParentOf (next)));
+            CHECK ((previous == nullptr || w->isParentOf (previous)));
+        }
+        if (index >= order.size())
+        {
+            w->cancel();
+            break;
+        }
+        INFO ("Esc on " << order[index]->getTitle());
+        CHECK (pressKey (*order[index], juce::KeyPress (juce::KeyPress::escapeKey)));
+        if (auto* field = dynamic_cast<juce::TextEditor*> (order[index]))
+            static_cast<juce::Component&> (*field).handleCommandMessage (0x10003003); // the field reports Esc through a message
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (rig.frame().lastFocusReturn() == &opener);
+    }
+    CHECK (controls == 11);
+    CHECK (rig.pm().isModified());
+}
+
+namespace
+{
+struct ProgramSnapshot
+{
+    std::vector<float> values;
+    juce::String name;
+    int index = 0;
+    bool detached = false, modified = false;
+    bool operator== (const ProgramSnapshot& o) const
+    {
+        return values == o.values && name == o.name && index == o.index && detached == o.detached && modified == o.modified;
+    }
+};
+
+ProgramSnapshot snapshotOf (SaveRig& rig)
+{
+    ProgramSnapshot s;
+    auto& schema = rig.pm().getSchema();
+    for (int i = 0; i < schema.numParams(); ++i)
+        s.values.push_back (rig.proc.getState().getRawParameterValue (schema.spec (i).id)->load());
+    s.name = rig.pm().currentName();
+    s.index = rig.pm().currentIndex();
+    s.detached = rig.pm().isDetached();
+    s.modified = rig.pm().isModified();
+    return s;
+}
+} // namespace
+
+TEST_CASE ("B-Side: New blank program has its own group, and it and every bank file route ask before discarding a changed program (R23, R24)", "[bside-ui][save][discard]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.page();
+    CHECK (page.scratchHeadingText() == "Start from scratch");
+    CHECK (page.getInitButton().getButtonText() == "New blank program");
+    CHECK (page.getInitButton().getY() > page.getSaveButton().getBottom());
+
+    const auto file = rig.makeUserBank();
+    pm.setBank ({}, juce::File());
+    Said barSaid, pageSaid;
+    barSaid.install (rig.bar().getActions());
+    pageSaid.install (page.getActions());
+    barSaid.discardAnswer.reset();
+    pageSaid.discardAnswer.reset();
+    pageSaid.answer = barSaid.answer = file;
+    rig.change (31.0f);
+    rig.tick();
+    const auto before = snapshotOf (rig);
+    const auto question = "Discard your unsaved changes to \"" + before.name + "\"?";
+
+    page.getInitButton().onClick();
+    REQUIRE (pageSaid.questions.size() == 1);
+    CHECK (pageSaid.questions[0] == question);
+    CHECK (snapshotOf (rig) == before);
+    pageSaid.pendingAnswers.back() (false);
+    CHECK (snapshotOf (rig) == before);
+
+    rig.bar().getActions().handleLoadChoice (2);
+    CHECK (barSaid.questions.size() == 1);
+    barSaid.pendingAnswers.back() (false);
+    page.getImportButton().onClick();
+    CHECK (pageSaid.questions.size() == 2);
+    pageSaid.pendingAnswers.back() (false);
+    page.chooseBank (3);
+    CHECK (pageSaid.questions.size() == 3);
+    pageSaid.pendingAnswers.back() (false);
+    CHECK (barSaid.requests.empty());
+    CHECK (pageSaid.requests.empty());
+    CHECK (snapshotOf (rig) == before);
+
+    page.getImportButton().onClick(); // the previous one was answered Cancel: asks again
+    REQUIRE (pageSaid.pendingAnswers.size() == 4);
+    pageSaid.pendingAnswers.back() (true);
+    CHECK (pageSaid.requests.size() == 1);
+    CHECK (pm.bankFile() == file);
+
+    // Init: Discard starts blank; an unchanged program starts blank without a question.
+    rig.change (31.0f);
+    page.getInitButton().onClick();
+    REQUIRE (pageSaid.pendingAnswers.size() == 5);
+    pageSaid.pendingAnswers.back() (true);
+    CHECK (pm.currentName() == "Init");
+    pm.selectProgram (2);
+    REQUIRE_FALSE (pm.isModified());
+    const auto asked = pageSaid.questions.size();
+    page.getInitButton().onClick();
+    CHECK (pageSaid.questions.size() == asked);
+    CHECK (pm.currentName() == "Init");
+}
+
+TEST_CASE ("B-Side: a program change closes the Save window and the question (R25)", "[bside-ui][save][discard]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (3));
+    Said said;
+    said.install (rig.bar().getActions());
+    said.install (rig.page().getActions());
+    rig.change (31.0f);
+    rig.tick();
+
+    // R25: the window closes when another program is loaded, and nothing is saved.
+    auto& w = rig.openWindow();
+    (void) w;
+    const auto epoch = pm.programEpoch();
+    REQUIRE (pm.selectProgram (5));
+    CHECK (pm.programEpoch() != epoch);
+    rig.tick();
+    CHECK_FALSE (rig.frame().isDialogOpen());
+
+    // R25: an open question is dismissed the same way, and answering it later does nothing.
+    rig.change (32.0f);
+    said.discardAnswer.reset();
+    rig.page().getInitButton().onClick();
+    REQUIRE (said.pendingAnswers.size() == 1);
+    CHECK (rig.page().getActions().isAsking());
+    REQUIRE (pm.selectProgram (2));
+    rig.tick();
+    CHECK_FALSE (rig.page().getActions().isAsking());
+    const auto name = pm.currentName();
+    said.pendingAnswers[0] (true);
+    CHECK (pm.currentName() == name);
+}
+
+TEST_CASE ("B-Side: R25 beyond a program change: a session restore, a host's restore on its own thread, a reopened window and the question", "[bside-ui][save][stale]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    const auto file = rig.makeUserBank();
+    REQUIRE (pm.selectProgram (2));
+    rig.change (27.0f);
+    juce::MemoryBlock session; // the session's sound: program 2, changed
+    rig.proc.getStateInformation (session);
+    REQUIRE (pm.selectProgram (3));
+    rig.change (31.0f);
+    rig.tick();
+    Said said;
+    said.install (rig.bar().getActions());
+    said.install (rig.page().getActions());
+    const auto before = file.loadFileAsString();
+    const auto restore = [&] { rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize())); };
+    const auto saidProgramChanged = [&] { return said.messages.contains (m::kProgramChanged); };
+
+    SECTION ("a session restore while the window is open closes it; nothing is stored")
+    {
+        rig.openWindow();
+        restore();
+        rig.tick();
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+    }
+    SECTION ("a host restores on its own thread (nobody tells the window), then Save: nothing is stored")
+    {
+        auto& w = rig.openWindow();
+        std::thread host (restore);
+        host.join();
+        REQUIRE (rig.frame().isDialogOpen());
+        w.commit();
+        CHECK (said.errors.isEmpty());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+    }
+    SECTION ("a host restores right before the manager captures the sound: nothing is stored, no window opens again")
+    {
+        bool fired = false;
+        pm.setBeforeCaptureHookForTest ([&] {
+            if (fired)
+                return;
+            fired = true;
+            std::thread host (restore);
+            host.join();
+        });
+        auto& w = rig.openWindow();
+        w.chooseSlot (9);
+        w.commit();
+        pm.setBeforeCaptureHookForTest ({});
+        REQUIRE (fired);
+        CHECK (said.errors.isEmpty());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+        CHECK_FALSE (rig.frame().isDialogOpen());
+    }
+    SECTION ("a window opened again after a failed save closes when the host changes the program")
+    {
+        vs::tsupport::ReadOnlyFileScope readOnly (file);
+        REQUIRE (readOnly.stopsWrites());
+        auto& w = rig.openWindow();
+        w.chooseSlot (9);
+        w.commit();
+        readOnly.release();
+        REQUIRE (said.errors.size() == 1);
+        REQUIRE (rig.frame().isDialogOpen()); // R29
+        rig.proc.setCurrentProgram (7);
+        rig.tick();
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (saidProgramChanged());
+        CHECK (file.loadFileAsString() == before);
+    }
+    SECTION ("the question is dismissed as Cancel by a session restore; a late Discard does nothing")
+    {
+        said.discardAnswer.reset();
+        rig.page().getInitButton().onClick();
+        REQUIRE (said.pendingAnswers.size() == 1);
+        restore();
+        rig.tick();
+        CHECK_FALSE (rig.page().getActions().isAsking());
+        const auto name = pm.currentName();
+        said.pendingAnswers[0] (true);
+        CHECK (pm.currentName() == name);
+        CHECK (said.messages.isEmpty()); // the question says nothing when it is dismissed
+    }
+    SECTION ("the question after a host's restore on its own thread (no change message yet): Discard does nothing")
+    {
+        said.discardAnswer.reset();
+        rig.page().getInitButton().onClick();
+        REQUIRE (said.pendingAnswers.size() == 1);
+        std::thread host (restore);
+        host.join();
+        const auto name = pm.currentName();
+        said.pendingAnswers[0] (true);
+        CHECK (name != "Init");
+        CHECK (pm.currentName() == name);
+    }
+}

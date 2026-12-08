@@ -1,8 +1,9 @@
 #pragma once
 
-// The Browser page (docs/architecture.md 9.3.7): bank chooser, search, category chips, the 8 x 8
-// grid of the bank's programs and the panel of the selected program (load, load one tone into a
-// part, save, init, import and export). It has no parameters; everything it does is a
+// The Browser page (docs/architecture.md 9.3.7, 6b.6): bank chooser, search, category chips, the 8 x 8
+// grid of the bank's programs (what the bank holds: the current program is outlined there only while it
+// is linked to its slot), the "Current program" line under the grid, and the panel of the selected program
+// (load, load one tone into a part, save, Init, tone files, bank files, and the note about the bank shown). It has no parameters; everything it does is a
 // PresetManager or PresetActions call, the same flows as the top bar. It reads the bank through
 // slotMeta and refreshes when bankGeneration changes (or the manager broadcasts a change); like
 // every page it is driven by the editor's tick (the mirror's idle hook), never by a timer of its own.
@@ -169,7 +170,11 @@ public:
     juce::String getSearch() const { return search.getText(); }
     bool upperToneHeard() const noexcept { return upperHeard; }
     juce::String bankButtonText() const { return bank.getButtonText(); }
-    void chooseBank (int choice);                // the bank menu's result
+    /** The bank menu's result: 1 the factory bank, 3 Load bank file..., 4 New bank file... (2, the user bank, is
+        greyed). */
+    void chooseBank (int choice);
+    /** Opens the bank menu (through the actions' menu runner). */
+    void showBankMenu();
     const std::vector<model::CategoryGroup>& categoryGroupsShown() const noexcept { return groups; }
     ProgramGrid& getGrid() noexcept { return grid; }
     ChipStrip& getChips() noexcept { return chips; }
@@ -178,8 +183,20 @@ public:
     juce::TextButton& getSaveButton() noexcept { return saveButton; }
     juce::TextButton& getSaveAsButton() noexcept { return saveAs; }
     juce::TextButton& getInitButton() noexcept { return initButton; }
-    juce::TextButton& getImportButton() noexcept { return importBank; }
-    juce::TextButton& getExportButton() noexcept { return exportBank; }
+    juce::TextButton& getImportButton() noexcept { return importBank; } // "Load bank file..."
+    juce::TextButton& getExportButton() noexcept { return exportBank; } // "Save a copy..."
+    /** The "Current program" line (help ui.current_program) and its text now. */
+    juce::Component& getCurrentLine() noexcept;
+    juce::String currentLineText() const;
+    /** The note under the panel and the section headings, as shown now (tests). */
+    juce::String noteText() const { return readOnlyNote.getText(); }
+    juce::String toneHeadingText() const { return toneFilesLabel.getText(); }
+    juce::String programsHeadingText() const { return programsLabel.getText(); }
+    juce::String scratchHeadingText() const { return scratchLabel.getText(); }
+    juce::String banksHeadingText() const { return banksLabel.getText(); }
+    /** A program file was loaded or saved just now: the line says "(from a program file)" while that program is the
+        current one, unchanged and in no slot (the editor knows it; it is not saved with the session). */
+    void noteProgramFile();
     juce::TextButton& getSaveToneButton() noexcept { return saveTone; }
     juce::TextButton& getLoadToneFileButton() noexcept { return loadToneFile; }
     juce::TextButton& getBankButton() noexcept { return bank; }
@@ -206,6 +223,7 @@ private:
     class ToneSourceSwitch;
     class SelectedInfo;
     class ExtraLine;
+    class CurrentLine;
 
     void mirrorIdle (double nowMs) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override { dirty.store (true, std::memory_order_relaxed); }
@@ -213,8 +231,8 @@ private:
     void refreshState();
     void refreshLit();
     bool infosStale() const;
-    void showBankMenu();
     juce::String bankText() const;
+    void refreshToneHeading();
 
     UiContext& ctx;
     presets::PresetManager& presets;
@@ -229,15 +247,18 @@ private:
     std::unique_ptr<SelectedInfo> info;
     std::unique_ptr<ToneSourceSwitch> toneSwitch;
     std::unique_ptr<ExtraLine> extraLine;              // null unless setExtraLine (instrument hook)
+    std::unique_ptr<CurrentLine> currentLine;
     std::function<juce::String (int)> extraTextFor;
-    juce::Label takeLabel, programsLabel, toneFilesLabel, banksLabel, upperNote, readOnlyNote;
+    juce::Label takeLabel, programsLabel, scratchLabel, toneFilesLabel, banksLabel, upperNote, readOnlyNote;
     juce::TextButton loadProgram { "Load program" }, toLower { "Load tone > Lower" }, toUpper { "Load tone > Upper" }, saveButton { "Save" },
-        saveAs { "Save as..." }, initButton { "Init (blank)" }, saveTone { "Save tone..." }, loadToneFile { "Load tone file..." },
-        importBank { "Import..." }, exportBank { "Export bank..." };
+        saveAs { "Save as..." }, initButton { "New blank program" }, saveTone { "Save tone file..." }, loadToneFile { "Load tone file..." },
+        importBank { "Load bank file..." }, exportBank { "Save a copy..." };
 
     std::vector<model::SlotInfo> infos;
     std::vector<model::CategoryGroup> groups;
-    int selected = 0, source = 0;
+    int selected = 0, source = 0, headingPart = -1;
+    bool programFileOrigin = false;
+    juce::String programFileName;
     int keyModeIndex = -1;
     bool upperHeard = true;
     std::uint32_t seenGeneration = 0;

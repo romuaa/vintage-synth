@@ -1,0 +1,17 @@
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 8a20f81..8adbe28 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -264,3 +264,12 @@ if(VS_VST3_VALIDATOR)
+             PASS_REGULAR_EXPRESSION "Result: [1-9][0-9]* tests passed, 0 tests failed")
+     endif()
+ endif()
++
++# ---- Release 0.10.0 fixture generator (uncommitted here; its source is recorded under
++# tests/fixtures/release-0.10.0/generator/ in the development branch) ----
++add_executable(gen_vintage gen0100/gen_vintage.cpp)
++target_link_libraries(gen_vintage PRIVATE vs_test_core VintageUiData)
++if(VS_BUILD_BSIDE)
++    add_executable(gen_bside gen0100/gen_bside.cpp)
++    target_link_libraries(gen_bside PRIVATE bs_test_core BSideUiData)
++endif()

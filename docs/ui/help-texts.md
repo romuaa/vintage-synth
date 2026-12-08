@@ -131,14 +131,19 @@ Format (one entry per line, nothing else on the line):
 - `ui.load_tone_lower`: Puts the chosen sound into your Lower part. Nothing else changes.
 - `ui.load_tone_upper`: Puts the chosen sound into your Upper part. Nothing else changes.
 - `ui.search`: Type part of a name or category. Programs that do not match are dimmed.
-- `ui.bank`: The bank shown in the grid. Choose the factory bank or load a bank file of your own.
+- `ui.bank`: The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours.
 - `ui.category`: Shows one category of the bank. Other programs are dimmed; All shows everything.
 - `ui.program_cell`: One program. Click selects it; double-click or Enter loads it, and the arrow keys move.
-- `ui.save`: Stores the sound in its slot of your bank. In the factory bank it asks where to save instead.
-- `ui.save_as`: Saves the sound as a program file, as a copy of the bank, or into a slot of your own bank.
-- `ui.init`: Sets every parameter to its default. The slot keeps its place and counts as changed.
-- `ui.import_bank`: Loads a bank file and shows it in the grid. The first program is loaded.
-- `ui.export_bank`: Saves the bank shown as a file you can keep or share.
-- `ui.save_tone`: Saves the sound of the part you are editing as a tone file.
+- `ui.save`: Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version.
+- `ui.save_as`: Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed.
+- `ui.init`: Starts a new sound: every parameter goes to its default. Nothing is saved or stored; unsaved changes are asked about first.
+- `ui.import_bank`: Shows a bank file of yours in the grid and loads its first program.
+- `ui.export_bank`: Writes the 64 programs of the bank shown to a new bank file. The grid keeps showing this bank.
+- `ui.save_tone`: Saves only the sound of the part you are editing, as a tone file. You can load it later into either part.
 - `ui.load_tone_file`: Loads a tone file into the part you are editing. Nothing else changes.
+- `ui.current_program`: The program you hear now and where it is kept. A * means it has changes that are not saved there yet.
+- `ui.save_what`: The program is both parts' sounds and all settings. A tone is the sound of one part only.
+- `ui.save_where`: Where your version goes. Factory programs cannot be changed, so it goes into a bank of yours or a file of its own.
+- `ui.save_name`: The name stored with the program. It is also suggested as the file name.
+- `ui.save_slot`: The slot of your bank to save into. The program in it now is named beside it and will be replaced.
 - `ui.size`: Sets the window size. Saved with your session.

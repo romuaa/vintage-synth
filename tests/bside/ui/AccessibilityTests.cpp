@@ -10,6 +10,7 @@
 #include "bside/ui/FilterChipPage.h"
 #include "bside/ui/OscillatorsPage.h"
 #include "bside/ui/RoutingView.h"
+#include "common/ui/SaveWindow.h"
 
 #include <set>
 
@@ -60,6 +61,8 @@ const Allowed kAllowList[] {
     { "OutputPopover", Kind::Container, false, "the output settings dialog: its controls are checked, Esc closes it" },
     { "Scrim", Kind::Container, false, "hidden from accessibility; a click outside the open output settings closes them, Esc does the same from the keyboard" },
     { "PlayPartPanels", Kind::Container, false, "a panel of the Play page: its controls are checked" },
+    { "CurrentLine", Kind::Display, false, "the Browser's Current program line (static text named by its sentence, help on hover); nothing to operate" },
+    { "SaveWindow", Kind::Container, true, "the Save window (role dialog): its radios, part switch, name field, slot chooser and buttons are the checked targets; Esc closes it" },
     { "ExtraLine", Kind::Display, false, "E7: the Browser's step speed line (static text with a name, help on hover); nothing to operate" },
     // ---- Entries for the classes of the later steps (9.9.12): none is a blanket exemption, each says what is still required. ----
     // E3: B-Side's ScopeView (above, Display: role and name required) and EnvelopeView (above, Container) are the shared classes; the
@@ -97,15 +100,23 @@ bool takesClicks (const juce::Component& c)
     return onThis && c.isEnabled();
 }
 
-/** The components the Tab key visits, starting from the editor's default component. */
+/** The components the Tab key visits, starting from the editor's default component. A dialog that keeps the focus
+    inside it (a focus container: the Save window) is walked from its own first control: Tab cycles through it. */
 std::set<const juce::Component*> focusOrder (juce::Component& root)
 {
     std::set<const juce::Component*> visited;
-    auto traverser = root.createFocusTraverser();
-    REQUIRE (traverser != nullptr);
-    auto* c = traverser->getDefaultComponent (&root);
-    for (int guard = 0; c != nullptr && guard < 2000 && visited.insert (c).second; ++guard)
-        c = traverser->getNextComponent (c);
+    const auto walk = [&visited] (juce::Component& container) {
+        auto traverser = container.createFocusTraverser();
+        REQUIRE (traverser != nullptr);
+        auto* c = traverser->getDefaultComponent (&container);
+        for (int guard = 0; c != nullptr && guard < 2000 && visited.insert (c).second; ++guard)
+            c = traverser->getNextComponent (c);
+    };
+    walk (root);
+    forEachVisible (root, [&] (juce::Component& c) {
+        if (&c != &root && c.isFocusContainer())
+            walk (c);
+    });
     return visited;
 }
 
@@ -198,12 +209,23 @@ TEST_CASE ("Accessibility inventory: every clickable component on every B-Side p
     rig.editor->getFrame().openOutputPopover();
     sweep ("output settings open");
     rig.editor->getFrame().closeOutputPopover();
+    // The Save window (6b.6), opened by the top bar's Save in the factory bank, then with "One tone" chosen.
+    auto& bar = rig.editor->getBar();
+    bar.getActions().saveAs (bar.getSaveButton());
+    REQUIRE (rig.editor->getFrame().isDialogOpen());
+    sweep ("Save window open");
+    auto* window = dynamic_cast<vs::ui::SaveWindow*> (rig.editor->getFrame().getDialog());
+    REQUIRE (window != nullptr);
+    window->chooseWhat (vs::ui::model::SaveWhat::Tone);
+    sweep ("Save window, one tone");
+    window->cancel();
+    CHECK_FALSE (rig.editor->getFrame().isDialogOpen());
 
     INFO (counts.clickable << " clickable components, " << counts.containers << " containers, " << counts.displays << " displays, " << counts.targets
                            << " keyboard targets");
     CHECK (counts.targets > 300);
     CHECK (counts.nameBlocks > 30);
-    for (const char* name : { "Slider", "SegmentedSwitch", "Toggle", "KeyboardStrip", "ProgramGrid", "ChipStrip", "ToneSourceSwitch", "PartSwitch", "Button", "GraphHandle" })
+    for (const char* name : { "Slider", "SegmentedSwitch", "Toggle", "KeyboardStrip", "ProgramGrid", "ChipStrip", "ToneSourceSwitch", "PartSwitch", "RadioButton", "TextEditor", "Button", "GraphHandle" })
     {
         bool found = false;
         for (const auto& t : counts.targetTypes)

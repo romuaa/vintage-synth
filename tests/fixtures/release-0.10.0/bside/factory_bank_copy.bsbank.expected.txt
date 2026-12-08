@@ -1,0 +1,1442 @@
+plugin	bside
+kind	bank
+file.bankName	Factory
+file.bankAuthor	Exitium
+file.programs	64
+slot	0	Init	Init	Exitium
+slot	1	Moving Pulse	Lead	Exitium
+slotTable	1	lower	0	bside-table 1
+slotTable	1	lower	1	[wave1]
+slotTable	1	lower	2	    wave pulse+gate +0 ticks 8
+slotTable	1	lower	3	vib:
+slotTable	1	lower	4	    pitch +0.2 ticks 3
+slotTable	1	lower	5	    pitch -0.2 ticks 3
+slotTable	1	lower	6	    jump vib
+slotTable	1	lower	7	release:
+slotTable	1	lower	8	    gate off
+slotTable	1	lower	9	    end
+slotTable	1	lower	10	[pulse1]
+slotTable	1	lower	11	    set 768
+slotTable	1	lower	12	    pingpong 768 3328 40
+slot	2	Synced Climb	Lead	Exitium
+slotTable	2	lower	0	bside-table 1
+slotTable	2	lower	1	[wave2]
+slotTable	2	lower	2	    wave saw+gate+sync +3 ticks 2
+slotTable	2	lower	3	up:
+slotTable	2	lower	4	    pitch +4 ticks 2
+slotTable	2	lower	5	    pitch +5 ticks 2
+slotTable	2	lower	6	    pitch +6 ticks 2
+slotTable	2	lower	7	    pitch +7 ticks 2
+slotTable	2	lower	8	    pitch +8 ticks 2
+slotTable	2	lower	9	    pitch +9 ticks 2
+slotTable	2	lower	10	    pitch +10 ticks 2
+slotTable	2	lower	11	    pitch +11 ticks 2
+slotTable	2	lower	12	    pitch +12 ticks 2
+slotTable	2	lower	13	    pitch +13 ticks 2
+slotTable	2	lower	14	    pitch +14 ticks 2
+slotTable	2	lower	15	    pitch +15 ticks 2
+slotTable	2	lower	16	    pitch +16 ticks 2
+slotTable	2	lower	17	    pitch +17 ticks 2
+slotTable	2	lower	18	    pitch +18 ticks 2
+slotTable	2	lower	19	    pitch +19 ticks 2
+slotTable	2	lower	20	    pitch +20 ticks 2
+slotTable	2	lower	21	    pitch +21 ticks 2
+slotTable	2	lower	22	    pitch +22 ticks 2
+slotTable	2	lower	23	    pitch +23 ticks 2
+slotTable	2	lower	24	    pitch +24 ticks 2
+slotTable	2	lower	25	    pitch +23 ticks 2
+slotTable	2	lower	26	    pitch +22 ticks 2
+slotTable	2	lower	27	    pitch +21 ticks 2
+slotTable	2	lower	28	    pitch +20 ticks 2
+slotTable	2	lower	29	    pitch +19 ticks 2
+slotTable	2	lower	30	    pitch +18 ticks 2
+slotTable	2	lower	31	    pitch +17 ticks 2
+slotTable	2	lower	32	    pitch +16 ticks 2
+slotTable	2	lower	33	    pitch +15 ticks 2
+slotTable	2	lower	34	    pitch +14 ticks 2
+slotTable	2	lower	35	    pitch +13 ticks 2
+slotTable	2	lower	36	    pitch +12 ticks 2
+slotTable	2	lower	37	    pitch +11 ticks 2
+slotTable	2	lower	38	    pitch +10 ticks 2
+slotTable	2	lower	39	    pitch +9 ticks 2
+slotTable	2	lower	40	    pitch +8 ticks 2
+slotTable	2	lower	41	    pitch +7 ticks 2
+slotTable	2	lower	42	    pitch +6 ticks 2
+slotTable	2	lower	43	    pitch +5 ticks 2
+slotTable	2	lower	44	    pitch +4 ticks 2
+slotTable	2	lower	45	    jump up
+slotTable	2	lower	46	release:
+slotTable	2	lower	47	    gate off
+slotTable	2	lower	48	    end
+slot	3	Glass Ring	Lead	Exitium
+slotTable	3	lower	0	bside-table 1
+slotTable	3	lower	1	[wave1]
+slotTable	3	lower	2	    wave tri+gate+ring +0 ticks 10
+slotTable	3	lower	3	    wave tri+gate +0
+slotTable	3	lower	4	    end
+slotTable	3	lower	5	[wave3]
+slotTable	3	lower	6	    wave tri +10.5 ticks 3
+slotTable	3	lower	7	    pitch +8.5 ticks 3
+slotTable	3	lower	8	    pitch +6.5 ticks 4
+slotTable	3	lower	9	    end
+slot	4	Closing Door	Bass	Exitium
+slotTable	4	lower	0	bside-table 1
+slotTable	4	lower	1	[filter]
+slotTable	4	lower	2	    sweep -75 x20
+slotTable	4	lower	3	    end
+slot	5	Blip Bass	Bass	Exitium
+slotTable	5	lower	0	bside-table 1
+slotTable	5	lower	1	[wave1]
+slotTable	5	lower	2	    wave pulse+gate +12 ticks 2
+slotTable	5	lower	3	    pitch +0
+slotTable	5	lower	4	    end
+slotTable	5	lower	5	[pulse1]
+slotTable	5	lower	6	    set 512
+slot	6	Major Steps	Arpeggio	Exitium
+slotTable	6	lower	0	bside-table 1
+slotTable	6	lower	1	[wave1]
+slotTable	6	lower	2	    wave pulse+gate +0 ticks 0
+slotTable	6	lower	3	loop:
+slotTable	6	lower	4	    pitch +0
+slotTable	6	lower	5	    pitch +4
+slotTable	6	lower	6	    pitch +7
+slotTable	6	lower	7	    pitch +12
+slotTable	6	lower	8	    pitch +7
+slotTable	6	lower	9	    pitch +4
+slotTable	6	lower	10	    jump loop
+slotTable	6	lower	11	release:
+slotTable	6	lower	12	    gate off
+slotTable	6	lower	13	    end
+slotTable	6	lower	14	[pulse1]
+slotTable	6	lower	15	    set 25%
+slot	7	Minor Steps	Arpeggio	Exitium
+slotTable	7	lower	0	bside-table 1
+slotTable	7	lower	1	[wave1]
+slotTable	7	lower	2	    wave pulse+gate +0 ticks 0
+slotTable	7	lower	3	loop:
+slotTable	7	lower	4	    pitch +0
+slotTable	7	lower	5	    pitch +3
+slotTable	7	lower	6	    pitch +7
+slotTable	7	lower	7	    pitch +10
+slotTable	7	lower	8	    pitch +12
+slotTable	7	lower	9	    pitch +10
+slotTable	7	lower	10	    pitch +7
+slotTable	7	lower	11	    pitch +3
+slotTable	7	lower	12	    jump loop
+slotTable	7	lower	13	release:
+slotTable	7	lower	14	    gate off
+slotTable	7	lower	15	    end
+slotTable	7	lower	16	[pulse1]
+slotTable	7	lower	17	    set 640
+slotTable	7	lower	18	    pingpong 640 3200 128
+slot	8	Short Kick	Percussion	Exitium
+slotTable	8	lower	0	bside-table 1
+slotTable	8	lower	1	[restart]
+slotTable	8	lower	2	mode classic
+slotTable	8	lower	3	lead 2
+slotTable	8	lower	4	[wave1]
+slotTable	8	lower	5	    adsr 0 8 0 8, wave noise+gate =C7
+slotTable	8	lower	6	    wave tri+gate =55
+slotTable	8	lower	7	    wave tri+gate =43
+slotTable	8	lower	8	    wave tri+gate =36
+slotTable	8	lower	9	    wave tri+gate =33
+slotTable	8	lower	10	    wave tri+gate =31
+slotTable	8	lower	11	    wave tri+gate =29
+slotTable	8	lower	12	    wave tri+gate =28
+slotTable	8	lower	13	    wave tri+gate =27 ticks 255
+slotTable	8	lower	14	    end
+slotTable	8	lower	15	[wave2]
+slotTable	8	lower	16	    adsr 0 8 0 8, wave noise+gate =C7
+slotTable	8	lower	17	    wave tri+gate =55
+slotTable	8	lower	18	    wave tri+gate =43
+slotTable	8	lower	19	    wave tri+gate =36
+slotTable	8	lower	20	    wave tri+gate =33
+slotTable	8	lower	21	    wave tri+gate =31
+slotTable	8	lower	22	    wave tri+gate =29
+slotTable	8	lower	23	    wave tri+gate =28
+slotTable	8	lower	24	    wave tri+gate =27 ticks 255
+slotTable	8	lower	25	    end
+slot	9	Dry Snare	Percussion	Exitium
+slotTable	9	lower	0	bside-table 1
+slotTable	9	lower	1	[restart]
+slotTable	9	lower	2	mode classic
+slotTable	9	lower	3	lead 2
+slotTable	9	lower	4	[wave1]
+slotTable	9	lower	5	    adsr 0 7 0 7, wave noise+gate =D7
+slotTable	9	lower	6	    wave pulse+gate =G3
+slotTable	9	lower	7	    wave noise+gate =C7
+slotTable	9	lower	8	    wave pulse+gate =E3
+slotTable	9	lower	9	    wave noise+gate =B6 ticks 6
+slotTable	9	lower	10	    wave noise =B6
+slotTable	9	lower	11	    end
+slotTable	9	lower	12	[wave2]
+slotTable	9	lower	13	    adsr 0 7 0 7, wave noise+gate =D7
+slotTable	9	lower	14	    wave pulse+gate =G3
+slotTable	9	lower	15	    wave noise+gate =C7
+slotTable	9	lower	16	    wave pulse+gate =E3
+slotTable	9	lower	17	    wave noise+gate =B6 ticks 6
+slotTable	9	lower	18	    wave noise =B6
+slotTable	9	lower	19	    end
+slotTable	9	lower	20	[pulse1]
+slotTable	9	lower	21	    set 1536
+slotTable	9	lower	22	[pulse2]
+slotTable	9	lower	23	    set 1536
+slot	10	Tick Hat	Percussion	Exitium
+slotTable	10	lower	0	bside-table 1
+slotTable	10	lower	1	[restart]
+slotTable	10	lower	2	mode off
+slotTable	10	lower	3	[wave1]
+slotTable	10	lower	4	    adsr 0 6 0 6, wave noise+gate =E7
+slotTable	10	lower	5	    end
+slotTable	10	lower	6	[wave2]
+slotTable	10	lower	7	    adsr 0 6 0 6, wave noise+gate =E7
+slotTable	10	lower	8	    end
+slotTable	10	lower	9	[wave3]
+slotTable	10	lower	10	    adsr 0 6 0 6, wave noise+gate =E7
+slotTable	10	lower	11	    end
+slot	11	Slow Saw Pad	Pad	Exitium
+slot	12	Shared Chord Pad	Pad	Exitium
+slot	13	Band Sweep	Sound FX	Exitium
+slotTable	13	lower	0	bside-table 1
+slotTable	13	lower	1	[filter]
+slotTable	13	lower	2	    route 1, mode bp, res 10, cutoff 100
+slotTable	13	lower	3	    sweep +16 x120
+slotTable	13	lower	4	    end
+slot	14	Pulse Over Pad	Dual	Exitium
+slotTable	14	lower	0	bside-table 1
+slotTable	14	lower	1	[wave1]
+slotTable	14	lower	2	    wave pulse+gate +0 ticks 15
+slotTable	14	lower	3	vib:
+slotTable	14	lower	4	    pitch +0.2 ticks 2
+slotTable	14	lower	5	    pitch -0.2 ticks 2
+slotTable	14	lower	6	    jump vib
+slotTable	14	lower	7	release:
+slotTable	14	lower	8	    gate off
+slotTable	14	lower	9	    end
+slotTable	14	lower	10	[pulse1]
+slotTable	14	lower	11	    set 768
+slotTable	14	lower	12	    pingpong 768 3328 40
+slot	15	Bass And Lead	Split	Exitium
+slotTable	15	lower	0	bside-table 1
+slotTable	15	lower	1	[filter]
+slotTable	15	lower	2	    sweep -75 x20
+slotTable	15	lower	3	    end
+slotTable	15	upper	0	bside-table 1
+slotTable	15	upper	1	[wave1]
+slotTable	15	upper	2	    wave pulse+gate +0 ticks 15
+slotTable	15	upper	3	vib:
+slotTable	15	upper	4	    pitch +0.2 ticks 2
+slotTable	15	upper	5	    pitch -0.2 ticks 2
+slotTable	15	upper	6	    jump vib
+slotTable	15	upper	7	release:
+slotTable	15	upper	8	    gate off
+slotTable	15	upper	9	    end
+slotTable	15	upper	10	[pulse1]
+slotTable	15	upper	11	    set 768
+slotTable	15	upper	12	    pingpong 768 3328 40
+slot	16	Noise Edge Lead	Lead	Exitium
+slotTable	16	lower	0	bside-table 1
+slotTable	16	lower	1	[restart]
+slotTable	16	lower	2	mode classic
+slotTable	16	lower	3	lead 2
+slotTable	16	lower	4	[wave1]
+slotTable	16	lower	5	    adsr 0 0 a 8, wave noise+gate =A6
+slotTable	16	lower	6	    wave pulse+gate +0
+slotTable	16	lower	7	    end
+slotTable	16	lower	8	[pulse1]
+slotTable	16	lower	9	    set 1024
+slotTable	16	lower	10	    sweep +48 x40
+slotTable	16	lower	11	    end
+slot	17	Warm Saw Lead	Lead	Exitium
+slotTable	17	lower	0	bside-table 1
+slotTable	17	lower	1	[wave1]
+slotTable	17	lower	2	    adsr 1 9 a 9, wave saw+gate +0 ticks 8
+slotTable	17	lower	3	vib:
+slotTable	17	lower	4	    pitch +0.13
+slotTable	17	lower	5	    pitch +0.26
+slotTable	17	lower	6	    pitch +0.13
+slotTable	17	lower	7	    pitch +0
+slotTable	17	lower	8	    pitch -0.13
+slotTable	17	lower	9	    pitch -0.26
+slotTable	17	lower	10	    pitch -0.13
+slotTable	17	lower	11	    pitch +0
+slotTable	17	lower	12	    jump vib
+slot	18	Hollow Triangle	Lead	Exitium
+slotTable	18	lower	0	bside-table 1
+slotTable	18	lower	1	[wave1]
+slotTable	18	lower	2	    adsr 0 0 f 2, wave tri+gate +0 ticks 3
+slotTable	18	lower	3	vib:
+slotTable	18	lower	4	    pitch +0.07
+slotTable	18	lower	5	    pitch +0.14
+slotTable	18	lower	6	    pitch +0.07
+slotTable	18	lower	7	    pitch +0
+slotTable	18	lower	8	    pitch -0.07
+slotTable	18	lower	9	    pitch -0.14
+slotTable	18	lower	10	    pitch -0.07
+slotTable	18	lower	11	    pitch +0
+slotTable	18	lower	12	    jump vib
+slot	19	Short Pluck	Lead	Exitium
+slotTable	19	lower	0	bside-table 1
+slotTable	19	lower	1	[wave1]
+slotTable	19	lower	2	    adsr 0 9 0 0, wave pulse+gate +0
+slotTable	19	lower	3	    end
+slotTable	19	lower	4	[pulse1]
+slotTable	19	lower	5	    set 2048
+slotTable	19	lower	6	    end
+slot	20	Bright Filter Lead	Lead	Exitium
+slotTable	20	lower	0	bside-table 1
+slotTable	20	lower	1	[restart]
+slotTable	20	lower	2	mode classic
+slotTable	20	lower	3	lead 2
+slotTable	20	lower	4	[wave1]
+slotTable	20	lower	5	    adsr 0 0 a 7, wave pulse+gate +0
+slotTable	20	lower	6	    end
+slotTable	20	lower	7	[pulse1]
+slotTable	20	lower	8	    set 1024
+slotTable	20	lower	9	    sweep +32 x60
+slotTable	20	lower	10	    end
+slotTable	20	lower	11	[filter]
+slotTable	20	lower	12	    sweep -64 x6
+slotTable	20	lower	13	    end
+slot	21	Mixed Wave Lead	Lead	Exitium
+slotTable	21	lower	0	bside-table 1
+slotTable	21	lower	1	[wave1]
+slotTable	21	lower	2	    adsr 0 a a 5, wave tri+pulse+gate +0 ticks 6
+slotTable	21	lower	3	vib:
+slotTable	21	lower	4	    pitch +0.07
+slotTable	21	lower	5	    pitch +0.14
+slotTable	21	lower	6	    pitch +0.07
+slotTable	21	lower	7	    pitch +0
+slotTable	21	lower	8	    pitch -0.07
+slotTable	21	lower	9	    pitch -0.14
+slotTable	21	lower	10	    pitch -0.07
+slotTable	21	lower	11	    pitch +0
+slotTable	21	lower	12	    jump vib
+slotTable	21	lower	13	[pulse1]
+slotTable	21	lower	14	    set 1024
+slotTable	21	lower	15	    sweep +64 x20
+slotTable	21	lower	16	    end
+slot	22	Ring Sync Lead	Lead	Exitium
+slotTable	22	lower	0	bside-table 1
+slotTable	22	lower	1	[restart]
+slotTable	22	lower	2	mode classic
+slotTable	22	lower	3	lead 2
+slotTable	22	lower	4	[wave1]
+slotTable	22	lower	5	    adsr 7 8 f 8, wave tri+sync+ring+gate +19
+slotTable	22	lower	6	    pitch +17
+slotTable	22	lower	7	    pitch +15
+slotTable	22	lower	8	    pitch +13
+slotTable	22	lower	9	    pitch +12
+slotTable	22	lower	10	    end
+slot	23	Flicker Octave	Lead	Exitium
+slotTable	23	lower	0	bside-table 1
+slotTable	23	lower	1	[wave1]
+slotTable	23	lower	2	    adsr 0 7 e 7, wave pulse+gate +0
+slotTable	23	lower	3	flip:
+slotTable	23	lower	4	    pitch +12
+slotTable	23	lower	5	    pitch +0
+slotTable	23	lower	6	    jump flip
+slotTable	23	lower	7	[pulse1]
+slotTable	23	lower	8	    set 512
+slotTable	23	lower	9	    pingpong 512 2048 64
+slot	24	Ring Square Lead	Lead	Exitium
+slotTable	24	lower	0	bside-table 1
+slotTable	24	lower	1	[wave1]
+slotTable	24	lower	2	    adsr 0 9 a 9, wave tri+pulse+ring+gate +0
+slotTable	24	lower	3	    end
+slotTable	24	lower	4	[pulse1]
+slotTable	24	lower	5	    set 1024
+slotTable	24	lower	6	    pingpong 512 2560 48
+slot	25	Narrow Band Lead	Lead	Exitium
+slotTable	25	lower	0	bside-table 1
+slotTable	25	lower	1	[wave1]
+slotTable	25	lower	2	    adsr 4 8 f 9, wave pulse+gate +0
+slotTable	25	lower	3	    end
+slotTable	25	lower	4	[wave2]
+slotTable	25	lower	5	    adsr 4 8 f 9, wave pulse+gate +0
+slotTable	25	lower	6	    end
+slotTable	25	lower	7	[pulse1]
+slotTable	25	lower	8	    set 1536
+slotTable	25	lower	9	    end
+slotTable	25	lower	10	[pulse2]
+slotTable	25	lower	11	    set 1536
+slotTable	25	lower	12	    end
+slotTable	25	lower	13	[filter]
+slotTable	25	lower	14	    route 12, mode bp, res 10
+slotTable	25	lower	15	    sweep +8 x40
+slotTable	25	lower	16	    end
+slot	26	Scoop Pulse	Lead	Exitium
+slotTable	26	lower	0	bside-table 1
+slotTable	26	lower	1	[restart]
+slotTable	26	lower	2	mode classic
+slotTable	26	lower	3	lead 2
+slotTable	26	lower	4	[wave1]
+slotTable	26	lower	5	    adsr 0 8 8 9, wave noise+gate =C7
+slotTable	26	lower	6	    wave pulse+gate -12
+slotTable	26	lower	7	    pitch -8
+slotTable	26	lower	8	    pitch -6
+slotTable	26	lower	9	    pitch -4
+slotTable	26	lower	10	    pitch -3
+slotTable	26	lower	11	    pitch -2
+slotTable	26	lower	12	    pitch -1
+slotTable	26	lower	13	    pitch +0
+slotTable	26	lower	14	    end
+slotTable	26	lower	15	[pulse1]
+slotTable	26	lower	16	    set 1024
+slotTable	26	lower	17	    pingpong 1024 3072 64
+slot	27	Thump Bass	Bass	Exitium
+slotTable	27	lower	0	bside-table 1
+slotTable	27	lower	1	[restart]
+slotTable	27	lower	2	mode classic
+slotTable	27	lower	3	lead 2
+slotTable	27	lower	4	[wave1]
+slotTable	27	lower	5	    adsr 0 0 a 8, wave tri+gate +0
+slotTable	27	lower	6	    wave noise+gate =C6
+slotTable	27	lower	7	    wave pulse+gate +0
+slotTable	27	lower	8	    end
+slotTable	27	lower	9	[pulse1]
+slotTable	27	lower	10	    set 1024
+slotTable	27	lower	11	    sweep +48 x40
+slotTable	27	lower	12	    end
+slot	28	Sweep Pulse Bass	Bass	Exitium
+slotTable	28	lower	0	bside-table 1
+slotTable	28	lower	1	[restart]
+slotTable	28	lower	2	mode classic
+slotTable	28	lower	3	lead 2
+slotTable	28	lower	4	[wave1]
+slotTable	28	lower	5	    adsr 0 9 8 9, wave pulse+gate +0
+slotTable	28	lower	6	    end
+slotTable	28	lower	7	[pulse1]
+slotTable	28	lower	8	    set 1040
+slotTable	28	lower	9	    pingpong 1040 1900 48
+slot	29	Rubber Bass	Bass	Exitium
+slotTable	29	lower	0	bside-table 1
+slotTable	29	lower	1	[restart]
+slotTable	29	lower	2	mode classic
+slotTable	29	lower	3	lead 2
+slotTable	29	lower	4	[wave1]
+slotTable	29	lower	5	    adsr 0 9 c 6, wave test+gate +0
+slotTable	29	lower	6	    wave noise+gate =C6
+slotTable	29	lower	7	    wave pulse+gate +0
+slotTable	29	lower	8	    end
+slotTable	29	lower	9	[pulse1]
+slotTable	29	lower	10	    set 1248
+slotTable	29	lower	11	    sweep +32 x30
+slotTable	29	lower	12	    end
+slotTable	29	lower	13	[filter]
+slotTable	29	lower	14	    sweep +80 x4
+slotTable	29	lower	15	    sweep -40 x16
+slotTable	29	lower	16	    end
+slot	30	Octave Hop Bass	Bass	Exitium
+slotTable	30	lower	0	bside-table 1
+slotTable	30	lower	1	[restart]
+slotTable	30	lower	2	mode classic
+slotTable	30	lower	3	lead 2
+slotTable	30	lower	4	[wave1]
+slotTable	30	lower	5	    adsr 0 9 7 2, wave pulse+gate +0
+slotTable	30	lower	6	hop:
+slotTable	30	lower	7	    pitch -12
+slotTable	30	lower	8	    pitch +0
+slotTable	30	lower	9	    jump hop
+slotTable	30	lower	10	[pulse1]
+slotTable	30	lower	11	    set 1024
+slotTable	30	lower	12	    sweep +16 x60
+slotTable	30	lower	13	    end
+slot	31	Round Saw Bass	Bass	Exitium
+slot	32	Sync Growl Bass	Bass	Exitium
+slotTable	32	lower	0	bside-table 1
+slotTable	32	lower	1	[wave2]
+slotTable	32	lower	2	    adsr 0 a a 4, wave saw+sync+gate +19
+slotTable	32	lower	3	    pitch +18
+slotTable	32	lower	4	    pitch +17
+slotTable	32	lower	5	    pitch +16
+slotTable	32	lower	6	    pitch +15
+slotTable	32	lower	7	    pitch +14
+slotTable	32	lower	8	    pitch +13
+slotTable	32	lower	9	    pitch +12
+slotTable	32	lower	10	    pitch +11
+slotTable	32	lower	11	    pitch +10
+slotTable	32	lower	12	    pitch +9
+slotTable	32	lower	13	    pitch +8
+slotTable	32	lower	14	    pitch +7
+slotTable	32	lower	15	    end
+slot	33	Ring Bass	Bass	Exitium
+slotTable	33	lower	0	bside-table 1
+slotTable	33	lower	1	[wave1]
+slotTable	33	lower	2	    adsr 0 9 a 8, wave tri+pulse+ring+gate +0
+slotTable	33	lower	3	    end
+slotTable	33	lower	4	[pulse1]
+slotTable	33	lower	5	    set 1536
+slotTable	33	lower	6	    sweep -48 x16
+slotTable	33	lower	7	    end
+slotTable	33	lower	8	[filter]
+slotTable	33	lower	9	    route 1, mode lp, res 15, cutoff 1200
+slotTable	33	lower	10	    sweep -60 x14
+slotTable	33	lower	11	    end
+slot	34	Sub Triangle Bass	Bass	Exitium
+slotTable	34	lower	0	bside-table 1
+slotTable	34	lower	1	[wave1]
+slotTable	34	lower	2	    adsr 0 0 f 2, wave noise+gate =C6
+slotTable	34	lower	3	    wave tri+gate +0
+slotTable	34	lower	4	    end
+slot	35	Open Major Steps	Arpeggio	Exitium
+slotTable	35	lower	0	bside-table 1
+slotTable	35	lower	1	[wave1]
+slotTable	35	lower	2	    wave saw+gate +0 ticks 0
+slotTable	35	lower	3	loop:
+slotTable	35	lower	4	    pitch +0
+slotTable	35	lower	5	    pitch +5
+slotTable	35	lower	6	    pitch +9
+slotTable	35	lower	7	    jump loop
+slotTable	35	lower	8	release:
+slotTable	35	lower	9	    gate off
+slotTable	35	lower	10	    end
+slot	36	Minor Seventh Steps	Arpeggio	Exitium
+slotTable	36	lower	0	bside-table 1
+slotTable	36	lower	1	[wave1]
+slotTable	36	lower	2	    wave pulse+gate +0 ticks 0
+slotTable	36	lower	3	loop:
+slotTable	36	lower	4	    pitch +0
+slotTable	36	lower	5	    pitch +3
+slotTable	36	lower	6	    pitch +7
+slotTable	36	lower	7	    pitch +10
+slotTable	36	lower	8	    jump loop
+slotTable	36	lower	9	release:
+slotTable	36	lower	10	    gate off
+slotTable	36	lower	11	    end
+slotTable	36	lower	12	[pulse1]
+slotTable	36	lower	13	    set 1024
+slotTable	36	lower	14	    pingpong 1024 2560 64
+slot	37	Filtered Chord	Arpeggio	Exitium
+slotTable	37	lower	0	bside-table 1
+slotTable	37	lower	1	[wave1]
+slotTable	37	lower	2	    wave pulse+gate +0 ticks 0
+slotTable	37	lower	3	loop:
+slotTable	37	lower	4	    pitch +0
+slotTable	37	lower	5	    pitch +4
+slotTable	37	lower	6	    pitch +7
+slotTable	37	lower	7	    jump loop
+slotTable	37	lower	8	release:
+slotTable	37	lower	9	    gate off
+slotTable	37	lower	10	    end
+slotTable	37	lower	11	[pulse1]
+slotTable	37	lower	12	    set 1536
+slotTable	37	lower	13	    end
+slotTable	37	lower	14	[filter]
+slotTable	37	lower	15	    route 1, mode lp, res 15, cutoff 1300
+slotTable	37	lower	16	    sweep -40 x20
+slotTable	37	lower	17	    end
+slot	38	Fifth Stab	Arpeggio	Exitium
+slotTable	38	lower	0	bside-table 1
+slotTable	38	lower	1	[wave1]
+slotTable	38	lower	2	    wave noise+gate =C7
+slotTable	38	lower	3	    wave pulse+gate +0 ticks 0
+slotTable	38	lower	4	loop:
+slotTable	38	lower	5	    pitch +0
+slotTable	38	lower	6	    pitch +7
+slotTable	38	lower	7	    jump loop
+slotTable	38	lower	8	release:
+slotTable	38	lower	9	    gate off
+slotTable	38	lower	10	    end
+slotTable	38	lower	11	[pulse1]
+slotTable	38	lower	12	    set 2048
+slotTable	38	lower	13	    end
+slot	39	Shifting Chord	Arpeggio	Exitium
+slotTable	39	lower	0	bside-table 1
+slotTable	39	lower	1	[wave1]
+slotTable	39	lower	2	    wave pulse+gate +0
+slotTable	39	lower	3	loop:
+slotTable	39	lower	4	    pitch +3
+slotTable	39	lower	5	    pitch +7
+slotTable	39	lower	6	    wave saw+gate +0
+slotTable	39	lower	7	    pitch +3
+slotTable	39	lower	8	    pitch +7
+slotTable	39	lower	9	    wave pulse+gate +0
+slotTable	39	lower	10	    jump loop
+slotTable	39	lower	11	release:
+slotTable	39	lower	12	    gate off
+slotTable	39	lower	13	    end
+slotTable	39	lower	14	[pulse1]
+slotTable	39	lower	15	    set 2048
+slotTable	39	lower	16	    end
+slot	40	Suspended Steps	Arpeggio	Exitium
+slotTable	40	lower	0	bside-table 1
+slotTable	40	lower	1	[wave1]
+slotTable	40	lower	2	    wave pulse+gate +0 ticks 0
+slotTable	40	lower	3	loop:
+slotTable	40	lower	4	    pitch +0
+slotTable	40	lower	5	    pitch +5
+slotTable	40	lower	6	    pitch +7
+slotTable	40	lower	7	    jump loop
+slotTable	40	lower	8	release:
+slotTable	40	lower	9	    gate off
+slotTable	40	lower	10	    end
+slotTable	40	lower	11	[pulse1]
+slotTable	40	lower	12	    set 25%
+slot	41	Major Seventh Steps	Arpeggio	Exitium
+slotTable	41	lower	0	bside-table 1
+slotTable	41	lower	1	[wave1]
+slotTable	41	lower	2	    wave saw+gate +0 ticks 0
+slotTable	41	lower	3	loop:
+slotTable	41	lower	4	    pitch +0
+slotTable	41	lower	5	    pitch +4
+slotTable	41	lower	6	    pitch +7
+slotTable	41	lower	7	    pitch +11
+slotTable	41	lower	8	    jump loop
+slotTable	41	lower	9	release:
+slotTable	41	lower	10	    gate off
+slotTable	41	lower	11	    end
+slot	42	Square Kick	Percussion	Exitium
+slotTable	42	lower	0	bside-table 1
+slotTable	42	lower	1	[restart]
+slotTable	42	lower	2	mode phase
+slotTable	42	lower	3	lead 2
+slotTable	42	lower	4	[wave1]
+slotTable	42	lower	5	    adsr 0 0 f 5, wave noise+gate =81
+slotTable	42	lower	6	    wave pulse+gate =52
+slotTable	42	lower	7	    wave pulse+gate =47
+slotTable	42	lower	8	    wave pulse+gate =43
+slotTable	42	lower	9	    wave pulse+gate =40
+slotTable	42	lower	10	    wave pulse =38
+slotTable	42	lower	11	    end
+slotTable	42	lower	12	[wave2]
+slotTable	42	lower	13	    adsr 0 0 f 5, wave noise+gate =81
+slotTable	42	lower	14	    wave pulse+gate =52
+slotTable	42	lower	15	    wave pulse+gate =47
+slotTable	42	lower	16	    wave pulse+gate =43
+slotTable	42	lower	17	    wave pulse+gate =40
+slotTable	42	lower	18	    wave pulse =38
+slotTable	42	lower	19	    end
+slotTable	42	lower	20	[pulse1]
+slotTable	42	lower	21	    set 2048
+slotTable	42	lower	22	    end
+slotTable	42	lower	23	[pulse2]
+slotTable	42	lower	24	    set 2048
+slotTable	42	lower	25	    end
+slot	43	Falling Noise Snare	Percussion	Exitium
+slotTable	43	lower	0	bside-table 1
+slotTable	43	lower	1	[restart]
+slotTable	43	lower	2	mode phase
+slotTable	43	lower	3	lead 2
+slotTable	43	lower	4	[wave1]
+slotTable	43	lower	5	    adsr 0 7 0 7, wave noise+gate =G7 ticks 2
+slotTable	43	lower	6	    pitch =F#7 ticks 2
+slotTable	43	lower	7	    pitch =F7 ticks 2
+slotTable	43	lower	8	    pitch =E7 ticks 2
+slotTable	43	lower	9	    wave noise =D#7 ticks 2
+slotTable	43	lower	10	    pitch =D7 ticks 2
+slotTable	43	lower	11	    pitch =C#7
+slotTable	43	lower	12	    end
+slotTable	43	lower	13	[wave2]
+slotTable	43	lower	14	    adsr 0 7 0 7, wave noise+gate =G7 ticks 2
+slotTable	43	lower	15	    pitch =F#7 ticks 2
+slotTable	43	lower	16	    pitch =F7 ticks 2
+slotTable	43	lower	17	    pitch =E7 ticks 2
+slotTable	43	lower	18	    wave noise =D#7 ticks 2
+slotTable	43	lower	19	    pitch =D7 ticks 2
+slotTable	43	lower	20	    pitch =C#7
+slotTable	43	lower	21	    end
+slot	44	Body Snare	Percussion	Exitium
+slotTable	44	lower	0	bside-table 1
+slotTable	44	lower	1	[restart]
+slotTable	44	lower	2	mode phase
+slotTable	44	lower	3	lead 2
+slotTable	44	lower	4	[wave1]
+slotTable	44	lower	5	    adsr 0 0 f 8, wave tri+gate =A5
+slotTable	44	lower	6	    wave noise+gate =C7
+slotTable	44	lower	7	    wave pulse+gate =D4
+slotTable	44	lower	8	    wave noise+gate =B6
+slotTable	44	lower	9	    wave pulse+gate =C4
+slotTable	44	lower	10	    wave noise =B6
+slotTable	44	lower	11	    wave tri =G3 ticks 3
+slotTable	44	lower	12	    end
+slotTable	44	lower	13	[wave2]
+slotTable	44	lower	14	    adsr 0 0 f 8, wave tri+gate =A5
+slotTable	44	lower	15	    wave noise+gate =C7
+slotTable	44	lower	16	    wave pulse+gate =D4
+slotTable	44	lower	17	    wave noise+gate =B6
+slotTable	44	lower	18	    wave pulse+gate =C4
+slotTable	44	lower	19	    wave noise =B6
+slotTable	44	lower	20	    wave tri =G3 ticks 3
+slotTable	44	lower	21	    end
+slotTable	44	lower	22	[pulse1]
+slotTable	44	lower	23	    set 2048
+slotTable	44	lower	24	    end
+slotTable	44	lower	25	[pulse2]
+slotTable	44	lower	26	    set 2048
+slotTable	44	lower	27	    end
+slot	45	Key Tom	Percussion	Exitium
+slotTable	45	lower	0	bside-table 1
+slotTable	45	lower	1	[restart]
+slotTable	45	lower	2	mode phase
+slotTable	45	lower	3	lead 2
+slotTable	45	lower	4	[wave1]
+slotTable	45	lower	5	    adsr 0 0 f 7, wave noise+gate =C7
+slotTable	45	lower	6	    wave tri+gate +24
+slotTable	45	lower	7	    pitch +16
+slotTable	45	lower	8	    pitch +10
+slotTable	45	lower	9	    wave tri +6
+slotTable	45	lower	10	    pitch +3
+slotTable	45	lower	11	    pitch +1
+slotTable	45	lower	12	    pitch +0
+slotTable	45	lower	13	    end
+slotTable	45	lower	14	[wave2]
+slotTable	45	lower	15	    adsr 0 0 f 7, wave noise+gate =C7
+slotTable	45	lower	16	    wave tri+gate +24
+slotTable	45	lower	17	    pitch +16
+slotTable	45	lower	18	    pitch +10
+slotTable	45	lower	19	    wave tri +6
+slotTable	45	lower	20	    pitch +3
+slotTable	45	lower	21	    pitch +1
+slotTable	45	lower	22	    pitch +0
+slotTable	45	lower	23	    end
+slot	46	Open Hat	Percussion	Exitium
+slotTable	46	lower	0	bside-table 1
+slotTable	46	lower	1	[restart]
+slotTable	46	lower	2	mode phase
+slotTable	46	lower	3	lead 2
+slotTable	46	lower	4	[wave1]
+slotTable	46	lower	5	    adsr 0 0 f 9, wave noise+gate =F7
+slotTable	46	lower	6	    wave noise =F7
+slotTable	46	lower	7	    end
+slotTable	46	lower	8	[wave2]
+slotTable	46	lower	9	    adsr 0 0 f 9, wave noise+gate =F7
+slotTable	46	lower	10	    wave noise =F7
+slotTable	46	lower	11	    end
+slotTable	46	lower	12	[wave3]
+slotTable	46	lower	13	    adsr 0 0 f 9, wave noise+gate =F7
+slotTable	46	lower	14	    wave noise =F7
+slotTable	46	lower	15	    end
+slot	47	Rattle Snare	Percussion	Exitium
+slotTable	47	lower	0	bside-table 1
+slotTable	47	lower	1	[restart]
+slotTable	47	lower	2	mode phase
+slotTable	47	lower	3	lead 2
+slotTable	47	lower	4	[wave1]
+slotTable	47	lower	5	    adsr 0 0 f 5, wave noise+gate =C7
+slotTable	47	lower	6	    wave pulse+gate =G5
+slotTable	47	lower	7	    wave noise+gate =B6
+slotTable	47	lower	8	    wave pulse+gate =F5
+slotTable	47	lower	9	    wave noise+gate =A6
+slotTable	47	lower	10	    wave pulse+gate =D5
+slotTable	47	lower	11	    wave noise =G6 ticks 4
+slotTable	47	lower	12	    end
+slotTable	47	lower	13	[wave2]
+slotTable	47	lower	14	    adsr 0 0 f 5, wave noise+gate =C7
+slotTable	47	lower	15	    wave pulse+gate =G5
+slotTable	47	lower	16	    wave noise+gate =B6
+slotTable	47	lower	17	    wave pulse+gate =F5
+slotTable	47	lower	18	    wave noise+gate =A6
+slotTable	47	lower	19	    wave pulse+gate =D5
+slotTable	47	lower	20	    wave noise =G6 ticks 4
+slotTable	47	lower	21	    end
+slotTable	47	lower	22	[pulse1]
+slotTable	47	lower	23	    set 2048
+slotTable	47	lower	24	    end
+slotTable	47	lower	25	[pulse2]
+slotTable	47	lower	26	    set 2048
+slotTable	47	lower	27	    end
+slot	48	Swept Snare	Percussion	Exitium
+slotTable	48	lower	0	bside-table 1
+slotTable	48	lower	1	[restart]
+slotTable	48	lower	2	mode phase
+slotTable	48	lower	3	lead 2
+slotTable	48	lower	4	[wave1]
+slotTable	48	lower	5	    adsr 0 0 f 8, wave noise+gate =C7
+slotTable	48	lower	6	    wave pulse+gate =E4
+slotTable	48	lower	7	    wave noise =A6 ticks 8
+slotTable	48	lower	8	    end
+slotTable	48	lower	9	[wave2]
+slotTable	48	lower	10	    adsr 0 0 f 8, wave noise+gate =C7
+slotTable	48	lower	11	    wave pulse+gate =E4
+slotTable	48	lower	12	    wave noise =A6 ticks 8
+slotTable	48	lower	13	    end
+slotTable	48	lower	14	[pulse1]
+slotTable	48	lower	15	    set 2048
+slotTable	48	lower	16	    end
+slotTable	48	lower	17	[pulse2]
+slotTable	48	lower	18	    set 2048
+slotTable	48	lower	19	    end
+slotTable	48	lower	20	[filter]
+slotTable	48	lower	21	    route 12, mode lp, res 15, cutoff 1800
+slotTable	48	lower	22	    sweep -128 x10
+slotTable	48	lower	23	    end
+slot	49	Shimmer Cymbal	Percussion	Exitium
+slotTable	49	lower	0	bside-table 1
+slotTable	49	lower	1	[restart]
+slotTable	49	lower	2	mode phase
+slotTable	49	lower	3	lead 2
+slotTable	49	lower	4	[wave1]
+slotTable	49	lower	5	    adsr 0 0 f 8, wave noise+gate =C7
+slotTable	49	lower	6	    pitch =F#7
+slotTable	49	lower	7	    pitch =B7
+slotTable	49	lower	8	    pitch =C7
+slotTable	49	lower	9	    pitch =F#7
+slotTable	49	lower	10	    pitch =B7
+slotTable	49	lower	11	    pitch =C7
+slotTable	49	lower	12	    pitch =F#7
+slotTable	49	lower	13	    wave noise =B7
+slotTable	49	lower	14	    pitch =C7
+slotTable	49	lower	15	    pitch =F#7
+slotTable	49	lower	16	    pitch =B7
+slotTable	49	lower	17	    pitch =C7
+slotTable	49	lower	18	    pitch =F#7
+slotTable	49	lower	19	    end
+slotTable	49	lower	20	[wave2]
+slotTable	49	lower	21	    adsr 0 0 f 8, wave noise+gate =F#7
+slotTable	49	lower	22	    pitch =B7
+slotTable	49	lower	23	    pitch =C7
+slotTable	49	lower	24	    pitch =F#7
+slotTable	49	lower	25	    pitch =B7
+slotTable	49	lower	26	    pitch =C7
+slotTable	49	lower	27	    pitch =F#7
+slotTable	49	lower	28	    pitch =B7
+slotTable	49	lower	29	    wave noise =C7
+slotTable	49	lower	30	    pitch =F#7
+slotTable	49	lower	31	    pitch =B7
+slotTable	49	lower	32	    pitch =C7
+slotTable	49	lower	33	    pitch =F#7
+slotTable	49	lower	34	    pitch =B7
+slotTable	49	lower	35	    end
+slotTable	49	lower	36	[wave3]
+slotTable	49	lower	37	    adsr 0 0 f 8, wave noise+gate =B7
+slotTable	49	lower	38	    pitch =C7
+slotTable	49	lower	39	    pitch =F#7
+slotTable	49	lower	40	    pitch =B7
+slotTable	49	lower	41	    pitch =C7
+slotTable	49	lower	42	    pitch =F#7
+slotTable	49	lower	43	    pitch =B7
+slotTable	49	lower	44	    pitch =C7
+slotTable	49	lower	45	    wave noise =F#7
+slotTable	49	lower	46	    pitch =B7
+slotTable	49	lower	47	    pitch =C7
+slotTable	49	lower	48	    pitch =F#7
+slotTable	49	lower	49	    pitch =B7
+slotTable	49	lower	50	    pitch =C7
+slotTable	49	lower	51	    end
+slot	50	Rim Click	Percussion	Exitium
+slotTable	50	lower	0	bside-table 1
+slotTable	50	lower	1	[restart]
+slotTable	50	lower	2	mode phase
+slotTable	50	lower	3	lead 2
+slotTable	50	lower	4	[wave1]
+slotTable	50	lower	5	    adsr 0 3 0 3, wave pulse+gate =C6
+slotTable	50	lower	6	    wave noise+gate =C7
+slotTable	50	lower	7	    wave pulse =C6
+slotTable	50	lower	8	    end
+slotTable	50	lower	9	[wave2]
+slotTable	50	lower	10	    adsr 0 3 0 3, wave pulse+gate =C6
+slotTable	50	lower	11	    wave noise+gate =C7
+slotTable	50	lower	12	    wave pulse =C6
+slotTable	50	lower	13	    end
+slotTable	50	lower	14	[pulse1]
+slotTable	50	lower	15	    set 512
+slotTable	50	lower	16	    end
+slotTable	50	lower	17	[pulse2]
+slotTable	50	lower	18	    set 512
+slotTable	50	lower	19	    end
+slot	51	Slow Pulse Pad	Pad	Exitium
+slotTable	51	lower	0	bside-table 1
+slotTable	51	lower	1	[wave1]
+slotTable	51	lower	2	    wave pulse+gate +0 ticks 25
+slotTable	51	lower	3	vib:
+slotTable	51	lower	4	    pitch +0.10 ticks 2
+slotTable	51	lower	5	    pitch +0.20 ticks 2
+slotTable	51	lower	6	    pitch +0.10 ticks 2
+slotTable	51	lower	7	    pitch +0.00 ticks 2
+slotTable	51	lower	8	    pitch -0.10 ticks 2
+slotTable	51	lower	9	    pitch -0.20 ticks 2
+slotTable	51	lower	10	    pitch -0.10 ticks 2
+slotTable	51	lower	11	    pitch +0.00 ticks 2
+slotTable	51	lower	12	    jump vib
+slotTable	51	lower	13	release:
+slotTable	51	lower	14	    gate off
+slotTable	51	lower	15	    end
+slotTable	51	lower	16	[pulse1]
+slotTable	51	lower	17	    set 600
+slotTable	51	lower	18	    pingpong 600 2300 16
+slotTable	51	lower	19	[pulse2]
+slotTable	51	lower	20	    set 2300
+slotTable	51	lower	21	    pingpong 600 2300 16
+slot	52	Filter Swell Pad	Pad	Exitium
+slotTable	52	lower	0	bside-table 1
+slotTable	52	lower	1	[filter]
+slotTable	52	lower	2	    route 12, mode lp, res 15, cutoff 400
+slotTable	52	lower	3	    sweep +8 x100
+slotTable	52	lower	4	    end
+slot	53	Soft Triangle Pad	Pad	Exitium
+slot	54	Mixed Wave Pad	Pad	Exitium
+slotTable	54	lower	0	bside-table 1
+slotTable	54	lower	1	[pulse1]
+slotTable	54	lower	2	    set 1024
+slotTable	54	lower	3	    pingpong 1024 3072 24
+slot	55	Zap Down	Sound FX	Exitium
+slotTable	55	lower	0	bside-table 1
+slotTable	55	lower	1	[wave1]
+slotTable	55	lower	2	    adsr 0 0 f 6, wave pulse+gate +36
+slotTable	55	lower	3	    pitch +33
+slotTable	55	lower	4	    pitch +30
+slotTable	55	lower	5	    pitch +27
+slotTable	55	lower	6	    pitch +24
+slotTable	55	lower	7	    pitch +21
+slotTable	55	lower	8	    pitch +18
+slotTable	55	lower	9	    pitch +15
+slotTable	55	lower	10	    pitch +12
+slotTable	55	lower	11	    pitch +9
+slotTable	55	lower	12	    pitch +6
+slotTable	55	lower	13	    pitch +3
+slotTable	55	lower	14	    pitch +0
+slotTable	55	lower	15	    pitch -3
+slotTable	55	lower	16	    pitch -6
+slotTable	55	lower	17	    pitch -9
+slotTable	55	lower	18	    pitch -12
+slotTable	55	lower	19	    pitch -15
+slotTable	55	lower	20	    pitch -18
+slotTable	55	lower	21	    pitch -21
+slotTable	55	lower	22	    pitch -24
+slotTable	55	lower	23	    end
+slot	56	Siren Loop	Sound FX	Exitium
+slotTable	56	lower	0	bside-table 1
+slotTable	56	lower	1	[wave1]
+slotTable	56	lower	2	    wave tri+gate +0
+slotTable	56	lower	3	loop:
+slotTable	56	lower	4	    pitch +1
+slotTable	56	lower	5	    pitch +2
+slotTable	56	lower	6	    pitch +3
+slotTable	56	lower	7	    pitch +4
+slotTable	56	lower	8	    pitch +5
+slotTable	56	lower	9	    pitch +6
+slotTable	56	lower	10	    pitch +7
+slotTable	56	lower	11	    pitch +8
+slotTable	56	lower	12	    pitch +9
+slotTable	56	lower	13	    pitch +10
+slotTable	56	lower	14	    pitch +11
+slotTable	56	lower	15	    pitch +12
+slotTable	56	lower	16	    pitch +11
+slotTable	56	lower	17	    pitch +10
+slotTable	56	lower	18	    pitch +9
+slotTable	56	lower	19	    pitch +8
+slotTable	56	lower	20	    pitch +7
+slotTable	56	lower	21	    pitch +6
+slotTable	56	lower	22	    pitch +5
+slotTable	56	lower	23	    pitch +4
+slotTable	56	lower	24	    pitch +3
+slotTable	56	lower	25	    pitch +2
+slotTable	56	lower	26	    pitch +1
+slotTable	56	lower	27	    pitch +0
+slotTable	56	lower	28	    jump loop
+slotTable	56	lower	29	release:
+slotTable	56	lower	30	    gate off
+slotTable	56	lower	31	    end
+slot	57	Wind Gust	Sound FX	Exitium
+slotTable	57	lower	0	bside-table 1
+slotTable	57	lower	1	[filter]
+slotTable	57	lower	2	    route 1, mode bp, res 12, cutoff 300
+slotTable	57	lower	3	loop:
+slotTable	57	lower	4	    sweep +24 x40
+slotTable	57	lower	5	    sweep -24 x40
+slotTable	57	lower	6	    jump loop
+slot	58	Data Chatter	Sound FX	Exitium
+slotTable	58	lower	0	bside-table 1
+slotTable	58	lower	1	[wave1]
+slotTable	58	lower	2	    wave pulse+gate =C5
+slotTable	58	lower	3	loop:
+slotTable	58	lower	4	    pitch =G7
+slotTable	58	lower	5	    pitch =D6
+slotTable	58	lower	6	    pitch =A7
+slotTable	58	lower	7	    pitch =E5
+slotTable	58	lower	8	    pitch =B6
+slotTable	58	lower	9	    pitch =F#5
+slotTable	58	lower	10	    pitch =C#7
+slotTable	58	lower	11	    pitch =C5
+slotTable	58	lower	12	    jump loop
+slotTable	58	lower	13	release:
+slotTable	58	lower	14	    gate off
+slotTable	58	lower	15	    end
+slotTable	58	lower	16	[pulse1]
+slotTable	58	lower	17	    set 1632
+slotTable	58	lower	18	    end
+slot	59	Low Blast	Sound FX	Exitium
+slotTable	59	lower	0	bside-table 1
+slotTable	59	lower	1	[wave1]
+slotTable	59	lower	2	    adsr 0 0 f c, wave noise+gate =C5
+slotTable	59	lower	3	    pitch =58
+slotTable	59	lower	4	    pitch =56
+slotTable	59	lower	5	    pitch =54
+slotTable	59	lower	6	    pitch =52
+slotTable	59	lower	7	    pitch =50
+slotTable	59	lower	8	    pitch =48
+slotTable	59	lower	9	    pitch =46
+slotTable	59	lower	10	    pitch =44
+slotTable	59	lower	11	    pitch =42
+slotTable	59	lower	12	    pitch =40
+slotTable	59	lower	13	    pitch =38
+slotTable	59	lower	14	    pitch =36
+slotTable	59	lower	15	    pitch =34
+slotTable	59	lower	16	    pitch =32
+slotTable	59	lower	17	    pitch =30
+slotTable	59	lower	18	    end
+slotTable	59	lower	19	[filter]
+slotTable	59	lower	20	    route 1, mode lp, res 4, cutoff 1500
+slotTable	59	lower	21	    sweep -40 x30
+slotTable	59	lower	22	    end
+slot	60	Octave Stack	Dual	Exitium
+slotTable	60	upper	0	bside-table 1
+slotTable	60	upper	1	[wave1]
+slotTable	60	upper	2	    adsr 0 9 a 9, wave pulse+gate +0 ticks 10
+slotTable	60	upper	3	vib:
+slotTable	60	upper	4	    pitch +0.10
+slotTable	60	upper	5	    pitch +0.20
+slotTable	60	upper	6	    pitch +0.10
+slotTable	60	upper	7	    pitch +0.00
+slotTable	60	upper	8	    pitch -0.10
+slotTable	60	upper	9	    pitch -0.20
+slotTable	60	upper	10	    pitch -0.10
+slotTable	60	upper	11	    pitch +0.00
+slotTable	60	upper	12	    jump vib
+slotTable	60	upper	13	release:
+slotTable	60	upper	14	    gate off
+slotTable	60	upper	15	    end
+slotTable	60	upper	16	[pulse1]
+slotTable	60	upper	17	    set 1024
+slotTable	60	upper	18	    pingpong 1024 2560 48
+slot	61	Chord Shimmer	Dual	Exitium
+slotTable	61	upper	0	bside-table 1
+slotTable	61	upper	1	[wave1]
+slotTable	61	upper	2	    adsr 0 0 a 8, wave pulse+gate +12
+slotTable	61	upper	3	flip:
+slotTable	61	upper	4	    pitch +24
+slotTable	61	upper	5	    pitch +12
+slotTable	61	upper	6	    jump flip
+slotTable	61	upper	7	release:
+slotTable	61	upper	8	    gate off
+slotTable	61	upper	9	    end
+slotTable	61	upper	10	[pulse1]
+slotTable	61	upper	11	    set 25%
+slot	62	Kick And Snare	Split	Exitium
+slotTable	62	lower	0	bside-table 1
+slotTable	62	lower	1	[restart]
+slotTable	62	lower	2	mode phase
+slotTable	62	lower	3	lead 2
+slotTable	62	lower	4	[wave1]
+slotTable	62	lower	5	    adsr 0 0 f 5, wave noise+gate =81
+slotTable	62	lower	6	    wave pulse+gate =52
+slotTable	62	lower	7	    wave pulse+gate =47
+slotTable	62	lower	8	    wave pulse+gate =43
+slotTable	62	lower	9	    wave pulse+gate =40
+slotTable	62	lower	10	    wave pulse =38
+slotTable	62	lower	11	    end
+slotTable	62	lower	12	[wave2]
+slotTable	62	lower	13	    adsr 0 0 f 5, wave noise+gate =81
+slotTable	62	lower	14	    wave pulse+gate =52
+slotTable	62	lower	15	    wave pulse+gate =47
+slotTable	62	lower	16	    wave pulse+gate =43
+slotTable	62	lower	17	    wave pulse+gate =40
+slotTable	62	lower	18	    wave pulse =38
+slotTable	62	lower	19	    end
+slotTable	62	lower	20	[pulse1]
+slotTable	62	lower	21	    set 2048
+slotTable	62	lower	22	    end
+slotTable	62	lower	23	[pulse2]
+slotTable	62	lower	24	    set 2048
+slotTable	62	lower	25	    end
+slotTable	62	upper	0	bside-table 1
+slotTable	62	upper	1	[restart]
+slotTable	62	upper	2	mode phase
+slotTable	62	upper	3	lead 2
+slotTable	62	upper	4	[wave1]
+slotTable	62	upper	5	    adsr 0 0 f 8, wave tri+gate =A5
+slotTable	62	upper	6	    wave noise+gate =C7
+slotTable	62	upper	7	    wave pulse+gate =D4
+slotTable	62	upper	8	    wave noise+gate =B6
+slotTable	62	upper	9	    wave pulse+gate =C4
+slotTable	62	upper	10	    wave noise =B6
+slotTable	62	upper	11	    wave tri =G3 ticks 3
+slotTable	62	upper	12	    end
+slotTable	62	upper	13	[wave2]
+slotTable	62	upper	14	    adsr 0 0 f 8, wave tri+gate =A5
+slotTable	62	upper	15	    wave noise+gate =C7
+slotTable	62	upper	16	    wave pulse+gate =D4
+slotTable	62	upper	17	    wave noise+gate =B6
+slotTable	62	upper	18	    wave pulse+gate =C4
+slotTable	62	upper	19	    wave noise =B6
+slotTable	62	upper	20	    wave tri =G3 ticks 3
+slotTable	62	upper	21	    end
+slotTable	62	upper	22	[pulse1]
+slotTable	62	upper	23	    set 2048
+slotTable	62	upper	24	    end
+slotTable	62	upper	25	[pulse2]
+slotTable	62	upper	26	    set 2048
+slotTable	62	upper	27	    end
+slot	63	Bass And Chords	Split	Exitium
+slotTable	63	lower	0	bside-table 1
+slotTable	63	lower	1	[wave1]
+slotTable	63	lower	2	    adsr 0 0 a 8, wave tri+gate +0
+slotTable	63	lower	3	    wave noise+gate =C6
+slotTable	63	lower	4	    wave pulse+gate +0
+slotTable	63	lower	5	    end
+slotTable	63	lower	6	[pulse1]
+slotTable	63	lower	7	    set 1024
+slotTable	63	lower	8	    sweep +48 x40
+slotTable	63	lower	9	    end
+slotTable	63	upper	0	bside-table 1
+slotTable	63	upper	1	[wave1]
+slotTable	63	upper	2	    wave pulse+gate +0 ticks 0
+slotTable	63	upper	3	loop:
+slotTable	63	upper	4	    pitch +0
+slotTable	63	upper	5	    pitch +4
+slotTable	63	upper	6	    pitch +7
+slotTable	63	upper	7	    jump loop
+slotTable	63	upper	8	release:
+slotTable	63	upper	9	    gate off
+slotTable	63	upper	10	    end
+slotTable	63	upper	11	[pulse1]
+slotTable	63	upper	12	    set 1536
+slotTable	63	upper	13	    end
+slotTable	63	upper	14	[filter]
+slotTable	63	upper	15	    route 1, mode lp, res 15, cutoff 1300
+slotTable	63	upper	16	    sweep -40 x20
+slotTable	63	upper	17	    end
+managerSlotValues	0	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	0	Init	Init	Exitium
+managerSlotValues	1	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40a00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44bb8000 40400000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 3e6d9168 3f800000 40000000 00000000 bfc00000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	1	Moving Pulse	Lead	Exitium
+managerSlotValues	2	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40000000 00000000 00000000 42480000 00000000 00000000 41700000 40a00000 3f800000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44d48000 40000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 400ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	2	Synced Climb	Lead	Exitium
+managerSlotValues	3	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 41000000 41300000 40e00000 00000000 3f800000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 4089999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	3	Glass Ring	Lead	Exitium
+managerSlotValues	4	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 40e00000 41200000 40800000 00000000 00000000 3f800000 40400000 c1400000 00000000 42200000 00000000 40e00000 41200000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44e10000 41100000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 3f19999a 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bf99999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	4	Closing Door	Bass	Exitium
+managerSlotValues	5	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 40c00000 41400000 40400000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3fcccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	5	Blip Bass	Bass	Exitium
+managerSlotValues	6	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44e10000 40000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 40000000 42480000 3f800000 3f800000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bfa66666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	6	Major Steps	Arpeggio	Exitium
+managerSlotValues	7	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44e10000 40000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 40000000 42480000 40000000 3f800000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c00ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	7	Minor Steps	Arpeggio	Exitium
+managerSlotValues	8	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 40000000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40c00000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	8	Short Kick	Percussion	Exitium
+managerSlotValues	9	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 40000000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 404ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	9	Dry Snare	Percussion	Exitium
+managerSlotValues	10	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 43fa0000 40000000 40400000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 402ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	10	Tick Hat	Percussion	Exitium
+managerSlotValues	11	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 c1600000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 3f800000 40000000 00000000 00000000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 3f800000 40000000 00000000 41600000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 3f800000 00000000 44610000 40a00000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0466666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	11	Slow Saw Pad	Pad	Exitium
+managerSlotValues	12	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 41000000 00000000 41400000 41100000 00000000 00000000 3f800000 40400000 00000000 40e00000 420c0000 41000000 00000000 41400000 41100000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44898000 40c00000 3f800000 00000000 3f800000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c019999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	12	Shared Chord Pad	Pad	Exitium
+managerSlotValues	13	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 40a00000 00000000 41700000 41300000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 41200000 40000000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 402ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	13	Band Sweep	Sound FX	Exitium
+managerSlotValues	14	c0bffffe 3f800000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40a00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44bb8000 40400000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 bf19999a c0f00000 40000000 00000000 c1200000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 3f800000 40000000 00000000 41200000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44610000 40800000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 3f19999a c0f00000 00000000
+managerSlotMeta	14	Pulse Over Pad	Dual	Exitium
+managerSlotValues	15	c0bffffe 40000000 425c0000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 40e00000 41200000 40800000 00000000 00000000 3f800000 40400000 c1400000 00000000 42200000 00000000 40e00000 41200000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44e10000 41100000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 3f19999a 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40a00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44bb8000 40400000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 3e99999a 3f800000 40000000 00000000 c0800000 00000000
+managerSlotMeta	15	Bass And Lead	Split	Exitium
+managerSlotValues	16	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 41000000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3f800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	16	Noise Edge Lead	Lead	Exitium
+managerSlotValues	17	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44bb8000 40400000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40966666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	17	Warm Saw Lead	Lead	Exitium
+managerSlotValues	18	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40000000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 400ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	18	Hollow Triangle	Lead	Exitium
+managerSlotValues	19	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 41100000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 4019999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	19	Short Pluck	Lead	Exitium
+managerSlotValues	20	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 447a0000 41700000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 3f000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bf666666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	20	Bright Filter Lead	Lead	Exitium
+managerSlotValues	21	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40c00000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	21	Mixed Wave Lead	Lead	Exitium
+managerSlotValues	22	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 3f800000 3f800000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3fcccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	22	Ring Sync Lead	Lead	Exitium
+managerSlotValues	23	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bfe66666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	23	Flicker Octave	Lead	Exitium
+managerSlotValues	24	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40c00000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 3f800000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 c1400000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 409ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	24	Ring Square Lead	Lead	Exitium
+managerSlotValues	25	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 43fa0000 00000000 40000000 42480000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3f666666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	25	Narrow Band Lead	Lead	Exitium
+managerSlotValues	26	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40266666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	26	Scoop Pulse	Lead	Exitium
+managerSlotValues	27	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3e4ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	27	Thump Bass	Bass	Exitium
+managerSlotValues	28	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bf4ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	28	Sweep Pulse Bass	Bass	Exitium
+managerSlotValues	29	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44200000 41700000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 3ecccccd 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0466666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	29	Rubber Bass	Bass	Exitium
+managerSlotValues	30	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bf19999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	30	Octave Hop Bass	Bass	Exitium
+managerSlotValues	31	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 41100000 00000000 41100000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 445c0000 41300000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40466666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	31	Round Saw Bass	Bass	Exitium
+managerSlotValues	32	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 3f800000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44af0000 40c00000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40066666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	32	Sync Growl Bass	Bass	Exitium
+managerSlotValues	33	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40c00000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 3f800000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 41400000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40133333 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	33	Ring Bass	Bass	Exitium
+managerSlotValues	34	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40000000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	34	Sub Triangle Bass	Bass	Exitium
+managerSlotValues	35	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 4019999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	35	Open Major Steps	Arpeggio	Exitium
+managerSlotValues	36	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c059999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	36	Minor Seventh Steps	Arpeggio	Exitium
+managerSlotValues	37	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c00ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	37	Filtered Chord	Arpeggio	Exitium
+managerSlotValues	38	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0666666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	38	Fifth Stab	Arpeggio	Exitium
+managerSlotValues	39	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44bb8000 41000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bfc00000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	39	Shifting Chord	Arpeggio	Exitium
+managerSlotValues	40	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 bf99999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	40	Suspended Steps	Arpeggio	Exitium
+managerSlotValues	41	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 4019999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	41	Major Seventh Steps	Arpeggio	Exitium
+managerSlotValues	42	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3f666666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	42	Square Kick	Percussion	Exitium
+managerSlotValues	43	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 4019999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	43	Falling Noise Snare	Percussion	Exitium
+managerSlotValues	44	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3f666666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	44	Body Snare	Percussion	Exitium
+managerSlotValues	45	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3fa66666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	45	Key Tom	Percussion	Exitium
+managerSlotValues	46	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44bb8000 40000000 40400000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40100000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	46	Open Hat	Percussion	Exitium
+managerSlotValues	47	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3e99999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	47	Rattle Snare	Percussion	Exitium
+managerSlotValues	48	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c059999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	48	Swept Snare	Percussion	Exitium
+managerSlotValues	49	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44610000 00000000 40400000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40900000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	49	Shimmer Cymbal	Percussion	Exitium
+managerSlotValues	50	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3fb33333 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	50	Rim Click	Percussion	Exitium
+managerSlotValues	51	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 00000000 40400000 00000000 41000000 42480000 41100000 00000000 41400000 41100000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c10b3333 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	51	Slow Pulse Pad	Pad	Exitium
+managerSlotValues	52	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 00000000 00000000 42480000 41000000 00000000 41400000 41200000 00000000 00000000 3f800000 40000000 00000000 40e00000 42480000 41000000 00000000 41400000 41200000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0b66666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	52	Filter Swell Pad	Pad	Exitium
+managerSlotValues	53	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 40e00000 41000000 40c00000 41100000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 4079999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	53	Soft Triangle Pad	Pad	Exitium
+managerSlotValues	54	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40e00000 00000000 00000000 42480000 41000000 00000000 41400000 41100000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0066666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	54	Mixed Wave Pad	Pad	Exitium
+managerSlotValues	55	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c1080000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	55	Zap Down	Sound FX	Exitium
+managerSlotValues	56	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c06ccccd 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	56	Siren Loop	Sound FX	Exitium
+managerSlotValues	57	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 41100000 00000000 41700000 41300000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 40000000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 40066666 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	57	Wind Gust	Sound FX	Exitium
+managerSlotValues	58	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c1600000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	58	Data Chatter	Sound FX	Exitium
+managerSlotValues	59	c0bffffe 00000000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 41400000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c0f33333 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 00000000
+managerSlotMeta	59	Low Blast	Sound FX	Exitium
+managerSlotValues	60	c0bffffe 3f800000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40000000 c1400000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44610000 41000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 becccccd c0a9999a 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 3ecccccd c0b33333 00000000
+managerSlotMeta	60	Octave Stack	Dual	Exitium
+managerSlotValues	61	c0bffffe 3f800000 42700000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 3f800000 00000000 00000000 42480000 40e00000 41000000 40a00000 41100000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 be99999a 40533333 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 3e99999a c0b66666 00000000
+managerSlotMeta	61	Chord Shimmer	Dual	Exitium
+managerSlotValues	62	c0bffffe 40000000 42400000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3f666666 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 40800000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 3f800000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 3f666666 00000000
+managerSlotMeta	62	Kick And Snare	Split	Exitium
+managerSlotValues	63	c0bffffe 40000000 425c0000 00000000 00000000 3f000000 3f5ca44b 3ebca1af 3e99999a 3f800000 00000000 3f013e83 3f000000 3dcccccc 00000000 00000000 40000000 40400000 42480000 42480000 00000000 42f00000 00000000 3f800000 41800000 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 00000000 00000000 3f4ccccd 3f800000 bf800000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 00000000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 40000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 00000000 40400000 00000000 00000000 42480000 00000000 00000000 41700000 40800000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 00000000 00000000 42480000 00000000 00000000 41700000 40c00000 00000000 00000000 3f800000 00000000 44800000 00000000 3f800000 00000000 00000000 00000000 42480000 41700000 00000000 00000000 00000000 00000000 42480000 3f800000 40000000 00000000 00000000 42c80000 3f000000 00000000 40b00000 3e99999a 00000000 3f800000 3e99999a 00000000 00000000 40000000 00000000 c1380000 00000000
+managerSlotMeta	63	Bass And Chords	Split	Exitium
+name	Init
+category	Init
+author	Exitium
+modified	0
+detached	0
+currentIndex	0
+bankStatus	User
+bankName	Factory
+isFactoryBank	0
+param	master.volume	-5.99999905	0xc0bffffe
+param	key.mode	0	0x00000000
+param	key.split_point	60	0x42700000
+param	mix.balance	0	0x00000000
+param	fx.chorus.mode	0	0x00000000
+param	fx.chorus.mix	0.5	0x3f000000
+param	fx.delay.time	0.861881912	0x3f5ca44b
+param	fx.delay.feedback	0.368421048	0x3ebca1af
+param	fx.delay.damping	0.300000012	0x3e99999a
+param	fx.delay.ping_pong	1	0x3f800000
+param	fx.delay.level	0	0x00000000
+param	fx.reverb.decay	0.504860103	0x3f013e83
+param	fx.reverb.damping	0.5	0x3f000000
+param	fx.reverb.predelay	0.099999994	0x3dcccccc
+param	fx.reverb.level	0	0x00000000
+param	arp.mode	0	0x00000000
+param	arp.target	2	0x40000000
+param	arp.rate	3	0x40400000
+param	arp.swing	50	0x42480000
+param	arp.gate	50	0x42480000
+param	arp.hold	0	0x00000000
+param	arp.tempo	120	0x42f00000
+param	arp.pattern	0	0x00000000
+param	arp.octaves	1	0x3f800000
+param	seq.length	16	0x41800000
+param	seq.step01.note	0	0x00000000
+param	seq.step01.type	0	0x00000000
+param	seq.step01.velocity	0.800000012	0x3f4ccccd
+param	seq.step02.note	0	0x00000000
+param	seq.step02.type	0	0x00000000
+param	seq.step02.velocity	0.800000012	0x3f4ccccd
+param	seq.step03.note	0	0x00000000
+param	seq.step03.type	0	0x00000000
+param	seq.step03.velocity	0.800000012	0x3f4ccccd
+param	seq.step04.note	0	0x00000000
+param	seq.step04.type	0	0x00000000
+param	seq.step04.velocity	0.800000012	0x3f4ccccd
+param	seq.step05.note	0	0x00000000
+param	seq.step05.type	0	0x00000000
+param	seq.step05.velocity	0.800000012	0x3f4ccccd
+param	seq.step06.note	0	0x00000000
+param	seq.step06.type	0	0x00000000
+param	seq.step06.velocity	0.800000012	0x3f4ccccd
+param	seq.step07.note	0	0x00000000
+param	seq.step07.type	0	0x00000000
+param	seq.step07.velocity	0.800000012	0x3f4ccccd
+param	seq.step08.note	0	0x00000000
+param	seq.step08.type	0	0x00000000
+param	seq.step08.velocity	0.800000012	0x3f4ccccd
+param	seq.step09.note	0	0x00000000
+param	seq.step09.type	0	0x00000000
+param	seq.step09.velocity	0.800000012	0x3f4ccccd
+param	seq.step10.note	0	0x00000000
+param	seq.step10.type	0	0x00000000
+param	seq.step10.velocity	0.800000012	0x3f4ccccd
+param	seq.step11.note	0	0x00000000
+param	seq.step11.type	0	0x00000000
+param	seq.step11.velocity	0.800000012	0x3f4ccccd
+param	seq.step12.note	0	0x00000000
+param	seq.step12.type	0	0x00000000
+param	seq.step12.velocity	0.800000012	0x3f4ccccd
+param	seq.step13.note	0	0x00000000
+param	seq.step13.type	0	0x00000000
+param	seq.step13.velocity	0.800000012	0x3f4ccccd
+param	seq.step14.note	0	0x00000000
+param	seq.step14.type	0	0x00000000
+param	seq.step14.velocity	0.800000012	0x3f4ccccd
+param	seq.step15.note	0	0x00000000
+param	seq.step15.type	0	0x00000000
+param	seq.step15.velocity	0.800000012	0x3f4ccccd
+param	seq.step16.note	0	0x00000000
+param	seq.step16.type	0	0x00000000
+param	seq.step16.velocity	0.800000012	0x3f4ccccd
+param	master.limiter	1	0x3f800000
+param	master.limiter.ceiling	-0.999999762	0xbf7ffffc
+param	lower.osc1.wave	3	0x40400000
+param	lower.osc1.coarse	0	0x00000000
+param	lower.osc1.fine	0	0x00000000
+param	lower.osc1.pw	50	0x42480000
+param	lower.osc1.attack	0	0x00000000
+param	lower.osc1.decay	0	0x00000000
+param	lower.osc1.sustain	15	0x41700000
+param	lower.osc1.release	6	0x40c00000
+param	lower.osc1.sync	0	0x00000000
+param	lower.osc1.ring	0	0x00000000
+param	lower.osc1.filter	1	0x3f800000
+param	lower.osc2.wave	0	0x00000000
+param	lower.osc2.coarse	0	0x00000000
+param	lower.osc2.fine	0	0x00000000
+param	lower.osc2.pw	50	0x42480000
+param	lower.osc2.attack	0	0x00000000
+param	lower.osc2.decay	0	0x00000000
+param	lower.osc2.sustain	15	0x41700000
+param	lower.osc2.release	6	0x40c00000
+param	lower.osc2.sync	0	0x00000000
+param	lower.osc2.ring	0	0x00000000
+param	lower.osc2.filter	1	0x3f800000
+param	lower.osc3.wave	0	0x00000000
+param	lower.osc3.coarse	0	0x00000000
+param	lower.osc3.fine	0	0x00000000
+param	lower.osc3.pw	50	0x42480000
+param	lower.osc3.attack	0	0x00000000
+param	lower.osc3.decay	0	0x00000000
+param	lower.osc3.sustain	15	0x41700000
+param	lower.osc3.release	6	0x40c00000
+param	lower.osc3.sync	0	0x00000000
+param	lower.osc3.ring	0	0x00000000
+param	lower.osc3.filter	1	0x3f800000
+param	lower.osc3.mute	0	0x00000000
+param	lower.filter.cutoff	1024	0x44800000
+param	lower.filter.resonance	0	0x00000000
+param	lower.filter.mode	1	0x3f800000
+param	lower.filter.key_follow	0	0x00000000
+param	lower.filter.topology	0	0x00000000
+param	lower.chip.model	1	0x3f800000
+param	lower.chip.variation	50	0x42480000
+param	lower.chip.volume	15	0x41700000
+param	lower.chip.resolution	0	0x00000000
+param	lower.chip.volume_dc	0	0x00000000
+param	lower.restart.policy	0	0x00000000
+param	lower.tick.rate	0	0x00000000
+param	lower.tick.free_hz	50	0x42480000
+param	lower.tick.mult	1	0x3f800000
+param	lower.tick.sync	2	0x40000000
+param	lower.macro.pw_offset	0	0x00000000
+param	lower.macro.cutoff_offset	0	0x00000000
+param	lower.macro.sweep_depth	100	0x42c80000
+param	lower.vel.volume	0.5	0x3f000000
+param	lower.vel.cutoff	0	0x00000000
+param	lower.vibrato.rate	5.5	0x40b00000
+param	lower.mod.wheel_vibrato	0.300000012	0x3e99999a
+param	lower.assign.mode	0	0x00000000
+param	lower.assign.unison_voices	1	0x3f800000
+param	lower.unison.detune	0.300000012	0x3e99999a
+param	lower.porta.time	0	0x00000000
+param	lower.porta.mode	0	0x00000000
+param	lower.bend.range	2	0x40000000
+param	lower.mix.pan	0	0x00000000
+param	lower.mix.level	3.57627869e-07	0x34c00000
+param	upper.osc1.wave	3	0x40400000
+param	upper.osc1.coarse	0	0x00000000
+param	upper.osc1.fine	0	0x00000000
+param	upper.osc1.pw	50	0x42480000
+param	upper.osc1.attack	0	0x00000000
+param	upper.osc1.decay	0	0x00000000
+param	upper.osc1.sustain	15	0x41700000
+param	upper.osc1.release	6	0x40c00000
+param	upper.osc1.sync	0	0x00000000
+param	upper.osc1.ring	0	0x00000000
+param	upper.osc1.filter	1	0x3f800000
+param	upper.osc2.wave	0	0x00000000
+param	upper.osc2.coarse	0	0x00000000
+param	upper.osc2.fine	0	0x00000000
+param	upper.osc2.pw	50	0x42480000
+param	upper.osc2.attack	0	0x00000000
+param	upper.osc2.decay	0	0x00000000
+param	upper.osc2.sustain	15	0x41700000
+param	upper.osc2.release	6	0x40c00000
+param	upper.osc2.sync	0	0x00000000
+param	upper.osc2.ring	0	0x00000000
+param	upper.osc2.filter	1	0x3f800000
+param	upper.osc3.wave	0	0x00000000
+param	upper.osc3.coarse	0	0x00000000
+param	upper.osc3.fine	0	0x00000000
+param	upper.osc3.pw	50	0x42480000
+param	upper.osc3.attack	0	0x00000000
+param	upper.osc3.decay	0	0x00000000
+param	upper.osc3.sustain	15	0x41700000
+param	upper.osc3.release	6	0x40c00000
+param	upper.osc3.sync	0	0x00000000
+param	upper.osc3.ring	0	0x00000000
+param	upper.osc3.filter	1	0x3f800000
+param	upper.osc3.mute	0	0x00000000
+param	upper.filter.cutoff	1024	0x44800000
+param	upper.filter.resonance	0	0x00000000
+param	upper.filter.mode	1	0x3f800000
+param	upper.filter.key_follow	0	0x00000000
+param	upper.filter.topology	0	0x00000000
+param	upper.chip.model	1	0x3f800000
+param	upper.chip.variation	50	0x42480000
+param	upper.chip.volume	15	0x41700000
+param	upper.chip.resolution	0	0x00000000
+param	upper.chip.volume_dc	0	0x00000000
+param	upper.restart.policy	0	0x00000000
+param	upper.tick.rate	0	0x00000000
+param	upper.tick.free_hz	50	0x42480000
+param	upper.tick.mult	1	0x3f800000
+param	upper.tick.sync	2	0x40000000
+param	upper.macro.pw_offset	0	0x00000000
+param	upper.macro.cutoff_offset	0	0x00000000
+param	upper.macro.sweep_depth	100	0x42c80000
+param	upper.vel.volume	0.5	0x3f000000
+param	upper.vel.cutoff	0	0x00000000
+param	upper.vibrato.rate	5.5	0x40b00000
+param	upper.mod.wheel_vibrato	0.300000012	0x3e99999a
+param	upper.assign.mode	0	0x00000000
+param	upper.assign.unison_voices	1	0x3f800000
+param	upper.unison.detune	0.300000012	0x3e99999a
+param	upper.porta.time	0	0x00000000
+param	upper.porta.mode	0	0x00000000
+param	upper.bend.range	2	0x40000000
+param	upper.mix.pan	0	0x00000000
+param	upper.mix.level	3.57627869e-07	0x34c00000
+param	chip.clock	0	0x00000000
+tableLines	lower	0
+tableLines	upper	0

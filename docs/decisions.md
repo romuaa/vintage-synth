@@ -107,6 +107,75 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Pull request 69, its CI result and what follows: owner's decisions (2026-12-08)
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | The second CI run for pull request 69 is dispatched ("ci 69"). | Owner. T-23 and T-24 can only be confirmed there. |
+| 2 | Pull request 69 is merged when its run is green ("merge when green"), said twice; the second time after the owner knew that Windows x64 would pass only on a second attempt of the same run. | Owner. |
+| 3 | The Windows x64 job of run 48054224495, which failed on the unstable test T-21 only, is run again alone; no new full run, and the T-21 fix does not go on the branch of pull request 69 (option A of two). | Owner. A whole run costs about an hour; the failure is not in the change. |
+| 4 | T-21 gets its own pull request after the merge of 69. | Follows from 3. |
+| 5 | B-7 is fixed after the merge of 69, in its own pull request, with a review of the locking. | Owner ("after"). |
+
+## T-23 and T-24, tests that failed on Windows and x86_64 only: orchestrator's calls (2026-12-08, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The release 0.10.0 fixture tests compare float parameter values bit for bit on macOS arm64 only, where the fixtures were recorded. Elsewhere a value passes within 2 ulp(M) of the recorded one, M being the larger of the range's two ends in size and ulp(M) the spacing of float there. Everything that is not a float parameter value stays exact everywhere. | The framework's range conversion is one fused multiply-add with Apple Clang and GCC on arm64 and two rounded steps with MSVC and on x86_64 (CI run 48006107833; reproduced on arm64 with contraction switched off, the same 85 lines). The values are not wrong on either side, so the product is not changed. One conversion differs by at most 1 ulp(M) (measured for every proportion and all 23 ranges); the framework keeping an approximately equal old value can add one more. |
+| 2 | The bound is counted at the scale of the parameter's range, not in steps of the value itself. | Near zero one rounding at the range's scale is hundreds of millions of the value's own steps (0 against 3.6e-7 for a level of -24 to 6 dB); a count of the value's steps would have to be so large that it tested nothing. The first brief asked for that and was wrong. |
+| 3 | 2 ulp(M) has no margin and is the largest gap found, not a proven bound; it is not widened in advance, and `tick.free_hz`, whose conversion goes through the maths library, gets no special case. | No gate is loosened beyond what the difference needs. The largest step-wise range is 2047, where the bound is about 2.4e-4: no wrong step, choice or switch can pass. If a platform ever exceeds it, that is a new finding with its own decision. |
+| 4 | A failed save is provoked in the three editor tests by a read-only bank file, not a read-only folder; no test hook was added to the preset manager. The read-only folder stays covered at manager level on macOS and Linux, now also for the store into the bank shown. | A read-only folder does not stop a write on Windows. A read-only file is refused everywhere (a check before writing on macOS and Linux, the system's refusal to replace it on Windows), and an existing test of the same store passed on Windows x64 and ARM64 in the failed run. A real failure is better evidence than an injected one. |
+| 5 | The reviewer's report that the test executables are not built with warnings as errors in CI and in the Linux step is not acted on in this pull request (T-25). | It is older than this change and needs its own check of which targets carry the setting. |
+
+## B-2 step 2 (the editor): calls after the independent review (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | A Save window or discard question whose program was replaced meanwhile closes without doing anything (R25). | The review stored one program's sound under another's name this way. Refreshing the window in place would change what the user is about to confirm under their hands. |
+| 2 | The warning of R19 is a second message after the confirmation, and a confirmation has the whole help row (R26). | Three confirmations were cut off in the one-line help row, and the warning was the part that got lost. A second line would change every page's layout. |
+| 3 | The save folders are created when a save that suggests them starts (R27). The older rule "nothing is created" stays for opening the editor and for loading. | Otherwise a new user's first bank lands in Documents, gets the "outside Banks" warning and is later reported as not found. A folder made at the user's own save is expected. |
+| 4 | A missing or pending bank is named "Factory" wherever the bank shown is named (R28). | The grid shows the factory programs then; a copy named after the missing bank would hold the wrong programs under its name. |
+| 5 | A failed save keeps the window's choices (R29); a program file takes its file's name (R30). | The first saves retyping; the second is R6 as approved, said once more for the Name field. |
+| 6 | The top bar's Init asks the same question as "New blank program"; a second question is not opened while one is open; the right panel's gaps close by a few pixels when its content would overflow. | The implementer's calls, kept: no unprotected route; one question at a time; the alternative to the gaps is a taller panel that changes every page. The owner judges the look at the trial. |
+| 7 | The messages that say nothing was saved are shown in the help row with the label "NOT SAVED", not in an error window; they stay their full 8 seconds whatever is hovered and are announced to a screen reader. Errors (a file that cannot be written) stay windows, now the editor's own, closed with it. | A window for "the program changed" would interrupt for something the user did not do wrong; the third review found the row alone too easy to miss, hence the fixed time and the announcement. The editor's own window can be tested and cannot outlive the editor. |
+| 8 | A session restored while a save's file is being written: the message says the file was written and nothing else changed, never "nothing was saved". | The second would be untrue. |
+| 9 | A reopened Save window whose place is gone has no place chosen and Save disabled until one is chosen. | Switching the place silently is how the restored sound got saved under the old name. |
+| 10 | The program counter that saves compare is advanced in the same locked step as the bank status in a session restore; the save compares it where it captures the sound and again where it checks the bank. | Reading "new program" together with "old bank" gave a wrong error text on a rare timing (a probe: up to 6 in 1500 clicks, then 0). |
+
+## B-2 step 1 (the preset manager's rules): calls after the independent review (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | A save that a host's session restore overtakes (the restore runs on the host's thread while the file is being written) writes its file and then changes nothing else: no bank shown, no link, no name; it returns a message that says so. | The restored session is the newer state. The review showed the manager otherwise calling the session's sound "slot 7 of the new bank, unchanged" and dropping the session's bank. The lock is not held across the file write: a host thread never waits for our disk. |
+| 2 | After a store, the bank in memory is what a reload of its file gives, bit for bit, also for the parameters that are not part of a program (master volume, the limiter). | R2: the grid shows what the bank holds. Before, memory kept the current values of those parameters and the file their defaults (not audible: a program apply never writes them). |
+| 3 | A read-only file is not overwritten by any save. | The write (a temporary file renamed over the target) replaced a read-only file on macOS and dropped its flag; Windows would have refused. Now both refuse, before anything is written. |
+| 4 | A copy of the bank cannot be written onto the file of the bank shown. | The name in memory and the name in the file would differ afterwards. |
+| 5 | A session without preset information (saved before presets existed) restores in no slot. | Its name, "Untitled", is not slot A1's name (R9). Before, it was linked to A1. Same sound. |
+| 6 | While a session's bank is pending, Init keeps the slot and the link survives when the bank is found; while it is missing, the factory rules apply (no store, no rename). | Pending is a user bank that is not read yet; missing shows the factory bank. |
+| 7 | Not fixed here, listed in `TODO.md`: a reopened song in a user bank whose slot was rewritten since (B-5); a save onto a symbolic link (T-16). | Both are behaviour of 0.10.0 and outside the contract; B-5 needs a check that it never marks an untouched song as changed. |
+| 8 | A rename takes the small lock only, never the writer lock (second review). | A host that renames on its own thread while it holds a lock of its own would deadlock against a program apply, which calls the host back under the writer lock (reproduced in a test). The VST3 wrapper never calls the rename, but the manager promises "any thread". |
+| 9 | A save reads the sound under the writer lock (no file access inside it). | Without it a save overtaken by a restore could write a file that mixes two sounds (seen 1 to 6 times in 400 runs). |
+| 10 | No read-only check before a write on Windows; the system's own refusal applies there. | The check asks the file's security descriptor on Windows and says "read-only" when that cannot be read (network shares), which would refuse writable files. **Not verified** until a CI run: that Windows refuses to replace a read-only file. |
+
+## B-2 and T-12, the saving contract (6b.6): orchestrator's calls (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The design note `docs/ui/save-design.md` is the contract by reference (its rules R1 to R22 and its texts); section 6b.6 adds the steps and the gates. | The owner approved that note as written (F34); a second copy of 22 rules would drift from it. |
+| 2 | Two steps: the preset manager's rules first, the editor second. | The manager's rules can be tested without any window, and they alone already stop a factory slot from looking overwritten; the editor step then only changes what the user is shown and asked. |
+| 3 | The fixtures of release 0.10.0 are written by the release's code (tag `v0.10.0` built with the dependencies pinned at that tag), not by loading the shipped binaries in a host. | Program, tone and bank files are written from the editor, which no host API reaches; the tag is the source the release names in its `SOURCE.txt`. Each fixture carries what the release itself read back. |
+| 4 | A program that is in no slot still reports slot 0 to the host. | The host's program list needs an index, and it is so today for a session whose bank is missing. With R5 to R7 this state becomes common: a host shows slot 1's name beside a program from a file. To look at with B-3 (a host does not resend a program it believes is current). |
+| 5 | The question before discarding a changed program (R24, F35) covers Init and the three ways of loading a bank file only. Choosing another program in the grid or the menus, loading a program file or a tone file and a host's program change replace the sound without a question, as before. | The owner asked for Init and bug B-4. A question on every program change would stop browsing sounds after any edit; a program or tone file is one sound the user picked by name. The owner can widen it at the trial. |
+
+## T-15, a program apply that throws: judgement calls (2026-12-07, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | After an exception inside a program apply, a state restore or a table change, the hold on the parameters ends and the audio reads what was written so far: a partly applied set, until the next apply. | The alternative was a hold that never ends: the audio stays on the old values for good and user edits are no longer seen as edits. No known code of ours throws there. |
+| 2 | The exception is not caught: it propagates as before. | Hiding it would hide a defect. |
+| 3 | One catch-all exists, in the destructor of the scope that ends a parameter's change gesture, and only on the path where an exception is already propagating. | A second exception from a gesture listener at that moment would end the process (`std::terminate`); the first exception still propagates, so nothing is hidden. |
+| 4 | The same scope rule covers the "apply in progress" counter and each parameter's change gesture, which the task did not name. | Both had the same hole (found by the implementer and by the independent review): edits looked like preset writes for good; the host saw "begin edit" without "end edit". |
+
 ## T-14, the workflow cleanup: orchestrator's calls (2026-12-07, all review)
 
 | # | Call | Reason |
@@ -332,6 +401,8 @@ Asked after S4b merged; the outline they refine is `docs/architecture.md` 8.11.
 | F31 | Release 0.10.0: the install test, the release text, publishing, the two dependency pull requests. | **"ok"** to the install of both plugins from the macOS zips by their `INSTALL.txt` alone, to both plugins loading in the owner's macOS host and a Vintage session or program saved with 0.9.0 still loading, and to the release text; **"publish"** (2026-12-04): the orchestrator published the draft, tag `v0.10.0` at `1497c88`. B-Side's identity is frozen from now on. **"hold"** for the dependency pull requests 62 (JUCE submodule) and 63 (two CI actions): they are taken after the release, 62 with the full local gate and one CI run. |
 | F32 | How are tasks tracked? | **In `TODO.md`** (owner, 2026-12-04): three lists, features (additions to functionality), bugs (reported problems, an active list for the latest release only) and generic tasks (dependency updates, refactoring, cleanup), every item Todo, In progress or Done; it is the project's task management and a rule in `CLAUDE.md` says it is always kept up to date. Orchestrator's calls **(review)**: item IDs `F-n`, `B-n`, `T-n`; a column for the plugin; Done items are removed at the next release; open bugs are rechecked at each release and carried over only if still present; the space bar starting the host's transport (owner: "ok for now") is listed as bug B-1. |
 | F33 | The release's name; the space bar item; the order of work after 0.10.0. | **The release is named "Exitium Synths & FX"** (owner, 2026-12-05; it starts with the company name, is short enough to show whole on the releases page and covers instruments and effects; chosen over names with the plugin format in them), and **the published 0.10.0 is renamed too** (title only). **The space bar starting the host's transport stays a bug** (B-1 in `TODO.md`). **Order: "as agreed":** the dependency pull requests 63 and 62, then bug B-2 (factory programs can be overwritten), then S5. |
+| F34 | The save design for B-2 and T-12 (`docs/ui/save-design.md`) and its four choices. | **"ok"** to the design, and **"all recommended"** (owner, 2026-12-07): D1 "window" (a Save window with a one-line explanation per choice and a name field), D2 "blank" (a new bank file holds the saved program and 63 Init programs), D3 "show" (after saving into another bank file the grid shows that bank), D4 "leave" (Init in the factory bank leaves its slot). The contract is `docs/architecture.md` 6b.6. |
+| F35 | The Init button in the Browser, and whether it asks. | **"move"** and **"ask"** (owner, 2026-12-07): Init gets its own group "Start from scratch" with the button "New blank program", apart from the save buttons; it asks before it discards a changed program, done together with bug B-4 (loading a bank file asks too). Rules R23 and R24 of `docs/ui/save-design.md`; contract 6b.6. |
 
 Orchestrator's calls, all **(review)**:
 

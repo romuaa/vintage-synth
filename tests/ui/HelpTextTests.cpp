@@ -11,6 +11,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <utility>
 
 using vs::ui::HelpTexts;
 
@@ -89,4 +90,29 @@ TEST_CASE ("Help texts: every parameter has exactly one text; every entry names 
     // The interface items the editor uses exist.
     for (const char* id : { "ui.part", "ui.page", "ui.preset", "ui.output", "ui.size" })
         CHECK (help.countOf (id) == 1);
+}
+
+TEST_CASE ("Help texts: the save texts of docs/ui/save-design.md", "[ui][help]")
+{
+    const auto help = HelpTexts::parse (embedded());
+    const std::pair<const char*, const char*> expected[] = {
+        { "ui.save", "Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version." },
+        { "ui.save_as", "Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed." },
+        { "ui.init", "Starts a new sound: every parameter goes to its default. Nothing is saved or stored; unsaved changes are asked about first." },
+        { "ui.bank", "The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours." },
+        { "ui.import_bank", "Shows a bank file of yours in the grid and loads its first program." },
+        { "ui.export_bank", "Writes the 64 programs of the bank shown to a new bank file. The grid keeps showing this bank." },
+        { "ui.save_tone", "Saves only the sound of the part you are editing, as a tone file. You can load it later into either part." },
+        { "ui.current_program", "The program you hear now and where it is kept. A * means it has changes that are not saved there yet." },
+        { "ui.save_what", "The program is both parts' sounds and all settings. A tone is the sound of one part only." },
+        { "ui.save_where", "Where your version goes. Factory programs cannot be changed, so it goes into a bank of yours or a file of its own." },
+        { "ui.save_name", "The name stored with the program. It is also suggested as the file name." },
+        { "ui.save_slot", "The slot of your bank to save into. The program in it now is named beside it and will be replaced." },
+    };
+    for (const auto& [id, text] : expected)
+    {
+        INFO (id);
+        REQUIRE (help.countOf (id) == 1);
+        CHECK (*help.find (id) == text);
+    }
 }

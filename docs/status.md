@@ -6,10 +6,87 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
-updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
-- **In flight beside B-2 (2026-12-07): T-14, the workflow cleanup**, branch
-  `tasks/t14-workflows`. The shell of `build.yml` is now scripts under `scripts/ci/`; an
+**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 (B-2, B-4, T-12, T-15, with T-23
+and T-24; branch `bugs/b2-b3-programs`) has a green CI run and is merged on the owner's word
+("merge when green"). Next, in order: the cleanup listed below; T-21 in its own pull request
+(branch `tests/t21-cutoff-text-threads`, commit `1ab14d4`, needs an independent review first);
+B-7 in its own pull request with a review of the locking; then S5.**
+- **CI run 48054224495 on `d9ff73c` (`targets=no-macos`, 2026-12-08) is green in its second
+  attempt.** First attempt: Windows ARM64, Linux x86_64, Linux ARM64, the sanitizers and all
+  seven distribution checks passed; Windows x64 failed in the smoke tests on the unstable test
+  T-21 only (`tests/bside/ui/CutoffTextTests.cpp(377): CHECK( writes.load() > 100 )`, with
+  `0 > 100`), after its eleven fixture tests and three changed save tests had passed. On the
+  owner's choice the Windows x64 job alone was run again: smoke tests, the validation tool and
+  the slow tests passed, and the Windows and Linux bundle jobs passed. T-23 and T-24 are so
+  confirmed on Windows x64 and ARM64 and Linux x86_64 and ARM64. The records written after the
+  run (this bullet, `TODO.md`, `docs/decisions.md`) changed no code. **T-21 is not fixed on
+  `main`:** a run can fail on it again on Windows; its fix waits on its own branch. New task
+  T-26: four more tests with the same weakness.
+- **T-23 and T-24 are fixed (2026-12-08, later the same day).** Both in tests only, no product
+  code. T-23: the cause is the framework's range conversion, a fused multiply-add with Apple
+  Clang and GCC on arm64 and two rounded steps with MSVC and on x86_64 (an arm64 build with
+  `-ffp-contract=off` gives the 85 distinct mismatch lines of the CI log exactly); the fixture
+  tests stay bit for bit on macOS arm64 and pass within 2 ulp of the parameter's range
+  elsewhere (`tests/support/FixtureFloatCompare.h`; `docs/decisions.md`, "T-23 and T-24").
+  T-24: the three tests make the bank file read-only, not the folder
+  (`tests/support/FailingSave.h`). An implementer each (opus, sonnet), one independent review
+  (opus: both "mergeable after small fixes"; it corrected the reason for the bound: one
+  conversion gives at most 1 ulp, the framework keeping an approximately equal old value the
+  second, so 2 has no margin), one fix round. The orchestrator's full `scripts/preflight.sh`
+  passed on `e6eb565` (all seven steps, 21m18s, full tier; the eleven fixture tests and the
+  four changed save tests seen in its log). **Not verified: Windows x64 and ARM64 and Linux
+  x86_64**, where both failures were: only the second CI run can show them fixed
+  (`gh workflow run build.yml --ref bugs/b2-b3-programs -f targets=no-macos`, on the owner's
+  word). T-24's result on Windows rests on an existing test of the same store that passed
+  there in run 48006107833. New from the review: T-25. The agents' worktrees are removed;
+  **also to delete after the merge of 69:** branches `tests/t23-fixture-compare`,
+  `tests/t24-failed-save`, `review/t23-t24` (local, all contained in or superseded by the
+  pull request's branch). The bullet below is the state before these fixes.
+- **Where the session of 2026-12-08 stopped.** Pull request 68 (T-14) is merged (`0b9fca3`);
+  `main` was merged into the branch of pull request 69 (`43b52c1`; conflicts in the records
+  only, both sides kept; after it only the docs and scan steps of the gate were rerun, the
+  merge brought no plugin code). **CI run 48006107833** on `43b52c1` (`targets=no-macos`, `tests=full`, the owner's "ci 69")
+  **failed, with two real findings, both in tests (T-23, T-24 in `TODO.md`); do not re-run
+  it before they are fixed.** Everything compiled on all four systems, MSVC included. Only
+  the plan job and Linux ARM64 passed; the seven distro checks failed only because the
+  Linux x86_64 job uploaded no bundle. (1) **T-23:** the ten "Release 0.10.0 fixtures"
+  tests fail on Windows x64, Windows ARM64, Linux x86_64 and in the Linux sanitizer job
+  (x86_64): they compare loaded values bit for bit with values recorded on arm64, and
+  these systems give values one to four steps of the last digit away (`master.volume`
+  -6.0 against -5.99999905; also `master.limiter.ceiling`, `mix.level`, `osc1/2.fine`,
+  `macro.cutoff_offset`). The local gate is arm64 only, so it could not see this.
+  (2) **T-24:** three tests fail on Windows only, because the save they expect to fail
+  succeeds there (a folder made read-only does not stop a write on Windows):
+  `tests/ui/SaveFlowReviewTests.cpp:443`, `tests/ui/SaveFlowReview2Tests.cpp:187`,
+  `tests/bside/ui/SaveFlowTests.cpp:516`. T-21 and T-11 did not occur. The failed jobs'
+  log is not kept; read it again with `gh run view 48006107833 --log-failed`. **Next:**
+  fix T-23 and T-24 (an implementer and an independent reviewer; T-23 touches a gate,
+  which must not be loosened beyond what the platform difference needs), the full local
+  gate, then ask the owner before the second CI run. **Open with the owner:** the word to merge pull request 69; the
+  trial of the new saving in a host (T-22, `scripts/dev-host.sh`); whether B-7 is fixed
+  before or after the merge (recommended: after, in its own pull request with a locking
+  review); the answers for B-3. **Cleanup after the merge of 69:** branches
+  `bugs/b2-b3-programs`, `bugs/b2-editor`, `review/b2-editor` and `review/b2-editor-2` to
+  `-4`; worktrees `.claude/worktrees/b2-editor` and `b2-review`. Kept on purpose:
+  `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`. **After that:**
+  the S5 contract (F-1; needs the owner's scope decisions first), then the rest of T-13.
+- **B-2, B-4, T-12 and T-15 are built (2026-12-08), branch `bugs/b2-b3-programs`.** The
+  saving design (`docs/ui/save-design.md`, R1 to R30; the owner's F34 and F35) in two steps:
+  the preset manager (reviewed independently twice) and the editor (reviewed three times; the
+  second review found a high-severity defect that the first fix round had introduced, a
+  restored session saved under the old name through the reopened Save window; fixed, and the
+  "program changed" check now runs inside the manager where the sound is captured). The
+  fixtures of release 0.10.0 (`tests/fixtures/release-0.10.0/`) load as the release read
+  them. The orchestrator's full `scripts/preflight.sh` passed on `17c95f8` (all seven steps,
+  20m35s); the run before it failed in the Linux sanitizer step on a test helper's undefined
+  behaviour (`docs/engineering-notes.md`), fixed in the tests only. **Not verified:** Windows
+  and Linux x86_64 (CI run 48006107833 failed in tests, see above; the code
+  compiles with MSVC); real file dialogs,
+  the windows inside a real host and a screen reader (T-22, the owner's trial); the moment
+  between the two steps of a session restore has no deterministic test (a probe of 1500
+  clicks gives 0 wrong results). Found on the way and open in `TODO.md`: B-5, B-6, T-16,
+  T-17, T-21.
+- **T-14, the workflow cleanup, is merged (pull request 68, 2026-12-08).** The shell of `build.yml` is now scripts under `scripts/ci/`; an
   independent review compared every job's old and new steps and found no change in what
   runs; its seven small points are fixed. **CI run 47916148559** on `ff61bdf` (`targets=all`, `tests=full`, the owner's "all"):
   no single attempt was green, but every job passed in one of the two. Attempt 1: plan,
@@ -20,7 +97,7 @@ updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
   crashed (T-11, second sighting). Neither failure is in the workflow or the scripts.
   **Not verified:** the release path (`pack`, `zip-smoke`, `package`; only with
   `release=true`) and the validator's build step (cache hit). The orchestrator's full
-  `scripts/preflight.sh` passed on `8a482d0` (all seven steps, 30m37s). Pull request 68. The commits after `ff61bdf`
+  `scripts/preflight.sh` passed on `8a482d0` (all seven steps, 30m37s). The commits after `ff61bdf`
   change records only.
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published

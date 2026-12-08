@@ -139,12 +139,38 @@ private:
     bool on = true;
 };
 
-/** Covers the frame behind the popover: a click outside closes it. */
+/** Covers the frame behind the popover: a click outside closes it. Behind a dialog (`dims`) it darkens the
+    frame and swallows clicks: a dialog is closed only by its own buttons or Esc. */
 class EditorFrame::Scrim final : public juce::Component
 {
 public:
-    explicit Scrim (EditorFrame& f) : frame (f) { setAccessible (false); }
-    void mouseDown (const juce::MouseEvent&) override { frame.closeOutputPopover(); }
+    Scrim (EditorFrame& f, bool dimsFrame) : frame (f), dims (dimsFrame) { setAccessible (false); }
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        if (! dims)
+            frame.closeOutputPopover();
+    }
+    void paint (juce::Graphics& g) override
+    {
+        if (dims)
+            g.fillAll (colour (Tok::BgWindow).withAlpha (0.6f));
+    }
+
+private:
+    EditorFrame& frame;
+    const bool dims;
+};
+
+/** Ends the help line's timed message. */
+class EditorFrame::MessageTimer final : public juce::Timer
+{
+public:
+    explicit MessageTimer (EditorFrame& f) : frame (f) {}
+    void timerCallback() override
+    {
+        stopTimer();
+        frame.endMessage();
+    }
 
 private:
     EditorFrame& frame;
@@ -175,13 +201,17 @@ EditorFrame::EditorFrame (UiContext& c, std::vector<Page> p, juce::Component& pr
 {
     setTitle ("Editor");
     limitChip = std::make_unique<LimitChip> (*this);
-    scrim = std::make_unique<Scrim> (*this);
+    scrim = std::make_unique<Scrim> (*this, false);
+    dialogScrim = std::make_unique<Scrim> (*this, true);
+    messageTimer = std::make_unique<MessageTimer> (*this);
+    announce = [] (const juce::String& t) { juce::AccessibilityHandler::postAnnouncement (t, juce::AccessibilityHandler::AnnouncementPriority::high); };
 
     for (auto* comp : std::initializer_list<juce::Component*> { &rail, &productBlock, &partSwitch, &presetArea, &meter, &master, limitChip.get(), &chevron,
                                                                  &sizeButton, &helpLine })
         addAndMakeVisible (*comp);
     addChildComponent (*scrim);
     addChildComponent (popover);
+    addChildComponent (*dialogScrim);
     addChildComponent (bubble);
 
     partSwitch.onPartChosen = [this] (int chosen) {
@@ -235,6 +265,9 @@ EditorFrame::EditorFrame (UiContext& c, std::vector<Page> p, juce::Component& pr
 EditorFrame::~EditorFrame()
 {
     stopTimer();
+    messageTimer->stopTimer();
+    if (dialog != nullptr)
+        removeChildComponent (dialog.get());
     juce::Desktop::getInstance().removeFocusChangeListener (this);
     removeMouseListener (this);
     ctx.mirror.unsubscribe (this);
@@ -260,6 +293,7 @@ void EditorFrame::resized()
     chevron.setBounds (1258, 10, 26, 28);
     sizeButton.setBounds (1290, 10, 58, 28);
     scrim->setBounds (getLocalBounds());
+    dialogScrim->setBounds (getLocalBounds().withTrimmedBottom (kHelpLine)); // the help line stays readable: it explains the dialog
     popover.setBounds (kDesignWidth - kGutter - kPopoverW, kTopBar + 4, kPopoverW, kPopoverH);
     for (auto& e : pageComponents)
         e.component->setBounds (pageArea());
@@ -279,6 +313,9 @@ void EditorFrame::addPageComponent (int pageIndex, int partIndex, juce::Componen
     // Overlays stay above the pages.
     scrim->toFront (false);
     popover.toFront (false);
+    dialogScrim->toFront (false);
+    if (dialog != nullptr)
+        dialog->toFront (false);
     bubble.toFront (false);
 }
 
@@ -340,6 +377,104 @@ void EditorFrame::closeOutputPopover()
 {
     popover.setVisible (false);
     scrim->setVisible (false);
+}
+
+void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Component* returnFocusTo)
+{
+    closeDialog();
+    closeOutputPopover();
+    closedDialog.reset(); // the one closed before: nothing of it runs any more
+    dialog = std::move (d);
+    returnFocus = returnFocusTo;
+    dialogScrim->setVisible (true);
+    dialogScrim->toFront (false);
+    // Centred over the editor, below the top bar (docs/ui/wireframes/save/05-...).
+    dialog->setTopLeftPosition ((kDesignWidth - dialog->getWidth()) / 2, kTopBar + 64);
+    dialog->setExplicitFocusOrder (popover.getExplicitFocusOrder() + 1);
+    addAndMakeVisible (*dialog);
+    bubble.setVisible (false);
+    bubble.toFront (false);
+    dialog->toFront (true);
+    if (auto* h = getAccessibilityHandler())
+        h->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
+}
+
+void EditorFrame::closeDialog()
+{
+    if (dialog == nullptr)
+        return;
+    dialog->setVisible (false);
+    removeChildComponent (dialog.get());
+    closedDialog = std::move (dialog);
+    dialogScrim->setVisible (false);
+    focusReturnedTo = returnFocus;
+    if (auto* c = returnFocus.getComponent(); c != nullptr && c->isShowing())
+        c->grabKeyboardFocus();
+    returnFocus = nullptr;
+    if (auto* h = getAccessibilityHandler())
+        h->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
+}
+
+void EditorFrame::showMessage (const juce::String& text, int ms, model::MessageKind kind)
+{
+    queuedMessages.clear();
+    bubble.setVisible (false);
+    stopTimer(); // no help bubble over the message
+    helpLine.showMessage (text, model::messageLabel (kind));
+    shownKind = kind;
+    messageTimer->startTimer (juce::jmax (1, ms));
+    if (kind == model::MessageKind::NotSaved && announce)
+        announce (juce::String (model::messageLabel (kind)) + ": " + text); // a refusal is heard when it appears
+}
+
+void EditorFrame::queueMessage (const juce::String& text, int ms, model::MessageKind kind)
+{
+    if (! helpLine.isMessage())
+    {
+        showMessage (text, ms, kind);
+        return;
+    }
+    queuedMessages.push_back ({ text, ms, kind });
+}
+
+bool EditorFrame::messageFits (const juce::String& text, model::MessageKind kind) const
+{
+    return helpLine.messageFits (text, model::messageLabel (kind));
+}
+
+void EditorFrame::showQueuedMessage()
+{
+    auto next = std::move (queuedMessages.front());
+    queuedMessages.erase (queuedMessages.begin());
+    auto rest = std::move (queuedMessages); // showMessage drops the queue: the rest comes back after it
+    showMessage (next.text, next.ms, next.kind);
+    queuedMessages = std::move (rest);
+}
+
+juce::Timer& EditorFrame::getMessageTimer() noexcept { return *messageTimer; }
+
+int EditorFrame::messageMilliseconds() const noexcept
+{
+    return messageTimer->isTimerRunning() ? messageTimer->getTimerInterval() : 0;
+}
+
+void EditorFrame::endMessage()
+{
+    messageTimer->stopTimer();
+    if (! helpLine.isMessage())
+        return;
+    if (! queuedMessages.empty())
+    {
+        showQueuedMessage(); // R26: the warning follows its confirmation, for its own time
+        return;
+    }
+    auto* source = hovered.getComponent();
+    hovered = nullptr;
+    hoveredLabel.clear();
+    if (source == nullptr)
+        showHint(); // nothing hovered: the page hint
+    else
+        hoverHelp (source); // that control's help again
 }
 
 void EditorFrame::mirrorChanged (int index, bool)
@@ -412,6 +547,14 @@ void EditorFrame::hoverHelp (juce::Component* c)
     hoveredLabel = label;
     bubble.setVisible (false);
     stopTimer();
+    if (helpLine.isMessage() && shownKind == model::MessageKind::NotSaved && messageTimer->isTimerRunning())
+        return; // "NOT SAVED" stays its whole time; endMessage shows this control's help after it (third review)
+    messageTimer->stopTimer(); // another control: its help replaces a message (R13)
+    if (helpLine.isMessage() && ! queuedMessages.empty())
+    {
+        showQueuedMessage(); // the confirmation ends, the warning behind it (R26) is the important part and is shown
+        return;
+    }
     if (source == nullptr)
     {
         showHint();
