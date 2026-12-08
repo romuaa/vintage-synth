@@ -6,6 +6,7 @@
 #include "EditorRig.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "../support/UserBank.h"
+#include "../support/FailingSave.h"
 #include "common/ui/PaintFonts.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
@@ -194,12 +195,13 @@ TEST_CASE ("Review 2, R25 in state (d): the window reopened after a failed save 
     const auto file = rig.makeUserBank ("Mine", "mine.vsbank");
     REQUIRE (pm.selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.2f);
-    REQUIRE (rig.banks().setReadOnly (true));
+    vs::tsupport::ReadOnlyFileScope readOnly (file);
+    REQUIRE (readOnly.stopsWrites());
     auto& w = rig.openWindow();
     w.chooseSlot (9);
     w.setNameText ("Typed Name");
     w.commit();
-    REQUIRE (rig.banks().setReadOnly (false));
+    readOnly.release();
     REQUIRE (said.errors.size() == 1);
     auto* again = rig.window();
     REQUIRE (again != nullptr);

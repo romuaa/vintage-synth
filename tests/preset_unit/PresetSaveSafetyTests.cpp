@@ -904,8 +904,20 @@ TEST_CASE ("Saves: a bank file in a read-only folder is refused; nothing changes
     REQUIRE (roDir.createDirectory());
     const auto inside = roDir.getChildFile ("in.vsbank");
     REQUIRE (t.valid.copyFileTo (inside));
+    // The bank file shown is in that folder: the store into the bank shown, which the Save window ends in.
+    t.prepare();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, inside, "In").isEmpty());
+    REQUIRE (pm.selectProgram (3));
+    t.rig.setAll (randomProgram (t.rig.schema(), 7, "Mine").values);
     const ReadOnlyScope ro (roDir);
     REQUIRE (ro.effective);
+    {
+        const auto bytes = readText (inside);
+        const auto before = stateOf (t.rig);
+        CHECK (pm.storeInBank (4, "Four").isNotEmpty());
+        CHECK (readText (inside) == bytes);
+        CHECK (stateOf (t.rig) == before);
+    }
     t.refused ("store: a bank in a read-only folder", inside, [&] { return pm.storeInBankFile (inside, 3); });
     t.refused ("new bank: in a read-only folder", roDir.getChildFile ("new.vsbank"), [&] { return pm.createBankFile (roDir.getChildFile ("new.vsbank"), "N", 0); });
     t.refused ("copy: into a read-only folder", roDir.getChildFile ("copy.vsbank"), [&] { return pm.saveBankCopy (roDir.getChildFile ("copy.vsbank")); });
