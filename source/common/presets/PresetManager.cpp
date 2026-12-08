@@ -530,15 +530,15 @@ juce::String PresetManager::applyToneFromSlot (int slot, int sourceTone, int tar
     return {};
 }
 
-bool PresetManager::selectProgram (int i, bool tellHost)
+bool PresetManager::selectProgram (int i)
 {
     if (i < 0 || i >= bankSize())
         return false;
-    // R32: the user's choice is later than a host request queued before it. Dropped first, before the apply: a request
-    // a host stores from now on (also while the program below is being applied) is newer than this choice and stays
-    // for the next poll; clearing after the apply would lose it.
-    dropQueuedRequest();
-    return applySlot (i, tellHost);
+    // R32: the user's choice is later than a host request or a MIDI Program Change waiting for the poll. Dropped first,
+    // before the apply: what is stored from now on (also while the program below is being applied) is newer than this
+    // choice and stays for the next poll; dropping after the apply would lose it.
+    dropPendingRequests();
+    return applySlot (i, true);
 }
 
 bool PresetManager::applySlot (int i, bool tellHost)
@@ -571,7 +571,7 @@ void PresetManager::initialise()
     // The slot of the current sound, not a host request still queued (R31). The request is dropped (R32): first, as in
     // selectProgram.
     const int slot = isDetached() || inFactory ? -1 : linkedIndex();
-    dropQueuedRequest();
+    dropPendingRequests();
     applyProgram (makeInitProgram (schema), slot, true);
 }
 
@@ -581,7 +581,8 @@ void PresetManager::requestProgram (int i)
         return;
     if (onMessageThread())
     {
-        // The newest request wins: one queued earlier from another thread is dropped (first, as in selectProgram).
+        // The newest request wins: one queued earlier from another thread is dropped (first, as in selectProgram). A
+        // pending MIDI Program Change is not: this is the host's action, not the user's (R32); the next poll applies it.
         dropQueuedRequest();
         applySlot (i, false); // the host asked: it knows already, and an edit of the same parameter must not be
                               // answered from inside its own call
@@ -597,8 +598,8 @@ void PresetManager::pollRequests()
     jassert (onMessageThread());
     if (resolvePending.exchange (false, std::memory_order_acq_rel))
         resolvePendingBank();
-    // Taken before it is applied, and applied without R32's drop: a request stored while this one is applied is newer
-    // and stays for the next poll; of two requests before a poll, the last one is taken.
+    // Taken before it is applied, and applied without R32's drop: a request (or MIDI Program Change) stored while this
+    // one is applied is newer and stays for the next poll; of two requests before a poll, the last one is taken.
     const int queued = queuedProgram.exchange (-1, std::memory_order_acq_rel);
     if (queued >= 0)
         applySlot (queued, true);
@@ -737,7 +738,7 @@ juce::String PresetManager::loadProgramFile (const juce::File& file)
     const auto parsed = parseProgram (schema, data);
     if (! parsed.ok)
         return errorFor (file, parsed.error);
-    dropQueuedRequest(); // R32: the file is loaded; first, as in selectProgram
+    dropPendingRequests(); // R32: the file is loaded; first, as in selectProgram
     applyProgram (parsed.value, -1, false); // the file's program, in no slot
     return {};
 }
@@ -803,10 +804,17 @@ juce::String PresetManager::loadBankFile (const juce::File& file)
     const auto parsed = parseBank (schema, data);
     if (! parsed.ok)
         return errorFor (file, parsed.error);
-    dropQueuedRequest(); // R32: the bank switch and its first program replace the sound; first, before both
+    dropPendingRequests(); // R32: the bank switch and its first program replace the sound; once, before both
     setBank (parsed.value, file);
     applySlot (0, true);
     return {};
+}
+
+void PresetManager::showFactoryBankFirstProgram()
+{
+    dropPendingRequests(); // R32: as loadBankFile, once, before the bank switch (its notification may bring a newer request)
+    setBank ({}, juce::File());
+    applySlot (0, true);
 }
 
 juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::String& name)

@@ -1350,11 +1350,10 @@ TEST_CASE ("R32 review: next and previous with a host request queued at the ends
     CHECK (rig.proc.getCurrentProgram() == expected);
 }
 
-// Hidden: documents a defect next to R32, not covered by it (review of B-10, item 4). A MIDI Program Change taken by
-// the audio thread before the user's choice and not yet applied by the poll (up to one poll period plus a block, longer
-// while the message thread is busy) is applied over the user's choice. The assertions state "the later action wins" for
-// MIDI too. Fails on this code; run it with the tag [b10-review-midi-pick].
-TEST_CASE ("R32 review: a MIDI program change taken before the user's choice does not replace it at the poll", "[.][b10-review-midi-pick]")
+// R32 (found by the review of B-10, item 4; R32 covers it since). Until the fix a MIDI Program Change taken by the audio
+// thread before the user's choice and not yet applied by the poll (up to one poll period plus a block, longer while the
+// message thread is busy) was applied over the user's choice. Now the user's choice drops it, as a queued host request.
+TEST_CASE ("R32: a MIDI program change taken before the user's choice does not replace it at the poll", "[presets][save-rules][r32]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -1384,4 +1383,185 @@ TEST_CASE ("R32 review: a host program change from inside a parameter notificati
     INFO ("linked slot " << slot << " named " << pm.currentName() << "; modified " << (pm.isModified() ? "yes" : "no"));
     CHECK (pm.currentName() == pm.programName (slot));
     CHECK (rig.differences (slotValues (rig, slot)).isEmpty());
+}
+
+// ---- R32: a MIDI Program Change received and not applied yet ----
+// The audio thread posts it to the gate (one atomic store) and the poll applies it on the message thread. Here a real
+// second thread posts it, joined before anything is asserted, as the audio thread would.
+namespace
+{
+void midiFromAudioThread (PresetRig& rig, int program)
+{
+    std::thread audio ([&rig, program] { rig.presets().getGate().postMidiProgram (program); });
+    audio.join();
+}
+} // namespace
+
+TEST_CASE ("R32: each action that replaces the program for the user drops a pending MIDI program change", "[presets][save-rules][r32]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto programFile = programFileOfSlot3 (rig);
+    const auto bankFile = userBankWithSlot5Edited (rig);
+    midiFromAudioThread (rig, 9);
+    int slot = -1;
+    bool detached = false;
+    juce::String name;
+    SECTION ("a program chosen")
+    {
+        REQUIRE (pm.selectProgram (3));
+        slot = 3;
+        name = pm.programName (3);
+    }
+    SECTION ("next")
+    {
+        REQUIRE (pm.selectNext());
+        slot = 6;
+        name = pm.programName (6);
+    }
+    SECTION ("previous")
+    {
+        REQUIRE (pm.selectPrevious());
+        slot = 4;
+        name = pm.programName (4);
+    }
+    SECTION ("New blank program")
+    {
+        pm.initialise();
+        slot = 5;
+        name = "Init";
+    }
+    SECTION ("a program file")
+    {
+        REQUIRE (pm.loadProgramFile (programFile).isEmpty());
+        slot = 0;
+        detached = true;
+        name = "Three From A File";
+    }
+    SECTION ("a bank file")
+    {
+        REQUIRE (pm.loadBankFile (bankFile).isEmpty());
+        slot = 0;
+        name = pm.programName (0);
+    }
+    SECTION ("a host request is queued too: both are dropped")
+    {
+        requestFromHostThread (rig, 11);
+        REQUIRE (pm.selectProgram (3));
+        slot = 3;
+        name = pm.programName (3);
+    }
+    INFO ("slot " << slot);
+    const auto sound = rig.raw();
+    const auto epoch = pm.programEpoch();
+    pm.pollRequests(); // nothing is left to apply
+    CHECK (pm.programEpoch() == epoch);
+    CHECK (pm.isDetached() == detached);
+    if (! detached)
+        CHECK (pm.linkedIndex() == slot);
+    CHECK (pm.currentName() == name);
+    CHECK (rig.proc.getCurrentProgram() == slot);
+    CHECK (rig.differences (sound).isEmpty());
+}
+
+// Guards the place of the drop (before the apply), not the bug: on the code before the MIDI drop nothing was dropped, so
+// this passed there too. A Program Change posted after the user's action, or from inside its apply, is newer and the
+// poll applies it; so is one posted while the poll applies an older host request (the same poll takes it right after).
+TEST_CASE ("R32: a MIDI program change that arrives after or during the user's action is applied by the poll", "[presets][save-rules][r32]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    ParameterProbe probe (rig.proc);
+    auto midiNine = [&rig] { midiFromAudioThread (rig, 9); };
+    SECTION ("after a program is chosen")
+    {
+        REQUIRE (pm.selectProgram (3));
+        midiNine();
+    }
+    SECTION ("while a chosen program is being written")
+    {
+        midiFromAudioThread (rig, 7); // before: dropped
+        probe.during = midiNine;
+        REQUIRE (pm.selectProgram (3));
+        REQUIRE (probe.calls == 1);
+    }
+    SECTION ("while New blank program is being written")
+    {
+        probe.during = midiNine;
+        pm.initialise();
+        REQUIRE (probe.calls == 1);
+    }
+    SECTION ("while the poll applies an older host request")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = midiNine;
+        pm.pollRequests();
+        REQUIRE (probe.calls == 1);
+    }
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 9);
+    CHECK (pm.currentName() == pm.programName (9));
+    CHECK_FALSE (pm.isModified());
+    CHECK (rig.proc.getCurrentProgram() == 9);
+}
+
+// Guards what must NOT drop a pending MIDI Program Change (all passed on the code before the MIDI drop, which dropped no
+// MIDI anywhere): a discard question answered "keep", a failed load, a bank switch that keeps a changed sound, a store in
+// place, a tone, and a host's request on the message thread (the host's action, not the user's, so R32 does not drop
+// the Program Change; the poll then applies it).
+TEST_CASE ("R32: what does not replace the program for the user drops no pending MIDI program change", "[presets][save-rules][r32]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    PresetActions actions (pm);
+    std::vector<std::function<void (bool)>> answers;
+    actions.setDiscardAsker ([&answers] (const juce::String&, std::function<void (bool)> answer) { answers.push_back (std::move (answer)); });
+    actions.setFileSource ([] (const PresetActions::FileRequest&, std::function<void (const juce::File&)>) {});
+    actions.setErrorHandler ([] (const juce::String&) {});
+    midiFromAudioThread (rig, 9);
+    SECTION ("New blank program answered keep")
+    {
+        actions.newBlankProgram();
+        REQUIRE (answers.size() == 1);
+        answers[0] (false);
+    }
+    SECTION ("loading a bank file answered keep")
+    {
+        actions.loadBankFile();
+        REQUIRE (answers.size() == 1);
+        answers[0] (false);
+    }
+    SECTION ("a program file that cannot be loaded")
+    {
+        CHECK (pm.loadProgramFile (rig.temp.dir.getChildFile ("missing.vsprog")).isNotEmpty());
+    }
+    SECTION ("a bank file that cannot be loaded")
+    {
+        CHECK (pm.loadBankFile (rig.temp.dir.getChildFile ("missing.vsbank")).isNotEmpty());
+    }
+    SECTION ("the factory bank shown while the changed sound is kept")
+    {
+        pm.setBank ({}, juce::File());
+        REQUIRE (pm.isDetached());
+    }
+    SECTION ("a store in place")
+    {
+        REQUIRE (pm.storeInBank (pm.linkedIndex()).isEmpty());
+    }
+    SECTION ("a tone")
+    {
+        REQUIRE (pm.applyToneFromSlot (20, 0, 1).isEmpty());
+    }
+    SECTION ("a host request on the message thread")
+    {
+        rig.proc.setCurrentProgram (4);
+        REQUIRE (pm.linkedIndex() == 4);
+    }
+    CHECK_FALSE (actions.isAsking());
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 9);
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.currentName() == pm.programName (9));
 }

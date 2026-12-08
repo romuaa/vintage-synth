@@ -361,8 +361,12 @@ TEST_CASE ("B-8 review: with the session's bank pending and a host request queue
     CHECK (pm.currentName() == "Init");
     CHECK (pm.isModified());
     CHECK (rig.proc.getCurrentProgram() == 5);
+    INFO ("bar: " << rig.bar().describe() << "; current line: " << rig.browser().currentLineText());
     CHECK (rig.barShows (5));
+    CHECK (rig.menuTick() == 5);
     CHECK (rig.browser().getGrid().current() == 5);
+    CHECK (rig.browser().selectedSlot() == 5);
+    CHECK (rig.browser().currentLineText().contains (pm.positionName (5)));
 }
 
 // Item (i): a host restores a session on its own thread after its program request and before the poll. The restore is
@@ -687,14 +691,12 @@ struct ProgramNotice final : juce::AudioProcessorListener
 };
 } // namespace
 
-// Hidden: documents a defect against R32 as the change states it ("the queue is cleared once, right before the
-// replacement starts ... a request stored after that moment stays queued"; PresetManager.h). The Browser's "Factory"
-// with an unchanged program calls setBank (which replaces the bank, advances the program counter and notifies the host)
-// and only then selectProgram (0), which drops. A request a host stores from another thread during the bank switch's
-// notification is newer than the user's choice and is dropped anyway. loadBankFile drops before its setBank and keeps
-// such a request (the manager test "a host request stored during a bank file's switch notification"). Fails on this
-// code; run it with the tag [b10-review-factory-switch].
-TEST_CASE ("R32 review: a host request stored during the Browser's switch to the factory bank is applied by the poll", "[.][b10-review-factory-switch]")
+// R32 (found by the review of B-10): the request is dropped once, before the replacement starts, also when it begins
+// with a bank switch. Until the fix the Browser's "Factory" with an unchanged program called setBank (which replaces the
+// bank, advances the program counter and notifies the host) and only then selectProgram (0), which dropped: a request a
+// host stored from another thread during the bank switch's notification, newer than the user's choice, was lost. Now
+// one manager call (showFactoryBankFirstProgram) drops before the switch, as loadBankFile does, and the poll applies it.
+TEST_CASE ("R32: a host request stored during the Browser's switch to the factory bank is applied by the poll", "[ui][save][r32]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B8Rig rig;
@@ -713,4 +715,39 @@ TEST_CASE ("R32 review: a host request stored during the Browser's switch to the
     rig.tick();
     CHECK (pm.linkedIndex() == 9);
     CHECK (pm.currentName() == pm.programName (9));
+}
+
+// R32 with a MIDI Program Change in the Browser's "Factory": with an unchanged program the switch replaces the sound and
+// drops a pending Program Change (fails on the code before the MIDI drop); with a changed program the sound is kept and
+// the poll applies it (a guard: passed there too).
+TEST_CASE ("R32: a pending MIDI program change is dropped by the Browser's switch to the factory bank only when it replaces the sound", "[ui][save][r32]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.tick();
+    int expected = -1;
+    SECTION ("an unchanged program: the factory bank's first program stays")
+    {
+        std::thread ([&pm] { pm.getGate().postMidiProgram (9); }).join();
+        rig.browser().chooseBank (1);
+        expected = 0;
+    }
+    SECTION ("a changed program is kept: the poll applies the Program Change")
+    {
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        std::thread ([&pm] { pm.getGate().postMidiProgram (9); }).join();
+        rig.browser().chooseBank (1);
+        REQUIRE (pm.isDetached());
+        expected = 9;
+    }
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.isFactoryBank());
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.linkedIndex() == expected);
+    CHECK (pm.currentName() == pm.programName (expected));
+    CHECK (rig.proc.getCurrentProgram() == expected);
 }

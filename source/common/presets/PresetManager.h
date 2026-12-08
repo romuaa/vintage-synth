@@ -179,23 +179,35 @@ public:
 
     // ---- Selecting and applying (message thread) ----
     // R32, the later action wins: everything here that replaces the program on the editor's or the user's behalf
-    // (selectProgram, selectNext, selectPrevious, initialise, loadProgramFile, loadBankFile) drops a host program
-    // request queued before it (requestProgram from another thread). The queue is cleared once, right before the
-    // replacement starts and only when it does: a request stored after that moment, even while the program is still
-    // being applied, stays queued and the next pollRequests() applies it. A failed load and a call out of range
-    // drop nothing. The host is told the new program (getCurrentProgram reads currentIndex()).
+    // (selectProgram, selectNext, selectPrevious, initialise, loadProgramFile, loadBankFile, showFactoryBankFirstProgram)
+    // drops what is waiting for the next pollRequests(): a host program request queued from another thread
+    // (requestProgram) and a MIDI Program Change the audio thread received and the poll has not applied yet (the gate's
+    // takeMidiProgram). Both are dropped at one point (dropPendingRequests), once, right before the replacement starts,
+    // also when it begins with a bank switch (a bank file, the Browser's "Factory"), and only when it does replace the
+    // program: a request or Program Change stored after that moment, even while the program is still being applied,
+    // stays and the next poll applies it. What drops nothing: a call out of range, a failed load, a discard question
+    // answered "keep" (the action never runs), a save, a tone, a bank switch that keeps a changed sound (setBank alone;
+    // a request still queued then is applied by its number in the bank shown). The poll's own applies and a host's
+    // request on the message thread are the host's, not the user's: they drop no MIDI Program Change, and the poll
+    // drops nothing. The host is told the new program (getCurrentProgram reads currentIndex()).
     /** Loads program `index` of the current bank into the instrument: the user's or the editor's choice (R32). False if
-        out of range. */
-    bool selectProgram (int index, bool tellHost = true);
+        out of range. The host is always told (the host's own request, which it knows already, goes through
+        requestProgram). */
+    bool selectProgram (int index);
     /** Step from linkedIndex(), the slot the editor shows, never from a queued host request (R32). */
     bool selectNext() { return selectProgram ((linkedIndex() + 1) % bankSize()); }
     bool selectPrevious() { return selectProgram ((linkedIndex() + bankSize() - 1) % bankSize()); }
     /** All parameters at their defaults, named "Init"; the program counts as modified. In a user bank it keeps
         its slot (Save stores the blank program there); in the factory bank it belongs to no slot (isDetached).
-        Drops a queued host request (R32). */
+        Drops a queued host request and a pending MIDI Program Change (R32). */
     void initialise();
+    /** The Browser's "Factory" for a sound that is not changed: the factory bank is shown and its first program loaded,
+        in one action that drops a queued host request and a pending MIDI Program Change once, before the bank switch
+        (R32). A changed sound that is kept is setBank alone (nothing is dropped). */
+    void showFactoryBankFirstProgram();
     /** The host's setCurrentProgram. On the message thread it is applied at once and drops an older request queued
-        from another thread (the newer, direct one wins). On any other thread it is queued for pollRequests(): one
+        from another thread (the newer, direct one wins); a pending MIDI Program Change is left alone (it is not the
+        user's action) and the next poll applies it. On any other thread it is queued for pollRequests(): one
         atomic store, nothing else (a host may call it on the audio thread); a later request replaces it. */
     void requestProgram (int index);
 
@@ -212,7 +224,7 @@ public:
     /** True for the message of a save whose file was written while a session was restored (nothing else changed). */
     static bool isRestoredMeanwhile (const juce::String& message);
     /** The file's program becomes the current one, unmodified and in no slot (isDetached). Drops a queued host request
-        (R32) when the file is loaded, not when it cannot be. */
+        and a pending MIDI Program Change (R32) when the file is loaded, not when it cannot be. */
     juce::String loadProgramFile (const juce::File& file);
     /** Writes the current program. Afterwards it is the file's program: in no slot, unmodified, named `name`
         (or the program's own name), and the host is told (its current program is 0 now). The bank shown and
@@ -220,8 +232,8 @@ public:
     juce::String saveProgramFile (const juce::File& file, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
     juce::String loadToneFile (const juce::File& file, int part);
     juce::String saveToneFile (const juce::File& file, int part, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
-    /** The file's bank is shown and its first program loaded. Drops a queued host request (R32) when the file is
-        loaded, not when it cannot be. */
+    /** The file's bank is shown and its first program loaded. Drops a queued host request and a pending MIDI Program
+        Change (R32) once, before the bank switch, when the file is loaded, not when it cannot be. */
     juce::String loadBankFile (const juce::File& file);
     /** Writes a copy of the bank shown: its 64 STORED programs (not the current, unsaved changes), named `name`
         in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
@@ -383,11 +395,20 @@ private:
     void broadcastIfMessageThread();
     void setCurrent (int slot, const Meta& meta, bool nowModified, bool nowDetached);
     void resolvePendingBank();
-    /** selectProgram without R32's drop: the host's own applies (pollRequests) and the callers that dropped already. */
+    /** selectProgram without R32's drop: the host's own applies (pollRequests, requestProgram) and the callers that
+        dropped already. */
     bool applySlot (int index, bool tellHost);
-    /** R32: forgets a host request queued before now (one atomic exchange). Message thread, right before an apply that
-        replaces the program on the user's behalf; a request stored after it stays queued. */
+    /** Forgets a host request queued before now (one atomic exchange). Message thread. */
     void dropQueuedRequest() noexcept { queuedProgram.exchange (-1, std::memory_order_acq_rel); }
+    /** R32's single drop point: forgets a queued host request and a MIDI Program Change the audio thread posted and the
+        poll has not taken (the gate's takeMidiProgram, the same exchange the poll does on this thread; the audio thread
+        only ever stores). Message thread, right before an action that replaces the program on the user's behalf; what
+        is stored after it stays for the next poll. */
+    void dropPendingRequests() noexcept
+    {
+        dropQueuedRequest();
+        gate.takeMidiProgram();
+    }
     static bool onMessageThread() noexcept { return juce::MessageManager::existsAndIsCurrentThread(); }
     juce::String writeFile (const juce::File& file, const std::string& text) const;
     /** `text`: the file `b` is written as; `asRead`: what this instrument's reader makes of that text, i.e. what a
@@ -425,8 +446,11 @@ private:
     std::atomic<int> applying { 0 };                   // writes in progress (nested): not user edits
     std::atomic<bool> modified { false }, detached { false }, resolvePending { false };
     std::atomic<int> index { 0 };
-    // A host's program request from another thread (requestProgram: one store), -1 for none. Taken by pollRequests,
-    // dropped by a user's replacement (dropQueuedRequest, R32) and by a session restore; both run before the apply.
+    // A host's program request from another thread (requestProgram: one store), -1 for none. Taken by pollRequests.
+    // Dropped by a user's replacement (dropPendingRequests, R32), before its apply, and by a host's request on the
+    // message thread, before its apply. Also dropped by a session restore, but not before the sound is replaced:
+    // restoreSessionInfo clears it in the restore's second step, after the parameters were replaced
+    // (withParametersHeld), so a request stored while a restore replaces the parameters is dropped by it (R31).
     std::atomic<int> queuedProgram { -1 };
     std::atomic<bool> lastAcknowledged { true };
     // Advanced (under `writer`) by everything that replaces the sound or the bank, link, name and flag from
