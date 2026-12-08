@@ -3,6 +3,22 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## A counter that guards a save: order of writes and reads (B-7, 2026-12-08)
+
+- **A change counter protects only what is read after it.** The Save window read the names
+  and then the counter. A restore between the two gave it old names with a counter that
+  passed the later check. Read the counter first; a writer advances it last, inside the same
+  locked scope as what it replaces.
+- **Fixing the writer was not enough.** With the restore made one step, a test that opens
+  Save windows during restores still failed in 37 of 40 runs until the window read the
+  counter first. The independent review wrote that test; the author had judged the read
+  order untestable without a hook.
+- **A hidden Catch2 test still runs when a tag filter names one of its tags.** A test tagged
+  `[.][ui][save]` is skipped by a plain run and by ctest, but `"[ui][save]"` runs it. A test
+  that documents an open bug carries only `[.]` and a tag of its own (`[b8]`).
+- **A queued request is state too.** `currentIndex()` reports a host's queued program before
+  it is applied; the save flow took it for the slot of the sound it was saving (B-8).
+
 ## A test that depended on thread scheduling (T-21, 2026-12-08)
 
 - **A test must not assert that another thread ran.** The cutoff text test started a writer
@@ -228,6 +244,8 @@ is a rule, a line here.
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
+- A change counter is read before what it guards and advanced last by its writer, inside the same lock.
+- A hidden Catch2 test runs when a tag filter names one of its other tags; give a known-bug test `[.]` and one tag of its own.
 - A test never asserts that another thread ran: wait for it, with a time limit that fails with a message. Its counters are 64-bit and its thread is joined on every exit path.
 - Any stage that adds delay must be added to the reported latency.
 - JUCE's VST3 wrapper adds 2080 "MIDI CC" params + "Bypass"; exclude them when counting ours.

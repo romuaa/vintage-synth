@@ -17,6 +17,9 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 - The folders for your banks, programs and tones are created the first time you save.
 
 ### Fixed
+- Both plugins: a Save window or a discard question opened at the very moment a host restores a session can no
+  longer belong to the restored program while showing the previous program's name. Its Save is refused with the
+  message that the program changed.
 - Both plugins: the factory bank can no longer look overwritten. A grid cell, the program menu and the host's
   program list always show what the bank holds; a factory program that you changed, renamed, replaced by a file or
   by "New blank program" is shown as your own program, in no slot, until you save it somewhere. "Save a copy..." of

@@ -54,6 +54,9 @@ void PresetActions::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void PresetActions::confirmDiscard (std::function<void()> proceed)
 {
+    // The counter first (B-7): read before the flag it guards, so a program replaced between the two reads leaves the
+    // question with the old counter and it is answered as Cancel (R25), never asked about one program for another.
+    const auto epochAsked = presets.programEpoch();
     if (! presets.isModified())
     {
         proceed();
@@ -65,7 +68,7 @@ void PresetActions::confirmDiscard (std::function<void()> proceed)
     static std::uint64_t nextId = 0;
     q.open = true;
     q.id = ++nextId;
-    q.epoch = presets.programEpoch();
+    q.epoch = epochAsked;
     q.owner = this;
     q.window = nullptr;
     presets.changes().addChangeListener (this);
@@ -309,8 +312,8 @@ void PresetActions::loadBankFile()
 {
     // R25: when the changed program was asked about, the file dialog that follows the answer belongs to that program:
     // if it was replaced while the dialog was open, nothing is loaded (the user discarded changes that are gone).
+    const auto epoch = presets.programEpoch(); // first, before the flag it guards (B-7)
     const bool asked = presets.isModified();
-    const auto epoch = presets.programEpoch();
     confirmDiscard ([this, asked, epoch] {
         auto& pm = presets;
         chooseAndLoad (text (m::titleLoadBank (pm.bankSize())), pm.getLocations().banks(), "*" + pm.getSchema().instrument().bankExtension,

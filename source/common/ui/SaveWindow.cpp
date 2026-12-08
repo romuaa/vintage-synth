@@ -325,9 +325,19 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
     setComponentID ("save.window");
     setFocusContainerType (juce::Component::FocusContainerType::keyboardFocusContainer);
 
-    // The manager's state when the window opens: the choices, the slot names and the guard (R14) are about it.
+    // The manager's state when the window opens: the choices, the slot names and the guards (R14, R25) are about it.
+    // The guards are read FIRST, before anything they guard (B-7): a value that says "nothing changed since I looked"
+    // must be from before the look. The program counter: a host's restore on its own thread is what can come during
+    // the reads below (a bank switch or a program choice runs on the message thread, so not inside this constructor);
+    // it leaves the window with the old counter, so its Save is refused with R25's message instead of storing the new
+    // program under names read before it (the manager advances the counter last, PresetManager::programEpoch). Reading
+    // the counter first also keeps the rule the same for every reader of it. The bank's
+    // generation likewise: slot names read after it are at least as new, and a change between gives a stale
+    // generation, so storeInSlot refuses (R14) rather than trusting slot names older than the generation it checks.
     auto& pm = presets;
     const auto& schema = pm.getSchema();
+    epochAtOpen = pm.programEpoch();
+    generationAtOpen = pm.bankGeneration();
     saveState.userBank = pm.bankStatus() == presets::BankStatus::User;
     saveState.linked = ! pm.isDetached();
     saveState.currentSlot = pm.currentIndex();
@@ -346,8 +356,8 @@ SaveWindow::SaveWindow (UiContext& c, presets::PresetActions& a, int editedPart)
         partNames.add (key.substring (0, 1).toUpperCase() + key.substring (1));
         saveState.partNames.push_back (partNames[t].toStdString());
     }
-    generationAtOpen = pm.bankGeneration();
-    epochAtOpen = pm.programEpoch();
+    // Not a guard: the user bank "Into your bank" means, compared only when the window opens again (applyChoices).
+    // Anything that replaces that bank advances the counter or the generation read above, so the save is refused anyway.
     bankFileAtOpen = pm.bankFile();
     partChosen = juce::jlimit (0, juce::jmax (0, schema.numTones() - 1), editedPart);
 

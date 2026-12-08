@@ -150,8 +150,13 @@ public:
         save: choosing a program (the grid, the bar, a host or MIDI program change), Init, loading a program file, a
         bank switch (setBank, so also loading a bank file) and a session restore (withParametersHeld and
         restoreSessionInfo, any thread). Always advanced while `writer` is held, so a save that captures the sound
-        under `writer` compares it exactly (the `expectedEpoch` of the save functions). It does NOT advance for an
-        edit of a parameter, for loading a tone file or a table, for a save that keeps the program current
+        under `writer` compares it exactly (the `expectedEpoch` of the save functions). restoreSessionInfo and setBank
+        advance it last, in their one scope under the manager's small lock: restoreSessionInfo's replaces the bank, the
+        link, the current name and meta and the modified flag; setBank's replaces the bank and (for a changed sound) the
+        link, not the name or meta. The rule for callers: read this value FIRST, then the bank, link, names and flags it guards; then a
+        program replaced between the reads leaves the caller with the old value and its save or discard is refused,
+        never applied to names of another program. The Save window and the discard question read it first. It does
+        NOT advance for an edit of a parameter, for loading a tone file or a table, for a save that keeps the program current
         (storeInBank, storeInBankFile, createBankFile, saveProgramFile, saveBankCopy, saveToneFile), for a rename,
         nor when a pending session bank is found or reported missing (the sound stays; see resolvePendingBank). The
         Save window and the discard question remember it and give up when it differs (R25). One atomic load: any
@@ -404,6 +409,10 @@ private:
     std::atomic<std::uint32_t> restores { 0 };
     // Advanced wherever the current program is replaced (see programEpoch()): applyProgram, setBank, and the two
     // restore steps, so on any thread a host calls on; always under `writer`, so captureForSave compares it exactly.
+    // restoreSessionInfo and setBank advance it as the last write of their single `lock` scope that replaces what
+    // readers see: both bank, status, userBankFile, bankReference, generation, index and detached (setBank: index and
+    // detached only for a changed, linked sound); restoreSessionInfo also bankDisplayName, current, modified and
+    // queuedProgram. applyProgram advances it first: it and every reader run on the message thread.
     // Read on the message thread. Never touched by the audio thread.
     std::atomic<std::uint32_t> epoch { 0 };
 
