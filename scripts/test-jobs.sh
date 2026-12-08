@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The number of tests ctest runs side by side (docs/architecture.md 7.1.2): the one helper behind
-# every ctest call of the gates (scripts/preflight.sh, scripts/linux-check/inner.sh, build.yml).
+# every ctest call of the gates (scripts/preflight.sh, scripts/linux-check/inner.sh, scripts/ci/run-tests.sh, scripts/ci/sanitizer-tests.sh).
 #
 #   scripts/test-jobs.sh      prints the job count on stdout, nothing else
 #

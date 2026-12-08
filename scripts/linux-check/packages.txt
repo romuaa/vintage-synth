@@ -1,6 +1,6 @@
 # Build dependencies of the Linux target (one package per line; '#' starts a comment).
-# Mirrors the "Install build dependencies (Linux)" step of .github/workflows/build.yml (JUCE's
-# Linux dependency list minus webkit). Keep the two in step when JUCE or the project changes.
+# JUCE's Linux dependency list minus webkit. Also the list CI installs: scripts/ci/install-build-deps.sh
+# reads this file (the linux-sanitizers job leaves out libcurl and adds clang).
 libasound2-dev
 libjack-jackd2-dev
 ladspa-sdk

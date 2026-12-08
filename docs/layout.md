@@ -85,6 +85,8 @@ README.md        public overview: both plugins, download, a short build; links t
 CHANGELOG.md     what was done, per milestone (update it with every milestone/infra change)
 TODO.md          the task list: features, bugs of the latest release, other tasks (always kept current)
 .github/         workflows/build.yml (build+test+pluginval), workflows/security.yml (Trivy), dependabot.yml
+scripts/ci/      the shell of the build workflow, one named script per step (header: purpose, arguments, environment);
+                  a workflow step is a one-line call (`bash scripts/ci/<name>.sh`); plan.sh maps the inputs to the jobs
 external/        JUCE, Catch2 (submodules)
 ```
 

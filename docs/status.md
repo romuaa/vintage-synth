@@ -8,6 +8,20 @@ first when resuming.
 
 **RESUME EXACTLY HERE (written 2026-12-07): release 0.10.0 is published and the dependency
 updates are merged. Next: bug B-2 of `TODO.md`, then S5.**
+- **In flight beside B-2 (2026-12-07): T-14, the workflow cleanup**, branch
+  `tasks/t14-workflows`. The shell of `build.yml` is now scripts under `scripts/ci/`; an
+  independent review compared every job's old and new steps and found no change in what
+  runs; its seven small points are fixed. **CI run 47916148559** on `ff61bdf` (`targets=all`, `tests=full`, the owner's "all"):
+  no single attempt was green, but every job passed in one of the two. Attempt 1: plan,
+  Windows ARM64, Linux x86_64 and ARM64, the sanitizers and all seven distro checks passed;
+  Windows x64 failed on one unstable test (T-21), which cancelled macOS and skipped the
+  bundle jobs. Attempt 2 (failed jobs re-run): Windows x64, macOS and both bundle jobs
+  passed; the distro check ubuntu-26.04 failed because the validation tool's own host
+  crashed (T-11, second sighting). Neither failure is in the workflow or the scripts.
+  **Not verified:** the release path (`pack`, `zip-smoke`, `package`; only with
+  `release=true`) and the validator's build step (cache hit). The orchestrator's full
+  `scripts/preflight.sh` passed on `8a482d0` (all seven steps, 30m37s). Pull request 68. The commits after `ff61bdf`
+  change records only.
 - **Published.** "Exitium Vintage Synth and Exitium B-Side 0.10.0" is public since
   2026-12-04 (the owner's "publish", F31 in `docs/decisions.md`; the orchestrator published
   the draft). Tag `v0.10.0` points at `1497c88` (checked with `git ls-remote --tags

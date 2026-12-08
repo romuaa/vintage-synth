@@ -26,7 +26,7 @@
 # A signal is read from gdb's "received signal SIG..." stop message and the `bt 12` that follows.
 #
 # DELETE this script, its self-test (pluginval-run-selftest.sh), the samples and the wrapper calls in
-# build.yml and distro-check.sh when a pluginval Linux build with JUCE 9.0.2 or newer exists that runs
+# scripts/ci/pluginval.sh and distro-check.sh when a pluginval Linux build with JUCE 9.0.2 or newer exists that runs
 # on glibc 2.35. Record: docs/engineering-notes.md "pluginval 1.0.4 crashes at teardown".
 #
 # POSIX sh: it also runs inside minimal distribution containers (distro-check.sh).
