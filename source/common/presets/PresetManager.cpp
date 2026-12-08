@@ -534,6 +534,17 @@ bool PresetManager::selectProgram (int i, bool tellHost)
 {
     if (i < 0 || i >= bankSize())
         return false;
+    // R32: the user's choice is later than a host request queued before it. Dropped first, before the apply: a request
+    // a host stores from now on (also while the program below is being applied) is newer than this choice and stays
+    // for the next poll; clearing after the apply would lose it.
+    dropQueuedRequest();
+    return applySlot (i, tellHost);
+}
+
+bool PresetManager::applySlot (int i, bool tellHost)
+{
+    if (i < 0 || i >= bankSize())
+        return false;
     Program p;
     {
         const juce::ScopedLock sl (lock);
@@ -557,8 +568,11 @@ void PresetManager::initialise()
     // A user bank keeps the slot (Save stores the blank program there); the factory bank has no slot to
     // store it in, so the program leaves it. A pending bank is a user bank that is not read yet.
     const bool inFactory = bankStatus() == BankStatus::Factory;
-    // The slot of the current sound, not a host request still queued (R31).
-    applyProgram (makeInitProgram (schema), isDetached() || inFactory ? -1 : linkedIndex(), true);
+    // The slot of the current sound, not a host request still queued (R31). The request is dropped (R32): first, as in
+    // selectProgram.
+    const int slot = isDetached() || inFactory ? -1 : linkedIndex();
+    dropQueuedRequest();
+    applyProgram (makeInitProgram (schema), slot, true);
 }
 
 void PresetManager::requestProgram (int i)
@@ -566,10 +580,16 @@ void PresetManager::requestProgram (int i)
     if (i < 0 || i >= bankSize())
         return;
     if (onMessageThread())
-        selectProgram (i, false); // the host asked: it knows already, and an edit of the same parameter must not be
-                                  // answered from inside its own call
+    {
+        // The newest request wins: one queued earlier from another thread is dropped (first, as in selectProgram).
+        dropQueuedRequest();
+        applySlot (i, false); // the host asked: it knows already, and an edit of the same parameter must not be
+                              // answered from inside its own call
+    }
     else
-        queuedProgram.store (i, std::memory_order_release);
+    {
+        queuedProgram.store (i, std::memory_order_release); // the only thing done off the message thread
+    }
 }
 
 void PresetManager::pollRequests()
@@ -577,14 +597,16 @@ void PresetManager::pollRequests()
     jassert (onMessageThread());
     if (resolvePending.exchange (false, std::memory_order_acq_rel))
         resolvePendingBank();
+    // Taken before it is applied, and applied without R32's drop: a request stored while this one is applied is newer
+    // and stays for the next poll; of two requests before a poll, the last one is taken.
     const int queued = queuedProgram.exchange (-1, std::memory_order_acq_rel);
     if (queued >= 0)
-        selectProgram (queued);
+        applySlot (queued, true);
     // MIDI Program Change: applied here, some time after the block that carried it (see ApplyGate.h).
     // Program Changes outside the bank (64..127) are ignored; there is no Bank Select.
     const int midi = gate.takeMidiProgram();
     if (midi >= 0 && midi < bankSize())
-        selectProgram (midi);
+        applySlot (midi, true);
 }
 
 Program PresetManager::captureProgram() const
@@ -715,6 +737,7 @@ juce::String PresetManager::loadProgramFile (const juce::File& file)
     const auto parsed = parseProgram (schema, data);
     if (! parsed.ok)
         return errorFor (file, parsed.error);
+    dropQueuedRequest(); // R32: the file is loaded; first, as in selectProgram
     applyProgram (parsed.value, -1, false); // the file's program, in no slot
     return {};
 }
@@ -780,8 +803,9 @@ juce::String PresetManager::loadBankFile (const juce::File& file)
     const auto parsed = parseBank (schema, data);
     if (! parsed.ok)
         return errorFor (file, parsed.error);
+    dropQueuedRequest(); // R32: the bank switch and its first program replace the sound; first, before both
     setBank (parsed.value, file);
-    selectProgram (0);
+    applySlot (0, true);
     return {};
 }
 
