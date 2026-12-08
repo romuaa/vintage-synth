@@ -549,10 +549,14 @@ In short (the design note has the full statements):
 - Added on 2026-12-08 after the review of B-7 (bug B-8): R31. A save addresses the slot the current
   sound is linked to; a host's program request that is not applied yet does not count.
   `PresetManager::linkedIndex` is that slot, read after the program counter; it serves the save
-  flow (Save in place, the Save window's slot and "will replace" text), "New blank program" and
-  the editor's displays of the current program. `PresetManager::currentIndex` is the slot the host
-  is told (`getCurrentProgram`), and next and previous step from it. The session state records
+  flow (Save in place, the Save window's slot and "will replace" text), "New blank program", next and
+  previous and the editor's displays of the current program. `PresetManager::currentIndex` is the
+  slot the host is told (`getCurrentProgram`); next and previous step from `linkedIndex` (R32). The session state records
   `linkedIndex`.
+- Added on 2026-12-08 (bug B-10): R32. An action in the editor that replaces the program drops a
+  host program request queued before it and a MIDI Program Change received and not yet applied,
+  once, before the replacement starts (also before the bank switch it may begin with); next and previous step from `linkedIndex`. The request
+  function a host calls stays one atomic store.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,

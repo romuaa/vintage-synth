@@ -6,12 +6,34 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). Three
-branches wait for CI and the merge, each containing the one before: pull request 70 (T-21,
-`tests/t21-cutoff-text-threads`), pull request 71 (B-7, `bugs/b7-restore-one-step`) and B-8
-(`bugs/b8-queued-program-save`). One CI run on the last one covers all three; the owner decides
-the runs. Merge in that order. Then B-10 (no decision needed), B-9 (needs the owner's decision),
-then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): CI run 48152961774 on the B-10 branch is green and
+stands for pull requests 70 (T-21), 71 (B-7), 72 (B-8) and 73 (B-10); they are merged in that
+order on the owner's word ("merge when green"). In flight: B-9 (branch
+`bugs/b9-requested-program-in-state`, worktree `.claude/worktrees/b9-review` for its review;
+fixed by an implementer, under independent review, which also judges the design: the owner
+chose "the requested program is added to the saved state" before two simpler designs were on
+the table). Cleanup after these merges: the four merged branches, `review/b7`, `review/b8`,
+`review/b10`, `review/b2-editor-4`. Open bugs after B-9: B-11, B-12, B-5, B-6, B-1; B-3 waits
+for the owner's answers. Then S5.**
+- **CI run 48152961774 on `a5d2511` (`targets=no-macos`, 2026-12-08) is green in its first
+  attempt:** Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs
+  and all seven distribution checks. It ran the head of pull request 73, which contains the
+  heads of 70, 71 and 72, so T-21, B-7, B-8 and B-10 are confirmed on those systems. T-21's
+  test passed on Windows x64, where it had failed twice. The records written after the run
+  (this bullet) changed no code.
+- **B-10 is fixed on its branch (2026-12-08), rule R32.** An action in the editor that replaces
+  the program drops a host program request queued before it and a MIDI Program Change not yet
+  applied, once, before the replacement starts (`PresetManager::dropPendingRequests`); next and
+  previous step from the slot the editor shows. The contract first (three commits), an
+  implementer (opus), one independent review (opus: "mergeable after small fixes"; it added
+  six tests and three hidden ones), one fix round, which also brought MIDI under the rule;
+  that part was read by the orchestrator and has tests that fail on the code before it, but
+  no second independent review. Nothing changed on the audio thread's side; the thread
+  sanitizer reports nothing. **Found beside it:** B-12 (a program set from inside a parameter
+  notification), with a hidden test. The orchestrator's full `scripts/preflight.sh` passed on
+  `9896f1e` (all seven steps, 32m01s, full tier). **Not verified:** Windows (MSVC) and Linux
+  x86_64, until the CI run dispatched on this branch for all four. **To delete after the merge:** `review/b10` (local,
+  contained in the branch).
 - **B-8 is fixed on its branch (2026-12-08), rule R31.** A save addresses the slot of the
   current sound, not a program the host has asked for and the plugin has not applied yet
   (`PresetManager::linkedIndex`); the Save window, "New blank program", the top bar and the

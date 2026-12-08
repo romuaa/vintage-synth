@@ -107,6 +107,27 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## CI for the four stacked branches, and B-9: owner's decisions (2026-12-08)
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | One CI run on the last of the four stacked branches (T-21, B-7, B-8, B-10) stands for all four ("A"). | Owner. Each branch contains the one before; one hour of CI in place of four. |
+| 2 | When that run is green, pull requests 70, 71, 72 and B-10's are merged in that order ("merge when green"). | Owner. |
+| 3 | B-9: the program a host has asked for and the plugin has not applied yet is added to the saved state and applied after the song is reopened ("B-9: A"). | Owner. It only adds a field; old songs load as before. |
+
+## B-10, the later action wins: orchestrator's calls (2026-12-08, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | An action in the editor that replaces the program drops a host request queued before it (R32); a request that arrives after it is applied as usual. | The user's explicit choice was undone 30 ms later by an older request. |
+| 2 | R32 also covers a MIDI Program Change that was received and not applied yet. | The same defect on a second path, with a longer window (up to about a quarter of a second while the plugin is busy); the fix is one more take on the message thread and leaves the audio thread's side alone. |
+| 3 | A program request the host makes on the message thread replaces an older queued host request and leaves a pending MIDI Program Change alone. | It is a host action, not the user's; R32 drops MIDI for the user's action only. A MIDI change received just before it is then applied over it at the poll, as before. |
+| 4 | The requests are dropped once, before the replacement starts, also before the bank switch it may begin with; the Browser's "Factory" got one manager call for that. | Dropping after the switch lost a request that arrived during the switch's own notification, which is newer than the user's choice. |
+| 5 | During the user's apply the host reads the previous slot, neither the dropped request nor the new program, until the notification at its end. | Dropping later would lose newer requests; the notification corrects the host. Not confirmed with a real host. |
+| 6 | Next and previous step from the slot the editor shows; from a program in no slot they go to the second and the last slot, as before. | R32; the no-slot case is old behaviour and was left. |
+| 7 | The MIDI part came in the fix round and has no second independent review. | It is one call at the existing drop point; its tests fail on the code before it; the orchestrator read the change. |
+| 8 | A program set by the host from inside a parameter notification (a nested apply) is its own bug, B-12. | Older, needs an unusual host, and its fix is a queue, not a drop. |
+
 ## B-8, a save while a host's program request is queued: orchestrator's calls (2026-12-08, all review)
 
 | # | Call | Reason |

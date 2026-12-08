@@ -1,7 +1,9 @@
 // Independent review of B-8 (R31: a save addresses the slot of the current sound, not a host's queued program request).
 // Sequences the change's own tests leave out: a Save window committed between the request and the poll, two requests,
 // a request for the current slot, a detached program, the factory bank, a pending session bank, a host restore after
-// the request, and what the host is told meanwhile. Two hidden tests document defects next to R31 (not fixed by B-8).
+// the request, and what the host is told meanwhile. Two tests documented defects next to R31 (not fixed by B-8): the one
+// of a state saved while a request is queued (B-9) is still hidden; the one of a user's pick (B-10) runs now, under R32,
+// with the R32 tests of the editor's other entry points at the end of this file.
 //
 // Every host call runs on a thread of its own that is joined at once (the request is queued, never applied there); the
 // poll is called by the test. No sleeps, no assertion on another thread's progress or on time.
@@ -16,7 +18,10 @@
 #include "common/ui/pages/BrowserPage.h"
 
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace vs;
@@ -261,8 +266,9 @@ TEST_CASE ("B-8 review: a host request for the slot that is already current keep
 
 // Items (c) and (d): a program in no slot, and the factory bank. Save does not store in place but opens the Save window,
 // whose "your bank" slot is not the requested one (no user bank shown, or the program is unlinked); Init leaves no slot.
-// Nothing is written anywhere until the window's Save, and no factory program changes.
-TEST_CASE ("B-8 review: with a host request queued a detached program or a factory program opens the Save window and Init leaves no slot", "[ui][save][stale][r31]")
+// Nothing is written anywhere until the window's Save, and no factory program changes. Init is the later action and
+// drops the request (R32, B-10; until then the poll applied it over Init).
+TEST_CASE ("B-8 review: with a host request queued a detached program or a factory program opens the Save window and Init leaves no slot and drops the request", "[ui][save][stale][r31][r32]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B8Rig rig;
@@ -306,16 +312,19 @@ TEST_CASE ("B-8 review: with a host request queued a detached program or a facto
     pm.initialise();
     CHECK (pm.isDetached()); // factory: D4; detached: stays in no slot
     CHECK (pm.currentName() == "Init");
+    CHECK (rig.proc.getCurrentProgram() == 0); // a program in no slot reports 0; the request is gone (R32)
     pm.pollRequests();
     rig.tick();
-    CHECK (pm.linkedIndex() == 7);
-    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.isDetached());
+    CHECK (pm.currentName() == "Init");
+    CHECK (rig.proc.getCurrentProgram() == 0);
+    CHECK_FALSE (rig.barShows (7));
 }
 
 // Item (e): the session's user bank is still pending (restored, not yet looked up) when the host's request arrives.
-// Save does not store in place (the bank is not read yet); Init keeps the restored slot, not the requested one. The poll
-// finds the bank first, then applies the request in it.
-TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init keeps the restored slot and the poll applies the request in the found bank", "[ui][save][stale][r31]")
+// Save does not store in place (the bank is not read yet); Init keeps the restored slot, not the requested one, and drops
+// the request (R32, B-10; until then the poll applied it in the found bank). The poll finds the bank and applies nothing.
+TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init keeps the restored slot and drops the request and the poll finds the bank", "[ui][save][stale][r31][r32]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B8Rig rig;
@@ -341,11 +350,23 @@ TEST_CASE ("B-8 review: with the session's bank pending and a host request queue
     CHECK_FALSE (pm.isDetached());
     CHECK (pm.currentName() == "Init");
 
+    CHECK (rig.proc.getCurrentProgram() == 5);
+
     pm.pollRequests();
     rig.tick();
     CHECK (pm.bankStatus() == presets::BankStatus::User);
     CHECK (pm.bankName() == "Mine");
-    rig.checkAllShow (7);
+    CHECK (pm.linkedIndex() == 5);
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.currentName() == "Init");
+    CHECK (pm.isModified());
+    CHECK (rig.proc.getCurrentProgram() == 5);
+    INFO ("bar: " << rig.bar().describe() << "; current line: " << rig.browser().currentLineText());
+    CHECK (rig.barShows (5));
+    CHECK (rig.menuTick() == 5);
+    CHECK (rig.browser().getGrid().current() == 5);
+    CHECK (rig.browser().selectedSlot() == 5);
+    CHECK (rig.browser().currentLineText().contains (pm.positionName (5)));
 }
 
 // Item (i): a host restores a session on its own thread after its program request and before the poll. The restore is
@@ -427,13 +448,12 @@ TEST_CASE ("B-8 review: a state a host saves between its program request and the
     CHECK (pm.currentName() == pm.programName (7));
 }
 
-// Hidden: documents a defect next to R31, not fixed by B-8 (review of B-8, item 7b). A program the user picks in the
-// editor (or steps to with next/previous) while a host's request is queued is applied, then replaced by the older host
-// request at the next poll, about 30 ms later: the user's choice is lost, and between the two the host is told the
-// requested program while the editor shows the user's. The assertions state the behaviour the review proposes: the
-// later action wins (a choice made on the message thread supersedes a request queued before it). Fails until that is
-// fixed; run it with the tag [b8-review-user-pick].
-TEST_CASE ("B-8 review: a program the user picks while a host's program request is queued stays after the poll", "[.][b8-review-user-pick]")
+// R32 (bug B-10, found by the review of B-8, item 7b). Until the fix, a program the user picked in the editor (or
+// stepped to with next/previous) while a host's request was queued was applied, then replaced by the older host request
+// at the next poll, about 30 ms later; between the two the host was told the requested program while the editor showed
+// the user's, and next stepped from the requested slot. Now the later action wins: the user's choice drops the request,
+// the host is told the user's program at once, next steps from the slot the editor shows, and the poll applies nothing.
+TEST_CASE ("R32: a program the user picks in the Browser or with next while a host's program request is queued stays and the host is told it", "[ui][save][r32]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B8Rig rig;
@@ -450,11 +470,284 @@ TEST_CASE ("B-8 review: a program the user picks while a host's program request 
     SECTION ("next")
     {
         pm.selectNext();
-        expected = pm.linkedIndex();
+        expected = 6; // from slot 5, which the editor shows; not 8, the step from the requested 7
+        CHECK (pm.linkedIndex() == expected);
     }
     CHECK (rig.proc.getCurrentProgram() == expected); // what the host is told right after the user's choice
     pm.pollRequests();
     rig.tick();
     CHECK (pm.linkedIndex() == expected);
+    CHECK (rig.proc.getCurrentProgram() == expected);
+}
+
+// ---- R32 (bug B-10) at the editor's other entry points ----
+// The manager's half is in tests/preset_unit/PresetSaveRulesTests.cpp; these go through the editor's own controls (the
+// bar's program menu, its previous and next buttons, "New blank program" with its question, the Browser's bank menu
+// and a bank file loaded from it), so a caller that bypassed the manager's drop would fail here.
+namespace
+{
+/** The answers the editor's dialogs get: a discard question answered at once (or kept open), a file chosen. */
+struct Answers
+{
+    std::optional<bool> discard { true }; // empty: the question stays open, its callback is kept
+    std::vector<std::function<void (bool)>> pending;
+    int questions = 0;
+    juce::File file;
+    std::vector<std::function<void (int)>> menus;
+    void install (presets::PresetActions& a)
+    {
+        a.setDiscardAsker ([this] (const juce::String&, std::function<void (bool)> answer) {
+            ++questions;
+            if (discard.has_value())
+                answer (*discard);
+            else
+                pending.push_back (std::move (answer));
+        });
+        a.setFileSource ([this] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) {
+            if (file != juce::File())
+                done (file);
+        });
+        a.setMenuRunner ([this] (juce::PopupMenu, juce::Component&, std::function<void (int)> done) { menus.push_back (std::move (done)); });
+    }
+};
+
+/** The bar's button with this text ("<" previous, ">" next). */
+juce::Button* barButton (presets::PresetBar& bar, const juce::String& text)
+{
+    for (auto* c : bar.getChildren())
+        if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getButtonText() == text)
+            return b;
+    return nullptr;
+}
+} // namespace
+
+TEST_CASE ("R32: a program chosen in the bar's menu or with its previous and next buttons while a host's request is queued stays and the host is told it", "[ui][save][r32]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    Answers answers;
+    answers.install (rig.bar().getActions());
+    rig.userBankWithSlot5Edited();
+    rig.hostRequests (9);
+    REQUIRE (rig.proc.getCurrentProgram() == 9);
+    int expected = -1;
+    SECTION ("the program menu")
+    {
+        rig.bar().showProgramMenu();
+        REQUIRE (answers.menus.size() == 1);
+        answers.menus[0] (3 + 1); // a slot + 1
+        expected = 3;
+    }
+    SECTION ("next")
+    {
+        auto* b = barButton (rig.bar(), ">");
+        REQUIRE (b != nullptr);
+        b->onClick();
+        expected = 6; // from slot 5, which the bar shows; not 10
+    }
+    SECTION ("previous")
+    {
+        auto* b = barButton (rig.bar(), "<");
+        REQUIRE (b != nullptr);
+        b->onClick();
+        expected = 4; // not 8
+    }
+    rig.tick();
+    CHECK (rig.proc.getCurrentProgram() == expected);
+    CHECK (rig.barShows (expected));
+    pm.pollRequests();
+    rig.tick();
+    rig.checkAllShow (expected);
+}
+
+// The first section fails on the unfixed code; the other two guard what must not change (they passed there too): "keep"
+// drops nothing (R24), and a request applied while the question is open closes it (R25).
+TEST_CASE ("R32: New blank program while a host's request is queued drops it when the program is replaced and not when the question is kept", "[ui][save][r32]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    Answers answers;
+    answers.install (rig.browser().getActions());
+    rig.userBankWithSlot5Edited();
+    rig.hostRequests (9);
+    SECTION ("answered discard: Init stays")
+    {
+        rig.browser().getInitButton().onClick();
+        CHECK (answers.questions == 1);
+        CHECK (pm.currentName() == "Init");
+        CHECK (rig.proc.getCurrentProgram() == 5);
+        pm.pollRequests();
+        rig.tick();
+        CHECK (pm.currentName() == "Init");
+        CHECK (pm.linkedIndex() == 5);
+        CHECK (pm.isModified());
+        CHECK (rig.proc.getCurrentProgram() == 5);
+        CHECK (rig.barShows (5));
+    }
+    SECTION ("answered keep: the request is applied by the poll")
+    {
+        answers.discard = false;
+        rig.browser().getInitButton().onClick();
+        CHECK (answers.questions == 1);
+        CHECK (rig.proc.getCurrentProgram() == 9);
+        pm.pollRequests();
+        rig.tick();
+        rig.checkAllShow (9);
+    }
+    SECTION ("the poll applies the request while the question is open: the question closes and a late Discard does nothing (R25)")
+    {
+        answers.discard.reset();
+        rig.browser().getInitButton().onClick();
+        REQUIRE (answers.pending.size() == 1);
+        CHECK (rig.proc.getCurrentProgram() == 9); // asking drops nothing
+        pm.pollRequests();
+        rig.tick();
+        CHECK_FALSE (rig.browser().getActions().isAsking());
+        answers.pending[0] (true);
+        rig.tick();
+        rig.checkAllShow (9);
+    }
+}
+
+// The sections that replace the sound fail on the unfixed code; the two that keep it guard that nothing is dropped then
+// (they passed there too).
+TEST_CASE ("R32: the Browser's bank menu while a host's request is queued drops it when the sound is replaced and keeps it when the sound is kept", "[ui][save][r32]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    Answers answers;
+    answers.install (rig.browser().getActions());
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.tick();
+    SECTION ("Factory with an unchanged program: its first program is loaded and the request dropped")
+    {
+        rig.hostRequests (9);
+        rig.browser().chooseBank (1);
+        pm.pollRequests();
+        rig.tick();
+        CHECK (pm.isFactoryBank());
+        CHECK (pm.linkedIndex() == 0);
+        CHECK_FALSE (pm.isDetached());
+        CHECK (rig.proc.getCurrentProgram() == 0);
+        CHECK (pm.currentName() == pm.programName (0));
+    }
+    SECTION ("Factory with a changed program: the sound is kept, so the request stays and the poll applies it")
+    {
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        rig.hostRequests (9);
+        rig.browser().chooseBank (1);
+        REQUIRE (pm.isDetached());
+        CHECK (rig.proc.getCurrentProgram() == 9);
+        pm.pollRequests();
+        rig.tick();
+        CHECK (pm.linkedIndex() == 9);
+        CHECK_FALSE (pm.isDetached());
+    }
+    SECTION ("a bank file loaded after Discard: its first program stays")
+    {
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        rig.hostRequests (9);
+        answers.file = rig.bankFile();
+        rig.browser().chooseBank (3);
+        CHECK (answers.questions == 1);
+        pm.pollRequests();
+        rig.tick();
+        rig.checkAllShow (0);
+    }
+    SECTION ("a bank file kept: nothing is loaded and the poll applies the request")
+    {
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        rig.hostRequests (9);
+        answers.file = rig.bankFile();
+        answers.discard = false;
+        rig.browser().chooseBank (3);
+        CHECK (answers.questions == 1);
+        pm.pollRequests();
+        rig.tick();
+        rig.checkAllShow (9);
+    }
+}
+
+// ---- Independent review of B-10 (R32): the Browser's switch to the factory bank ----
+namespace
+{
+/** Runs `during` once, from the first program notification the processor sends after it is set. */
+struct ProgramNotice final : juce::AudioProcessorListener
+{
+    juce::AudioProcessor& proc;
+    std::function<void()> during;
+    explicit ProgramNotice (juce::AudioProcessor& p) : proc (p) { proc.addListener (this); }
+    ~ProgramNotice() override { proc.removeListener (this); }
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override
+    {
+        if (details.programChanged && during)
+            std::exchange (during, nullptr)();
+    }
+};
+} // namespace
+
+// R32 (found by the review of B-10): the request is dropped once, before the replacement starts, also when it begins
+// with a bank switch. Until the fix the Browser's "Factory" with an unchanged program called setBank (which replaces the
+// bank, advances the program counter and notifies the host) and only then selectProgram (0), which dropped: a request a
+// host stored from another thread during the bank switch's notification, newer than the user's choice, was lost. Now
+// one manager call (showFactoryBankFirstProgram) drops before the switch, as loadBankFile does, and the poll applies it.
+TEST_CASE ("R32: a host request stored during the Browser's switch to the factory bank is applied by the poll", "[ui][save][r32]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.tick();
+    rig.hostRequests (7); // queued before the user's choice: dropped
+    ProgramNotice notice (rig.proc);
+    notice.during = [&rig] { rig.hostRequests (9); }; // the first notification is setBank's
+    rig.browser().chooseBank (1);
+    REQUIRE (notice.during == nullptr);
+    CHECK (pm.isFactoryBank());
+    CHECK (pm.currentIndex() == 9);
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.linkedIndex() == 9);
+    CHECK (pm.currentName() == pm.programName (9));
+}
+
+// R32 with a MIDI Program Change in the Browser's "Factory": with an unchanged program the switch replaces the sound and
+// drops a pending Program Change (fails on the code before the MIDI drop); with a changed program the sound is kept and
+// the poll applies it (a guard: passed there too).
+TEST_CASE ("R32: a pending MIDI program change is dropped by the Browser's switch to the factory bank only when it replaces the sound", "[ui][save][r32]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.tick();
+    int expected = -1;
+    SECTION ("an unchanged program: the factory bank's first program stays")
+    {
+        std::thread ([&pm] { pm.getGate().postMidiProgram (9); }).join();
+        rig.browser().chooseBank (1);
+        expected = 0;
+    }
+    SECTION ("a changed program is kept: the poll applies the Program Change")
+    {
+        rig.set ("lower.vcf.cutoff", 0.37f);
+        std::thread ([&pm] { pm.getGate().postMidiProgram (9); }).join();
+        rig.browser().chooseBank (1);
+        REQUIRE (pm.isDetached());
+        expected = 9;
+    }
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.isFactoryBank());
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.linkedIndex() == expected);
+    CHECK (pm.currentName() == pm.programName (expected));
     CHECK (rig.proc.getCurrentProgram() == expected);
 }

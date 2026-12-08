@@ -316,11 +316,25 @@ for the owner's review; `docs/decisions.md`)
   position and the tick in its program menu, the Browser's current mark, its selection and its
   Current program line) show the slot of the current sound, and move to the requested slot when
   the request is applied. "New blank program" (R7) keeps the slot of the current sound. The host
-  is told the requested program (its number, and that slot's name in its list); next and previous
-  step from it. A state the host saves meanwhile holds the current sound with its slot, name and
+  is told the requested program (its number, and that slot's name in its list). Next and previous
+  step from the slot of the current sound (R32). A state the host saves meanwhile holds the current sound with its slot, name and
   flag, not the request (known, bug B-9). A session restored meanwhile drops the request. A choice
-  made in the editor meanwhile is applied and then replaced by the request when that is applied
-  (known, bug B-10). A MIDI Program Change is never reported before it is applied.
+  made in the editor meanwhile is governed by R32. A MIDI Program Change is never reported before it is applied.
+- **R32.** The later action wins. When the user replaces the program in the editor (a program
+  chosen in the Browser, the menu or with next and previous, "New blank program", a loaded
+  program file, a bank switch that replaces the sound) while a host's program request is still
+  queued, the request is dropped: the user's program stays, and the host is told the user's
+  program from then on. A request that arrives after the user's action is queued and applied as
+  usual. Next and previous step from the slot the editor shows (the slot of the current sound).
+  A discard question (R24) that is answered "keep" drops nothing.
+  A MIDI Program Change that was received and not applied yet is dropped by the user's action in
+  the same way. The request is dropped once, before the replacement starts, also when the
+  replacement begins with a bank switch (the Browser's "Factory", a bank file). What is not a
+  replacement drops nothing: a save, a bank switch that keeps the changed sound, a failed load. A
+  request that is still queued after such a bank switch is applied by its number in the bank then
+  shown. A request the host makes on the message thread is applied at once and replaces an older
+  queued one. R25 comes first: a request applied while a discard question or a file dialog is
+  open closes it, and the answer given later does nothing.
 
 ### The Save window (D1 "window", recommended)
 

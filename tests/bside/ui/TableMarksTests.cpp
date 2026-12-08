@@ -168,7 +168,7 @@ TEST_CASE ("Table marks: every factory program, no crash and work bounded in row
     int tables = 0;
     for (int slot = 0; slot < pm.bankSize(); ++slot)
     {
-        REQUIRE (pm.selectProgram (slot, false));
+        REQUIRE (pm.selectProgram (slot));
         for (int part = 0; part < 2; ++part)
         {
             const auto lines = pm.currentTable (part);

@@ -607,3 +607,58 @@ TEST_CASE ("B-Side save: while a host's program request is queued Save in place 
     CHECK (rig.page().selectedSlot() == 7);
     CHECK (rig.page().currentLineText().contains (pos7));
 }
+
+// R32 (bug B-10) in B-Side's editor: a program the user chooses (the Browser, the bar's next button, "New blank program"
+// after Discard) while a host's program request from another thread is queued drops the request: the host is told the
+// user's program at once and the poll applies nothing.
+TEST_CASE ("B-Side save: a program the user chooses while a host's program request is queued stays and the host is told it (R32)", "[bside-ui][save][r32]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.page().getActions());
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (5));
+    rig.change (37.0f);
+    REQUIRE (pm.isModified());
+    rig.tick();
+    std::thread ([&rig] { rig.proc.setCurrentProgram (9); }).join();
+    REQUIRE (pm.currentIndex() == 9);
+
+    int expected = -1;
+    juce::String name;
+    SECTION ("picked in the Browser")
+    {
+        rig.page().selectSlot (3);
+        rig.page().loadSelected();
+        expected = 3;
+        name = pm.programName (3);
+    }
+    SECTION ("the bar's next button")
+    {
+        juce::Button* next = nullptr;
+        for (auto* c : rig.bar().getChildren())
+            if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getButtonText() == ">")
+                next = b;
+        REQUIRE (next != nullptr);
+        next->onClick();
+        expected = 6; // from slot 5, which the bar shows; not 10
+        name = pm.programName (6);
+    }
+    SECTION ("New blank program after Discard")
+    {
+        rig.page().getInitButton().onClick();
+        CHECK (said.questions.size() == 1);
+        expected = 5;
+        name = "Init";
+    }
+    CHECK (rig.proc.getCurrentProgram() == expected);
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.linkedIndex() == expected);
+    CHECK (pm.currentName() == name);
+    CHECK (rig.proc.getCurrentProgram() == expected);
+    CHECK (rig.bar().describe().contains ("  " + pm.positionName (expected) + "  "));
+    CHECK (rig.page().getGrid().current() == expected);
+}

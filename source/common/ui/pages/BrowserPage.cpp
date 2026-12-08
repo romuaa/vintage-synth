@@ -1147,11 +1147,12 @@ void BrowserPage::chooseBank (int choice)
 {
     if (choice == 1 && presets.bankStatus() != presets::BankStatus::Factory)
     {
-        // Show the factory bank; load its first program only when nothing would be lost (a modified sound is kept).
-        const bool keepSound = presets.isModified();
-        presets.setBank ({}, juce::File());
-        if (! keepSound)
-            presets.selectProgram (0);
+        // Show the factory bank; load its first program only when nothing would be lost (a modified sound is kept,
+        // and then nothing waiting for the poll is dropped). One manager call drops before the switch (R32).
+        if (presets.isModified())
+            presets.setBank ({}, juce::File());
+        else
+            presets.showFactoryBankFirstProgram();
     }
     else if (choice == 3)
         actions.loadBankFile();
