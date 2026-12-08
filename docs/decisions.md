@@ -107,6 +107,18 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-7, the session restore in one step: orchestrator's calls (2026-12-08, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The rule for the program counter: a writer that replaces the bank or the link in one locked scope advances the counter last in it; a reader reads the counter first, then what it guards. | Then a program replaced between the reads leaves the reader with an old counter, and its save or discard is refused; the other order pairs old names with a counter that passes. |
+| 2 | The reader side (the Save window, the discard question, loading a bank file) is fixed in the same pull request as the restore. | The symptom B-7 describes stayed reachable with the restore fixed alone: the review's test failed in 37 of 40 runs on that commit. |
+| 3 | Choosing a program keeps advancing the counter first. | It runs on the message thread only, where every reader of the counter runs; a comment says so. A host that re-enters from a parameter notification is noted, not handled. |
+| 4 | The read orders are tested statistically (Save windows opened while a thread restores), not with a hook in the product classes. | No seam exists between the reads, and a test-only hook in the save path was not wanted. The test never fails a correct build; on the old code it fails in most runs, not all. |
+| 5 | The restore test has no time limit of its own; the test runner's timeout guards against a hang. | A limit on another thread's progress is the pattern that failed on Windows (T-21). The writer does a fixed number of restores and every reader takes a last sample after it. |
+| 6 | The defect the review found beside B-7 (a queued host program request and Save in place) is its own bug, B-8, with its own pull request; its test is committed hidden. | It is older, also in 0.10.0, and its fix is a choice about the save flow, not about the restore. |
+| 7 | The B-7 branch contains the T-21 branch. | Both change the same record files, and a CI run of B-7 without the T-21 fix could fail on that test again. Pull request 70 merges first. |
+
 ## Pull request 69, its CI result and what follows: owner's decisions (2026-12-08)
 
 | # | Decision | Reason |

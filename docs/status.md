@@ -7,16 +7,30 @@ first when resuming.
 ## Where the project is (2026-12-04) — read this first when resuming
 
 **RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). In flight:
-T-21 (branch `tests/t21-cutoff-text-threads`, fixed and reviewed; needs the full local gate,
-its pull request, one CI run on the owner's word, then the merge) and B-7 (branch
-`bugs/b7-restore-one-step`, worktree `.claude/worktrees/b7`: an implementer, then a review of
-the locking, in its own pull request). Then S5.**
+pull request 70 (T-21, branch `tests/t21-cutoff-text-threads`: gate passed, waits for the
+owner's word on its CI run) and B-7 (branch `bugs/b7-restore-one-step`, which contains the
+T-21 branch: fixed and reviewed; needs its pull request, one CI run on the owner's word, then
+the merge; 70 merges first). Then B-8 in its own pull request, then S5.**
+- **B-7 is fixed on its branch (2026-12-08).** `PresetManager::restoreSessionInfo` replaces
+  everything a reader sees in one locked step and advances the program counter last; the Save
+  window, the discard question and the loading of a bank file read the counter first; a bank
+  switch advances it last. An implementer (opus, three commits), one independent review of
+  the locking (opus: "mergeable after small fixes"; its own test showed that the first commit
+  alone left the Save window exposed, 37 of 40 runs), one fix round. Nothing was added on the
+  audio thread; the thread sanitizer reports nothing for the save tests of both plugins.
+  **Found by the review: B-8** (a queued host program request and Save in place; also in
+  0.10.0), with a hidden test that fails until it is fixed. The branch contains the T-21
+  branch, so that its records do not collide and its CI run cannot fail on T-21. The orchestrator's
+  full `scripts/preflight.sh` passed on `b0e8bb5` (all seven steps, 24m51s, full tier; the
+  quiet log does not list test names, so the two new tests were not seen by name in it).
+  **Not verified:** Windows (MSVC) and Linux x86_64, until the CI run. The agents'
+  worktrees are removed. **To delete after the merge:** `review/b7` (local, contained in the
+  branch) and `review/b2-editor-4` (local; the review ran its probe: it passes on old and new
+  code alike and rests on a 200 ms sleep, so it is not adopted).
 - **Pull request 69 is merged (2026-12-08, merge commit `4499586`) and the cleanup is done.**
   Deleted: `bugs/b2-b3-programs`, `bugs/b2-editor`, `review/b2-editor`, `-2`, `-3`,
   `review/t23-t24`, `tests/t23-fixture-compare`, `tests/t24-failed-save`; the worktrees
-  `b2-editor`, `b2-review` and `t21` are removed. **Kept:** `review/b2-editor-4` (local; its
-  one test, Save in place clicked between the two steps of a host's restore, is on no other
-  branch; decide when B-7 has its own test), `bugs/b3-diag` (local), `bside/s3a-modela`,
+  `b2-editor`, `b2-review` and `t21` are removed. **Kept:** `review/b2-editor-4` (local, until B-7 is merged; see above), `bugs/b3-diag` (local), `bside/s3a-modela`,
   `study/crossmod-aliasing`.
 - **T-21 is fixed on its branch (2026-12-08), test code only.** An implementer (sonnet), one
   independent review (opus: "mergeable after small fixes"), one fix round. On this Mac the
