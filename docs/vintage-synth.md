@@ -35,7 +35,7 @@ page: [screenshots.md](screenshots.md). The factory programs: [factory-sounds.md
   with triplets, gate, swing and hold; on the Lower part, the Upper part or both.
 - **Effects:** chorus (two modes), delay with ping-pong, and reverb, shared by both parts.
 - **Programs and banks:** 64 factory programs in a browser with categories and search; your own
-  programs, banks to import and export, and loading only the sound of one part ("tone") into
+  programs, bank files to load and save, and loading only the sound of one part ("tone") into
   Lower or Upper. MIDI Program Change selects programs.
 - **Editor:** one page per purpose (Sound, Envelopes, LFO, Play with a playable keyboard, Arp + Seq,
   Effects, Browser), pictures drawn from the real envelope, LFO, filter and arpeggiator code, help
