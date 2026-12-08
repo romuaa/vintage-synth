@@ -1073,8 +1073,8 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
     // message thread (resolvePendingBank). Every value is untrusted and parsed with bounds.
     const juce::ScopedLock w (writer);
     // The bank, link, name and flag are replaced (see restores). Also advanced here, not only in withParametersHeld:
-    // this step may run alone (the shell holds `writer` across both). The epoch advances below, under `lock` with
-    // the bank's status.
+    // this step may run alone (the shell holds `writer` across both). The epoch advances below, last, in the one
+    // `lock` scope that replaces everything a reader sees.
     restores.fetch_add (1, std::memory_order_acq_rel);
     Meta meta;
     int slot = 0;
@@ -1100,7 +1100,19 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
         meta.name = "Untitled"; // a session saved before presets existed: the sound is not any known program
     }
 
+    // A factory session is linked to its slot only if its name is that slot's: sessions saved before the
+    // factory bank was protected may hold another name there (docs/architecture.md 6b.6, R9).
+    if (! userBank && slot >= 0 && meta.name != factory.programs[static_cast<size_t> (slot)].meta.name)
+        slot = -1;
+
     {
+        // One step for every reader (B-7): the bank, its status, reference and name, the generation, the link (index,
+        // detached flag), the current name and meta, the modified flag and the queued program all change in this one
+        // `lock` scope, and the epoch advances LAST in it. So whoever reads the new epoch and then reads under `lock`
+        // waits for this scope to end and sees only the restored program; the atomics read without `lock` (index,
+        // detached, modified, queuedProgram) were stored before the epoch's release, so a reader that loads the new
+        // epoch (acquire) sees them too. Whoever read the old epoch fails the counter check of its save. Save in place
+        // reads the epoch first, so a restore during its click ends in R25's message, never a factory error.
         const juce::ScopedLock sl (lock);
         ++generation;
         bank = factory;
@@ -1108,17 +1120,10 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
         status = userBank ? BankStatus::Pending : BankStatus::Factory;
         bankReference = userBank ? reference : juce::String();
         bankDisplayName = userBank ? displayName : juce::String();
-        // In the same `lock` scope as the status (third review): whoever reads the new epoch then reads the new status,
-        // and whoever reads the status under `lock` (storeInBank's check) sees the epoch of the same state. Save in
-        // place reads the epoch first, so a restore during its click ends in R25's message, never a factory error.
+        setCurrent (slot, meta, wasModified, slot < 0); // `lock` is re-entrant: setCurrent's own scope nests in this one
+        queuedProgram.store (-1, std::memory_order_relaxed);
         epoch.fetch_add (1, std::memory_order_acq_rel);
     }
-    // A factory session is linked to its slot only if its name is that slot's: sessions saved before the
-    // factory bank was protected may hold another name there (docs/architecture.md 6b.6, R9).
-    if (! userBank && slot >= 0 && meta.name != factory.programs[static_cast<size_t> (slot)].meta.name)
-        slot = -1;
-    setCurrent (slot, meta, wasModified, slot < 0);
-    queuedProgram.store (-1, std::memory_order_relaxed);
     if (userBank)
         resolvePending.store (true, std::memory_order_release);
     // The host and the bar are told by sessionRestored(), after the caller released the writer lock.

@@ -150,8 +150,11 @@ public:
         save: choosing a program (the grid, the bar, a host or MIDI program change), Init, loading a program file, a
         bank switch (setBank, so also loading a bank file) and a session restore (withParametersHeld and
         restoreSessionInfo, any thread). Always advanced while `writer` is held, so a save that captures the sound
-        under `writer` compares it exactly (the `expectedEpoch` of the save functions). It does NOT advance for an
-        edit of a parameter, for loading a tone file or a table, for a save that keeps the program current
+        under `writer` compares it exactly (the `expectedEpoch` of the save functions). restoreSessionInfo advances it
+        last, in the one scope under the manager's small lock that replaces the bank, link, name, meta and flags: a
+        caller that reads this value FIRST and the bank, link and name afterwards never pairs a restored session's
+        value with the previous program's name or link (a caller that reads them in the other order can). It does
+        NOT advance for an edit of a parameter, for loading a tone file or a table, for a save that keeps the program current
         (storeInBank, storeInBankFile, createBankFile, saveProgramFile, saveBankCopy, saveToneFile), for a rename,
         nor when a pending session bank is found or reported missing (the sound stays; see resolvePendingBank). The
         Save window and the discard question remember it and give up when it differs (R25). One atomic load: any
@@ -404,6 +407,8 @@ private:
     std::atomic<std::uint32_t> restores { 0 };
     // Advanced wherever the current program is replaced (see programEpoch()): applyProgram, setBank, and the two
     // restore steps, so on any thread a host calls on; always under `writer`, so captureForSave compares it exactly.
+    // restoreSessionInfo advances it as the last write of the single `lock` scope that replaces everything readers
+    // see (bank, status, reference, display name, generation, index, detached, current, modified, queuedProgram).
     // Read on the message thread. Never touched by the audio thread.
     std::atomic<std::uint32_t> epoch { 0 };
 
