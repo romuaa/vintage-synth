@@ -472,6 +472,8 @@ void PresetManager::applyProgram (const Program& program, int slot, bool markMod
     {
         // Parameters, tables and the program's name change together for anyone saving state meanwhile.
         const juce::ScopedLock w (writer);
+        // Advanced first, not last as in setBank and restoreSessionInfo: safe because this runs on the message thread
+        // only (applyIndices asserts it), which is where every reader of programEpoch() runs; a save compares under `writer`.
         epoch.fetch_add (1, std::memory_order_acq_rel); // the program is replaced (programEpoch)
         applyIndices (indices, program.values, &tableUpdates);
         setCurrent (slot, program.meta, markModified, slot < 0);
@@ -638,7 +640,6 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
         // link is ordered against every save on any thread, not only through the message thread.
         const juce::ScopedLock w (writer);
         const juce::ScopedLock sl (lock);
-        epoch.fetch_add (1, std::memory_order_acq_rel); // the bank and the link change (programEpoch)
         ++generation;
         bankReference.clear();
         if (userFile == juce::File())
@@ -661,6 +662,9 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
             index.store (0, std::memory_order_relaxed);
             detached.store (true, std::memory_order_relaxed);
         }
+        // The bank and the link changed (programEpoch): the counter advances last, as in restoreSessionInfo, so a reader
+        // that loads the new counter also sees the index and flag stored above (they are read without `lock`).
+        epoch.fetch_add (1, std::memory_order_acq_rel);
     }
     notifyHost();
     broadcaster.sendSynchronousChangeMessage();
