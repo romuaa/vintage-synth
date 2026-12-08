@@ -3,6 +3,24 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## A test that depended on thread scheduling (T-21, 2026-12-08)
+
+- **A test must not assert that another thread ran.** The cutoff text test started a writer
+  thread, did its 40,000 reads and then required more than 100 writes. On Windows x64 in CI
+  the reads were over (0.04 s) before the writer thread was scheduled once: `0 > 100`, twice
+  in two days. The reader now waits for the first write and reads on until the writer has
+  done its share; a time limit turns a stuck test into a failure with a message.
+- **A fast loop overflows a 32-bit counter in seconds.** The writer does several hundred
+  million iterations a second. Bounded by 0.04 s that was harmless; with a 10 s limit the
+  `int` counter overflowed: undefined behaviour, a sanitizer abort in place of the test's own
+  message, and a negative count that reopened the wait. Found by the independent review, not
+  by 200 passing runs. A counter in a loop that runs until another thread is done is 64-bit.
+- **Ask of every check whether it can fail.** One check counted text changes between reads
+  of 64 different registers and was true whatever the writer did; three more only restate
+  the loop's exit condition. The review proved it by mutation (writer made a no-op).
+- **A `std::thread` is joined on every way out.** A joinable thread destroyed by an exception
+  ends the process; a small guard next to the thread joins it.
+
 ## Tests that passed here and failed on Windows and x86_64 (T-23, T-24, 2026-12-08)
 
 - **The same float arithmetic rounds differently per compiler and processor.** `a + b * c` is one
@@ -210,6 +228,7 @@ is a rule, a line here.
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
+- A test never asserts that another thread ran: wait for it, with a time limit that fails with a message. Its counters are 64-bit and its thread is joined on every exit path.
 - Any stage that adds delay must be added to the reported latency.
 - JUCE's VST3 wrapper adds 2080 "MIDI CC" params + "Bypass"; exclude them when counting ours.
 - Wrap `JUCE_PLUGIN_ARTEFACT_FILE` in `$<GENEX_EVAL:…>`; tests take include dirs/defines from the plugin target.

@@ -16,11 +16,13 @@
 #include "bside/params/PartMappings.h"
 
 #include <atomic>
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <array>
 #include <clocale>
+#include <cstdint>
 #include <string>
 #include <thread>
 #include <vector>
@@ -325,12 +327,19 @@ TEST_CASE ("Cutoff text: two processors with different models show different tex
 
 TEST_CASE ("Cutoff text: reading the text from another thread while the model changes gives the text of one of the models", "[cutoff][bside-ui]")
 {
-    // The writer runs for as long as the reader does (it stops only after the reader's last iteration), so every read can meet
-    // a write. Each text must equal the text of one of the four (model, variation) combinations the writer cycles through (the
-    // reader loads the two atomics separately). A data race itself is only caught by the sanitizer builds (the tsan-like
-    // ASan/UBSan steps of preflight); this test catches a text built from torn or stale static state.
+    // The writer runs for as long as the reader does (it stops only after the reader is done), so reads can meet writes. Each
+    // text must equal the text of one of the four (model, variation) combinations the writer cycles through (the reader loads
+    // the two atomics separately). A data race itself is only caught by the sanitizer builds (the tsan-like ASan/UBSan steps
+    // of preflight); this test catches a text built from torn or stale static state.
+    // Scheduling: the test never assumes the writer got its turn. The reader first waits until the writer has written, then
+    // reads at least kIterations times and goes on until the writer has made more than kMinWrites writes and a register was
+    // read with two different texts (twoTextsForOneRegister: in practice only a model change gives one register two texts),
+    // or the time limit is hit (a failure with a message, not a hang).
+    using Clock = std::chrono::steady_clock;
     constexpr double kVariations2[] { 0.0, 1.0 };
     constexpr int kRegisters = 64, kIterations = 40000;
+    constexpr std::int64_t kMinWrites = 100;
+    constexpr auto kLimit = std::chrono::seconds (10);
     std::array<std::array<std::array<juce::String, kRegisters>, 2>, 2> expected; // [model][variation index][register slot]
     for (int m = 0; m < 2; ++m)
         for (int vi = 0; vi < 2; ++vi)
@@ -341,22 +350,46 @@ TEST_CASE ("Cutoff text: reading the text from another thread while the model ch
         }
     Cutoff c (Model::A, 0.0);
     std::atomic<bool> readerDone { false };
-    std::atomic<int> bad { 0 }, writes { 0 };
+    std::atomic<int> bad { 0 };
+    std::atomic<std::int64_t> writes { 0 }; // 64-bit: the writer makes hundreds of millions of writes a second
     std::thread writer ([&] {
-        int i = 0;
+        std::int64_t i = 0;
         while (! readerDone.load())
         {
             c.model.store (static_cast<float> (i & 1));
             c.variationPercent.store ((i & 2) != 0 ? 100.0f : 0.0f);
             ++i;
             writes.store (i);
+            if (i < 1000)
+                std::this_thread::yield(); // lets a single-core or loaded machine switch back to the reader early on
         }
     });
-    int seenTexts = 0;
-    juce::String previous;
-    for (int i = 0; i < kIterations; ++i)
+    // Stops and joins the writer on every way out of the test, also when the code under test throws (a joinable
+    // std::thread that is destroyed ends the process).
+    struct WriterGuard
     {
-        const int r = i % kRegisters;
+        std::atomic<bool>& stop;
+        std::thread& thread;
+        ~WriterGuard()
+        {
+            stop = true;
+            if (thread.joinable())
+                thread.join();
+        }
+    } writerGuard { readerDone, writer };
+    const auto deadline = Clock::now() + kLimit;
+    bool timedOut = false;
+    while (writes.load() == 0 && ! timedOut)
+    {
+        std::this_thread::yield();
+        timedOut = Clock::now() > deadline;
+    }
+    int reads = 0;
+    bool twoTextsForOneRegister = false; // two different texts for one register; in practice this needs a model change
+    std::array<juce::String, kRegisters> firstText;
+    while (! timedOut && (reads < kIterations || writes.load() <= kMinWrites || ! twoTextsForOneRegister))
+    {
+        const int r = reads % kRegisters;
         const auto t = c.text (r * 32);
         bool ok = false;
         for (int m = 0; m < 2; ++m)
@@ -367,15 +400,29 @@ TEST_CASE ("Cutoff text: reading the text from another thread while the model ch
         const float v = c.p.getValueForText (t);
         if (! std::isfinite (v) || v < 0.0f || v > 1.0f)
             ++bad;
-        if (t != previous)
-            ++seenTexts;
-        previous = t;
+        auto& first = firstText[static_cast<size_t> (r)];
+        if (first.isEmpty())
+            first = t;
+        else if (t != first)
+            twoTextsForOneRegister = true;
+        ++reads;
+        if ((reads & 255) == 0)
+        {
+            std::this_thread::yield(); // give the writer a turn on a busy machine
+            timedOut = Clock::now() > deadline;
+        }
     }
     readerDone = true;
-    writer.join();
+    writer.join(); // the guard does the same if an exception gets here first, and does nothing once the thread is joined
+    INFO ("reads " << reads << ", writes " << writes.load() << ", writer wait/limit " << kLimit.count() << " s");
+    if (timedOut)
+        FAIL ("the writer thread did not make enough writes with enough reads within the time limit (a scheduling problem or a stuck test)");
     CHECK (bad.load() == 0);
-    CHECK (writes.load() > 100);       // the writer really ran during the reads
-    CHECK (seenTexts > kRegisters);    // and the reader saw texts of more than one model
+    // The next three checks only restate the loop's exit condition (without a time-out the loop ends only when they hold).
+    // The checks that catch a defect are the time-limit FAIL above and bad == 0.
+    CHECK (reads >= kIterations);
+    CHECK (writes.load() > kMinWrites);   // the writer really ran during the reads
+    CHECK (twoTextsForOneRegister);       // two different texts for one register were read; in practice this needs a model change
 }
 
 TEST_CASE ("Cutoff text: more units, parentheses with a unit, space-grouped thousands, other space characters", "[cutoff][bside-ui]")
