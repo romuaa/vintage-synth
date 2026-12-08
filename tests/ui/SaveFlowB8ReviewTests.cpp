@@ -21,6 +21,7 @@
 #include <functional>
 #include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace vs;
@@ -665,4 +666,51 @@ TEST_CASE ("R32: the Browser's bank menu while a host's request is queued drops 
         rig.tick();
         rig.checkAllShow (9);
     }
+}
+
+// ---- Independent review of B-10 (R32): the Browser's switch to the factory bank ----
+namespace
+{
+/** Runs `during` once, from the first program notification the processor sends after it is set. */
+struct ProgramNotice final : juce::AudioProcessorListener
+{
+    juce::AudioProcessor& proc;
+    std::function<void()> during;
+    explicit ProgramNotice (juce::AudioProcessor& p) : proc (p) { proc.addListener (this); }
+    ~ProgramNotice() override { proc.removeListener (this); }
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override
+    {
+        if (details.programChanged && during)
+            std::exchange (during, nullptr)();
+    }
+};
+} // namespace
+
+// Hidden: documents a defect against R32 as the change states it ("the queue is cleared once, right before the
+// replacement starts ... a request stored after that moment stays queued"; PresetManager.h). The Browser's "Factory"
+// with an unchanged program calls setBank (which replaces the bank, advances the program counter and notifies the host)
+// and only then selectProgram (0), which drops. A request a host stores from another thread during the bank switch's
+// notification is newer than the user's choice and is dropped anyway. loadBankFile drops before its setBank and keeps
+// such a request (the manager test "a host request stored during a bank file's switch notification"). Fails on this
+// code; run it with the tag [b10-review-factory-switch].
+TEST_CASE ("R32 review: a host request stored during the Browser's switch to the factory bank is applied by the poll", "[.][b10-review-factory-switch]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    B8Rig rig;
+    auto& pm = rig.pm();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.bankFile(), "Mine").isEmpty());
+    REQUIRE (pm.selectProgram (5));
+    rig.tick();
+    rig.hostRequests (7); // queued before the user's choice: dropped
+    ProgramNotice notice (rig.proc);
+    notice.during = [&rig] { rig.hostRequests (9); }; // the first notification is setBank's
+    rig.browser().chooseBank (1);
+    REQUIRE (notice.during == nullptr);
+    CHECK (pm.isFactoryBank());
+    CHECK (pm.currentIndex() == 9);
+    pm.pollRequests();
+    rig.tick();
+    CHECK (pm.linkedIndex() == 9);
+    CHECK (pm.currentName() == pm.programName (9));
 }

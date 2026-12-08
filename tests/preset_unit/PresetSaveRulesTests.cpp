@@ -1096,3 +1096,292 @@ TEST_CASE ("R32: New blank program answered discard drops the queued request", "
     CHECK (pm.linkedIndex() == 5);
     CHECK (rig.proc.getCurrentProgram() == 5);
 }
+
+// ---- Independent review of B-10 (R32) ----
+// Interleavings the change's own tests leave out. A host request "during" an action is stored from a real second thread
+// that a listener starts and joins from inside the action: from a parameter notification (the apply is writing the
+// parameters, under `writer` and inside the gate's hold) or from the program notification (after the apply). The poll is
+// called by the test. No sleeps, no assertion on time; every thread is joined before the listener returns.
+namespace
+{
+/** Runs `during` once, from the first parameter notification after it is set (the apply is writing parameters). */
+struct ParameterProbe final : juce::AudioProcessorListener
+{
+    juce::AudioProcessor& proc;
+    std::function<void()> during;
+    int calls = 0;
+    explicit ParameterProbe (juce::AudioProcessor& p) : proc (p) { proc.addListener (this); }
+    ~ParameterProbe() override { proc.removeListener (this); }
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override
+    {
+        if (during)
+        {
+            ++calls;
+            std::exchange (during, nullptr)();
+        }
+    }
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+};
+} // namespace
+
+// Guards the place of the drop (before the apply), not the bug: on the unfixed code nothing was dropped, so it passed
+// there too. Fails when the drop is moved after the apply in any of the actions.
+TEST_CASE ("R32 review: a host request stored while the user's program is being written is applied by the poll", "[presets][save-rules][r32][b10-review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto programFile = programFileOfSlot3 (rig);
+    const auto bankFile = userBankWithSlot5Edited (rig);
+    ParameterProbe probe (rig.proc);
+    auto requestNine = [&rig] { requestFromHostThread (rig, 9); };
+    SECTION ("a program chosen")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = requestNine;
+        REQUIRE (pm.selectProgram (3));
+    }
+    SECTION ("next")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = requestNine;
+        REQUIRE (pm.selectNext());
+    }
+    SECTION ("New blank program")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = requestNine;
+        pm.initialise();
+    }
+    SECTION ("a program file")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = requestNine;
+        REQUIRE (pm.loadProgramFile (programFile).isEmpty());
+    }
+    SECTION ("a bank file (inside the apply of its first program)")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = requestNine;
+        REQUIRE (pm.loadBankFile (bankFile).isEmpty());
+    }
+    SECTION ("the poll's own apply of an older request")
+    {
+        requestFromHostThread (rig, 7);
+        probe.during = requestNine;
+        pm.pollRequests();
+        CHECK (pm.linkedIndex() == 7);
+    }
+    REQUIRE (probe.calls == 1); // the request was stored from inside the apply
+    CHECK (pm.currentIndex() == 9);
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 9);
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.currentName() == pm.programName (9));
+    CHECK_FALSE (pm.isModified());
+}
+
+// loadBankFile drops once, before the bank switch: a request stored during the switch's own notification (before the
+// first program is applied) is newer and stays. Passes on the unfixed code too (nothing was dropped there).
+TEST_CASE ("R32 review: a host request stored during a bank file's switch notification is applied by the poll", "[presets][save-rules][r32][b10-review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto bankFile = userBankWithSlot5Edited (rig);
+    requestFromHostThread (rig, 7);
+    HostView host (rig.proc);
+    host.during = [&rig] { requestFromHostThread (rig, 9); }; // the first notification is setBank's
+    REQUIRE (pm.loadBankFile (bankFile).isEmpty());
+    REQUIRE (host.during == nullptr);
+    CHECK (pm.linkedIndex() == 0);
+    CHECK (pm.currentIndex() == 9);
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 9);
+    CHECK (pm.currentName() == pm.programName (9));
+}
+
+// Fails on the unfixed code (the poll applied 11 over the user's 3).
+TEST_CASE ("R32 review: two host requests and then a user's choice end on the choice", "[presets][save-rules][r32][b10-review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    requestFromHostThread (rig, 9);
+    requestFromHostThread (rig, 11);
+    REQUIRE (pm.currentIndex() == 11);
+    REQUIRE (pm.selectProgram (3));
+    CHECK (pm.currentIndex() == 3);
+    const auto epoch = pm.programEpoch();
+    pm.pollRequests();
+    CHECK (pm.programEpoch() == epoch);
+    CHECK (pm.linkedIndex() == 3);
+    CHECK (pm.currentName() == pm.programName (3));
+}
+
+// Guards (passes on the unfixed code): a direct host request does not drop one that a host stores later.
+TEST_CASE ("R32 review: a host request on the message thread and then one from another thread end on the later", "[presets][save-rules][r32][b10-review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    rig.proc.setCurrentProgram (9); // the test runs on the message thread: applied at once
+    REQUIRE (pm.linkedIndex() == 9);
+    requestFromHostThread (rig, 11);
+    CHECK (pm.currentIndex() == 11);
+    CHECK (pm.linkedIndex() == 9);
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 11);
+    CHECK (pm.currentName() == pm.programName (11));
+}
+
+// A host that answers the notification of the user's choice by calling back into the plugin on the message thread.
+TEST_CASE ("R32 review: a host calling back from inside the notification of the user's choice", "[presets][save-rules][r32][b10-review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    requestFromHostThread (rig, 7);
+    HostView host (rig.proc);
+    SECTION ("sets a program: the host's later request wins and the poll applies nothing")
+    {
+        host.during = [&rig] { rig.proc.setCurrentProgram (9); };
+        REQUIRE (pm.selectProgram (3));
+        REQUIRE (host.during == nullptr);
+        CHECK (host.toldProgram.front() == 3);
+        CHECK (pm.linkedIndex() == 9);
+        CHECK (pm.currentIndex() == 9);
+        const auto epoch = pm.programEpoch();
+        pm.pollRequests();
+        CHECK (pm.programEpoch() == epoch);
+        CHECK (pm.linkedIndex() == 9);
+        CHECK (pm.currentName() == pm.programName (9));
+        CHECK (rig.differences (slotValues (rig, 9)).isEmpty());
+    }
+    SECTION ("saves its state: the state holds the user's program, not the dropped request")
+    {
+        juce::MemoryBlock state;
+        host.during = [&rig, &state] { rig.proc.getStateInformation (state); };
+        REQUIRE (pm.selectProgram (3));
+        REQUIRE (host.during == nullptr);
+        REQUIRE (state.getSize() > 0);
+        REQUIRE (pm.selectProgram (20));
+        rig.proc.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+        pm.pollRequests(); // resolves the session's bank
+        CHECK (pm.bankStatus() == BankStatus::User);
+        CHECK (pm.linkedIndex() == 3);
+        CHECK (pm.currentName() == pm.programName (3));
+        CHECK (rig.differences (slotValues (rig, 3)).isEmpty());
+    }
+}
+
+// Next and previous step from the slot the editor shows (R32) at the edges: wrap-around, a program in no slot, and a
+// session's bank that is pending or missing. A host request is queued each time and dropped.
+TEST_CASE ("R32 review: next and previous with a host request queued at the ends of the bank and without a slot", "[presets][save-rules][r32][b10-review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const int last = pm.bankSize() - 1;
+    int expected = -1;
+    SECTION ("next from the last slot wraps to the first (factory bank)")
+    {
+        REQUIRE (pm.selectProgram (last));
+        requestFromHostThread (rig, 9);
+        REQUIRE (pm.selectNext());
+        expected = 0;
+    }
+    SECTION ("previous from the first slot wraps to the last (factory bank)")
+    {
+        REQUIRE (pm.selectProgram (0));
+        requestFromHostThread (rig, 9);
+        REQUIRE (pm.selectPrevious());
+        expected = last;
+    }
+    SECTION ("next from a program in no slot goes to the second slot (linkedIndex is 0 then)")
+    {
+        const auto file = programFileOfSlot3 (rig);
+        REQUIRE (pm.loadProgramFile (file).isEmpty());
+        REQUIRE (pm.isDetached());
+        requestFromHostThread (rig, 9);
+        REQUIRE (pm.selectNext());
+        expected = 1;
+    }
+    SECTION ("previous from a program in no slot goes to the last slot")
+    {
+        const auto file = programFileOfSlot3 (rig);
+        REQUIRE (pm.loadProgramFile (file).isEmpty());
+        requestFromHostThread (rig, 9);
+        REQUIRE (pm.selectPrevious());
+        expected = last;
+    }
+    SECTION ("next while the session's bank is pending: from the restored slot, in the factory bank")
+    {
+        userBankWithSlot5Edited (rig);
+        REQUIRE (pm.storeInBank (5).isEmpty());
+        const auto info = pm.createSessionInfo();
+        REQUIRE (pm.selectProgram (20));
+        restoreSession (pm, info);
+        REQUIRE (pm.bankStatus() == BankStatus::Pending);
+        REQUIRE (pm.linkedIndex() == 5);
+        requestFromHostThread (rig, 9);
+        REQUIRE (pm.selectNext()); // choosing a program of the bank shown ends the wait (applySlot)
+        expected = 6;
+    }
+    SECTION ("next while the session's bank is missing: a program in no slot, so the second slot")
+    {
+        userBankWithSlot5Edited (rig);
+        REQUIRE (pm.storeInBank (5).isEmpty());
+        const auto info = pm.createSessionInfo();
+        REQUIRE (pm.bankFile().deleteFile());
+        restoreSession (pm, info);
+        pm.pollRequests(); // the bank is looked up: missing
+        REQUIRE (pm.bankStatus() == BankStatus::Missing);
+        REQUIRE (pm.isDetached());
+        requestFromHostThread (rig, 9);
+        REQUIRE (pm.selectNext());
+        expected = 1;
+    }
+    INFO ("expected slot " << expected);
+    CHECK (pm.isFactoryBank());
+    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.linkedIndex() == expected);
+    CHECK (pm.currentIndex() == expected);
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == expected);
+    CHECK (pm.currentName() == pm.programName (expected));
+    CHECK (rig.proc.getCurrentProgram() == expected);
+}
+
+// Hidden: documents a defect next to R32, not covered by it (review of B-10, item 4). A MIDI Program Change taken by
+// the audio thread before the user's choice and not yet applied by the poll (up to one poll period plus a block, longer
+// while the message thread is busy) is applied over the user's choice. The assertions state "the later action wins" for
+// MIDI too. Fails on this code; run it with the tag [b10-review-midi-pick].
+TEST_CASE ("R32 review: a MIDI program change taken before the user's choice does not replace it at the poll", "[.][b10-review-midi-pick]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    pm.getGate().postMidiProgram (7); // what the audio thread does for a Program Change in a block
+    REQUIRE (pm.selectProgram (3));
+    pm.pollRequests();
+    CHECK (pm.linkedIndex() == 3);
+    CHECK (pm.currentName() == pm.programName (3));
+}
+
+// Hidden: documents a defect outside R32 that predates B-10 (review of B-10, item 2g). A host that sets the program on
+// the message thread from inside a parameter notification of an apply (the apply is still writing parameters) runs a
+// whole second apply nested in the first; the first then writes the rest of its parameters over it and links its own
+// slot. The sound is part one program, part the other, under the first program's name, unmodified. The assertions state
+// that the sound and the name the plugin reports agree. Run it with the tag [b10-review-nested-apply].
+TEST_CASE ("R32 review: a host program change from inside a parameter notification of an apply leaves one whole program", "[.][b10-review-nested-apply]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    userBankWithSlot5Edited (rig);
+    ParameterProbe probe (rig.proc);
+    probe.during = [&rig] { rig.proc.setCurrentProgram (9); };
+    REQUIRE (pm.selectProgram (3));
+    REQUIRE (probe.calls == 1);
+    const int slot = pm.linkedIndex();
+    INFO ("linked slot " << slot << " named " << pm.currentName() << "; modified " << (pm.isModified() ? "yes" : "no"));
+    CHECK (pm.currentName() == pm.programName (slot));
+    CHECK (rig.differences (slotValues (rig, slot)).isEmpty());
+}
