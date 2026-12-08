@@ -6,12 +6,21 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): pull request 69 is merged (`4499586`). Four
-branches wait for one CI run and the merge, each containing the one before: pull request 70
-(T-21, `tests/t21-cutoff-text-threads`), 71 (B-7, `bugs/b7-restore-one-step`), 72 (B-8,
-`bugs/b8-queued-program-save`) and B-10 (`bugs/b10-editor-choice-wins`). The owner's word
-(2026-12-08): one run on the last one, and when it is green merge 70, 71, 72 and B-10 in that
-order. Then B-9 (owner decided: the requested program is added to the saved state), then S5.**
+**RESUME EXACTLY HERE (written 2026-12-08): CI run 48152961774 on the B-10 branch is green and
+stands for pull requests 70 (T-21), 71 (B-7), 72 (B-8) and 73 (B-10); they are merged in that
+order on the owner's word ("merge when green"). In flight: B-9 (branch
+`bugs/b9-requested-program-in-state`, worktree `.claude/worktrees/b9-review` for its review;
+fixed by an implementer, under independent review, which also judges the design: the owner
+chose "the requested program is added to the saved state" before two simpler designs were on
+the table). Cleanup after these merges: the four merged branches, `review/b7`, `review/b8`,
+`review/b10`, `review/b2-editor-4`. Open bugs after B-9: B-11, B-12, B-5, B-6, B-1; B-3 waits
+for the owner's answers. Then S5.**
+- **CI run 48152961774 on `a5d2511` (`targets=no-macos`, 2026-12-08) is green in its first
+  attempt:** Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs
+  and all seven distribution checks. It ran the head of pull request 73, which contains the
+  heads of 70, 71 and 72, so T-21, B-7, B-8 and B-10 are confirmed on those systems. T-21's
+  test passed on Windows x64, where it had failed twice. The records written after the run
+  (this bullet) changed no code.
 - **B-10 is fixed on its branch (2026-12-08), rule R32.** An action in the editor that replaces
   the program drops a host program request queued before it and a MIDI Program Change not yet
   applied, once, before the replacement starts (`PresetManager::dropPendingRequests`); next and
