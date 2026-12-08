@@ -128,6 +128,7 @@ target_sources(VintageSynthTests PRIVATE
     ui/SaveFlowReviewTests.cpp
     ui/SaveFlowReview2Tests.cpp
     ui/SaveFlowReview3Tests.cpp
+    ui/SaveFlowB7ReviewTests.cpp
     ui/PaintAllocationTests.cpp
     ui/AccessibilityInventoryTests.cpp
     ui/SharedHookTests.cpp
