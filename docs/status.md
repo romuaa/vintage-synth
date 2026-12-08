@@ -22,7 +22,9 @@ the locking, in its own pull request). Then S5.**
   independent review (opus: "mergeable after small fixes"), one fix round. On this Mac the
   reviewer ran it 300 times in a row, in 24 parallel loops and with every core loaded, all
   passing; a writer thread that starts 200 ms late, which is what failed on Windows, passes,
-  and the old test fails on it. **Not verified:** Windows and GCC, until the CI run. T-26
+  and the old test fails on it. The orchestrator's full `scripts/preflight.sh` passed on
+  `4c3e055` (all seven steps, 24m03s, full tier). **Not verified:** Windows (MSVC) and Linux
+  x86_64, until the CI run. T-26
   lists four more tests with the same weakness.
 - **CI run 48054224495 on `d9ff73c` (`targets=no-macos`, 2026-12-08) is green in its second
   attempt.** First attempt: Windows ARM64, Linux x86_64, Linux ARM64, the sanitizers and all
