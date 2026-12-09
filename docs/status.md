@@ -16,11 +16,13 @@ mark in any factory program of both plugins reopened through a real processor), 
 records. Then: the orchestrator's full `scripts/preflight.sh`, the pull request, one CI
 run and the merge on the owner's word. **Not verified:** Windows (MSVC) and Linux x86_64,
 where loaded values differ in the last digits (T-23): the bound was computed, not run,
-there. To delete after the merge: `agent/b5`, `review/b5` (local, contained). After
-it: the release branch (version bump to 0.10.1, T-13: the draft's title in
-`scripts/ci/draft-release.sh`, the changelog heading, the recheck of open bugs and removal of
-Done items in `TODO.md`), the release run and the publication on the owner's word each (skill
-`release`). T-27 only if time allows. The owner closed B-1 (wanted behaviour; T-28 is its
+there. To delete after the merge: `agent/b5`, `review/b5` (local, contained). **The release
+branch `release/0.10.1`** sits on top of the B-5 branch (version 0.10.1 in `CMakeLists.txt`
+and `scripts/dev-host.sh`, the changelog heading dated 2026-12-10, T-13: the draft's title);
+it gets its own pull request after B-5's. Then, each on the owner's word: the release run
+(`gh workflow run build.yml --ref main -f targets=all -f release=true`), the check of the
+draft, the owner's install, the publication; after it the records of the skill `release`,
+step 5, the recheck of open bugs and the removal of Done items in `TODO.md`. T-27 only if time allows. The owner closed B-1 (wanted behaviour; T-28 is its
 check) and, as "won't fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by
 how likely they are before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09).
 B-3 waits for the owner's answers; T-22 is the owner's trial.**
