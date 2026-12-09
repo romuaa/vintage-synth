@@ -6,29 +6,24 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09, later; the session was restarted by the owner
-in the middle of two things). (1) T-11, pull request 77, branch `tasks/t11-validator-retry` at
-`ff01035`: the owner said "T-11: A" (one CI run on Linux only, merge when green). Run
-48383299239 (`targets=linux`) was dispatched and was in progress at the restart: check it with
-`gh run view 48383299239`; green: merge 77 and delete the branch (that word is given); a
-failed job: report it, no re-run without the owner. (2) B-12, rule R35, nothing pushed. The
-root checkout is on `bugs/b12-nested-replacement` (the contract `74f63d1`, its rewording after
-the review `93fd54e`, `TODO.md` with B-15 to B-17 `a6c2581`, this paragraph). The code is on
-local branches: `agent/b12` `f88d53a` (the fix), `review/b12` `6cc5db9` (the independent
-review's tests: "mergeable after small fixes"), `agent/b12-fix` `e73b59d` (the fix round: the
-check before the write, one test un-hidden, one hidden; it contains the other two). The
-fix-round agent had committed and was still running its gates at the restart, so its gate
-output was not seen: read the diff of `e73b59d` against `6cc5db9`, rerun `[r35]` of both
-test executables, then merge `agent/b12-fix` into `bugs/b12-nested-replacement`, merge
-`main` (after 77, to take its records), write the records (TODO B-12 Done; decisions
-"(review)": the outer apply stops and nothing is queued, a stopped call still returns
-success, B-15 to B-17 known and left; changelog; an engineering note that a host hears a
-write three times, at the gesture's begin too, and that the restore's parameter step is the
-framework's loop, not ours), run the full `scripts/preflight.sh`, push, open the pull
-request, ask the owner before CI and merge. Worktrees to remove: `.claude/worktrees/b12-review`
-and `b12-fix`; branches to delete after the merge: `agent/b12`, `review/b12`, `agent/b12-fix`.
-Then: B-5, B-6, B-1, T-27. B-3 waits for the owner's answers; T-22 is the owner's trial; B-9
-is parked. Then S5 (needs the owner's scope decisions).**
+**RESUME EXACTLY HERE (written 2026-12-09, evening). (1) T-11, pull request 77, branch
+`tasks/t11-validator-retry` at `ff01035`: CI run 48383299239 (`targets=linux`) is green in
+its first attempt on that commit (Linux x64 and ARM64, the sanitizers, the bundle job, all
+seven distribution checks). **Not merged:** the session's permission check refused the merge;
+it waits for the owner's word in the session ("merge 77"), then delete the branch. (2) B-12,
+rule R35, is in its pull request, branch `bugs/b12-nested-replacement`: the contract, the fix
+(opus), one independent review (opus: "mergeable after small fixes"; it found that a
+replacement made from a write's gesture-begin report was missed), one fix round (four lines,
+read by the orchestrator, no second independent review), the records. Nothing the audio
+thread runs changed. The orchestrator's full `scripts/preflight.sh` passed on `24254e7` (all
+seven steps, 26m35s, full tier; the quiet log lists no test names, so the `[r35]` tests were
+not seen by name; the validator step was rerun visibly). **Not verified:** Windows (MSVC) and
+Linux x86_64, until a CI run on the owner's word. **Still to do on the branch:** merge `main`
+after 77 is merged (both change this file and `TODO.md`), rerun the `docs` and `linux` steps.
+**To delete after the merge:** `agent/b12`, `review/b12`, `agent/b12-fix` (local, contained
+in the branch; their worktrees are removed). Then: B-5, B-6, B-1, T-27. B-3 waits for the
+owner's answers; T-22 is the owner's trial; B-9 is parked. Then S5 (needs the owner's scope
+decisions).**
 
 **The resume point before it:** CI run 48344930493 on `195b393` is green in its
 second attempt (only the failed distribution check was re-run, on the owner's word) and stands
