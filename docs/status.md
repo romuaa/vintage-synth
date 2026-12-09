@@ -11,10 +11,12 @@ T-11, merged; its branch is deleted). In flight: B-12, rule R35, pull request 78
 `bugs/b12-nested-replacement`, with `main` merged in. The owner said "A": one CI run with
 `targets=no-macos` on the branch, merge when green (find the run with `gh run list`; a failed
 job: report it, no re-run without the owner). After the merge delete the branch and the local
-`agent/b12`, `review/b12`, `agent/b12-fix`, and return the root to `main`. Then: B-5, B-6,
-T-27 (B-1 is closed by the owner as wanted behaviour; T-28 is its check). B-3 waits for the owner's answers; T-22 is the owner's trial; B-9 is parked
-(branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). Then S5
-(needs the owner's scope decisions).**
+`agent/b12`, `review/b12`, `agent/b12-fix`, and return the root to `main`. Then: B-5, T-27.
+The owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't fix", B-6, B-9,
+B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are before any fix
+(`docs/decisions.md`, owner's decisions of 2026-12-09, rows 8 to 10). B-9's local branches
+are deleted. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5 (needs
+the owner's scope decisions).**
 - **B-12 is fixed on its branch (2026-12-09), rule R35.** A whole replacement (a program,
   "New blank program", a file, a session restore) made from inside a report of an apply's own
   parameter write wins; the apply stops and nothing is queued. The contract first, an
