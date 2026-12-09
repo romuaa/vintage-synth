@@ -6,23 +6,27 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09, evening). `main` is at `1904f47` (pull request 77,
-T-11, merged; its branch is deleted). In flight: B-12, rule R35, pull request 78, branch
-`bugs/b12-nested-replacement`, with `main` merged in. The owner said "A": one CI run with
-`targets=no-macos` on the branch, merge when green (find the run with `gh run list`; a failed
-job: report it, no re-run without the owner). After the merge delete the branch and the local
-`agent/b12`, `review/b12`, `agent/b12-fix`. **The owner wants a bug-fix release on 2026-12-10
-(T-29, version 0.10.1) and no new feature before the features are prioritised.** For it:
-B-5 (rule R36, branch `bugs/b5-rewritten-slot`, in the repository root, based on the B-12
-branch; an implementer in `.claude/worktrees/b5`, then an independent review), T-13 (the
-release run's title), then the version bump and the release run on the owner's word. T-27
-if time allows.
-The owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't fix", B-6, B-9,
-B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are before any fix
-(`docs/decisions.md`, owner's decisions of 2026-12-09, rows 8 to 10). B-9's local branches
-are deleted. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5 (needs
-the owner's scope decisions).**
-- **B-12 is fixed on its branch (2026-12-09), rule R35.** A whole replacement (a program,
+**RESUME EXACTLY HERE (written 2026-12-09, night). `main` is at `c67e880`: pull requests 77
+(T-11) and 78 (B-12) are merged and their branches deleted. **The owner wants a bug-fix
+release, version 0.10.1, on 2026-12-10 (T-29), and no new feature before the features are
+prioritised with the owner.** In flight for it: B-5, rule R36, branch `bugs/b5-rewritten-slot`
+in the repository root (contract and records; it contains `main` up to the B-12 branch);
+the implementation is on the local branch `agent/b5` (two commits, read by the
+orchestrator), and an independent review runs in `.claude/worktrees/b5-review` (branch
+`review/b5`). Then: fixes if needed, merge into the root branch, the orchestrator's full
+`scripts/preflight.sh`, the pull request, one CI run and the merge on the owner's word. After
+it: the release branch (version bump to 0.10.1, T-13: the draft's title in
+`scripts/ci/draft-release.sh`, the changelog heading, the recheck of open bugs and removal of
+Done items in `TODO.md`), the release run and the publication on the owner's word each (skill
+`release`). T-27 only if time allows. The owner closed B-1 (wanted behaviour; T-28 is its
+check) and, as "won't fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by
+how likely they are before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09).
+B-3 waits for the owner's answers; T-22 is the owner's trial.**
+- **B-12 is merged (pull request 78, merge commit `c67e880`, 2026-12-09, the owner's "A").**
+  CI run 48396028495 on `c5d229c` (`targets=no-macos`): green in its first attempt, every
+  job (Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs, the
+  seven distribution checks). The two commits after it changed records only.
+- **How B-12 was fixed (2026-12-09), rule R35.** A whole replacement (a program,
   "New blank program", a file, a session restore) made from inside a report of an apply's own
   parameter write wins; the apply stops and nothing is queued. The contract first, an
   implementer (opus), one independent review (opus: "mergeable after small fixes"; it found
@@ -32,7 +36,6 @@ the owner's scope decisions).**
   (all seven steps, 26m35s, full tier; the quiet log lists no test names, so the `[r35]`
   tests were not seen by name; the validator step was rerun visibly); after `main` was
   merged in, the `docs` and `linux` steps were run again. Known and left: B-15, B-16, B-17.
-  **Not verified:** Windows (MSVC) and Linux x86_64 until the CI run.
 - **T-11 is merged (pull request 77, merge commit `1904f47`, 2026-12-09, the owner's "merge
   77"), scripts only.** CI run 48383299239 on `ff01035` (`targets=linux`): green in its first
   attempt (Linux x64 and ARM64, the sanitizers, the bundle job, all seven distribution
