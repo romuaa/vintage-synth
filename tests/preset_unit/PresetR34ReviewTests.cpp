@@ -1,6 +1,6 @@
 // Independent review of R34 (docs/ui/save-design.md; bugs B-13, B-14). Cases the author's tests do not reach: a restore
 // made on the message thread itself from inside the poll, and two defects of the same family that R34's fix leaves
-// (hidden: a restore nested in an apply on the same thread; fixed since: "New blank program" reading its slot before the restore).
+// (fixed since: a restore nested in an apply on the same thread, B-12; "New blank program" reading its slot before the restore).
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -172,13 +172,13 @@ TEST_CASE ("R34 review: a restore on the message thread from inside the poll lea
     reviewCheckOneBank (rig);
 }
 
-// Hidden: documents a defect that predates R34 and that R34's comment "a restore lands before or after this, never
-// between" does not cover. Critical sections do not exclude the thread that holds them: a host that restores a session
-// on the message thread from inside a parameter notification of an apply by slot runs the whole restore inside the
-// apply; the apply then writes the rest of its program over the restored sound and links it, under its own name, to
-// that slot of the restored bank. The assertions state R34's outcome (sound, name, slot and bank belong together).
-// Run it with the tag [b13-review-nested-restore].
-TEST_CASE ("R34 review: a restore nested in an apply by slot on the same thread leaves one bank's program", "[.][b13-review-nested-restore]")
+// R35, fixed in B-12 (was hidden as [b13-review-nested-restore]): a defect that predated R34 and that R34's comment "a
+// restore lands before or after this, never between" does not cover. Critical sections do not exclude the thread that
+// holds them: a host that restores a session on the message thread from inside a parameter notification of an apply by
+// slot runs the whole restore inside the apply; the apply then wrote the rest of its program over the restored sound and
+// linked it, under its own name, to that slot of the restored bank. Now the restore wins and the apply stops. The
+// assertions state R34's outcome (sound, name, slot and bank belong together).
+TEST_CASE ("R34 review: a restore nested in an apply by slot on the same thread leaves one bank's program", "[presets][save-rules][r35]")
 {
     PresetRig rig;
     auto& pm = rig.presets();

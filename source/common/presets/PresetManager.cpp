@@ -253,7 +253,7 @@ void PresetManager::parameterValueChanged (int parameterIndex, float newValue)
         modified.store (true, std::memory_order_relaxed);
 }
 
-void PresetManager::applyIndices (const std::vector<int>& indices, const std::vector<float>& values,
+bool PresetManager::applyIndices (const std::vector<int>& indices, const std::vector<float>& values,
                                   std::vector<TableUpdate>* tableUpdates)
 {
     jassert (onMessageThread());
@@ -264,6 +264,8 @@ void PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
     const ApplyingScope scope (applying); // ends after the hold, as before
     const ApplyGate::ScopedHold hold (gate); // ends the hold also if something below throws
     lastAcknowledged.store (gate.requestReleaseAndWait(), std::memory_order_relaxed);
+    const std::uint32_t serial = replacements;
+    bool stopped = false;
     for (const int i : indices)
     {
         auto* p = params[static_cast<size_t> (i)];
@@ -273,13 +275,23 @@ void PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
         // normalised representation can carry them).
         if (sameBits (raw[static_cast<size_t> (i)]->load (std::memory_order_relaxed), target))
             continue;
+        // R35: a listener may replace the whole sound from inside either report of this write, the gesture's begin
+        // or the value (same thread, `writer` is re-entrant). That replacement is the later action, so the serial is
+        // read after the gesture begins (the value is not written then) and after the write: nothing more is written.
         GestureScope gesture (*p);
-        p->setValueNotifyingHost (p->convertTo0to1 (target));
+        if (replacements == serial) // not replaced from the gesture's own report
+            p->setValueNotifyingHost (p->convertTo0to1 (target));
         gesture.end();
+        if (replacements != serial)
+        {
+            stopped = true;
+            break;
+        }
     }
-    if (tableUpdates != nullptr)
+    if (tableUpdates != nullptr && ! stopped)
         commitTables (*tableUpdates); // same hold: a block reads the parameters and the tables as one set
     resyncLastValues();
+    return ! stopped;
 }
 
 void PresetManager::withParametersHeld (const std::function<void()>& restore)
@@ -289,6 +301,7 @@ void PresetManager::withParametersHeld (const std::function<void()>& restore)
     // this and restoreSessionInfo, and both advance the counter: a caller may restore either step alone.
     restores.fetch_add (1, std::memory_order_acq_rel);
     epoch.fetch_add (1, std::memory_order_acq_rel);
+    ++replacements; // R35: an apply this restore is nested in stops
     const ApplyingScope scope (applying);
     const ApplyGate::ScopedHold hold (gate);
     restore();
@@ -487,8 +500,9 @@ void PresetManager::applyHeld (const Program& program, int slot, bool markModifi
     // only (applyIndices has a debug-build assertion for it), which is where every reader of programEpoch() runs; a
     // save compares under `writer`.
     epoch.fetch_add (1, std::memory_order_acq_rel); // the program is replaced (programEpoch)
-    applyIndices (indices, program.values, &tableUpdates);
-    setCurrent (slot, program.meta, markModified, slot < 0);
+    ++replacements;                                 // R35: the whole sound is replaced; an apply this one is nested in stops
+    if (applyIndices (indices, program.values, &tableUpdates)) // false: a nested replacement won; it linked its own
+        setCurrent (slot, program.meta, markModified, slot < 0);
 }
 
 void PresetManager::applyTone (const Tone& tone, int part)
@@ -514,8 +528,8 @@ void PresetManager::applyTone (const Tone& tone, int part)
             const juce::ScopedLock sl (lock);
             tableChanged = tables[static_cast<size_t> (part)] != tableUpdates.front().lines;
         }
-        applyIndices (indices, values, &tableUpdates);
-        modified.store (true, std::memory_order_relaxed); // the sound no longer is the loaded program
+        if (applyIndices (indices, values, &tableUpdates)) // false: stopped by a nested whole replacement (R35)
+            modified.store (true, std::memory_order_relaxed); // the sound no longer is the loaded program
     }
     if (tableChanged)
         notifyNonParameterState(); // a parameter change tells the host itself; a table is not a parameter
