@@ -7,11 +7,15 @@ first when resuming.
 ## Where the project is (2026-12-04) — read this first when resuming
 
 **RESUME EXACTLY HERE (written 2026-12-09): pull requests 74 (T-26), 75 (B-13, B-14, B-11)
-and 76 (T-25) are stacked; the owner said: one CI run on 76 for all three, merge in order when
-green. B-9 is parked by the owner (branches `bugs/b9-requested-program-in-state` and
-`review/b9-2` stay, local only). After the merges: delete the three branches and `agent/b13-b14`,
-`agent/b13-fix`, `review/b13`. Next: B-12, B-5, B-6, B-1. B-3 waits for the owner's answers;
-T-22 is the owner's trial. Then S5 (needs the owner's scope decisions).**
+and 76 (T-25) are stacked. The owner said: one CI run on 76 for all three, merge in order (74,
+75, 76) when green, and after the first run failed on Windows: "run again". **Second run:
+48344930493 on `195b393` (`targets=no-macos`). Check it with `gh run view 48344930493`; if
+every job is green, merge 74, then 75, then 76, and delete the branches; if not, report the
+output and do not merge.** Only this records commit follows `195b393`. B-9 is parked by the
+owner (branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only).
+After the merges also delete `agent/b13-b14`, `agent/b13-fix`, `review/b13` (local). Next:
+B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5
+(needs the owner's scope decisions).**
 - **CI run 48276878654 on `20f9b88` (2026-12-09) failed on Windows only, as T-25 predicted:**
   one old MSVC warning (C4100, an unreferenced parameter in
   `tests/preset_unit/PresetSaveSafetyTests.cpp`, inside a Windows-only branch) is now an
