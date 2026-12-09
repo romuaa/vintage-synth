@@ -380,7 +380,9 @@ private:
 
     /** Validates `lines` and has the sink prepare them; on failure the lines are empty and `error` says why (prefixed by `context`). */
     TableUpdate prepareTable (int tone, const std::vector<std::string>& lines, const juce::String& context) const;
-    void applyIndices (const std::vector<int>& indices, const std::vector<float>& values, std::vector<TableUpdate>* tableUpdates = nullptr);
+    /** Writes the parameters and commits the tables. False when it stopped because a whole replacement nested in one
+        of its notifications advanced `replacements` (R35): then no table was committed and the caller links nothing. */
+    bool applyIndices (const std::vector<int>& indices, const std::vector<float>& values, std::vector<TableUpdate>* tableUpdates = nullptr);
     /** Stores and publishes the tables, inside a gate hold and under writer. Swaps the updates' contents
         with the held ones (the old tables are freed by whoever destroys `updates`, after the hold) and
         calls the sink's publishTable: nothing in here allocates, copies a string or can throw. */
@@ -403,7 +405,8 @@ private:
         by the host on the message thread); otherwise (the poll) nothing is taken or applied while it is pending. A
         missing bank's report ends either way. False if nothing was applied. Host and bar are told after `writer`. */
     bool applyTaken (const std::function<int()>& take, bool endsWait, bool tellHost);
-    /** applyProgram's work, `writer` held by the caller: tables prepared, counter advanced, parameters written, linked. */
+    /** applyProgram's work, `writer` held by the caller: tables prepared, counters advanced, parameters written,
+        linked (not when a nested whole replacement stopped it, R35). */
     void applyHeld (const Program& program, int slot, bool markModified);
     /** Forgets a host request queued before now (one atomic exchange). Message thread. */
     void dropQueuedRequest() noexcept { queuedProgram.exchange (-1, std::memory_order_acq_rel); }
@@ -477,6 +480,8 @@ private:
     // queuedProgram. applyHeld advances it first: it and every reader run on the message thread.
     // Read on the message thread. Never touched by the audio thread.
     std::atomic<std::uint32_t> epoch { 0 };
+    // R35: advanced by every replacement of the whole sound (applyHeld, withParametersHeld). Guarded by `writer` alone.
+    std::uint32_t replacements = 0;
 
     mutable juce::CriticalSection writer; // serialises parameter writers (see writerLock()); also taken by the captures
     mutable juce::CriticalSection lock; // names, bank, locations and tables: host threads read them
