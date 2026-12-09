@@ -12,6 +12,12 @@ green. B-9 is parked by the owner (branches `bugs/b9-requested-program-in-state`
 `review/b9-2` stay, local only). After the merges: delete the three branches and `agent/b13-b14`,
 `agent/b13-fix`, `review/b13`. Next: B-12, B-5, B-6, B-1. B-3 waits for the owner's answers;
 T-22 is the owner's trial. Then S5 (needs the owner's scope decisions).**
+- **CI run 48276878654 on `20f9b88` (2026-12-09) failed on Windows only, as T-25 predicted:**
+  one old MSVC warning (C4100, an unreferenced parameter in
+  `tests/preset_unit/PresetSaveSafetyTests.cpp`, inside a Windows-only branch) is now an
+  error. The build kept going and showed no other. Linux x64 and ARM64, the Linux sanitizers
+  and all seven distribution checks passed. Fixed in one line; a second run needs the
+  owner's word.
 - **T-25 is done on its branch (2026-12-09), build files and test code only.** Branch
   `tasks/t25-test-warnings` contains the B-13/B-14 branch (and so T-26): one CI run on it
   stands for all three pull requests. Four Vintage test targets did not turn warnings into

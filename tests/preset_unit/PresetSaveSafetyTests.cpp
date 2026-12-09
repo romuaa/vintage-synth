@@ -700,6 +700,7 @@ bool readOnlyStopsWrites (PresetRig& rig)
 void checkReadOnlyAnswer (const juce::String& answer, const juce::File& f)
 {
 #if JUCE_WINDOWS
+    juce::ignoreUnused (f); // MSVC: an unreferenced parameter is an error in the tests too (T-25)
     CHECK (answer.isNotEmpty());
 #else
     CHECK (answer == "The file is read-only (" + f.getFileName() + ")");
