@@ -345,11 +345,11 @@ TEST_CASE ("R35 review: other nested replacements win and leave their own name a
     }
 }
 
-// Hidden: documents a gap in the fix. The host hears of each write twice before its value: a gesture begins, then the value
-// is reported. A replacement made from the gesture-begin report (still the same apply, same thread) is detected only
-// after the outer apply has written its own value of that parameter over the nested program. The nested program is
-// linked, unmodified, with one parameter of the outer program. Run it with the tag [r35-review-gesture-begin].
-TEST_CASE ("R35 review: a program chosen from the gesture-begin report of a write wins whole", "[.][r35-review-gesture-begin]")
+// Fixed in the B-12 fix round (was hidden as [r35-review-gesture-begin]). The host hears of each write twice: a gesture
+// begins, then the value is reported. A replacement made from the gesture-begin report (still the same apply, same
+// thread) was detected only after the outer apply had written its own value of that parameter over the nested program:
+// the nested program was linked, unmodified, with one parameter of the outer program. Now the value is not written then.
+TEST_CASE ("R35 review: a program chosen from the gesture-begin report of a write wins whole", "[presets][save-rules][r35]")
 {
     PresetRig rig;
     auto& pm = rig.presets();

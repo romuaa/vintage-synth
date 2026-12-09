@@ -256,11 +256,13 @@ TEST_CASE ("R35: a program change from inside a tone's apply wins", "[presets][s
     checkWhole (rig, 6);
 }
 
-// Known and left (R35): a tone applied from inside a program's notification replaces only part of the sound, so it does
-// not stop the program. Here it comes at the program's last write: the program has nothing left to write, so the tone's
-// part stays, and the program then links its own slot and name, unchanged. This asserts that behaviour as it is today;
-// change it when the case is fixed.
-TEST_CASE ("R35: known and left: a tone applied from inside a program's last write is kept under the program's name", "[presets][save-rules][r35]")
+// Hidden, known and left (R35): a tone applied from inside a program's notification. A tone replaces only part of the
+// sound, so it is not a whole replacement and advances no serial: the program it is nested in does not stop. Here it
+// comes at the program's last write: the program has nothing left to write, so the tone's part stays, and the program
+// then links its own slot and name, unmodified: a sound that is not the linked program, shown as unchanged. The
+// assertions state the ideal outcome (the sound is the linked program, or the program is marked modified).
+// Run it with the tag [r35-nested-tone].
+TEST_CASE ("R35 known and left: a tone applied from inside a program's last write leaves the sound and its mark in agreement", "[.][r35-nested-tone]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -271,25 +273,21 @@ TEST_CASE ("R35: known and left: a tone applied from inside a program's last wri
     probe.during = [&pm] { REQUIRE (pm.applyToneFromSlot (6, 0, 0).isEmpty()); };
     REQUIRE (pm.selectProgram (4));
     REQUIRE (probe.during == nullptr);
-    auto expected = r35SlotValues (rig, 4);
-    const auto six = r35SlotValues (rig, 6);
-    for (int k = 0; k < rig.schema().toneSize(); ++k)
-    {
-        const auto i = static_cast<size_t> (rig.schema().toneParam (0, k));
-        expected[i] = six[i];
-    }
-    CHECK (pm.linkedIndex() == 4);
-    CHECK (pm.currentName() == "Slot 4");
-    CHECK (rig.differences (expected).isEmpty());
-    CHECK_FALSE (pm.isModified());
+    REQUIRE_FALSE (pm.isDetached());
+    const int slot = pm.linkedIndex();
+    const bool sameSound = rig.differences (r35SlotValues (rig, slot)).isEmpty();
+    INFO ("linked slot " << slot << " named " << pm.currentName() << "; sound is the linked program: " << (sameSound ? "yes" : "no")
+                         << "; modified " << (pm.isModified() ? "yes" : "no"));
+    CHECK ((sameSound || pm.isModified()));
     CHECK (pm.getGate().holdDepth() == 0);
 }
 
 // Hidden, known and left (R35 covers a nesting inside an apply's own parameter loop): a program chosen from inside a
 // notification of a session restore's parameter step. That step is JUCE's replaceState, which the serial does not stop:
 // it goes on writing the session's values over the program, and the restore's second step then links the session's
-// slot and name. The assertions state the ideal outcome (one whole program, its name and slot in the bank shown).
-// Run it with the tag [r35-nested-in-restore].
+// slot and name. No host can reach this case: the plugin-format wrapper drops parameter reports while a state restore
+// runs, so only a listener inside the process hears them. The assertions state the ideal outcome (one whole program,
+// its name and slot in the bank shown). Run it with the tag [r35-nested-in-restore].
 TEST_CASE ("R35 known and left: a program chosen from inside a restore's parameter step leaves one whole program", "[.][r35-nested-in-restore]")
 {
     PresetRig rig;

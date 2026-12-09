@@ -275,11 +275,13 @@ bool PresetManager::applyIndices (const std::vector<int>& indices, const std::ve
         // normalised representation can carry them).
         if (sameBits (raw[static_cast<size_t> (i)]->load (std::memory_order_relaxed), target))
             continue;
+        // R35: a listener may replace the whole sound from inside either report of this write, the gesture's begin
+        // or the value (same thread, `writer` is re-entrant). That replacement is the later action, so the serial is
+        // read after the gesture begins (the value is not written then) and after the write: nothing more is written.
         GestureScope gesture (*p);
-        p->setValueNotifyingHost (p->convertTo0to1 (target));
+        if (replacements == serial) // not replaced from the gesture's own report
+            p->setValueNotifyingHost (p->convertTo0to1 (target));
         gesture.end();
-        // R35: a listener replaced the whole sound from inside that notification (same thread, `writer` is
-        // re-entrant). That replacement is the later action: write nothing more over it.
         if (replacements != serial)
         {
             stopped = true;
