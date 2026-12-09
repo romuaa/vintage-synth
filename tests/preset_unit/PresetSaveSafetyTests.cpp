@@ -61,7 +61,9 @@ void restoreDuringNextWrite (PresetRig& rig, const SavedSession& session, bool& 
 }
 
 /** The manager shows exactly what the restored session set: its user bank pending (then found), slot 9 linked,
-    unchanged, its name and (if `withSound`) its sound. */
+    unchanged, its name and (if `withSound`) its sound. Without the sound (only the session's information was restored,
+    the parameters still hold another sound) the slot does not hold that sound: once the bank is read it is marked
+    changed (R36), with the slot, name and bank still as restored. */
 void checkSessionKept (PresetRig& rig, const SavedSession& session, bool withSound = true)
 {
     auto& pm = rig.presets();
@@ -78,7 +80,7 @@ void checkSessionKept (PresetRig& rig, const SavedSession& session, bool withSou
     CHECK (pm.bankStatus() == BankStatus::User);
     CHECK (pm.bankName() == "Session Bank");
     CHECK (pm.currentIndex() == 9);
-    CHECK_FALSE (pm.isModified());
+    CHECK (pm.isModified() == ! withSound);
     CHECK (pm.currentName() == session.name);
     CHECK (pm.programName (9) == session.name);
 }
