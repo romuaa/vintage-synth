@@ -143,6 +143,7 @@ Owner's decision: the validation step retries itself once on exactly the known s
 | 8 | B-1 is closed, not a bug (this replaces the space-bar part of F33): the space bar starts and stops the host, and types a space only while a text field has the focus. What is left is the check of every text field (T-28). |
 | 9 | Bugs that need a window of milliseconds, or a host behaviour nobody has seen, are weighed before they are fixed: how likely is a user or a host to hit it, and what is lost. Unlikely ones are closed, not fixed. Closed so as "won't fix": B-6, B-9, B-15, B-16, B-17 and T-17 (reasons in `TODO.md`); their hidden tests stay as the record. B-5 stays (ordinary use, no window). B-12 is merged as built. From now on a review's window finding is filed with a reachability estimate and a recommendation. |
 | 10 | The local branches of B-9 (`bugs/b9-requested-program-in-state`, `review/b9-2`) are deleted; rule R33 existed on them only. |
+| 11 | A bug-fix release is wanted on 2026-12-10 (T-29). Until then only bugs and tasks that are apparent and likely to occur are worked on. No new feature is started; the features are prioritised with the owner first. |
 
 ## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
 

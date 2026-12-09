@@ -11,7 +11,12 @@ T-11, merged; its branch is deleted). In flight: B-12, rule R35, pull request 78
 `bugs/b12-nested-replacement`, with `main` merged in. The owner said "A": one CI run with
 `targets=no-macos` on the branch, merge when green (find the run with `gh run list`; a failed
 job: report it, no re-run without the owner). After the merge delete the branch and the local
-`agent/b12`, `review/b12`, `agent/b12-fix`, and return the root to `main`. Then: B-5, T-27.
+`agent/b12`, `review/b12`, `agent/b12-fix`. **The owner wants a bug-fix release on 2026-12-10
+(T-29, version 0.10.1) and no new feature before the features are prioritised.** For it:
+B-5 (rule R36, branch `bugs/b5-rewritten-slot`, in the repository root, based on the B-12
+branch; an implementer in `.claude/worktrees/b5`, then an independent review), T-13 (the
+release run's title), then the version bump and the release run on the owner's word. T-27
+if time allows.
 The owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't fix", B-6, B-9,
 B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are before any fix
 (`docs/decisions.md`, owner's decisions of 2026-12-09, rows 8 to 10). B-9's local branches
