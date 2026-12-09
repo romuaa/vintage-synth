@@ -6,14 +6,32 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09): pull requests 74 (T-26), 75 (B-13, B-14, B-11)
-and 76 (T-25) are merged (`main` at `cbd002a`); the cleanup is done. In flight: T-11 (branch
-`tasks/t11-validator-retry`: built, read by the orchestrator, its pull request needs the
-owner's word for a CI run or a merge without one). B-9 is parked by the owner (branches
-`bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). Next: B-12, B-5,
-B-6, B-1, T-27. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5 (needs
+**RESUME EXACTLY HERE (written 2026-12-09, evening). `main` is at `1904f47` (pull request 77,
+T-11, merged; its branch is deleted). In flight: B-12, rule R35, pull request 78, branch
+`bugs/b12-nested-replacement`, with `main` merged in. The owner said "A": one CI run with
+`targets=no-macos` on the branch, merge when green (find the run with `gh run list`; a failed
+job: report it, no re-run without the owner). After the merge delete the branch and the local
+`agent/b12`, `review/b12`, `agent/b12-fix`, and return the root to `main`. Then: B-5, T-27.
+The owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't fix", B-6, B-9,
+B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are before any fix
+(`docs/decisions.md`, owner's decisions of 2026-12-09, rows 8 to 10). B-9's local branches
+are deleted. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5 (needs
 the owner's scope decisions).**
-- **T-11 is done on its branch (2026-12-09), scripts only.** The Linux validation wrapper
+- **B-12 is fixed on its branch (2026-12-09), rule R35.** A whole replacement (a program,
+  "New blank program", a file, a session restore) made from inside a report of an apply's own
+  parameter write wins; the apply stops and nothing is queued. The contract first, an
+  implementer (opus), one independent review (opus: "mergeable after small fixes"; it found
+  that a replacement made from a write's gesture-begin report was missed), one fix round
+  (four lines, read by the orchestrator, no second independent review). Nothing the audio
+  thread runs changed. The orchestrator's full `scripts/preflight.sh` passed on `24254e7`
+  (all seven steps, 26m35s, full tier; the quiet log lists no test names, so the `[r35]`
+  tests were not seen by name; the validator step was rerun visibly); after `main` was
+  merged in, the `docs` and `linux` steps were run again. Known and left: B-15, B-16, B-17.
+  **Not verified:** Windows (MSVC) and Linux x86_64 until the CI run.
+- **T-11 is merged (pull request 77, merge commit `1904f47`, 2026-12-09, the owner's "merge
+  77"), scripts only.** CI run 48383299239 on `ff01035` (`targets=linux`): green in its first
+  attempt (Linux x64 and ARM64, the sanitizers, the bundle job, all seven distribution
+  checks); no retry was needed in it, so the retry path itself has not run in CI. The Linux validation wrapper
   runs the whole call once more when the first attempt ends in the known host crash in the
   middle of a run; nothing more is accepted. An implementer (sonnet; 37 self-test cases,
   each rule shown to fail when broken), read by the orchestrator, no separate review.

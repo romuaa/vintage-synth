@@ -107,6 +107,17 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-12, a replacement nested in an apply: orchestrator's calls (2026-12-09, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The nested action wins and the outer apply stops; nothing is queued. | The item's first idea was to queue the nested request until the running apply had finished. The nested action is the later one (R32's principle), and a queue would need a put-back path, the kind of structure that sank B-9. Stopping is one counter under `writer` and a comparison. |
+| 2 | A stopped program change still returns success and tells the host and the top bar once. | The program was replaced, by the nested action; the caller asked for a change and got one. A failure return would make the editor report an error for a sound that is whole. |
+| 3 | The value is not written when the replacement came from the gesture's begin report. | Found by the independent review: the check after the write alone left one parameter of the outer program in the nested one. The gesture still ends, so the host sees a matched begin and end. |
+| 4 | A stopped tone apply still reports a table change to the host when its table differed. | The nested replacement has changed the state anyway; one more "state changed" report is harmless, and suppressing it would add a branch for no visible gain. |
+| 5 | B-15 (a nested tone), B-16 (a nested bank switch) and B-17 (a choice inside a restore's parameter step) are known and left, each with a hidden test that states the ideal outcome. | A tone is not a whole replacement and would need a second counter; no host report leads to B-16; no host can reach B-17 (the plugin-format wrapper drops parameter reports during a state restore, and that step is the framework's loop, not ours). R35 names all three. |
+| 6 | The fix round has no second independent review. | It is four changed lines; the orchestrator read them, and the review's own test of the case fails without them. |
+
 ## CI: retry on the validation tool's mid-run crash (T-11, 2026-12-09)
 
 Owner's decision: the validation step retries itself once on exactly the known signature. Code: `scripts/linux-check/pluginval-run.sh`, its self-test and samples. The orchestrator's readings (review):
@@ -127,6 +138,11 @@ Owner's decision: the validation step retries itself once on exactly the known s
 | 3 | One CI run on pull request 76 stands for 74, 75 and 76; all three are merged in order when it is green. |
 | 4 | After the first run failed on one old MSVC warning: "run again". After the second run failed only on the validation tool's host crash in one distribution check: re-run the failed job, merge when green. |
 | 5 | T-11: the validation step retries itself once on exactly the known host-crash signature. |
+| 6 | T-11, pull request 77: one CI run on Linux only, merge when green ("merge 77" after the green run 48383299239). |
+| 7 | B-12, pull request 78: one CI run with `targets=no-macos`, merge when green. |
+| 8 | B-1 is closed, not a bug (this replaces the space-bar part of F33): the space bar starts and stops the host, and types a space only while a text field has the focus. What is left is the check of every text field (T-28). |
+| 9 | Bugs that need a window of milliseconds, or a host behaviour nobody has seen, are weighed before they are fixed: how likely is a user or a host to hit it, and what is lost. Unlikely ones are closed, not fixed. Closed so as "won't fix": B-6, B-9, B-15, B-16, B-17 and T-17 (reasons in `TODO.md`); their hidden tests stay as the record. B-5 stays (ordinary use, no window). B-12 is merged as built. From now on a review's window finding is filed with a reachability estimate and a recommendation. |
+| 10 | The local branches of B-9 (`bugs/b9-requested-program-in-state`, `review/b9-2`) are deleted; rule R33 existed on them only. |
 
 ## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
 

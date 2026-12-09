@@ -52,6 +52,9 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   bank under a slot of the new one; "New blank program" could be linked to a factory slot the same way (B-13).
 - Fixed: a host program change or MIDI Program Change arriving just after a session restore could make the plugin
   show the factory bank instead of the session's own bank (B-14).
+- Fixed: a host that answered a parameter report of a program change by choosing another program or restoring a
+  session, before the first program was fully applied, could be left with a mix of both sounds under one program's
+  name. The later choice now wins whole (B-12).
 - CI: the Linux validation step runs once more when the validation tool itself crashes in the middle of a run on
   its one known signature; nothing more is accepted as a pass than before.
 - Build: every test target is compiled with warnings as errors on every platform, set in one place and checked

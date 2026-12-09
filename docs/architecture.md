@@ -565,6 +565,12 @@ In short (the design note has the full statements):
   is made with `writer` or `lock` held (parameter writes notify under `writer`, as always);
   the request function a host calls stays one atomic store; the audio thread's side of the
   apply gate does not change.
+- Added on 2026-12-09 (bug B-12): R35. Every replacement of the whole sound (a program
+  apply, a session restore's parameter step) advances a serial under `writer`; the loop that
+  writes an apply's parameters reads it after each write (and before writing, after the
+  gesture's begin) and stops when it has moved; the apply then commits no table and links
+  nothing, and a tone apply stopped this way marks nothing modified. The serial is guarded by `writer`
+  alone (no atomic needed, no audio-thread access); the apply gate's holds nest as before.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,

@@ -3,6 +3,26 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## A listener that answers from inside a write (B-12, 2026-12-09)
+
+- **A host hears of one parameter write three times, and can act in each.** A program apply
+  reports a gesture's begin, the value and the gesture's end for every parameter, all
+  synchronously on the message thread. A host may answer any of them by choosing a program
+  or restoring a session; the writer lock is re-entrant, so that nested action runs to its
+  end inside the outer one. A check placed only after the value write misses the begin
+  report (the first fix did; the independent review caught it).
+- **The later action is the nested one: stop the outer, do not queue the inner.** A counter
+  advanced by every whole replacement, read before the loop and compared after each report,
+  is enough. Everything the outer call would still do (further writes, the table commit, the
+  link, the "modified" mark) must be behind that comparison.
+- **A session restore's parameter step is the framework's loop, not ours.** It cannot be
+  stopped from our side, so a choice made from inside it is overwritten (B-17). The
+  plugin-format wrapper drops parameter reports while a state restore runs, which is why no
+  host reaches it; a test listener inside the process does.
+- **A test of a known defect asserts the ideal outcome and stays hidden.** A visible test
+  that asserts today's wrong behaviour passes for the wrong reason and has to be found again
+  when the defect is fixed.
+
 ## A fix that kept growing, and a collision that cannot be scheduled (B-9, T-26, 2026-12-09)
 
 - **Stop when each round of a fix adds a defect of the same kind.** B-9 (a saved state

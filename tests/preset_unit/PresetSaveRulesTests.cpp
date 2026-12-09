@@ -1365,12 +1365,12 @@ TEST_CASE ("R32: a MIDI program change taken before the user's choice does not r
     CHECK (pm.currentName() == pm.programName (3));
 }
 
-// Hidden: documents a defect outside R32 that predates B-10 (review of B-10, item 2g). A host that sets the program on
+// R35, fixed in B-12 (was hidden as [b10-review-nested-apply]; review of B-10, item 2g). A host that sets the program on
 // the message thread from inside a parameter notification of an apply (the apply is still writing parameters) runs a
-// whole second apply nested in the first; the first then writes the rest of its parameters over it and links its own
-// slot. The sound is part one program, part the other, under the first program's name, unmodified. The assertions state
-// that the sound and the name the plugin reports agree. Run it with the tag [b10-review-nested-apply].
-TEST_CASE ("R32 review: a host program change from inside a parameter notification of an apply leaves one whole program", "[.][b10-review-nested-apply]")
+// whole second apply nested in the first; the first then wrote the rest of its parameters over it and linked its own
+// slot: part one program, part the other, under the first program's name, unmodified. Now the nested program wins and
+// the first apply stops. The assertions state that the sound and the name the plugin reports agree.
+TEST_CASE ("R32 review: a host program change from inside a parameter notification of an apply leaves one whole program", "[presets][save-rules][r35]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
