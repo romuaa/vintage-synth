@@ -1,3 +1,10 @@
+# Warnings are errors for every target defined under tests/ (this file and its subdirectories), on every
+# platform and whatever the command line says: CMake initialises COMPILE_WARNING_AS_ERROR of each target from
+# this variable when the target is created, so a new test executable has it without anyone remembering to set
+# it. It is a directory-scope variable: JUCE's and Catch2's own targets are defined elsewhere and do not get it.
+# The check at the end of this file fails the configure step if a target here ended up without it.
+set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
+
 # vs_juce_modules: the JUCE modules the test cores use (audio_utils, dsp and what they pull in),
 # compiled ONCE and shared by vs_test_core and bs_test_core (tests/bside). They link the modules
 # PRIVATE: JUCE's module targets carry their .cpp files as interface sources, so a PUBLIC link would
@@ -280,3 +287,24 @@ if(VS_VST3_VALIDATOR)
             PASS_REGULAR_EXPRESSION "Result: [1-9][0-9]* tests passed, 0 tests failed")
     endif()
 endif()
+
+# Guard for the policy at the top of this file: every target defined under tests/ must have warnings as
+# errors. Only a target that set the property to OFF by hand (or a change to the variable above) can fail it.
+function(vs_check_warnings_are_errors dir)
+    get_property(_targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_t IN LISTS _targets)
+        get_target_property(_type ${_t} TYPE)
+        if(_type STREQUAL "INTERFACE_LIBRARY" OR _type STREQUAL "UTILITY")
+            continue()
+        endif()
+        get_target_property(_werror ${_t} COMPILE_WARNING_AS_ERROR)
+        if(NOT _werror)
+            message(FATAL_ERROR "tests/: target ${_t} does not compile with warnings as errors (COMPILE_WARNING_AS_ERROR)")
+        endif()
+    endforeach()
+    get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+    foreach(_s IN LISTS _subdirs)
+        vs_check_warnings_are_errors("${_s}")
+    endforeach()
+endfunction()
+vs_check_warnings_are_errors("${CMAKE_CURRENT_SOURCE_DIR}")
