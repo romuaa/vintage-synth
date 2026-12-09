@@ -11,8 +11,16 @@ first when resuming.
 (pull request 74, branch `tests/t26-thread-progress`) and B-13 with B-14 (branch
 `bugs/b13-b14-apply-during-restore`, which contains the T-26 branch, so one CI run on it stands
 for both). **B-9 is stopped and waits for the owner's decision: park (recommended), rebuild the
-simpler way, or drop.** B-11 is fixed with them. Next: T-25, B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
+simpler way, or drop.** B-11 is fixed with them; T-25 is done on a third branch stacked on them. Next: B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
 is the owner's trial. Then S5 (needs the owner's scope decisions).**
+- **T-25 is done on its branch (2026-12-09), build files and test code only.** Branch
+  `tasks/t25-test-warnings` contains the B-13/B-14 branch (and so T-26): one CI run on it
+  stands for all three pull requests. Four Vintage test targets did not turn warnings into
+  errors outside the macOS step; `tests/CMakeLists.txt` now sets it once and checks it at
+  configure time. An implementer (sonnet); read by the orchestrator, no separate review (a
+  build-file change proved by a deliberate warning failing both the macOS and the Linux
+  build). **Not verified:** MSVC: those four targets fail on warnings there for the first
+  time, so the first Windows run may show old warnings in Vintage test sources.
 - **B-13 and B-14 are fixed on their branch (2026-12-09), rule R34.** A program chosen by its
   number is read and applied in one `writer` scope; the poll applies nothing while a restored
   session's bank is pending, and an idle poll takes no lock; "New blank program" decides its
