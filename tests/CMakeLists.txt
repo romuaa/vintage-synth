@@ -113,6 +113,7 @@ target_sources(VintageSynthTests PRIVATE
     preset_unit/PresetR35Tests.cpp
     preset_unit/PresetR35ReviewTests.cpp
     preset_unit/PresetR36Tests.cpp
+    preset_unit/PresetR36ReviewTests.cpp
     preset_unit/Release0100FixtureTests.cpp)
 target_compile_definitions(VintageSynthTests PRIVATE VS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
