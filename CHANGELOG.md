@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-10
+
 ### Changed
 - Both plugins, saving (the Browser and the top bar): Save and Save as... open a Save window that says what each
   choice saves and where: a slot of your bank, a new bank file, a bank file of yours, a program file, or one part's
