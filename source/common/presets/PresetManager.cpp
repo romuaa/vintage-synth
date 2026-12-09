@@ -551,8 +551,8 @@ bool PresetManager::selectProgram (int i)
 bool PresetManager::applyTaken (const std::function<int()>& take, bool endsWait, bool tellHost)
 {
     {
-        // R34: the slot is taken, its program read and applied in one `writer` scope. A restore holds `writer` for its
-        // whole change, so it lands before or after this, never between: the sound, name and slot belong to one bank.
+        // R34: the slot is taken, its program read and applied in one `writer` scope. A restore on another thread holds
+        // `writer` for its whole change, so it lands before or after this.
         const juce::ScopedLock w (writer);
         Program p;
         int i = -1;
@@ -584,14 +584,18 @@ bool PresetManager::applyTaken (const std::function<int()>& take, bool endsWait,
 
 void PresetManager::initialise()
 {
-    // A user bank keeps the slot (Save stores the blank program there); the factory bank has no slot to
-    // store it in, so the program leaves it. A pending bank is a user bank that is not read yet.
-    const bool inFactory = bankStatus() == BankStatus::Factory;
-    // The slot of the current sound, not a host request still queued (R31). The request is dropped (R32): first, as in
-    // selectProgram.
-    const int slot = isDetached() || inFactory ? -1 : linkedIndex();
-    dropPendingRequests();
-    applyProgram (makeInitProgram (schema), slot, true);
+    dropPendingRequests(); // R32: first, as in selectProgram
+    {
+        // R34: the slot is decided in the same `writer` scope that applies, so a restore on another thread cannot
+        // come between. A user bank keeps the slot (Save stores the blank program there); the factory bank has no
+        // slot to store it in, so the program leaves it. A pending bank is a user bank that is not read yet. The slot
+        // of the current sound, not a host request still queued (R31).
+        const juce::ScopedLock w (writer);
+        const bool inFactory = bankStatus() == BankStatus::Factory;
+        applyHeld (makeInitProgram (schema), isDetached() || inFactory ? -1 : linkedIndex(), true);
+    }
+    notifyHost();
+    broadcaster.sendSynchronousChangeMessage();
 }
 
 void PresetManager::requestProgram (int i)
@@ -620,10 +624,13 @@ void PresetManager::pollRequests()
     // Taken before it is applied, and applied without R32's drop: a request (or MIDI Program Change) stored while this
     // one is applied is newer and stays for the next poll; of two requests before a poll, the last one is taken.
     // R34: taken only while the session's bank is not pending (else left for the next poll, which looks it up first).
-    applyTaken ([this] { return queuedProgram.exchange (-1, std::memory_order_acq_rel); }, false, true);
+    // Each is first checked without a lock, so an idle tick takes none; a value stored just after the check waits one tick.
+    if (queuedProgram.load (std::memory_order_acquire) >= 0)
+        applyTaken ([this] { return queuedProgram.exchange (-1, std::memory_order_acq_rel); }, false, true);
     // MIDI Program Change: applied here, some time after the block that carried it (see ApplyGate.h).
     // Program Changes outside the bank (64..127) are taken and ignored; there is no Bank Select.
-    applyTaken ([this] { return gate.takeMidiProgram(); }, false, true);
+    if (gate.hasMidiProgram())
+        applyTaken ([this] { return gate.takeMidiProgram(); }, false, true);
 }
 
 Program PresetManager::captureProgram() const

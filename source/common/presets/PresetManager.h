@@ -395,8 +395,8 @@ private:
     void broadcastIfMessageThread();
     void setCurrent (int slot, const Meta& meta, bool nowModified, bool nowDetached);
     void resolvePendingBank();
-    /** selectProgram without R32's drop: the host's own applies (pollRequests, requestProgram) and the callers that
-        dropped already. */
+    /** selectProgram without R32's drop: the host's own apply on the message thread (requestProgram) and the callers
+        that dropped already. */
     bool applySlot (int slot, bool tellHost) { return applyTaken ([slot] { return slot; }, true, tellHost); }
     /** R34: under `writer` (then `lock`), takes a slot from `take` and applies that slot's program from the bank in force,
         in one scope. `endsWait`: a pending session bank is given up for the factory bank shown (a choice by the user or
@@ -474,7 +474,7 @@ private:
     // restoreSessionInfo and setBank advance it as the last write of their single `lock` scope that replaces what
     // readers see: both bank, status, userBankFile, bankReference, generation, index and detached (setBank: index and
     // detached only for a changed, linked sound); restoreSessionInfo also bankDisplayName, current, modified and
-    // queuedProgram. applyProgram advances it first: it and every reader run on the message thread.
+    // queuedProgram. applyHeld advances it first: it and every reader run on the message thread.
     // Read on the message thread. Never touched by the audio thread.
     std::atomic<std::uint32_t> epoch { 0 };
 

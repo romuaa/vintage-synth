@@ -1,6 +1,6 @@
 // Independent review of R34 (docs/ui/save-design.md; bugs B-13, B-14). Cases the author's tests do not reach: a restore
 // made on the message thread itself from inside the poll, and two defects of the same family that R34's fix leaves
-// (hidden: a restore nested in an apply on the same thread, and "New blank program" reading its slot before the restore).
+// (hidden: a restore nested in an apply on the same thread; fixed since: "New blank program" reading its slot before the restore).
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -196,12 +196,12 @@ TEST_CASE ("R34 review: a restore nested in an apply by slot on the same thread 
     reviewCheckOneBank (rig);
 }
 
-// Hidden: documents a defect of the B-13 family outside R34's "chosen by its number": "New blank program" (initialise)
-// reads the bank status and the linked slot before it takes the writer lock. A restore on a host thread in between
-// (made deterministic: the host thread holds the writer lock and restores once it sees initialise's drop of a queued
-// request, which comes after those reads) leaves Init linked to a slot of the restored factory bank, where it must
-// belong to no slot (docs/architecture.md 6b.6). Run it with the tag [b13-review-init-slot].
-TEST_CASE ("R34 review: New blank program decides its slot in the bank in force", "[.][b13-review-init-slot]")
+// Fixed (was hidden as [b13-review-init-slot]): a defect of the B-13 family outside R34's "chosen by its number": "New
+// blank program" (initialise) read the bank status and the linked slot before it took the writer lock. A restore on a
+// host thread in between (made deterministic: the host thread holds the writer lock and restores once it sees
+// initialise's drop of a queued request) left Init linked to a slot of the restored factory bank, where it must belong
+// to no slot (docs/architecture.md 6b.6). Now the slot is decided in the writer scope that applies Init.
+TEST_CASE ("R34 review: New blank program decides its slot in the bank in force", "[presets][save-rules][r34]")
 {
     PresetRig rig;
     auto& pm = rig.presets();

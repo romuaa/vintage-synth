@@ -250,3 +250,28 @@ TEST_CASE ("R34: a request or MIDI program change waits while a session's bank r
     pm.pollRequests(); // nothing left
     CHECK (pm.programEpoch() == epoch);
 }
+
+// An idle poll takes no lock: with nothing queued it never waits for a host thread that holds the writer lock (a state
+// save or restore). The host thread holds the lock until the message thread's poll has returned, or 10 s; a poll that
+// waits for the lock returns only after that limit and the test fails (it cannot hang).
+TEST_CASE ("R34: a poll with nothing queued takes no lock", "[presets][save-rules][r34]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    pm.pollRequests(); // nothing pending from the set-up
+    std::atomic<bool> holding { false }, polled { false }, hostTimedOut { false };
+    std::thread host;
+    JoinOnExit joiner { host, [&polled] { polled = true; } };
+    host = std::thread ([&] {
+        const juce::ScopedLock w (pm.writerLock());
+        holding = true;
+        if (! waitUntil ([&polled] { return polled.load(); }))
+            hostTimedOut = true;
+    });
+    if (! waitUntil ([&holding] { return holding.load(); }))
+        FAIL ("the host thread did not take the writer lock within 10 s");
+    pm.pollRequests();
+    polled = true;
+    host.join();
+    CHECK_FALSE (hostTimedOut.load()); // the poll returned while the lock was held
+}
