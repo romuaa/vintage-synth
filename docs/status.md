@@ -16,6 +16,11 @@ owner (branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay, loc
 After the merges also delete `agent/b13-b14`, `agent/b13-fix`, `review/b13` (local). Next:
 B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5
 (needs the owner's scope decisions).**
+- **CI run 48344930493 on `195b393` (2026-12-09): everything passed except `distro
+  ubuntu-22.04`,** where the validation tool's host crashed in the middle of B-Side's run
+  (T-11's signature, third sighting). Windows x64 and ARM64 built and passed their tests,
+  so the one-line fix holds; Linux x64 and ARM64, the sanitizers, both bundle jobs and the
+  other six distribution checks passed. Re-running the failed job needs the owner's word.
 - **CI run 48276878654 on `20f9b88` (2026-12-09) failed on Windows only, as T-25 predicted:**
   one old MSVC warning (C4100, an unreferenced parameter in
   `tests/preset_unit/PresetSaveSafetyTests.cpp`, inside a Windows-only branch) is now an
