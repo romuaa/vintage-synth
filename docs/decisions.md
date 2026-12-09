@@ -140,6 +140,7 @@ Owner's decision: the validation step retries itself once on exactly the known s
 | 5 | T-11: the validation step retries itself once on exactly the known host-crash signature. |
 | 6 | T-11, pull request 77: one CI run on Linux only, merge when green ("merge 77" after the green run 48383299239). |
 | 7 | B-12, pull request 78: one CI run with `targets=no-macos`, merge when green. |
+| 8 | B-1 is closed, not a bug (this replaces the space-bar part of F33): the space bar starts and stops the host, and types a space only while a text field has the focus. What is left is the check of every text field (T-28). |
 
 ## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
 

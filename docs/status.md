@@ -12,7 +12,7 @@ T-11, merged; its branch is deleted). In flight: B-12, rule R35, pull request 78
 `targets=no-macos` on the branch, merge when green (find the run with `gh run list`; a failed
 job: report it, no re-run without the owner). After the merge delete the branch and the local
 `agent/b12`, `review/b12`, `agent/b12-fix`, and return the root to `main`. Then: B-5, B-6,
-B-1, T-27. B-3 waits for the owner's answers; T-22 is the owner's trial; B-9 is parked
+T-27 (B-1 is closed by the owner as wanted behaviour; T-28 is its check). B-3 waits for the owner's answers; T-22 is the owner's trial; B-9 is parked
 (branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). Then S5
 (needs the owner's scope decisions).**
 - **B-12 is fixed on its branch (2026-12-09), rule R35.** A whole replacement (a program,
