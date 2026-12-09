@@ -6,15 +6,33 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-08): CI run 48152961774 on the B-10 branch is green and
-stands for pull requests 70 (T-21), 71 (B-7), 72 (B-8) and 73 (B-10); they are merged in that
-order on the owner's word ("merge when green"). In flight: B-9 (branch
-`bugs/b9-requested-program-in-state`, worktree `.claude/worktrees/b9-review` for its review;
-fixed by an implementer, under independent review, which also judges the design: the owner
-chose "the requested program is added to the saved state" before two simpler designs were on
-the table). Cleanup after these merges: the four merged branches, `review/b7`, `review/b8`,
-`review/b10`, `review/b2-editor-4`. Open bugs after B-9: B-11, B-12, B-5, B-6, B-1; B-3 waits
-for the owner's answers. Then S5.**
+**RESUME EXACTLY HERE (written 2026-12-09): pull requests 70 (T-21), 71 (B-7), 72 (B-8) and 73
+(B-10) are merged (`main` at `33b5f75`); the cleanup is done. In flight: T-26 (branch
+`tests/t26-thread-progress`: fixed and reviewed; its pull request also carries these records;
+needs one CI run on the owner's word, then the merge). **B-9 is stopped and waits for the
+owner's decision: park (recommended), rebuild the simpler way, or drop.** Next without a
+decision: B-13 and B-14 (found on `main` by B-9's second review), B-11, B-12. B-3 waits for the
+owner's answers; T-22 is the owner's trial. Then S5 (needs the owner's scope decisions).**
+- **B-9 stopped after two rounds (2026-12-09).** Local branches, nothing on `main`:
+  `bugs/b9-requested-program-in-state` at `082cec3` (rule R33 in its contract commits, the
+  fix, the first review's tests) and `review/b9-2` at `0c5692d` (the same plus the second
+  review's tests, four of them hidden). Round one (opus) fixed the bug and let a restored
+  request override a later host program change; the first review (opus) caught it. The fix
+  round restructured every apply (a restore counter, a refusal path, a put-back, a test
+  hook) and made a program change that waits for a restore apply the previous bank's
+  program under a factory slot; the second review (opus) caught that, proved one new line
+  needed and untestable, and recommends one locked step for the take, the bank decision and
+  the program read. By the rule that an agent which fails the same gate twice is not sent a
+  third time, the work stopped. R33's sentence that the host is never told the dropped
+  number is false between the restore and the bank lookup and must be reworded if B-9 is
+  rebuilt. The cost of the design itself: a restore of such a state is complete only after
+  the next poll.
+- **T-26 is fixed on its branch (2026-12-09), test code only.** An implementer (sonnet), one
+  independent review (opus: "mergeable after small fixes"; pinned to one core, the "both
+  tables or neither" test failed 5 of 5 times with no product defect), one fix round: two
+  single-thread tests force the collision, the threaded test no longer requires it, the
+  defect checks run before the time-limit failure. Not repeated after the fix: the one-core
+  run. **To delete after the merge:** nothing besides the branch.
 - **CI run 48152961774 on `a5d2511` (`targets=no-macos`, 2026-12-08) is green in its first
   attempt:** Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs
   and all seven distribution checks. It ran the head of pull request 73, which contains the
