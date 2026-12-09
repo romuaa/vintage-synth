@@ -6,13 +6,12 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09): pull requests 70 to 73 are merged (`main` at
-`33b5f75`). In flight, both waiting for the owner's word on one CI run and the merges: T-26
-(pull request 74, branch `tests/t26-thread-progress`) and B-13 with B-14 (branch
-`bugs/b13-b14-apply-during-restore`, which contains the T-26 branch, so one CI run on it stands
-for both). **B-9 is stopped and waits for the owner's decision: park (recommended), rebuild the
-simpler way, or drop.** B-11 is fixed with them; T-25 is done on a third branch stacked on them. Next: B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
-is the owner's trial. Then S5 (needs the owner's scope decisions).**
+**RESUME EXACTLY HERE (written 2026-12-09): pull requests 74 (T-26), 75 (B-13, B-14, B-11)
+and 76 (T-25) are stacked; the owner said: one CI run on 76 for all three, merge in order when
+green. B-9 is parked by the owner (branches `bugs/b9-requested-program-in-state` and
+`review/b9-2` stay, local only). After the merges: delete the three branches and `agent/b13-b14`,
+`agent/b13-fix`, `review/b13`. Next: B-12, B-5, B-6, B-1. B-3 waits for the owner's answers;
+T-22 is the owner's trial. Then S5 (needs the owner's scope decisions).**
 - **T-25 is done on its branch (2026-12-09), build files and test code only.** Branch
   `tasks/t25-test-warnings` contains the B-13/B-14 branch (and so T-26): one CI run on it
   stands for all three pull requests. Four Vintage test targets did not turn warnings into

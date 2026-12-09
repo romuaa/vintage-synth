@@ -107,6 +107,14 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Owner's decisions (2026-12-09)
+
+| # | Decision |
+|---|---|
+| 1 | B-9 is parked: back to Todo, the local branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay. |
+| 2 | B-13, call 1 below is confirmed "as built": a choice made on the message thread that waited for a session restore wins over that session's bank when it is not looked up yet. |
+| 3 | One CI run on pull request 76 stands for 74, 75 and 76; all three are merged in order when it is green. |
+
 ## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
 
 | # | Call | Reason |
