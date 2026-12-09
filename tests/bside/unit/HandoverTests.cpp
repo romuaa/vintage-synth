@@ -5,9 +5,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "bside/program/ProgramHandover.h"
+#include "../../support/ThreadJoiner.h"
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <thread>
@@ -153,19 +155,7 @@ TEST_CASE ("handover: with the writer publishing flat out, the reader only ever 
         }
     });
 
-    // Joins the writer on every way out of the test, also when the code under test throws (a joinable
-    // std::thread that is destroyed ends the process).
-    struct WriterGuard
-    {
-        std::atomic<bool>& stop;
-        std::thread& thread;
-        ~WriterGuard()
-        {
-            stop = true;
-            if (thread.joinable())
-                thread.join();
-        }
-    } writerGuard { stop, writer };
+    vs::tsupport::ThreadJoiner writerGuard { stop, writer }; // joins the writer on every way out of the test
 
     // Scheduling: the test never assumes the writer got its turn. The reader first waits for the writer's first
     // publish, then reads for at least 1.5 s (sustained concurrency) and on until the writer has published more than
@@ -223,10 +213,13 @@ TEST_CASE ("handover: with the writer publishing flat out, the reader only ever 
     writer.join(); // the guard does the same if an exception gets here first, and does nothing once the thread is joined
     INFO ("reads " << reads << ", failed claims " << failedClaims << ", writer published " << written.load() << ", limit "
                    << kLimit.count() << " s");
-    if (timedOut)
-        FAIL ("the writer and the reader did not both make enough progress within the time limit (a scheduling problem or a stuck test)");
+    // The checks that catch a defect come first, so a defect is reported as that also when the time limit was hit.
     CHECK (torn == 0);
     CHECK (regressions == 0);
+    if (timedOut)
+        FAIL ("the writer and the reader did not both make enough progress within the time limit (a scheduling problem or a stuck test): reads "
+              << reads << " of " << kMinReads + 1 << ", writer published " << written.load() << " of " << kMinWrites + 1
+              << (written.load() == 0 ? " (the writer never ran)" : ""));
     // No check on reads or written: they are the loop's exit condition. What can fail here: the time-limit FAIL (the writer
     // or the reader made too little progress), torn == 0 (a claimed program with mixed tags, or one that changed while
     // claimed) and regressions == 0 (the program in use went back to an older tag).
