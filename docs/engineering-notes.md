@@ -3,6 +3,26 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## A fix that kept growing, and a collision that cannot be scheduled (B-9, T-26, 2026-12-09)
+
+- **Stop when each round of a fix adds a defect of the same kind.** B-9 (a saved state
+  remembers a queued program request) took two rounds; each passed its author's gates and
+  each added a new ordering defect between a restore, the poll and a program change, found
+  only by an independent review that enumerated pairs of actors. The second round tripled
+  the code. The signal to stop was there after the first review: three new orderings from
+  forty lines.
+- **A value read before a lock is stale after it.** An apply read the slot's program under
+  the small lock and then waited for the writer lock; a restore in between replaced the
+  bank, and the old program was applied into the new bank (B-13). Read inside the scope
+  that acts, or recheck a generation there.
+- **Do not require two threads to collide.** A test needed an apply to land inside a read
+  window of about 100 ns; on one core it never did in 20 s. Force such an interleaving on
+  one thread (begin the window, do the other side's step, end the window) and let the
+  threaded test only count how often it happened.
+- **Report the defect before the timeout.** A test that reaches its time-limit failure first
+  hides the check that names the cause.
+- **A review that pins the test to one core finds what 300 runs on 18 cores cannot.**
+
 ## Requests that wait for the message thread (B-8, B-10, 2026-12-08)
 
 - **A queue that outlives the user's next action applies stale intent.** A host request and a
@@ -268,6 +288,8 @@ is a rule, a line here.
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
+- A value read under one lock and used under another, taken later, is read again or checked against a generation inside the second.
+- A test does not require two threads to collide in a small window: force the interleaving on one thread.
 - A queued request is dropped or kept by an explicit rule when the user acts; clear it with an exchange before the replacement starts, never after.
 - A change counter is read before what it guards and advanced last by its writer, inside the same lock.
 - A hidden Catch2 test runs when a tag filter names one of its other tags; give a known-bug test `[.]` and one tag of its own.

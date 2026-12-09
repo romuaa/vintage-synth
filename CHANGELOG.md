@@ -48,6 +48,8 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 ### Project
 - CI: the shell code of the build workflow moved into named scripts under `scripts/ci/`; each workflow step is
   now a one-line call. What the jobs do, the triggers, the pinned actions and the runner images are unchanged.
+- Tests: four more B-Side tests with two threads no longer depend on when the system schedules the second
+  thread; that a block uses both new tables or neither is now also tested without threads.
 - Tests: the test that reads the cutoff text while another thread changes the chip model no longer depends on
   when the system schedules that thread (it failed twice on Windows x64 in CI).
 - Tests: the files written by release 0.10.0 are compared bit for bit on macOS arm64, where they were recorded,
