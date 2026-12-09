@@ -10,11 +10,13 @@ first when resuming.
 (T-11) and 78 (B-12) are merged and their branches deleted. **The owner wants a bug-fix
 release, version 0.10.1, on 2026-12-10 (T-29), and no new feature before the features are
 prioritised with the owner.** In flight for it: B-5, rule R36, branch `bugs/b5-rewritten-slot`
-in the repository root (contract and records; it contains `main` up to the B-12 branch);
-the implementation is on the local branch `agent/b5` (two commits, read by the
-orchestrator), and an independent review runs in `.claude/worktrees/b5-review` (branch
-`review/b5`). Then: fixes if needed, merge into the root branch, the orchestrator's full
-`scripts/preflight.sh`, the pull request, one CI run and the merge on the owner's word. After
+in the repository root, with `main` merged in: the contract, an implementer (opus), one
+independent review (opus: "mergeable after small fixes", none in product code; no false
+mark in any factory program of both plugins reopened through a real processor), the
+records. Then: the orchestrator's full `scripts/preflight.sh`, the pull request, one CI
+run and the merge on the owner's word. **Not verified:** Windows (MSVC) and Linux x86_64,
+where loaded values differ in the last digits (T-23): the bound was computed, not run,
+there. To delete after the merge: `agent/b5`, `review/b5` (local, contained). After
 it: the release branch (version bump to 0.10.1, T-13: the draft's title in
 `scripts/ci/draft-release.sh`, the changelog heading, the recheck of open bugs and removal of
 Done items in `TODO.md`), the release run and the publication on the owner's word each (skill

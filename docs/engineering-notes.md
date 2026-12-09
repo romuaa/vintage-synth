@@ -3,6 +3,20 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## Comparing a sound with a stored program (B-5, 2026-12-09)
+
+- **The same program is not the same bits after one round trip.** A value applied from a
+  bank, saved into a session and restored has been through the framework's range conversion
+  twice; the bank's value not at all. On one Mac 63 of 64 factory programs differed in the
+  last digits after a plain save and reopen. Any "is this sound that program" check needs a
+  bound, chosen per parameter range and checked against the steps of stepped parameters.
+- **Try a "never a false mark" rule through the real plugin, for every program.** The preset
+  rig alone does not run the session's round trip; the review reopened every factory program
+  of both plugins in a fresh processor at several sample rates.
+- **A study before the contract paid off.** A read-only agent answered where the comparison
+  can be made, what the session holds and which alternatives fail, in three minutes; the
+  implementer then needed one round and the review found no defect.
+
 ## A listener that answers from inside a write (B-12, 2026-12-09)
 
 - **A host hears of one parameter write three times, and can act in each.** A program apply

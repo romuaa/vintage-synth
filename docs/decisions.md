@@ -107,6 +107,19 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-5, a restored session compared with its slot: orchestrator's calls (2026-12-09, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The sounds are compared; no identity of the bank file or of the slot is stored in the session. | A file time or a file hash gives false marks when the folder is copied or another slot is saved; a per-slot digest changes the state format, breaks when a parameter is added and does not cover songs saved by 0.9.0 and 0.10.0. |
+| 2 | Equal means within 2^-16 of the larger end of the parameter's range, not bit for bit. | Bit for bit, 63 of 64 factory slots reopened as changed on this Mac after a plain save and reopen, and other systems load a few last-digit steps apart (T-23). The bound is at least 64 times that gap, at most 0.0019 of one step of a stepped parameter and at most 4.6e-5 of a continuous parameter's travel (computed for every parameter of both plugins by the review). |
+| 3 | Names, category and author do not count. | A renamed slot holds the same sound. |
+| 4 | A 0.10.0 song saved after "Load program file..." in a user bank now reopens marked changed. | That song holds the file's sound linked to the slot; the mark is what R10 says. It is in the changelog. |
+| 5 | The changed mark is the only thing set; the slot, the name and the bank stay as the song had them. | The least surprising: the user sees the song's sound and can save it or reload the slot. |
+| 6 | The expectation of one existing test changed (`checkSessionKept`: a session's information restored alone, with another sound in the parameters, is marked changed once the bank is read). | It asserted the behaviour R36 changes; the new check is exact in both directions, and the review confirmed it. |
+| 7 | No test fails when the writer lock is removed from the comparison; left so. | It guards a window of milliseconds against a restore on another thread; by the owner's rule of today such a window is not worth a test that has to race. |
+| 8 | From 1.0.0: a state migration that changes parameter values must change bank files the same way, or every old song is marked. | Found by the study and the review; no migration exists today. To be added to the skill `add-parameter` when the first migration is written. |
+
 ## B-12, a replacement nested in an apply: orchestrator's calls (2026-12-09, all review)
 
 | # | Call | Reason |
