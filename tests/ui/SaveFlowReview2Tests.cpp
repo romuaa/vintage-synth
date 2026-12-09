@@ -317,8 +317,8 @@ TEST_CASE ("Review 2, R25 probe: a host restore between the actions' epoch check
             rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize()));
         });
         go = true;
-        for (volatile int k = 0; k < spin; k = k + 1)
-            ;
+        for (volatile int k = 0; k < spin;)
+            k = k + 1; // a statement, not the for-increment: GCC 11 warns (-Wvolatile) about the latter
         actions.saveProgramFile ("Typed", guard);
         host.join();
         if (! said.errors.isEmpty())

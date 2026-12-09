@@ -203,8 +203,8 @@ TEST_CASE ("Review 3 probe: Save in place against a host restore at a random mom
             rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize()));
         });
         go = true;
-        for (volatile int k = 0; k < spin; k = k + 1)
-            ;
+        for (volatile int k = 0; k < spin;)
+            k = k + 1; // a statement, not the for-increment: GCC 11 warns (-Wvolatile) about the latter
         actions.save (rig.bar().getSaveButton());
         host.join();
         rig.frame().closeDialog(); // a Save window opened because the bank was pending already

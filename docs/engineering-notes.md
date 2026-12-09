@@ -294,6 +294,8 @@ is a rule, a line here.
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
+- Warnings as errors is a property of each target; a command-line flag in one script covers only that script. Set it by directory (`tests/CMakeLists.txt`) and check it at configure time.
+- GCC 11 warns (`-Wvolatile`) when an assignment to a volatile is the increment of a `for`; make it the loop body.
 - A value read under one lock and used under another, taken later, is read again or checked against a generation inside the second.
 - A test does not require two threads to collide in a small window: force the interleaving on one thread.
 - A queued request is dropped or kept by an explicit rule when the user acts; clear it with an exchange before the replacement starts, never after.

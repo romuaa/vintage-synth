@@ -6,13 +6,36 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09): pull requests 70 to 73 are merged (`main` at
-`33b5f75`). In flight, both waiting for the owner's word on one CI run and the merges: T-26
-(pull request 74, branch `tests/t26-thread-progress`) and B-13 with B-14 (branch
-`bugs/b13-b14-apply-during-restore`, which contains the T-26 branch, so one CI run on it stands
-for both). **B-9 is stopped and waits for the owner's decision: park (recommended), rebuild the
-simpler way, or drop.** B-11 is fixed with them. Next: T-25, B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
-is the owner's trial. Then S5 (needs the owner's scope decisions).**
+**RESUME EXACTLY HERE (written 2026-12-09): CI run 48344930493 on `195b393` is green in its
+second attempt (only the failed distribution check was re-run, on the owner's word) and stands
+for pull requests 74 (T-26), 75 (B-13, B-14, B-11) and 76 (T-25); they are merged in that order
+on the owner's word. Cleanup after the merges: the three branches and `agent/b13-b14`,
+`agent/b13-fix`, `review/b13` (local). B-9 is parked by the owner (branches
+`bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). **Next: T-11 (owner,
+2026-12-09: the validation step retries itself once on exactly the known host-crash
+signature), then B-12, B-5, B-6, B-1.** B-3 waits for the owner's answers; T-22 is the owner's
+trial. Then S5 (needs the owner's scope decisions).**
+- **Attempt 2 of run 48344930493: `distro ubuntu-22.04` passed;** every job of the run is
+  green. Only records commits follow the tested `195b393`.
+- **CI run 48344930493 on `195b393` (2026-12-09): everything passed except `distro
+  ubuntu-22.04`,** where the validation tool's host crashed in the middle of B-Side's run
+  (T-11's signature, third sighting). Windows x64 and ARM64 built and passed their tests,
+  so the one-line fix holds; Linux x64 and ARM64, the sanitizers, both bundle jobs and the
+  other six distribution checks passed. Re-running the failed job needs the owner's word.
+- **CI run 48276878654 on `20f9b88` (2026-12-09) failed on Windows only, as T-25 predicted:**
+  one old MSVC warning (C4100, an unreferenced parameter in
+  `tests/preset_unit/PresetSaveSafetyTests.cpp`, inside a Windows-only branch) is now an
+  error. The build kept going and showed no other. Linux x64 and ARM64, the Linux sanitizers
+  and all seven distribution checks passed. Fixed in one line; a second run needs the
+  owner's word.
+- **T-25 is done on its branch (2026-12-09), build files and test code only.** Branch
+  `tasks/t25-test-warnings` contains the B-13/B-14 branch (and so T-26): one CI run on it
+  stands for all three pull requests. Four Vintage test targets did not turn warnings into
+  errors outside the macOS step; `tests/CMakeLists.txt` now sets it once and checks it at
+  configure time. An implementer (sonnet); read by the orchestrator, no separate review (a
+  build-file change proved by a deliberate warning failing both the macOS and the Linux
+  build). **Not verified:** MSVC: those four targets fail on warnings there for the first
+  time, so the first Windows run may show old warnings in Vintage test sources.
 - **B-13 and B-14 are fixed on their branch (2026-12-09), rule R34.** A program chosen by its
   number is read and applied in one `writer` scope; the poll applies nothing while a restored
   session's bank is pending, and an idle poll takes no lock; "New blank program" decides its

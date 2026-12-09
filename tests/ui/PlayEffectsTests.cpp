@@ -266,7 +266,7 @@ TEST_CASE ("Delay picture equals the real delay: echo times, heights and lanes (
 {
     constexpr double fs = 48000.0;
     for (const bool pingPong : { false, true })
-        for (const auto [time, feedback] : { std::pair<float, float> { 0.05f, 0.5f }, { 0.12f, 0.8f }, { 0.31f, 0.2f } })
+        for (const auto& [time, feedback] : { std::pair<float, float> { 0.05f, 0.5f }, { 0.12f, 0.8f }, { 0.31f, 0.2f } })
         {
             INFO ("pingPong " << pingPong << " time " << time << " feedback " << feedback);
             fx::Delay delay;
@@ -1135,7 +1135,7 @@ TEST_CASE ("Effects handles: after a drag and a tick every handle is under the p
     // Delay handle (ping-pong lane): x moves the time, y the repeats.
     auto& dh = fx.getDelayHandle();
     auto& dm = dh.getModel();
-    for (const auto [dx, dy] : { std::pair<float, float> { 30.0f, -20.0f }, { -60.0f, 25.0f }, { 45.0f, -10.0f } })
+    for (const auto& [dx, dy] : { std::pair<float, float> { 30.0f, -20.0f }, { -60.0f, 25.0f }, { 45.0f, -10.0f } })
     {
         const auto c = dh.getCentre();
         dm.mouseDown (c.x, c.y, c.x, false);
