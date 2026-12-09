@@ -1,0 +1,18 @@
+Started validating: /art/Exitium Vintage Synth.vst3
+Random seed: 0x3014572
+Validation started
+Strictness level: 10
+-----------------------------------------------------------------
+Starting tests in: pluginval / Scan for plugins located in: /art/Exitium Vintage Synth.vst3...
+Num plugins found: 1
+
+Testing plugin: VST3-Exitium Vintage Synth-634abac0-e704fc7
+Exitium: Exitium Vintage Synth v0.9.0
+Completed tests in pluginval / Scan for plugins located in: /art/Exitium Vintage Synth.vst3
+-----------------------------------------------------------------
+Starting tests in: pluginval / Open plugin (cold)...
+Completed tests in pluginval / Open plugin (cold)
+-----------------------------------------------------------------
+Starting tests in: pluginval / Open plugin (warm)...
+
+Thread 1 "pluginval" received signal SIGSEGV, Segmentation fault.

@@ -118,6 +118,17 @@ dated log below has the reasons.
 | 5 | B-15 (a nested tone), B-16 (a nested bank switch) and B-17 (a choice inside a restore's parameter step) are known and left, each with a hidden test that states the ideal outcome. | A tone is not a whole replacement and would need a second counter; no host report leads to B-16; no host can reach B-17 (the plugin-format wrapper drops parameter reports during a state restore, and that step is the framework's loop, not ours). R35 names all three. |
 | 6 | The fix round has no second independent review. | It is four changed lines; the orchestrator read them, and the review's own test of the case fails without them. |
 
+## CI: retry on the validation tool's mid-run crash (T-11, 2026-12-09)
+
+Owner's decision: the validation step retries itself once on exactly the known signature. Code: `scripts/linux-check/pluginval-run.sh`, its self-test and samples. The orchestrator's readings (review):
+
+| # | Point | Reading taken (reason) |
+|---|---|---|
+| 1 | What is retried: a SIGSEGV of the first attempt in the middle of a run, with frame #0 and #1 of the accepted teardown signature, no frame naming our plugins, no failure marker, a backtrace present and at least one test started. | The three sightings all had exactly this shape. Anything else fails at once, as before. |
+| 2 | The second attempt is judged by the rules of 2026-11-23 alone; a second mid-run crash fails. | One retry turns a chance of about one in a few dozen runs into a negligible one; more would hide a real change in the tool's behaviour. |
+| 3 | What counts as a pass is unchanged: a crash during a test is never accepted. | The retry adds a second chance to run cleanly, not a wider acceptance. |
+| 4 | Each retry prints a verdict line and a workflow warning, and the final verdict says it was reached on the second attempt. | So retries can be counted in the logs. |
+
 ## Owner's decisions (2026-12-09)
 
 | # | Decision |
@@ -127,6 +138,8 @@ dated log below has the reasons.
 | 3 | One CI run on pull request 76 stands for 74, 75 and 76; all three are merged in order when it is green. |
 | 4 | After the first run failed on one old MSVC warning: "run again". After the second run failed only on the validation tool's host crash in one distribution check: re-run the failed job, merge when green. |
 | 5 | T-11: the validation step retries itself once on exactly the known host-crash signature. |
+| 6 | T-11, pull request 77: one CI run on Linux only, merge when green ("merge 77" after the green run 48383299239). |
+| 7 | B-12, pull request 78: one CI run with `targets=no-macos`, merge when green. |
 
 ## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
 
