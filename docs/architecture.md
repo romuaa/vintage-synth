@@ -557,6 +557,12 @@ In short (the design note has the full statements):
   host program request queued before it and a MIDI Program Change received and not yet applied,
   once, before the replacement starts (also before the bank switch it may begin with); next and previous step from `linkedIndex`. The request
   function a host calls stays one atomic store.
+- Added on 2026-12-09 (bugs B-13, B-14): R34. An apply by slot number reads the program from
+  the bank in force inside the scope that applies it (or checks the bank's generation there
+  and reads again); the poll looks a pending session bank up before it applies a queued
+  request or a MIDI Program Change and applies nothing while the bank is still pending. No
+  host callback is made with a lock held; the request function a host calls stays one atomic
+  store; nothing reachable from the audio thread changes.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,
