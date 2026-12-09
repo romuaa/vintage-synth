@@ -6,15 +6,19 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09): CI run 48344930493 on `195b393` is green in its
-second attempt (only the failed distribution check was re-run, on the owner's word) and stands
-for pull requests 74 (T-26), 75 (B-13, B-14, B-11) and 76 (T-25); they are merged in that order
-on the owner's word. Cleanup after the merges: the three branches and `agent/b13-b14`,
-`agent/b13-fix`, `review/b13` (local). B-9 is parked by the owner (branches
-`bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). **Next: T-11 (owner,
-2026-12-09: the validation step retries itself once on exactly the known host-crash
-signature), then B-12, B-5, B-6, B-1.** B-3 waits for the owner's answers; T-22 is the owner's
-trial. Then S5 (needs the owner's scope decisions).**
+**RESUME EXACTLY HERE (written 2026-12-09): pull requests 74 (T-26), 75 (B-13, B-14, B-11)
+and 76 (T-25) are merged (`main` at `cbd002a`); the cleanup is done. In flight: T-11 (branch
+`tasks/t11-validator-retry`: built, read by the orchestrator, its pull request needs the
+owner's word for a CI run or a merge without one). B-9 is parked by the owner (branches
+`bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). Next: B-12, B-5,
+B-6, B-1, T-27. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5 (needs
+the owner's scope decisions).**
+- **T-11 is done on its branch (2026-12-09), scripts only.** The Linux validation wrapper
+  runs the whole call once more when the first attempt ends in the known host crash in the
+  middle of a run; nothing more is accepted. An implementer (sonnet; 37 self-test cases,
+  each rule shown to fail when broken), read by the orchestrator, no separate review.
+  **Not verified:** the real path under gdb runs only in CI's Linux x86_64 jobs; the local
+  gate runs the self-test, not the wrapper.
 - **Attempt 2 of run 48344930493: `distro ubuntu-22.04` passed;** every job of the run is
   green. Only records commits follow the tested `195b393`.
 - **CI run 48344930493 on `195b393` (2026-12-09): everything passed except `distro

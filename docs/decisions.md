@@ -107,6 +107,17 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## CI: retry on the validation tool's mid-run crash (T-11, 2026-12-09)
+
+Owner's decision: the validation step retries itself once on exactly the known signature. Code: `scripts/linux-check/pluginval-run.sh`, its self-test and samples. The orchestrator's readings (review):
+
+| # | Point | Reading taken (reason) |
+|---|---|---|
+| 1 | What is retried: a SIGSEGV of the first attempt in the middle of a run, with frame #0 and #1 of the accepted teardown signature, no frame naming our plugins, no failure marker, a backtrace present and at least one test started. | The three sightings all had exactly this shape. Anything else fails at once, as before. |
+| 2 | The second attempt is judged by the rules of 2026-11-23 alone; a second mid-run crash fails. | One retry turns a chance of about one in a few dozen runs into a negligible one; more would hide a real change in the tool's behaviour. |
+| 3 | What counts as a pass is unchanged: a crash during a test is never accepted. | The retry adds a second chance to run cleanly, not a wider acceptance. |
+| 4 | Each retry prints a verdict line and a workflow warning, and the final verdict says it was reached on the second attempt. | So retries can be counted in the logs. |
+
 ## Owner's decisions (2026-12-09)
 
 | # | Decision |
