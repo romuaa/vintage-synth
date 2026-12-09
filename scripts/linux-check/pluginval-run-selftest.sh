@@ -54,6 +54,7 @@ expect_seq() {
 # First attempt: only the exact mid-run signature asks for a retry; the final rules never do.
 expect_first midrun-known-crash.txt    3 'KNOWN HOST CRASH MID-RUN.*after .pluginval / Open plugin (cold).*retrying the whole validation call once'
 expect_first midrun-other-frame0.txt   1 'while a test was running'
+expect_first midrun-other-frame1.txt   1 'while a test was running'
 expect_first midrun-exitium-frame.txt  1 'while a test was running'
 expect_first midrun-after-failure.txt  1 'reported a failure'
 expect_first midrun-no-backtrace.txt   1 'while a test was running'
@@ -69,6 +70,7 @@ expect_seq 0 'ACCEPTED KNOWN CRASH.*(reached on the second attempt)' midrun-know
 expect_seq 1 'FAIL - SIGSEGV while a test was running.*(reached on the second attempt)' midrun-known-crash.txt midrun-known-crash.txt
 expect_seq 1 'FAIL - pluginval reported a failure.*(reached on the second attempt)' midrun-known-crash.txt test-failure.txt
 expect_seq 1 'while a test was running' midrun-other-frame0.txt clean-pass.txt 'starting attempt 2'
+expect_seq 1 'while a test was running' midrun-other-frame1.txt clean-pass.txt 'starting attempt 2'
 expect_seq 1 'while a test was running' midrun-exitium-frame.txt clean-pass.txt 'starting attempt 2'
 expect_seq 1 'reported a failure' midrun-after-failure.txt clean-pass.txt 'starting attempt 2'
 expect_seq 1 'while a test was running' midrun-no-backtrace.txt clean-pass.txt 'starting attempt 2'
