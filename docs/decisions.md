@@ -114,6 +114,8 @@ dated log below has the reasons.
 | 1 | B-9 is parked: back to Todo, the local branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay. |
 | 2 | B-13, call 1 below is confirmed "as built": a choice made on the message thread that waited for a session restore wins over that session's bank when it is not looked up yet. |
 | 3 | One CI run on pull request 76 stands for 74, 75 and 76; all three are merged in order when it is green. |
+| 4 | After the first run failed on one old MSVC warning: "run again". After the second run failed only on the validation tool's host crash in one distribution check: re-run the failed job, merge when green. |
+| 5 | T-11: the validation step retries itself once on exactly the known host-crash signature. |
 
 ## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
 

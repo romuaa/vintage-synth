@@ -6,16 +6,17 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09): pull requests 74 (T-26), 75 (B-13, B-14, B-11)
-and 76 (T-25) are stacked. The owner said: one CI run on 76 for all three, merge in order (74,
-75, 76) when green, and after the first run failed on Windows: "run again". **Second run:
-48344930493 on `195b393` (`targets=no-macos`). Check it with `gh run view 48344930493`; if
-every job is green, merge 74, then 75, then 76, and delete the branches; if not, report the
-output and do not merge.** Only this records commit follows `195b393`. B-9 is parked by the
-owner (branches `bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only).
-After the merges also delete `agent/b13-b14`, `agent/b13-fix`, `review/b13` (local). Next:
-B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22 is the owner's trial. Then S5
-(needs the owner's scope decisions).**
+**RESUME EXACTLY HERE (written 2026-12-09): CI run 48344930493 on `195b393` is green in its
+second attempt (only the failed distribution check was re-run, on the owner's word) and stands
+for pull requests 74 (T-26), 75 (B-13, B-14, B-11) and 76 (T-25); they are merged in that order
+on the owner's word. Cleanup after the merges: the three branches and `agent/b13-b14`,
+`agent/b13-fix`, `review/b13` (local). B-9 is parked by the owner (branches
+`bugs/b9-requested-program-in-state` and `review/b9-2` stay, local only). **Next: T-11 (owner,
+2026-12-09: the validation step retries itself once on exactly the known host-crash
+signature), then B-12, B-5, B-6, B-1.** B-3 waits for the owner's answers; T-22 is the owner's
+trial. Then S5 (needs the owner's scope decisions).**
+- **Attempt 2 of run 48344930493: `distro ubuntu-22.04` passed;** every job of the run is
+  green. Only records commits follow the tested `195b393`.
 - **CI run 48344930493 on `195b393` (2026-12-09): everything passed except `distro
   ubuntu-22.04`,** where the validation tool's host crashed in the middle of B-Side's run
   (T-11's signature, third sighting). Windows x64 and ARM64 built and passed their tests,
