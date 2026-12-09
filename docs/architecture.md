@@ -560,9 +560,11 @@ In short (the design note has the full statements):
 - Added on 2026-12-09 (bugs B-13, B-14): R34. An apply by slot number reads the program from
   the bank in force inside the scope that applies it (or checks the bank's generation there
   and reads again); the poll looks a pending session bank up before it applies a queued
-  request or a MIDI Program Change and applies nothing while the bank is still pending. No
-  host callback is made with a lock held; the request function a host calls stays one atomic
-  store; nothing reachable from the audio thread changes.
+  request or a MIDI Program Change and applies nothing while the bank is still pending; an
+  idle poll takes no lock. No host notification (`updateHostDisplay`) and no change broadcast
+  is made with `writer` or `lock` held (parameter writes notify under `writer`, as always);
+  the request function a host calls stays one atomic store; the audio thread's side of the
+  apply gate does not change.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes):
 1. **Manager** (`source/common/presets/PresetManager.*`, the preset tests): R1 to R10, R15 to R17,

@@ -343,10 +343,14 @@ for the owner's review; `docs/decisions.md`)
   not been looked up yet. A host's program request that was queued, or a MIDI Program Change
   that was received, is applied by the message thread only after that bank has been looked
   up, in the bank then shown (the user bank, or the factory bank when the user bank is
-  missing); it never makes the plugin give the session's bank up. Only the user's own choice
-  of a program of the factory bank shown, and a host's program change made on the message
-  thread, end the wait for the session's bank, as before. Known and left: a MIDI Program
-  Change received shortly before a restore is applied after it.
+  missing). While that bank is pending, such a request never makes the plugin give it up;
+  when it is missing, applying the request in the factory bank ends the report, as any choice
+  there does. A choice made on the message thread (by the user, or by the host there) ends
+  the wait, also one that had to wait for the restore: it applies that number in the factory
+  bank shown. "New blank program" decides its slot in the same step in which it is applied.
+  Known and left: a MIDI Program Change received shortly before a restore is applied after
+  it; a request that waits for a pending bank can wait two poll periods; a restore started
+  on the message thread from inside another apply's own notification (bug B-12).
 
 ### The Save window (D1 "window", recommended)
 
