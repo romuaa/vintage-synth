@@ -11,7 +11,7 @@ first when resuming.
 (pull request 74, branch `tests/t26-thread-progress`) and B-13 with B-14 (branch
 `bugs/b13-b14-apply-during-restore`, which contains the T-26 branch, so one CI run on it stands
 for both). **B-9 is stopped and waits for the owner's decision: park (recommended), rebuild the
-simpler way, or drop.** Next: B-11, B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
+simpler way, or drop.** B-11 is fixed with them. Next: T-25, B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
 is the owner's trial. Then S5 (needs the owner's scope decisions).**
 - **B-13 and B-14 are fixed on their branch (2026-12-09), rule R34.** A program chosen by its
   number is read and applied in one `writer` scope; the poll applies nothing while a restored
