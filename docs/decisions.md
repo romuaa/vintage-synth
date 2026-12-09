@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-9 stopped; T-26: orchestrator's calls (2026-12-09, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | Work on B-9 stopped after its second round, and the owner is asked to park, rebuild or drop it. | Each round fixed what was found and added a new ordering defect in code that every program change passes through; the bug itself needs a host save within about 30 ms of its own program change. An agent that fails the same gate twice is not sent a third time on the same approach. |
+| 2 | The second review's recommendation is recorded as the way to rebuild it: the take of the request, the bank decision and the program read in one writer-locked step, the host told outside it. | It removes the restore counter, the refusal path and the test hook, and closes B-13 for every caller. Its cost: B-Side's table parse runs under that lock. |
+| 3 | Two defects the second review found on `main` are their own bugs (B-13, B-14) and do not wait for B-9. | They affect program changes during a restore today. |
+| 4 | T-26: the "both tables or neither" property is tested by forcing the collision on one thread; the threaded test keeps running and counting aborts but does not require one. | A collision inside about 100 ns cannot be required of a scheduler; on one core it never happened in 20 s. |
+| 5 | T-26: when a time limit is hit, the checks that name a product defect are reported first. | A leaked gate hold showed up as "a scheduling problem" after 10 s. |
+
 ## CI for the four stacked branches, and B-9: owner's decisions (2026-12-08)
 
 | # | Decision | Reason |
