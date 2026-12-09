@@ -107,6 +107,17 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-12, a replacement nested in an apply: orchestrator's calls (2026-12-09, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | The nested action wins and the outer apply stops; nothing is queued. | The item's first idea was to queue the nested request until the running apply had finished. The nested action is the later one (R32's principle), and a queue would need a put-back path, the kind of structure that sank B-9. Stopping is one counter under `writer` and a comparison. |
+| 2 | A stopped program change still returns success and tells the host and the top bar once. | The program was replaced, by the nested action; the caller asked for a change and got one. A failure return would make the editor report an error for a sound that is whole. |
+| 3 | The value is not written when the replacement came from the gesture's begin report. | Found by the independent review: the check after the write alone left one parameter of the outer program in the nested one. The gesture still ends, so the host sees a matched begin and end. |
+| 4 | A stopped tone apply still reports a table change to the host when its table differed. | The nested replacement has changed the state anyway; one more "state changed" report is harmless, and suppressing it would add a branch for no visible gain. |
+| 5 | B-15 (a nested tone), B-16 (a nested bank switch) and B-17 (a choice inside a restore's parameter step) are known and left, each with a hidden test that states the ideal outcome. | A tone is not a whole replacement and would need a second counter; no host report leads to B-16; no host can reach B-17 (the plugin-format wrapper drops parameter reports during a state restore, and that step is the framework's loop, not ours). R35 names all three. |
+| 6 | The fix round has no second independent review. | It is four changed lines; the orchestrator read them, and the review's own test of the case fails without them. |
+
 ## Owner's decisions (2026-12-09)
 
 | # | Decision |
