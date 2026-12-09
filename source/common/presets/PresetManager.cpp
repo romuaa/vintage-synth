@@ -365,6 +365,42 @@ bool PresetManager::sameTable (const std::vector<std::string>& a, const std::vec
     }
 }
 
+bool PresetManager::soundDiffersFrom (const Program& stored) const
+{
+    // R36. Caller holds `writer`, not `lock`. Tables first: when either side's table did not check out, the two
+    // cannot be compared and nothing is marked, whatever the parameters say.
+    std::vector<std::vector<std::string>> held;
+    if (hasTables())
+    {
+        {
+            const juce::ScopedLock sl (lock);
+            for (const auto& e : tableErrors)
+                if (e.isNotEmpty())
+                    return false; // a restored table was rejected
+            held = tables;
+        }
+        for (int t = 0; t < schema.numTones(); ++t)
+            if (static_cast<size_t> (t) < stored.data.size() && validateTableLines (schema.instrument(), stored.data[static_cast<size_t> (t)]).isNotEmpty())
+                return false; // the slot's table does not check out
+    }
+    if (stored.values.size() != static_cast<size_t> (schema.numParams()))
+        return false;
+    for (int i = 0; i < schema.numParams(); ++i)
+    {
+        if (schema.isExcluded (i)) // not stored in a program
+            continue;
+        const auto& s = schema.spec (i);
+        const double bound = std::ldexp (1.0, -16) * std::max (std::abs (static_cast<double> (s.lo)), std::abs (static_cast<double> (s.hi)));
+        const double now = static_cast<double> (raw[static_cast<size_t> (i)]->load (std::memory_order_relaxed));
+        if (std::abs (now - static_cast<double> (stored.values[static_cast<size_t> (i)])) > bound)
+            return true;
+    }
+    for (int t = 0; t < static_cast<int> (held.size()); ++t)
+        if (! sameTable (held[static_cast<size_t> (t)], static_cast<size_t> (t) < stored.data.size() ? stored.data[static_cast<size_t> (t)] : std::vector<std::string>()))
+            return true; // canonical form: a reformatted table is the same table
+    return false;
+}
+
 void PresetManager::notifyNonParameterState()
 {
     if (onMessageThread())
@@ -1242,30 +1278,43 @@ void PresetManager::resolvePendingBank()
         }
     }
     {
-        const juce::ScopedLock sl (lock);
-        if (gen != generation || status != BankStatus::Pending)
-            return; // something else changed the bank meanwhile
-        ++generation;
-        if (ok)
+        // R36: `writer` is taken after the file was read, never during it, and held across the bank's arrival, the
+        // comparison and the mark: a restore on another thread lands wholly before (the generation check below
+        // drops this result) or wholly after (it replaces the mark with its own).
+        const juce::ScopedLock w (writer);
+        std::optional<Program> slotProgram; // the slot of a session that came back unchanged, linked to it
         {
-            status = BankStatus::User;
-            bank = std::move (loaded);
-            bank.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
-            userBankFile = file;
-            bankReference.clear();
+            const juce::ScopedLock sl (lock);
+            if (gen != generation || status != BankStatus::Pending)
+                return; // something else changed the bank meanwhile
+            ++generation;
+            if (ok)
+            {
+                status = BankStatus::User;
+                bank = std::move (loaded);
+                bank.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
+                userBankFile = file;
+                bankReference.clear();
+                const int slot = index.load (std::memory_order_relaxed);
+                if (! modified.load (std::memory_order_relaxed) && ! detached.load (std::memory_order_relaxed) && slot >= 0
+                    && slot < bankSize() && applying.load (std::memory_order_acquire) == 0)
+                    slotProgram = bank.programs[static_cast<size_t> (slot)]; // a copy: a host rename changes names under `lock` only
+            }
+            else
+            {
+                // Not found (or unreadable, or refused): the restored sound and its name stay, but it
+                // belongs to no slot; the factory bank is shown, and the bar says the bank is missing.
+                status = BankStatus::Missing;
+                bank = factory;
+                index.store (0, std::memory_order_relaxed);
+                detached.store (true, std::memory_order_relaxed);
+            }
         }
-        else
-        {
-            // Not found (or unreadable, or refused): the restored sound and its name stay, but it
-            // belongs to no slot; the factory bank is shown, and the bar says the bank is missing.
-            status = BankStatus::Missing;
-            bank = factory;
-            index.store (0, std::memory_order_relaxed);
-            detached.store (true, std::memory_order_relaxed);
-        }
+        // Outside `lock` (table comparisons parse; host threads read names under it), under `writer`: nothing else
+        // writes the parameters or the tables meanwhile. The epoch does not advance: the program is not replaced.
+        if (! ok || (slotProgram.has_value() && soundDiffersFrom (*slotProgram)))
+            modified.store (true, std::memory_order_relaxed);
     }
-    if (! ok)
-        modified.store (true, std::memory_order_relaxed);
     notifyHost();
     broadcaster.sendSynchronousChangeMessage();
 }
