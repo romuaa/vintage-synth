@@ -335,6 +335,22 @@ for the owner's review; `docs/decisions.md`)
   shown. A request the host makes on the message thread is applied at once and replaces an older
   queued one. R25 comes first: a request applied while a discard question or a file dialog is
   open closes it, and the answer given later does nothing.
+- **R34.** A program and its slot belong to one bank. A program chosen by its number (by the
+  user, the host or a MIDI Program Change) is read from the bank that is in force when it is
+  applied, never from a bank that a session restore replaced while the choice waited for that
+  restore: the sound, its name and the slot it is linked to always belong to the same bank.
+  (R33 is reserved for bug B-9.) Two things follow for a session restore whose user bank has
+  not been looked up yet. A host's program request that was queued, or a MIDI Program Change
+  that was received, is applied by the message thread only after that bank has been looked
+  up, in the bank then shown (the user bank, or the factory bank when the user bank is
+  missing). While that bank is pending, such a request never makes the plugin give it up;
+  when it is missing, applying the request in the factory bank ends the report, as any choice
+  there does. A choice made on the message thread (by the user, or by the host there) ends
+  the wait, also one that had to wait for the restore: it applies that number in the factory
+  bank shown. "New blank program" decides its slot in the same step in which it is applied.
+  Known and left: a MIDI Program Change received shortly before a restore is applied after
+  it; a request that waits for a pending bank can wait two poll periods; a restore started
+  on the message thread from inside another apply's own notification (bug B-12).
 
 ### The Save window (D1 "window", recommended)
 

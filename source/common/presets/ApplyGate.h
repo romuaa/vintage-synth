@@ -93,6 +93,8 @@ public:
 
     /** The latest MIDI Program Change since the last call, or -1. */
     int takeMidiProgram() noexcept { return midiProgram.exchange (-1, std::memory_order_acq_rel); }
+    /** True if a MIDI Program Change waits to be taken (one load; message thread, never the audio thread). */
+    bool hasMidiProgram() const noexcept { return midiProgram.load (std::memory_order_acquire) >= 0; }
 
     /** Waits are given up when no block has started for idleMs, or after maxMs in all. 0 for both:
         never wait (offline rendering, tests). */

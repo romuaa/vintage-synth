@@ -6,13 +6,26 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09): pull requests 70 (T-21), 71 (B-7), 72 (B-8) and 73
-(B-10) are merged (`main` at `33b5f75`); the cleanup is done. In flight: T-26 (branch
-`tests/t26-thread-progress`: fixed and reviewed; its pull request also carries these records;
-needs one CI run on the owner's word, then the merge). **B-9 is stopped and waits for the
-owner's decision: park (recommended), rebuild the simpler way, or drop.** Next without a
-decision: B-13 and B-14 (found on `main` by B-9's second review), B-11, B-12. B-3 waits for the
-owner's answers; T-22 is the owner's trial. Then S5 (needs the owner's scope decisions).**
+**RESUME EXACTLY HERE (written 2026-12-09): pull requests 70 to 73 are merged (`main` at
+`33b5f75`). In flight, both waiting for the owner's word on one CI run and the merges: T-26
+(pull request 74, branch `tests/t26-thread-progress`) and B-13 with B-14 (branch
+`bugs/b13-b14-apply-during-restore`, which contains the T-26 branch, so one CI run on it stands
+for both). **B-9 is stopped and waits for the owner's decision: park (recommended), rebuild the
+simpler way, or drop.** B-11 is fixed with them. Next: T-25, B-12, B-5, B-6, B-1. B-3 waits for the owner's answers; T-22
+is the owner's trial. Then S5 (needs the owner's scope decisions).**
+- **B-13 and B-14 are fixed on their branch (2026-12-09), rule R34.** A program chosen by its
+  number is read and applied in one `writer` scope; the poll applies nothing while a restored
+  session's bank is pending, and an idle poll takes no lock; "New blank program" decides its
+  slot under the same lock. The contract first (two commits), an implementer (opus, told to
+  stop if the change would not stay small: about 15 lines of new logic), one independent
+  review (opus: "mergeable after small fixes"; it added tests for a restore on the message
+  thread and for B-Side, and two hidden ones), one fix round. Nothing the audio thread runs
+  changed (`ApplyGate` gained one const query for the message thread); both sanitizers report
+  nothing. Costs taken: B-Side's table parse runs under `writer`; a request can wait two poll
+  periods while a bank is pending. **Not verified:** Windows (MSVC) and Linux x86_64 until
+  the CI run; the fix round has no second independent review (it was read by the
+  orchestrator and each change has a test that fails without it). **To delete after the
+  merge:** `agent/b13-b14`, `agent/b13-fix`, `review/b13` (local, contained in the branch).
 - **B-9 stopped after two rounds (2026-12-09).** Local branches, nothing on `main`:
   `bugs/b9-requested-program-in-state` at `082cec3` (rule R33 in its contract commits, the
   fix, the first review's tests) and `review/b9-2` at `0c5692d` (the same plus the second

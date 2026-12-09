@@ -107,6 +107,16 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## B-13 and B-14: orchestrator's calls (2026-12-09, all review)
+
+| # | Call | Reason |
+|---|---|---|
+| 1 | A choice made on the message thread (by the user, or by the host there) that had to wait for a session restore wins over that session's bank when it is not looked up yet: the factory program of that number is applied. | R34's "read from the bank in force when applied", with no extra path. The reviewer's alternative (about four lines: drop the choice when a restore happened meanwhile) loses a click instead; the owner may prefer it. |
+| 2 | The B-Side table parse moves under `writer`. | It is what lets the slot be read and applied in one scope; `setTable` parses there already; the audio thread never takes `writer`. A host's state save can wait for one parse, bounded by the file cap. |
+| 3 | The poll checks both sources without a lock first. | Otherwise the message thread would wait for `writer` on every 30 ms tick while a host saves or restores state. |
+| 4 | "New blank program" got the same fix in this change; `applyToneFromSlot` did not. | The first linked a slot wrongly; the second links nothing, and fixing it would put a host notification under the lock. |
+| 5 | The implementer was told to stop rather than add a counter, a refusal path or a test hook. | The lesson of B-9. |
+
 ## B-9 stopped; T-26: orchestrator's calls (2026-12-09, all review)
 
 | # | Call | Reason |

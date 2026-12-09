@@ -15,6 +15,12 @@ Things that went wrong or surprised us, the fix, and the rule that follows from 
   the small lock and then waited for the writer lock; a restore in between replaced the
   bank, and the old program was applied into the new bank (B-13). Read inside the scope
   that acts, or recheck a generation there.
+- **A bounded brief kept the second attempt small.** B-13 and B-14 were fixed in about 15
+  lines after the implementer was told to stop and report if the change needed a counter, a
+  refusal path or a test hook. "Take inside the scope that applies, and only when you will
+  apply" needs no put-back.
+- **A lock taken on a timer tick is a stall on every tick.** The poll must check its atomics
+  first and lock only when there is something to apply.
 - **Do not require two threads to collide.** A test needed an apply to land inside a read
   window of about 100 ns; on one core it never did in 20 s. Force such an interleaving on
   one thread (begin the window, do the other side's step, end the window) and let the

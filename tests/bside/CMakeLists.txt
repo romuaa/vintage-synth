@@ -173,6 +173,7 @@ if(VS_BUILD_BSIDE)
         integration/TablePresetTests.cpp
         integration/SaveRulesTests.cpp
         integration/ManagerSequenceTests.cpp
+        integration/R34ReviewTests.cpp
         integration/ParamTests.cpp
         integration/BankTests.cpp
         integration/BankRender.cpp

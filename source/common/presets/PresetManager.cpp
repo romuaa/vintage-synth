@@ -459,29 +459,36 @@ void PresetManager::broadcastIfMessageThread()
 
 void PresetManager::applyProgram (const Program& program, int slot, bool markModified, bool tellHost)
 {
+    {
+        // Parameters, tables and the program's name change together for anyone saving state meanwhile.
+        const juce::ScopedLock w (writer);
+        applyHeld (program, slot, markModified);
+    }
+    if (tellHost)
+        notifyHost();
+    broadcaster.sendSynchronousChangeMessage();
+}
+
+void PresetManager::applyHeld (const Program& program, int slot, bool markModified)
+{
     jassert (static_cast<int> (program.values.size()) == schema.numParams());
     std::vector<int> indices = schema.globalParams();
     for (int t = 0; t < schema.numTones(); ++t)
         for (int k = 0; k < schema.toneSize(); ++k)
             indices.push_back (schema.toneParam (t, k));
+    // Prepared under `writer` (R34: a slot's program is read there, see applyTaken). Never under `lock`, and no host
+    // callback: setTable parses under `writer` too, and the audio thread never takes it.
     std::vector<TableUpdate> tableUpdates;
     if (hasTables())
         for (int t = 0; t < schema.numTones(); ++t)
             tableUpdates.push_back (prepareTable (t, static_cast<size_t> (t) < program.data.size() ? program.data[static_cast<size_t> (t)] : std::vector<std::string>(),
                                                   partLabel (t) + " of \"" + program.meta.name + "\""));
-    {
-        // Parameters, tables and the program's name change together for anyone saving state meanwhile.
-        const juce::ScopedLock w (writer);
-        // Advanced first, not last as in setBank and restoreSessionInfo: safe because this runs on the message thread
-        // only (applyIndices has a debug-build assertion for it), which is where every reader of programEpoch() runs; a
-        // save compares under `writer`.
-        epoch.fetch_add (1, std::memory_order_acq_rel); // the program is replaced (programEpoch)
-        applyIndices (indices, program.values, &tableUpdates);
-        setCurrent (slot, program.meta, markModified, slot < 0);
-    }
-    if (tellHost)
-        notifyHost();
-    broadcaster.sendSynchronousChangeMessage();
+    // Advanced first, not last as in setBank and restoreSessionInfo: safe because this runs on the message thread
+    // only (applyIndices has a debug-build assertion for it), which is where every reader of programEpoch() runs; a
+    // save compares under `writer`.
+    epoch.fetch_add (1, std::memory_order_acq_rel); // the program is replaced (programEpoch)
+    applyIndices (indices, program.values, &tableUpdates);
+    setCurrent (slot, program.meta, markModified, slot < 0);
 }
 
 void PresetManager::applyTone (const Tone& tone, int part)
@@ -541,38 +548,54 @@ bool PresetManager::selectProgram (int i)
     return applySlot (i, true);
 }
 
-bool PresetManager::applySlot (int i, bool tellHost)
+bool PresetManager::applyTaken (const std::function<int()>& take, bool endsWait, bool tellHost)
 {
-    if (i < 0 || i >= bankSize())
-        return false;
-    Program p;
     {
-        const juce::ScopedLock sl (lock);
-        if (status == BankStatus::Pending || status == BankStatus::Missing)
+        // R34: the slot is taken, its program read and applied in one `writer` scope. A restore on another thread holds
+        // `writer` for its whole change, so it lands before or after this.
+        const juce::ScopedLock w (writer);
+        Program p;
+        int i = -1;
         {
-            // Choosing a program of the bank that is shown (the factory bank) ends the wait for,
-            // or the report of, the session's user bank.
-            status = BankStatus::Factory;
-            bank = factory;
-            bankReference.clear();
-            ++generation;
+            const juce::ScopedLock sl (lock);
+            if (status == BankStatus::Pending && ! endsWait)
+                return false; // nothing taken: it waits for a poll after the session's bank is looked up
+            i = take();
+            if (i < 0 || i >= bankSize())
+                return false;
+            if (status == BankStatus::Pending || status == BankStatus::Missing)
+            {
+                // Choosing a program of the bank that is shown (the factory bank) ends the wait for,
+                // or the report of, the session's user bank.
+                status = BankStatus::Factory;
+                bank = factory;
+                bankReference.clear();
+                ++generation;
+            }
+            p = bank.programs[static_cast<size_t> (i)];
         }
-        p = bank.programs[static_cast<size_t> (i)];
+        applyHeld (p, i, false);
     }
-    applyProgram (p, i, false, tellHost);
+    if (tellHost)
+        notifyHost();
+    broadcaster.sendSynchronousChangeMessage();
     return true;
 }
 
 void PresetManager::initialise()
 {
-    // A user bank keeps the slot (Save stores the blank program there); the factory bank has no slot to
-    // store it in, so the program leaves it. A pending bank is a user bank that is not read yet.
-    const bool inFactory = bankStatus() == BankStatus::Factory;
-    // The slot of the current sound, not a host request still queued (R31). The request is dropped (R32): first, as in
-    // selectProgram.
-    const int slot = isDetached() || inFactory ? -1 : linkedIndex();
-    dropPendingRequests();
-    applyProgram (makeInitProgram (schema), slot, true);
+    dropPendingRequests(); // R32: first, as in selectProgram
+    {
+        // R34: the slot is decided in the same `writer` scope that applies, so a restore on another thread cannot
+        // come between. A user bank keeps the slot (Save stores the blank program there); the factory bank has no
+        // slot to store it in, so the program leaves it. A pending bank is a user bank that is not read yet. The slot
+        // of the current sound, not a host request still queued (R31).
+        const juce::ScopedLock w (writer);
+        const bool inFactory = bankStatus() == BankStatus::Factory;
+        applyHeld (makeInitProgram (schema), isDetached() || inFactory ? -1 : linkedIndex(), true);
+    }
+    notifyHost();
+    broadcaster.sendSynchronousChangeMessage();
 }
 
 void PresetManager::requestProgram (int i)
@@ -600,14 +623,14 @@ void PresetManager::pollRequests()
         resolvePendingBank();
     // Taken before it is applied, and applied without R32's drop: a request (or MIDI Program Change) stored while this
     // one is applied is newer and stays for the next poll; of two requests before a poll, the last one is taken.
-    const int queued = queuedProgram.exchange (-1, std::memory_order_acq_rel);
-    if (queued >= 0)
-        applySlot (queued, true);
+    // R34: taken only while the session's bank is not pending (else left for the next poll, which looks it up first).
+    // Each is first checked without a lock, so an idle tick takes none; a value stored just after the check waits one tick.
+    if (queuedProgram.load (std::memory_order_acquire) >= 0)
+        applyTaken ([this] { return queuedProgram.exchange (-1, std::memory_order_acq_rel); }, false, true);
     // MIDI Program Change: applied here, some time after the block that carried it (see ApplyGate.h).
-    // Program Changes outside the bank (64..127) are ignored; there is no Bank Select.
-    const int midi = gate.takeMidiProgram();
-    if (midi >= 0 && midi < bankSize())
-        applySlot (midi, true);
+    // Program Changes outside the bank (64..127) are taken and ignored; there is no Bank Select.
+    if (gate.hasMidiProgram())
+        applyTaken ([this] { return gate.takeMidiProgram(); }, false, true);
 }
 
 Program PresetManager::captureProgram() const
