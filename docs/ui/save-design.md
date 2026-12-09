@@ -386,8 +386,11 @@ for the owner's review; `docs/decisions.md`)
   - Names, category and author do not count: a renamed slot holds the same sound.
   It never marks an untouched song: a session saved from an unchanged slot whose bank file
   was not rewritten reopens unchanged, on every system, also a session and bank written by
-  0.9.0 or 0.10.0. When the comparison cannot be made (a restored table or the slot's table
-  did not check out), nothing is marked. A session saved with its mark keeps it; a session
+  0.9.0 or 0.10.0. When the comparison cannot be made (a restored table did not check out,
+  or a program is being applied at that moment), nothing is marked. (A bank file with a
+  table that does not check out is refused whole, so the session's bank is then "not
+  found".) A bank file with fewer programs than the bank has slots is filled up with blank
+  programs first, and those are compared like any other. A session saved with its mark keeps it; a session
   in the factory bank (R9) or in no slot is not compared. The comparison and the mark are
   made in one step with the bank's arrival, on the message thread, under the writer lock,
   which is taken after the file is read: a restore on another thread in between gets its
