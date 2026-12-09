@@ -352,6 +352,16 @@ for the owner's review; `docs/decisions.md`)
   it; a request that waits for a pending bank can wait two poll periods; a restore started
   on the message thread from inside another apply's own notification (bug B-12).
 
+- **R35.** The later action wins also inside one call. While a program is being applied, each
+  parameter it writes is reported to the host, and a host may answer such a report at once,
+  on the message thread, by choosing another program or restoring a session. That nested
+  action replaces the whole sound and is the later one: when it returns, the program that
+  was being applied stops. It writes no further parameter, commits no table and links no
+  slot; the sound, name, slot and "unchanged" mark are those of the nested action alone.
+  Known and left: a nested action that replaces only part of the sound (a tone applied to
+  one part) does not stop the outer program, which then overwrites part of it; a state saved
+  from inside such a report holds the sound as far as it was written.
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."
