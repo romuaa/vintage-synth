@@ -349,8 +349,8 @@ for the owner's review; `docs/decisions.md`)
   the wait, also one that had to wait for the restore: it applies that number in the factory
   bank shown. "New blank program" decides its slot in the same step in which it is applied.
   Known and left: a MIDI Program Change received shortly before a restore is applied after
-  it; a request that waits for a pending bank can wait two poll periods; a restore started
-  on the message thread from inside another apply's own notification (bug B-12).
+  it; a request that waits for a pending bank can wait two poll periods. A restore started
+  on the message thread from inside another apply's own notification is R35's case.
 
 - **R35.** The later action wins also inside one call. While a program or a tone is being
   applied, each parameter it writes is reported to the host (a gesture begins, the value, the
