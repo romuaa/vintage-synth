@@ -10,7 +10,8 @@ first when resuming.
 wants the bug-fix release 0.10.1 today (T-29) and no new feature before the features are
 prioritised. The owner answered "A" (one CI run on `release/0.10.1` stands for pull requests
 79 and 80) and "release run" (it may start once both are merged). That CI run failed; its
-one defect is fixed and pushed; no agent, no worktree and no build is running:**
+one defect is fixed and pushed, and a second run is dispatched; no agent and no worktree
+is running:**
 - **CI run 48521783923 on `9b0a674` (`targets=no-macos`, 2026-12-10) failed.** Passed: Linux
   x86_64, Linux ARM64, all seven distribution checks. **Windows x64 and ARM64 failed in the
   build** on one MSVC-only warning in a B-5 test helper
@@ -33,15 +34,11 @@ one defect is fixed and pushed; no agent, no worktree and no build is running:**
   Windows (T-23): Linux x86_64 passed its tests in the failed run, Windows never ran them.
   The release path (packing, the zip smoke test, the draft and its title) runs only in the
   release run.
-- **Two questions are with the owner, unanswered; no CI run, merge or release run before
-  the answers.** (1) The sanitizer job's limit (`docs/architecture.md` 7.1 keeps it at 60
-  minutes, the owner's decision): "a" change nothing and rerun the failed jobs once if the
-  release run's sanitizer job is cancelled; "b" (recommended) 90 minutes for that job only,
-  a contract commit and one line in pull request 80, back to 60 once the job is split
-  (T-31); "c" split the job before the release. The release run on `main` reads the stale
-  cache of 2026-12-01 and is expected to need 56 to 70 minutes in that job. (2) The second
-  CI run on `release/0.10.1` ("run 2";
-  `gh workflow run build.yml --ref release/0.10.1 -f targets=no-macos`).
+- **The owner answered on 2026-12-10: "b" and "run 2".** The sanitizer job's limit is 90
+  minutes until the job is split (T-31; contract commit `c586171`, then one line in
+  `build.yml`), and a second CI run on `release/0.10.1` is dispatched after it
+  (`gh workflow run build.yml --ref release/0.10.1 -f targets=no-macos`). After these two
+  commits only the `docs` step of the local gate was run again (no compiled file changed).
 - **Then, in order:** the second run green; the merges (79 first; 80 then shows only its own
   commits); delete the local branches `agent/b5`, `review/b5`, `bugs/b5-rewritten-slot` and
   `release/0.10.1` and return the root to `main`; the release run
