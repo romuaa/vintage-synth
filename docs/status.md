@@ -10,8 +10,20 @@ first when resuming.
 wants the bug-fix release 0.10.1 today (T-29) and no new feature before the features are
 prioritised. The owner answered "A" (one CI run on `release/0.10.1` stands for pull requests
 79 and 80) and "release run" (it may start once both are merged). That CI run failed; its
-one defect is fixed and pushed, and a second run is dispatched; no agent and no worktree
-is running:**
+one defect is fixed; the second run failed on a new Windows runner image only, fixed in a CI
+script; a third run needs the owner's word; no agent, no worktree and no build is running:**
+- **CI run 48565959590 on `f528537` (`targets=no-macos`, 2026-12-10, the owner's "run 2")
+  failed in one step.** Passed: Windows ARM64 (build, smoke and slow tests: the MSVC fix
+  holds), Linux x86_64, Linux ARM64, the sanitizers (33m28s for the job, on the fresh
+  cache), all seven distribution checks. **Windows x64:** build and smoke tests passed, then
+  the validation step stopped at `scripts/ci/pluginval.sh: line 30: unzip: command not found`
+  (exit 127): the runner image changed between the two runs of the day (20261129.326.1 to
+  20261207.335.1) and has no `unzip` in Git Bash any more. Not run on Windows x64 therefore:
+  the validation tool, the validator, the slow tests, the Windows bundle job. Fixed in
+  `scripts/ci/pluginval.sh` (Windows unpacks with PowerShell); **this cannot be tried on this
+  Mac, only a CI run shows it.** Asked of the owner: "run 3" with `targets=windows`
+  (recommended; everything else is green on `f528537` and the change is in the Windows
+  branch of one CI script) or `targets=no-macos`.
 - **CI run 48521783923 on `9b0a674` (`targets=no-macos`, 2026-12-10) failed.** Passed: Linux
   x86_64, Linux ARM64, all seven distribution checks. **Windows x64 and ARM64 failed in the
   build** on one MSVC-only warning in a B-5 test helper
@@ -29,9 +41,8 @@ is running:**
 - **Pull request 79, B-5 (rule R36), branch `bugs/b5-rewritten-slot`**, and **pull request
   80, the release branch `release/0.10.1`, stacked on 79** (version 0.10.1, the changelog
   heading dated 2026-12-10, T-13), checked out in the repository root.
-- **Not verified:** Windows (MSVC) for both, and the sanitizers on Linux x86_64 (the local
-  gate's sanitizer steps are arm64). For B-5, loaded values differ in the last digits on
-  Windows (T-23): Linux x86_64 passed its tests in the failed run, Windows never ran them.
+- **Not verified:** on Windows x64 the validation tool, the validator and the slow tests
+  (smoke tests passed there; Windows ARM64 passed both tiers, R36's tests among them).
   The release path (packing, the zip smoke test, the draft and its title) runs only in the
   release run.
 - **The owner answered on 2026-12-10: "b" and "run 2".** The sanitizer job's limit is 90
@@ -39,7 +50,7 @@ is running:**
   `build.yml`), and a second CI run on `release/0.10.1` is dispatched after it
   (`gh workflow run build.yml --ref release/0.10.1 -f targets=no-macos`). After these two
   commits only the `docs` step of the local gate was run again (no compiled file changed).
-- **Then, in order:** the second run green; the merges (79 first; 80 then shows only its own
+- **Then, in order:** the third run green; the merges (79 first; 80 then shows only its own
   commits); delete the local branches `agent/b5`, `review/b5`, `bugs/b5-rewritten-slot` and
   `release/0.10.1` and return the root to `main`; the release run
   (`gh workflow run build.yml --ref main -f targets=all -f release=true`, a draft only; the
