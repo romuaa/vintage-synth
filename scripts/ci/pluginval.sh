@@ -27,7 +27,14 @@ esac
 
 curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/$asset"
 echo "$sha  pv.zip" | "${sum[@]}" -c -
-unzip -q pv.zip
+# Windows unpacks with PowerShell: the runner image of 2026-12-07 has no unzip in Git Bash any more (CI run
+# 48565959590: "unzip: command not found"); PowerShell is what the workflow's own pwsh steps already need.
+if [[ "$os" == Windows ]]; then
+  pwsh -NoProfile -NonInteractive -Command '$ErrorActionPreference = "Stop"; Expand-Archive -LiteralPath pv.zip -DestinationPath . -Force'
+  [[ -f pluginval.exe ]] || { echo "pluginval.exe is missing after unpacking pv.zip" >&2; exit 1; }
+else
+  unzip -q pv.zip
+fi
 if [[ "$os" == Linux ]]; then chmod +x pluginval; fi
 if [[ $fetch_only -eq 1 ]]; then exit 0; fi
 
