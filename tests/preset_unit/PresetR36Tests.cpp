@@ -89,11 +89,14 @@ juce::MemoryBlock r36EditSession (const juce::MemoryBlock& mb, const std::functi
 
 juce::ValueTree r36ParamNode (juce::ValueTree& tree, const juce::String& id)
 {
-    for (int c = 0; c < tree.getNumChildren(); ++c)
+    // One return after the search: MSVC calls a `return` straight after FAIL unreachable (C4702), Clang and GCC need it.
+    juce::ValueTree found;
+    for (int c = 0; c < tree.getNumChildren() && ! found.isValid(); ++c)
         if (auto child = tree.getChild (c); child.hasType ("PARAM") && child.getProperty ("id").toString() == id)
-            return child;
-    FAIL ("no PARAM node for " << id);
-    return {};
+            found = child;
+    if (! found.isValid())
+        FAIL ("no PARAM node for " << id);
+    return found;
 }
 
 /** Another sound replaces the current one first (so the restore really restores), then the session is restored on a
