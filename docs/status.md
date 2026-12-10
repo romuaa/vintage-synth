@@ -6,26 +6,38 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09, night). `main` is at `c67e880`: pull requests 77
-(T-11) and 78 (B-12) are merged and their branches deleted. **The owner wants a bug-fix
-release, version 0.10.1, on 2026-12-10 (T-29), and no new feature before the features are
-prioritised with the owner.** In flight for it: B-5, rule R36, branch `bugs/b5-rewritten-slot`
-in the repository root, with `main` merged in: the contract, an implementer (opus), one
-independent review (opus: "mergeable after small fixes", none in product code; no false
-mark in any factory program of both plugins reopened through a real processor), the
-records. Then: the orchestrator's full `scripts/preflight.sh`, the pull request, one CI
-run and the merge on the owner's word. **Not verified:** Windows (MSVC) and Linux x86_64,
-where loaded values differ in the last digits (T-23): the bound was computed, not run,
-there. To delete after the merge: `agent/b5`, `review/b5` (local, contained). **The release
-branch `release/0.10.1`** sits on top of the B-5 branch (version 0.10.1 in `CMakeLists.txt`
-and `scripts/dev-host.sh`, the changelog heading dated 2026-12-10, T-13: the draft's title);
-it gets its own pull request after B-5's. Then, each on the owner's word: the release run
-(`gh workflow run build.yml --ref main -f targets=all -f release=true`), the check of the
-draft, the owner's install, the publication; after it the records of the skill `release`,
-step 5, the recheck of open bugs and the removal of Done items in `TODO.md`. T-27 only if time allows. The owner closed B-1 (wanted behaviour; T-28 is its
-check) and, as "won't fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by
-how likely they are before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09).
-B-3 waits for the owner's answers; T-22 is the owner's trial.**
+**RESUME EXACTLY HERE (written 2026-12-10, before the owner restarted the session). `main`
+is at `c67e880`. The owner wants a bug-fix release, version 0.10.1, on 2026-12-10 (T-29),
+and no new feature before the features are prioritised with the owner. Two pull requests
+are open, both fully pushed, both with the orchestrator's full `scripts/preflight.sh`
+passed; no agent, no worktree and no build is running:**
+- **Pull request 79, B-5 (rule R36), branch `bugs/b5-rewritten-slot`.** Gate passed on
+  `6460bfc` (all seven steps, 26m10s, full tier).
+- **Pull request 80, the release branch `release/0.10.1`, stacked on 79** (it contains
+  B-5): version 0.10.1 in `CMakeLists.txt` and `scripts/dev-host.sh`, the changelog heading
+  dated 2026-12-10, T-13 (the draft's title). Gate passed on `2cfb45e` (all seven steps,
+  30m04s, full tier). It is checked out in the repository root.
+- **Not verified:** Windows (MSVC) and Linux x86_64 for both; no `build.yml` run was
+  dispatched for either. For B-5, loaded values differ in the last digits there (T-23): the
+  bound was computed, not run. The release path (packing, the zip smoke test, the draft and
+  its title) runs only in the release run.
+- **Two questions are with the owner, unanswered; nothing below starts before the answers.**
+  (1) How to confirm Windows and Linux x86_64: "A" (recommended), one run
+  (`gh workflow run build.yml --ref release/0.10.1 -f targets=no-macos`) that stands for
+  both pull requests, then merge 79 and then 80 when it is green; or "B", one run per pull
+  request. (2) Whether the release run may start once both are merged ("release run").
+- **Then, in order:** the merges (79 first; 80 then shows only its own two commits);
+  delete the local branches `agent/b5`, `review/b5`, `bugs/b5-rewritten-slot` and
+  `release/0.10.1` and return the root to `main`; on the owner's word the release run
+  (`gh workflow run build.yml --ref main -f targets=all -f release=true`, a draft only);
+  the check of the draft (skill `release`); the owner's install; the publication (the
+  owner's act); after it the records of the skill `release`, step 5, the recheck of open
+  bugs and the removal of Done items in `TODO.md`. T-27 only if time allows.
+- **Standing:** the owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't
+  fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are
+  before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09). B-3 waits for the
+  owner's answers; T-22 and T-28 need the owner's trial in a real host. Kept branches:
+  `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
 - **B-12 is merged (pull request 78, merge commit `c67e880`, 2026-12-09, the owner's "A").**
   CI run 48396028495 on `c5d229c` (`targets=no-macos`): green in its first attempt, every
   job (Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs, the
