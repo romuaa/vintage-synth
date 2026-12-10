@@ -36,5 +36,5 @@ while read -r id draft; do
   gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
 done < existing.txt
 gh release create "$tag" release/*.zip release/SHA256SUMS.txt \
-  --draft --target "$GITHUB_SHA" --title "Exitium Vintage Synth and Exitium B-Side $VERSION" --notes-file release-notes.md
+  --draft --target "$GITHUB_SHA" --title "Exitium Synths & FX $VERSION" --notes-file release-notes.md
 echo "Draft release $tag created for commit $GITHUB_SHA. Publish it by hand when the owner gate is passed." >> "$GITHUB_STEP_SUMMARY"

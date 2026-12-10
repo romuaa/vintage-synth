@@ -734,7 +734,10 @@ is not raised.
 - The sanitizer job runs the tier the run asked for, in parallel.
 - The run summary states the tier. The `plan` job stays the one place that maps inputs to what
   runs, and `scripts/preflight/docs-check.sh` checks it for every value of `targets` and `tests`.
-- `timeout-minutes` of the build and sanitizer jobs stay at 60. No workflow gains a trigger.
+- `timeout-minutes` of the build job stays at 60. The sanitizer job's is 90 from 2026-12-10 (the
+  owner's decision, for release 0.10.1): in CI run 48521783923 it was cancelled at 60 minutes
+  with no test failed, after 52 minutes in the run before. It returns to 60 when the job is
+  split or made faster (T-31 in `TODO.md`). No workflow gains a trigger.
 - **Compiler cache.** A cache saved by a run on a feature branch cannot be read from another
   branch; every branch starts from the cache last saved on `main`. That cache goes stale when the
   runner image gets a new compiler (Windows x64, 2026-11: 0 % hits, a 31-minute build). So the
@@ -2484,7 +2487,7 @@ chain's output.
     excess, a write every tick, resonance 0 <-> 15 and 4 <-> 12, low-pass and band-pass, both
     models. A row whose excess is over -90 dB is a defect to fix, not to report.
   - **Run time:** the alias gate's part of the default run stays under 45 s on the development
-    machine (it also runs under the sanitizers, whose CI job has a 60-minute limit); it holds
+    machine (it also runs under the sanitizers, whose CI job has a time limit, 7.1); it holds
     every listed row in its worst constellation and in the common reset. The full set over
     all constellations runs by tag before every hand-over.
 - **After the third independent review of S3b-2 (2026-11-23; these win over the bullets above):**

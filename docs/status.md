@@ -6,24 +6,63 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-09, night). `main` is at `c67e880`: pull requests 77
-(T-11) and 78 (B-12) are merged and their branches deleted. **The owner wants a bug-fix
-release, version 0.10.1, on 2026-12-10 (T-29), and no new feature before the features are
-prioritised with the owner.** In flight for it: B-5, rule R36, branch `bugs/b5-rewritten-slot`
-in the repository root, with `main` merged in: the contract, an implementer (opus), one
-independent review (opus: "mergeable after small fixes", none in product code; no false
-mark in any factory program of both plugins reopened through a real processor), the
-records. Then: the orchestrator's full `scripts/preflight.sh`, the pull request, one CI
-run and the merge on the owner's word. **Not verified:** Windows (MSVC) and Linux x86_64,
-where loaded values differ in the last digits (T-23): the bound was computed, not run,
-there. To delete after the merge: `agent/b5`, `review/b5` (local, contained). After
-it: the release branch (version bump to 0.10.1, T-13: the draft's title in
-`scripts/ci/draft-release.sh`, the changelog heading, the recheck of open bugs and removal of
-Done items in `TODO.md`), the release run and the publication on the owner's word each (skill
-`release`). T-27 only if time allows. The owner closed B-1 (wanted behaviour; T-28 is its
-check) and, as "won't fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by
-how likely they are before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09).
-B-3 waits for the owner's answers; T-22 is the owner's trial.**
+**RESUME EXACTLY HERE (written 2026-12-10, evening). The owner wants the bug-fix release
+0.10.1 (T-29) and no new feature before the features are prioritised. Pull requests 79 (B-5)
+and 80 (the release branch, version 0.10.1, T-13) are confirmed on every system by three CI
+runs of the day and are merged next, 79 first (the owner's "A"); then the release run starts
+(the owner's "release run"; a draft only). If `main` already holds version 0.10.1, the
+merges are done: check `gh run list --workflow build.yml` and `gh release list` for the
+release run and its draft.**
+- **CI run 48623448982 on `bb4eb30` (`targets=windows`, the owner's "run 3 windows") is
+  green in its first attempt:** Windows x64 (build, 1455 smoke tests, the validation tool on
+  both plugins, 236 slow tests), Windows ARM64, the Windows bundle job. The PowerShell
+  unpacking of `scripts/ci/pluginval.sh` works on the new runner image. Together with run
+  48565959590 (Linux x86_64 and ARM64, the sanitizers, the seven distribution checks, green
+  on `f528537`; since then only that script's Windows branch and records changed) every job
+  of a `no-macos` run has passed on the release branch's code. The commit after `bb4eb30`
+  changes records only.
+- **Not verified:** the release path (packing, the zip smoke test on the new Windows image,
+  the draft and its title): it runs only in the release run. The sanitizer job of the
+  release run starts from the stale cache of `main` (limit now 90 minutes).
+- **Then, in order:** the merges; delete the local branches `agent/b5`, `review/b5`,
+  `bugs/b5-rewritten-slot` and `release/0.10.1` and return the root to `main`; the release
+  run (`gh workflow run build.yml --ref main -f targets=all -f release=true`); the check of
+  the draft (skill `release`, step 3); the owner's install; the publication (the owner's
+  act); after it the records of the skill `release`, step 5, the recheck of open bugs and
+  the removal of Done items in `TODO.md`. T-27 only if time allows.
+- **How the day went (history).** The owner answered "A" and "release run"; the first run
+  failed, the second failed on the runner image, the third is the one above:
+- **CI run 48565959590 on `f528537` (`targets=no-macos`, 2026-12-10, the owner's "run 2")
+  failed in one step.** Passed: Windows ARM64 (build, smoke and slow tests: the MSVC fix
+  holds), Linux x86_64, Linux ARM64, the sanitizers (33m28s for the job, on the fresh
+  cache), all seven distribution checks. **Windows x64:** build and smoke tests passed, then
+  the validation step stopped at `scripts/ci/pluginval.sh: line 30: unzip: command not found`
+  (exit 127): the runner image changed between the two runs of the day (20261129.326.1 to
+  20261207.335.1) and has no `unzip` in Git Bash any more. Not run on Windows x64 therefore:
+  the validation tool, the validator, the slow tests, the Windows bundle job. Fixed in
+  `scripts/ci/pluginval.sh` (Windows unpacks with PowerShell); **this cannot be tried on this
+  Mac, only a CI run shows it.**
+- **CI run 48521783923 on `9b0a674` (`targets=no-macos`, 2026-12-10) failed.** Passed: Linux
+  x86_64, Linux ARM64, all seven distribution checks. **Windows x64 and ARM64 failed in the
+  build** on one MSVC-only warning in a B-5 test helper
+  (`tests\preset_unit\PresetR36Tests.cpp(96)`: C4702, a `return` straight after `FAIL`, the
+  trap of 2026-11-30); no other error in the log; the Windows tests did not run and both
+  bundle jobs were skipped. **The sanitizer job was cancelled at its 60-minute limit** with
+  no test failed (1324 of 1691 done): the build took 21.5 minutes (67 % compiler-cache hits,
+  from the cache `main` saved on 2026-12-01) and the runner was slower than the day before
+  (the three slowest tests 611, 603 and 513 s against 409, 446 and 354 s in run 48396028495,
+  whose job took 52 minutes). The new R36 tests add about one minute. T-31.
+- **The fix:** commit `6d2792f` on `bugs/b5-rewritten-slot` (test code only: the helper
+  returns once), merged into `release/0.10.1` (`75097a4`). The orchestrator's full
+  `scripts/preflight.sh` passed on `75097a4` (all seven steps, 21m20s, full tier); it cannot
+  see this warning (T-30). The commit after it changes records only.
+- **The owner's "b" and "run 2" (2026-12-10):** the sanitizer job's limit is 90 minutes until
+  the job is split (T-31; contract commit `c586171`, then one line in `build.yml`).
+- **Standing:** the owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't
+  fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are
+  before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09). B-3 waits for the
+  owner's answers; T-22 and T-28 need the owner's trial in a real host. Kept branches:
+  `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
 - **B-12 is merged (pull request 78, merge commit `c67e880`, 2026-12-09, the owner's "A").**
   CI run 48396028495 on `c5d229c` (`targets=no-macos`): green in its first attempt, every
   job (Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers, both bundle jobs, the

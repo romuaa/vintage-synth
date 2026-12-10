@@ -142,6 +142,16 @@ Owner's decision: the validation step retries itself once on exactly the known s
 | 3 | What counts as a pass is unchanged: a crash during a test is never accepted. | The retry adds a second chance to run cleanly, not a wider acceptance. |
 | 4 | Each retry prints a verdict line and a workflow warning, and the final verdict says it was reached on the second attempt. | So retries can be counted in the logs. |
 
+## Release 0.10.1, its CI runs: owner's decisions (2026-12-10)
+
+| # | Decision |
+|---|---|
+| 1 | "A": one CI run on `release/0.10.1` stands for pull requests 79 and 80; both are merged in order when it is green. |
+| 2 | "release run": the release run may start once both are merged (a draft only; publishing stays the owner's own word). |
+| 3 | After run 48521783923 failed (one MSVC-only warning in a B-5 test; the sanitizer job cancelled at its 60-minute limit with no test failed): "b", the sanitizer job's limit is 90 minutes, for that job only, until the job is split or made faster (T-31); then 60 again. This changes the sentence of `docs/architecture.md` 7.1 for that job; the build job's limit stays at 60. |
+| 4 | "run 2": a second CI run on `release/0.10.1` after the fix. |
+| 5 | After run 48565959590 failed only in the Windows x64 validation step (the new runner image has no `unzip`): "run 3 windows", a third run with `targets=windows`; the Linux jobs, green in the second run, are not repeated. |
+
 ## Owner's decisions (2026-12-09)
 
 | # | Decision |
