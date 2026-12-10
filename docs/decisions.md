@@ -152,6 +152,14 @@ Owner's decision: the validation step retries itself once on exactly the known s
 | 4 | "run 2": a second CI run on `release/0.10.1` after the fix. |
 | 5 | After run 48565959590 failed only in the Windows x64 validation step (the new runner image has no `unzip`): "run 3 windows", a third run with `targets=windows`; the Linux jobs, green in the second run, are not repeated. |
 
+## Release run of 0.10.1 and T-32: orchestrator's calls (2026-12-10, all review)
+
+| # | Call | Why |
+|---|---|---|
+| 1 | After the macOS job of release run 48629247273 was cancelled without getting a runner, the failed jobs were rerun without asking the owner first. | The run was approved; no code of ours had run in that job; the 0.10.0 run was handled the same way. |
+| 2 | T-32's fix gets no `build.yml` run of its own before its merge. | One test file; on Windows and Linux its changed checks are skipped (the rig has no real window there), and a macOS runner is reached only with `targets=all`, which is the release run itself. |
+| 3 | T-32's test runs at the size the editor chose for the screen and at 75 %, not at a forced 100 %. | A forced 100 % puts a 1360 px editor on the runner's smaller screen, a condition no run has seen, and a failed attempt of the release run costs an hour. |
+
 ## Owner's decisions (2026-12-09)
 
 | # | Decision |

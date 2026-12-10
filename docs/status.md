@@ -21,11 +21,21 @@ first when resuming.
   packing, the zip smoke tests and the draft did not run. That test had never run on a
   macOS runner (macOS runs only with `targets=all`; the test is of 2026-12-08) and passes on
   the development Mac.
-- **In flight:** the diagnosis of T-32 by an agent (opus), worktree `.claude/worktrees/t32`,
-  branch `agent/t32` (local); the orchestrator's branch `tests/t32-question-window-centre`
-  is checked out in the root (records so far). **Asked of the owner:** "rerun" (the failed
-  job once more, to learn whether it fails every time; a draft if it passes) or "fix first"
-  (the test's fix through a pull request, then a new release run).
+- **T-32 is fixed on its branch (2026-12-10), test code only:** `tests/t32-question-window-centre`,
+  checked out in the root. Cause: on a small screen the editor opens at 75 %, the question
+  window takes that scale as its own, and the test compared its scaled bounds with the
+  editor's centre on screen; on screen the window is centred, so the product is unchanged.
+  It fails every time on such a screen: a rerun of the job would not have helped. An agent
+  (opus) found it, reproduced 171 and 138 on this Mac at 75 %, fixed the test and showed it
+  failing with the window detached from the editor and with the old measurement; read by
+  the orchestrator, who changed the first run to keep the editor's own size (no size larger
+  than the screen is forced); no separate review. The orchestrator's full
+  `scripts/preflight.sh` passed on `129557f` (all seven steps, 23m35s, full tier). **Not
+  verified:** a macOS runner (only the next release run shows it; the runner's screen size
+  is inferred, 1024 wide fits the numbers); no `build.yml` run for this branch (on Windows
+  and Linux the changed checks are skipped: no real window). The agent's worktree and
+  branch are removed. **Asked of the owner:** the word to merge its pull request; the new
+  release run on `main` follows under the owner's "release run".
 - **Then, in order:** a green release run; the check of the draft (skill `release`, step
   3); the owner's install; the publication (the owner's act); after it the records of the
   skill `release`, step 5, the recheck of open bugs and the removal of Done items in
