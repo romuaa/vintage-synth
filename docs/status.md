@@ -6,33 +6,50 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-10, before the owner restarted the session). `main`
-is at `c67e880`. The owner wants a bug-fix release, version 0.10.1, on 2026-12-10 (T-29),
-and no new feature before the features are prioritised with the owner. Two pull requests
-are open, both fully pushed, both with the orchestrator's full `scripts/preflight.sh`
-passed; no agent, no worktree and no build is running:**
-- **Pull request 79, B-5 (rule R36), branch `bugs/b5-rewritten-slot`.** Gate passed on
-  `6460bfc` (all seven steps, 26m10s, full tier).
-- **Pull request 80, the release branch `release/0.10.1`, stacked on 79** (it contains
-  B-5): version 0.10.1 in `CMakeLists.txt` and `scripts/dev-host.sh`, the changelog heading
-  dated 2026-12-10, T-13 (the draft's title). Gate passed on `2cfb45e` (all seven steps,
-  30m04s, full tier). It is checked out in the repository root.
-- **Not verified:** Windows (MSVC) and Linux x86_64 for both; no `build.yml` run was
-  dispatched for either. For B-5, loaded values differ in the last digits there (T-23): the
-  bound was computed, not run. The release path (packing, the zip smoke test, the draft and
-  its title) runs only in the release run.
-- **Two questions are with the owner, unanswered; nothing below starts before the answers.**
-  (1) How to confirm Windows and Linux x86_64: "A" (recommended), one run
-  (`gh workflow run build.yml --ref release/0.10.1 -f targets=no-macos`) that stands for
-  both pull requests, then merge 79 and then 80 when it is green; or "B", one run per pull
-  request. (2) Whether the release run may start once both are merged ("release run").
-- **Then, in order:** the merges (79 first; 80 then shows only its own two commits);
-  delete the local branches `agent/b5`, `review/b5`, `bugs/b5-rewritten-slot` and
-  `release/0.10.1` and return the root to `main`; on the owner's word the release run
-  (`gh workflow run build.yml --ref main -f targets=all -f release=true`, a draft only);
-  the check of the draft (skill `release`); the owner's install; the publication (the
-  owner's act); after it the records of the skill `release`, step 5, the recheck of open
-  bugs and the removal of Done items in `TODO.md`. T-27 only if time allows.
+**RESUME EXACTLY HERE (written 2026-12-10, afternoon). `main` is at `c67e880`. The owner
+wants the bug-fix release 0.10.1 today (T-29) and no new feature before the features are
+prioritised. The owner answered "A" (one CI run on `release/0.10.1` stands for pull requests
+79 and 80) and "release run" (it may start once both are merged). That CI run failed; its
+one defect is fixed and pushed; no agent, no worktree and no build is running:**
+- **CI run 48521783923 on `9b0a674` (`targets=no-macos`, 2026-12-10) failed.** Passed: Linux
+  x86_64, Linux ARM64, all seven distribution checks. **Windows x64 and ARM64 failed in the
+  build** on one MSVC-only warning in a B-5 test helper
+  (`tests\preset_unit\PresetR36Tests.cpp(96)`: C4702, a `return` straight after `FAIL`, the
+  trap of 2026-11-30); no other error in the log; the Windows tests did not run and both
+  bundle jobs were skipped. **The sanitizer job was cancelled at its 60-minute limit** with
+  no test failed (1324 of 1691 done): the build took 21.5 minutes (67 % compiler-cache hits,
+  from the cache `main` saved on 2026-12-01) and the runner was slower than the day before
+  (the three slowest tests 611, 603 and 513 s against 409, 446 and 354 s in run 48396028495,
+  whose job took 52 minutes). The new R36 tests add about one minute. T-31.
+- **The fix:** commit `6d2792f` on `bugs/b5-rewritten-slot` (test code only: the helper
+  returns once), merged into `release/0.10.1` (`75097a4`). The orchestrator's full
+  `scripts/preflight.sh` passed on `75097a4` (all seven steps, 21m20s, full tier); it cannot
+  see this warning (T-30). The commit after it changes records only.
+- **Pull request 79, B-5 (rule R36), branch `bugs/b5-rewritten-slot`**, and **pull request
+  80, the release branch `release/0.10.1`, stacked on 79** (version 0.10.1, the changelog
+  heading dated 2026-12-10, T-13), checked out in the repository root.
+- **Not verified:** Windows (MSVC) for both, and the sanitizers on Linux x86_64 (the local
+  gate's sanitizer steps are arm64). For B-5, loaded values differ in the last digits on
+  Windows (T-23): Linux x86_64 passed its tests in the failed run, Windows never ran them.
+  The release path (packing, the zip smoke test, the draft and its title) runs only in the
+  release run.
+- **Two questions are with the owner, unanswered; no CI run, merge or release run before
+  the answers.** (1) The sanitizer job's limit (`docs/architecture.md` 7.1 keeps it at 60
+  minutes, the owner's decision): "a" change nothing and rerun the failed jobs once if the
+  release run's sanitizer job is cancelled; "b" (recommended) 90 minutes for that job only,
+  a contract commit and one line in pull request 80, back to 60 once the job is split
+  (T-31); "c" split the job before the release. The release run on `main` reads the stale
+  cache of 2026-12-01 and is expected to need 56 to 70 minutes in that job. (2) The second
+  CI run on `release/0.10.1` ("run 2";
+  `gh workflow run build.yml --ref release/0.10.1 -f targets=no-macos`).
+- **Then, in order:** the second run green; the merges (79 first; 80 then shows only its own
+  commits); delete the local branches `agent/b5`, `review/b5`, `bugs/b5-rewritten-slot` and
+  `release/0.10.1` and return the root to `main`; the release run
+  (`gh workflow run build.yml --ref main -f targets=all -f release=true`, a draft only; the
+  owner's "release run" is given); the check of the draft (skill `release`); the owner's
+  install; the publication (the owner's act); after it the records of the skill `release`,
+  step 5, the recheck of open bugs and the removal of Done items in `TODO.md`. T-27 only if
+  time allows.
 - **Standing:** the owner closed B-1 (wanted behaviour; T-28 is its check) and, as "won't
   fix", B-6, B-9, B-15, B-16, B-17 and T-17: window bugs are weighed by how likely they are
   before any fix (`docs/decisions.md`, owner's decisions of 2026-12-09). B-3 waits for the
