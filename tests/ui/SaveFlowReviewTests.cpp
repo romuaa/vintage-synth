@@ -929,8 +929,10 @@ TEST_CASE ("R24: the default question: one window at a time in an editor, centre
 #if JUCE_MAC
     // The editor on a real window of its own (the test rig's editor has none), so that there is something to centre over.
     // Also below 100 %: the editor picks 75 % on a small screen (a CI runner's), and then the frame is scaled and the
-    // question window gets a desktop scale of its own, so its bounds are not in screen coordinates.
-    rig.editor->setSizePercent (GENERATE (100, 75));
+    // question window gets a desktop scale of its own, so its bounds are not in screen coordinates. The first run
+    // keeps the size the editor chose for this screen (0): a size larger than the screen is not forced on it.
+    if (const int sizePercent = GENERATE (0, 75); sizePercent != 0)
+        rig.editor->setSizePercent (sizePercent);
     rig.editor->setTopLeftPosition (120, 120);
     rig.editor->addToDesktop (juce::ComponentPeer::windowHasTitleBar);
     REQUIRE (rig.frame().getPeer() != nullptr);
