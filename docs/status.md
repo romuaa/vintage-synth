@@ -6,13 +6,41 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-10, evening). The owner wants the bug-fix release
-0.10.1 (T-29) and no new feature before the features are prioritised. Pull requests 79 (B-5)
-and 80 (the release branch, version 0.10.1, T-13) are confirmed on every system by three CI
-runs of the day and are merged next, 79 first (the owner's "A"); then the release run starts
-(the owner's "release run"; a draft only). If `main` already holds version 0.10.1, the
-merges are done: check `gh run list --workflow build.yml` and `gh release list` for the
-release run and its draft.**
+**RESUME EXACTLY HERE (written 2026-12-10, late evening). Version 0.10.1 is on `main`
+(`a4d5e60`: pull request 79, merge commit `de2d071`, then 80, `a4d5e60`, both on the owner's
+"A" after three CI runs). The release run has made NO draft: no tag `v0.10.1`, no release.**
+- **Release run 48629247273 on `a4d5e60` (`targets=all`, `release=true`, the owner's "release
+  run").** Attempt 1: Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers (46
+  minutes) and the seven distribution checks passed; **macOS was cancelled after 15 minutes
+  without a step** ("not acquired by Runner of type hosted", as in the 0.10.0 run). The
+  orchestrator ran `gh run rerun --failed` (not asked first: the approved run, and no code
+  of ours had run in that job). Attempt 2: macOS built (27 minutes) and **failed in the
+  smoke tests on one test, T-32** (`tests/ui/SaveFlowReviewTests.cpp:956` and `:957`:
+  `171 <= 2`, `137 <= 2`; the question window is not centred over the editor on the
+  runner); 1471 of 1472 passed. The validation tool, the slow tests, both bundle jobs, the
+  packing, the zip smoke tests and the draft did not run. That test had never run on a
+  macOS runner (macOS runs only with `targets=all`; the test is of 2026-12-08) and passes on
+  the development Mac.
+- **T-32 is fixed on its branch (2026-12-10), test code only:** `tests/t32-question-window-centre`,
+  checked out in the root. Cause: on a small screen the editor opens at 75 %, the question
+  window takes that scale as its own, and the test compared its scaled bounds with the
+  editor's centre on screen; on screen the window is centred, so the product is unchanged.
+  It fails every time on such a screen: a rerun of the job would not have helped. An agent
+  (opus) found it, reproduced 171 and 138 on this Mac at 75 %, fixed the test and showed it
+  failing with the window detached from the editor and with the old measurement; read by
+  the orchestrator, who changed the first run to keep the editor's own size (no size larger
+  than the screen is forced); no separate review. The orchestrator's full
+  `scripts/preflight.sh` passed on `129557f` (all seven steps, 23m35s, full tier). **Not
+  verified:** a macOS runner (only the next release run shows it; the runner's screen size
+  is inferred, 1024 wide fits the numbers); no `build.yml` run for this branch (on Windows
+  and Linux the changed checks are skipped: no real window). The agent's worktree and
+  branch are removed. **Asked of the owner:** the word to merge its pull request; the new
+  release run on `main` follows under the owner's "release run".
+- **Then, in order:** a green release run; the check of the draft (skill `release`, step
+  3); the owner's install; the publication (the owner's act); after it the records of the
+  skill `release`, step 5, the recheck of open bugs and the removal of Done items in
+  `TODO.md`. T-27 only if time allows.
+- **How 2026-12-10 went before the merges (history):**
 - **CI run 48623448982 on `bb4eb30` (`targets=windows`, the owner's "run 3 windows") is
   green in its first attempt:** Windows x64 (build, 1455 smoke tests, the validation tool on
   both plugins, 236 slow tests), Windows ARM64, the Windows bundle job. The PowerShell
@@ -21,17 +49,6 @@ release run and its draft.**
   on `f528537`; since then only that script's Windows branch and records changed) every job
   of a `no-macos` run has passed on the release branch's code. The commit after `bb4eb30`
   changes records only.
-- **Not verified:** the release path (packing, the zip smoke test on the new Windows image,
-  the draft and its title): it runs only in the release run. The sanitizer job of the
-  release run starts from the stale cache of `main` (limit now 90 minutes).
-- **Then, in order:** the merges; delete the local branches `agent/b5`, `review/b5`,
-  `bugs/b5-rewritten-slot` and `release/0.10.1` and return the root to `main`; the release
-  run (`gh workflow run build.yml --ref main -f targets=all -f release=true`); the check of
-  the draft (skill `release`, step 3); the owner's install; the publication (the owner's
-  act); after it the records of the skill `release`, step 5, the recheck of open bugs and
-  the removal of Done items in `TODO.md`. T-27 only if time allows.
-- **How the day went (history).** The owner answered "A" and "release run"; the first run
-  failed, the second failed on the runner image, the third is the one above:
 - **CI run 48565959590 on `f528537` (`targets=no-macos`, 2026-12-10, the owner's "run 2")
   failed in one step.** Passed: Windows ARM64 (build, smoke and slow tests: the MSVC fix
   holds), Linux x86_64, Linux ARM64, the sanitizers (33m28s for the job, on the fresh

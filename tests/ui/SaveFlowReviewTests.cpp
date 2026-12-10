@@ -928,6 +928,11 @@ TEST_CASE ("R24: the default question: one window at a time in an editor, centre
     ReviewRig rig;
 #if JUCE_MAC
     // The editor on a real window of its own (the test rig's editor has none), so that there is something to centre over.
+    // Also below 100 %: the editor picks 75 % on a small screen (a CI runner's), and then the frame is scaled and the
+    // question window gets a desktop scale of its own, so its bounds are not in screen coordinates. The first run
+    // keeps the size the editor chose for this screen (0): a size larger than the screen is not forced on it.
+    if (const int sizePercent = GENERATE (0, 75); sizePercent != 0)
+        rig.editor->setSizePercent (sizePercent);
     rig.editor->setTopLeftPosition (120, 120);
     rig.editor->addToDesktop (juce::ComponentPeer::windowHasTitleBar);
     REQUIRE (rig.frame().getPeer() != nullptr);
@@ -941,13 +946,17 @@ TEST_CASE ("R24: the default question: one window at a time in an editor, centre
     CHECK (mcm->getNumModalComponents() == 1);
     auto* window = dynamic_cast<juce::AlertWindow*> (mcm->getModalComponent (0));
     REQUIRE (window != nullptr);
-    // Centred over the editor's frame (its associated component), as far as the screen allows.
+    // Centred over the editor's frame (its associated component), as far as the screen allows. Both in screen
+    // coordinates: the window's own bounds are in its scaled desktop coordinates.
     const auto frameCentre = rig.frame().localPointToGlobal (rig.frame().getLocalBounds().getCentre());
-    const auto windowCentre = window->getBounds().getCentre();
-    const auto area = juce::Desktop::getInstance().getDisplays().getTotalBounds (true);
+    const auto windowOnScreen = window->getScreenBounds();
+    const auto windowCentre = windowOnScreen.getCentre();
+    // JUCE keeps the window inside the user area of the frame's display, reduced by 12 of the window's own
+    // units: 24 screen units cover every editor size up to 200 %.
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (rig.frame().getScreenBounds());
     // Checked where the editor sits on a real window: always on macOS (above); elsewhere only if the rig has one.
-    const bool canCentre = rig.frame().getPeer() != nullptr
-                           && area.contains (juce::Rectangle<int> (window->getWidth(), window->getHeight()).withCentre (frameCentre));
+    const bool canCentre = rig.frame().getPeer() != nullptr && display != nullptr
+                           && display->userBounds.toNearestInt().reduced (24).contains (windowOnScreen.withCentre (frameCentre));
 #if JUCE_MAC
     CHECK (canCentre);
 #endif
