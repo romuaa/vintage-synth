@@ -6,40 +6,40 @@ first when resuming.
 
 ## Where the project is (2026-12-04) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-10, late evening). Version 0.10.1 is on `main`
-(`a4d5e60`: pull request 79, merge commit `de2d071`, then 80, `a4d5e60`, both on the owner's
-"A" after three CI runs). The release run has made NO draft: no tag `v0.10.1`, no release.**
-- **Release run 48629247273 on `a4d5e60` (`targets=all`, `release=true`, the owner's "release
-  run").** Attempt 1: Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers (46
-  minutes) and the seven distribution checks passed; **macOS was cancelled after 15 minutes
-  without a step** ("not acquired by Runner of type hosted", as in the 0.10.0 run). The
-  orchestrator ran `gh run rerun --failed` (not asked first: the approved run, and no code
-  of ours had run in that job). Attempt 2: macOS built (27 minutes) and **failed in the
-  smoke tests on one test, T-32** (`tests/ui/SaveFlowReviewTests.cpp:956` and `:957`:
-  `171 <= 2`, `137 <= 2`; the question window is not centred over the editor on the
-  runner); 1471 of 1472 passed. The validation tool, the slow tests, both bundle jobs, the
-  packing, the zip smoke tests and the draft did not run. That test had never run on a
-  macOS runner (macOS runs only with `targets=all`; the test is of 2026-12-08) and passes on
-  the development Mac.
-- **T-32 is fixed on its branch (2026-12-10), test code only:** `tests/t32-question-window-centre`,
-  checked out in the root. Cause: on a small screen the editor opens at 75 %, the question
-  window takes that scale as its own, and the test compared its scaled bounds with the
-  editor's centre on screen; on screen the window is centred, so the product is unchanged.
-  It fails every time on such a screen: a rerun of the job would not have helped. An agent
-  (opus) found it, reproduced 171 and 138 on this Mac at 75 %, fixed the test and showed it
-  failing with the window detached from the editor and with the old measurement; read by
-  the orchestrator, who changed the first run to keep the editor's own size (no size larger
-  than the screen is forced); no separate review. The orchestrator's full
-  `scripts/preflight.sh` passed on `129557f` (all seven steps, 23m35s, full tier). **Not
-  verified:** a macOS runner (only the next release run shows it; the runner's screen size
-  is inferred, 1024 wide fits the numbers); no `build.yml` run for this branch (on Windows
-  and Linux the changed checks are skipped: no real window). The agent's worktree and
-  branch are removed. **Asked of the owner:** the word to merge its pull request; the new
-  release run on `main` follows under the owner's "release run".
-- **Then, in order:** a green release run; the check of the draft (skill `release`, step
-  3); the owner's install; the publication (the owner's act); after it the records of the
-  skill `release`, step 5, the recheck of open bugs and the removal of Done items in
-  `TODO.md`. T-27 only if time allows.
+**RESUME EXACTLY HERE (written 2026-12-11). The draft release `v0.10.1` exists and is checked;
+it is NOT published: no tag `v0.10.1`. The next step is the owner's: install from the zips,
+then publish.**
+- **Release run 48657094818 on `main` at `1716755` (`targets=all`, `release=true`, the owner's
+  "release run") is green in its first attempt, every job:** macOS universal, Windows x64 and
+  ARM64, Linux x86_64 and ARM64, the sanitizers (53 minutes for the job, under the 90-minute
+  limit), both bundle jobs, the seven distribution checks, the packing, the zip smoke tests
+  on macOS, Windows and Linux, and the draft. The macOS job got a runner after ten minutes.
+- **The draft, checked by the orchestrator (skill `release`, step 3):** title "Exitium Synths
+  & FX 0.10.1", six zips and `SHA256SUMS.txt`; `shasum -a 256 -c` says OK for all six;
+  `scripts/package-release.sh verify --license LICENSE <zip>` says "verify: ok" for each;
+  every `SOURCE.txt` names the tag `v0.10.1` and the commit `1716755`. **Not done:** a
+  hands-on install (the owner's step 4; Windows and Linux hands-on stay T-6).
+- **Then, in order:** the owner's install from the macOS zips following only `INSTALL.txt`;
+  the publication (the owner's act; it creates the tag); after it the records of the skill
+  `release`, step 5, the recheck of the open bugs against 0.10.1 and the removal of the Done
+  items in `TODO.md`. T-27 only if time allows. No new feature before the features are
+  prioritised with the owner.
+- **How the draft came about (2026-12-10, history).** Version 0.10.1 came to `main` with pull
+  requests 79 (`de2d071`) and 80 (`a4d5e60`), on the owner's "A" after three CI runs. The
+  first release run, 48629247273 on `a4d5e60`, made no draft: in attempt 1 the macOS job was
+  cancelled after 15 minutes without a runner (every other job passed); the orchestrator
+  reran the failed jobs without asking first; in attempt 2 macOS built and failed in the
+  smoke tests on one test of 1472, T-32 (`tests/ui/SaveFlowReviewTests.cpp:956` and `:957`:
+  `171 <= 2`, `137 <= 2`), its first run ever on a macOS runner.
+- **T-32 (test code only, pull request 81, merged on the owner's "merge 81" as `1716755`).**
+  Cause: on a small screen the editor opens at 75 %, the question window takes that scale as
+  its own, and the test compared its scaled bounds with the editor's centre on screen; on
+  screen the window is centred, so the product is unchanged. An agent (opus) found it,
+  reproduced 171 and 138 on this Mac at 75 %, fixed the test and showed it failing with the
+  window detached from the editor and with the old measurement; the orchestrator changed the
+  first run to keep the editor's own size; no separate review. The orchestrator's full
+  `scripts/preflight.sh` passed on `129557f` (all seven steps, 23m35s, full tier). The macOS
+  job of run 48657094818 confirms the fix on a runner. It had no `build.yml` run of its own.
 - **How 2026-12-10 went before the merges (history):**
 - **CI run 48623448982 on `bb4eb30` (`targets=windows`, the owner's "run 3 windows") is
   green in its first attempt:** Windows x64 (build, 1455 smoke tests, the validation tool on
