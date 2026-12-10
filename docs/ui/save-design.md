@@ -372,6 +372,33 @@ for the owner's review; `docs/decisions.md`)
     restore runs, so only a listener inside the process reaches it.
   - A state saved from inside such a report holds the sound as far as it was written.
 
+- **R36.** A session restored in a user bank is shown unchanged in its slot only if its sound
+  is what that slot holds. When the session's bank has been read (R34), and the session came
+  back unchanged, linked to a slot of it, the restored sound is compared with the slot's
+  stored program; if they differ, the program is marked changed (R10). Slot, name and bank
+  stay as restored: only the mark is set. The comparison:
+  - Every parameter a program stores: equal when the two values differ by no more than
+    2^-16 of the larger magnitude of the parameter's range ends. (The same file loads a few
+    last-digit steps apart on different systems, T-23; the bound is far above that and far
+    below one step of any stepped parameter or anything audible.) Parameters a program does
+    not store do not count.
+  - B-Side's tables: equal in canonical form (a reformatted table is the same table).
+  - Names, category and author do not count: a renamed slot holds the same sound.
+  It never marks an untouched song: a session saved from an unchanged slot whose bank file
+  was not rewritten reopens unchanged, on every system, also a session and bank written by
+  0.9.0 or 0.10.0. When the comparison cannot be made (a restored table did not check out,
+  or a program is being applied at that moment), nothing is marked. (A bank file with a
+  table that does not check out is refused whole, so the session's bank is then "not
+  found".) A bank file with fewer programs than the bank has slots is filled up with blank
+  programs first, and those are compared like any other. A session saved with its mark keeps it; a session
+  in the factory bank (R9) or in no slot is not compared. The comparison and the mark are
+  made in one step with the bank's arrival, on the message thread, under the writer lock,
+  which is taken after the file is read: a restore on another thread in between gets its
+  own comparison, never this one's mark. The program counter is not advanced (an edit does
+  not advance it either). Known and accepted: a song saved by 0.10.0 after "Load program
+  file..." in a user bank holds the file's sound linked to the slot as unchanged; it now
+  reopens marked changed, which is what R10 says.
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."

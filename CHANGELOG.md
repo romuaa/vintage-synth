@@ -17,6 +17,10 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 - The folders for your banks, programs and tones are created the first time you save.
 
 ### Fixed
+- Both plugins: a song reopened in one of your banks no longer shows its program as unchanged when that slot of
+  the bank file was overwritten after the song was saved. The song's sound is kept, as before, and is now marked
+  as changed, so that you can see it is not what the slot holds. A song saved with 0.10.0 right after "Load
+  program file..." in your own bank reopens marked as changed for the same reason.
 - Both plugins: a program you chose in the editor (the Browser, the menu, next and previous, "New blank
   program", a loaded file) in the instant after a program change from the host or from MIDI is no longer replaced
   by that older change a moment later. Next and previous step from the program the top bar shows.

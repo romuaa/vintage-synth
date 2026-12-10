@@ -390,6 +390,11 @@ private:
     juce::String partLabel (int tone) const;
     /** True if the two tables are the same (identical lines, or the same canonical form). */
     bool sameTable (const std::vector<std::string>& a, const std::vector<std::string>& b) const;
+    /** R36 (docs/ui/save-design.md): true when the current sound is not `stored` (a slot's program): a parameter a
+        program stores differs by more than 2^-16 of the larger magnitude of its range ends, or a table differs in
+        canonical form. False when it cannot be compared (a restored or stored table did not check out). Names, category
+        and author do not count. Call with `writer` held and `lock` not held (tables are parsed). Message thread. */
+    bool soundDiffersFrom (const Program& stored) const;
     /** Tells the host that state that is not a parameter changed (message thread only: a call from another thread is skipped). */
     void notifyNonParameterState();
     void resyncLastValues();
