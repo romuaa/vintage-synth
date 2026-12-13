@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "../../seq_unit/AllocationCounter.h" // VS_SEQ_TEST_ASAN, VS_SEQ_COUNT_ALLOCATIONS
+#include "../../support/SharedDisplay.h"
 #include "../../support/ui/ComponentWalk.h"
 #include "bside/PluginProcessor.h"
 #include "bside/ui/BSideEditor.h"
@@ -37,6 +38,7 @@ struct EditorRig
 
     EditorRig()
     {
+        vs::tsupport::installSharedDisplayXErrorHandler(); // the host's X error handler (T-27)
         proc.setNonRealtime (false);
         proc.setPlayConfigDetails (0, 2, 48000.0, 512);
         proc.prepareToPlay (48000.0, 512);
