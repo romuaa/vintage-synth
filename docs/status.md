@@ -9,6 +9,19 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-10, late evening). Version 0.10.1 is on `main`
 (`a4d5e60`: pull request 79, merge commit `de2d071`, then 80, `a4d5e60`, both on the owner's
 "A" after three CI runs). The release run has made NO draft: no tag `v0.10.1`, no release.**
+- **T-30 and T-20 are done on their branch (2026-12-13), scripts and one test helper; they
+  wait for the owner's word.** Branch `tasks/t30-t20-gate-checks` (the owner's "take the gate
+  tasks T-30 and T-20"). The `docs` step of the local gate now fails on a statement straight
+  after Catch2's `FAIL` in the test sources and on a workflow whose actions are not pinned by
+  full commit, whose runner images are not versioned or whose container images have no digest;
+  each check has a self-test (22 and 44 cases) and fails when it cannot run. The first check
+  found `tests/bside/trace/ShapeDataTests.cpp` (a `return` after `FAIL` that the Windows builds
+  had accepted); rewritten to one return. An implementer (sonnet), read by the orchestrator,
+  one fix round (the two call sites could pass without running), no separate review. The
+  orchestrator's full `scripts/preflight.sh` passed on `7dddef6` (all seven steps, 22m11s,
+  full tier); the `docs` step takes 14 s (10 s before). **Not verified:** Windows (MSVC) and
+  Linux x86_64 for the rewritten helper, until a CI run; the branches for a missing `ruby` or
+  `python3` were not shown failing.
 - **Release run 48629247273 on `a4d5e60` (`targets=all`, `release=true`, the owner's "release
   run").** Attempt 1: Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers (46
   minutes) and the seven distribution checks passed; **macOS was cancelled after 15 minutes

@@ -3,6 +3,16 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## Checks that could pass without running (T-30, T-20, 2026-12-13)
+
+- **A check wrapped in "if the interpreter exists" with no else is skipped silently**, and a
+  loop that only counts the checker's "ok" and "fail" lines passes when the checker dies before
+  printing. Both were in the first version of the new `docs` checks. A gate's call site fails
+  when the check did not run: test the exit status and that at least one result line came.
+- **MSVC's "unreachable code" after `FAIL` is not reported for every instance**: one helper with
+  a `return` straight after `FAIL` had built on Windows for weeks. The local check flags all of
+  them; do not conclude from a green Windows build that the pattern is safe.
+
 ## Comparing a sound with a stored program (B-5, 2026-12-09)
 
 - **The same program is not the same bits after one round trip.** A value applied from a
