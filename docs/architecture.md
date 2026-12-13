@@ -706,6 +706,15 @@ is not raised.
 - **Every test passes at any job count and in any order.** A test that shares something with
   another test (a fixed file or folder name, a port, the display) is changed to use its own, or,
   where that is not possible, the two are kept apart with ctest's `RESOURCE_LOCK`.
+- **The Linux display stays shared, and one X error is survived (T-27, 2026-12-13).** The Linux
+  tests of one ctest call run on one virtual display. A plugin leaves the X error handler to its
+  host, and a test process is the host: without a handler, Xlib ends the process on any X error.
+  Every test process that opens a window therefore installs one
+  (`tests/support/SharedDisplay.h`, called by both editor rigs). It ignores exactly one error:
+  BadWindow on a window-tree query, which is what the toolkit gets when the focused window
+  belongs to another test process and is destroyed while its parents are walked (the toolkit
+  itself handles the failed walk). Every other X error goes to Xlib's default handler and ends
+  the test, as before; the list of ignored errors is not extended to make a test pass.
 - A test whose result depends on wall-clock time or on the scheduler (a time budget, a
   thread-interleaving check with a deadline) runs alone (`RUN_SERIAL`), marked by the Catch2 tag
   `[serial]`. Its threshold is not changed. The list of such tests is short and is reported.
