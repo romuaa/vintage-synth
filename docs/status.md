@@ -19,7 +19,7 @@ first when resuming.
   had accepted); rewritten to one return. An implementer (sonnet), read by the orchestrator,
   one fix round (the two call sites could pass without running), no separate review. The
   orchestrator's full `scripts/preflight.sh` passed on `7dddef6` (all seven steps, 22m11s,
-  full tier); the `docs` step takes 14 s (10 s before). **Not verified:** Windows (MSVC) and
+  full tier), and again on `3f9ddd0` after `main` with T-27 was merged in (21m33s); the `docs` step takes 14 s (10 s before). **Not verified:** Windows (MSVC) and
   Linux x86_64 for the rewritten helper, until a CI run; the branches for a missing `ruby` or
   `python3` were not shown failing.
 - **T-27: CI run 49162365573 on `db9c365` (`targets=no-macos`, the owner's "run 83") is green
