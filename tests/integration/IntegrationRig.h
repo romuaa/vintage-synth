@@ -18,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "vintage/PluginProcessor.h"
+#include "../support/SharedDisplay.h"
 #include "common/engine/NoteEvent.h"
 
 #include <algorithm>
@@ -109,6 +110,7 @@ struct Rig
     explicit Rig (double rate = 48000.0, int maxBlockSize = 512, int numChannels = 2)
         : fs (rate), maxBlock (maxBlockSize), channels (numChannels)
     {
+        vs::tsupport::installSharedDisplayXErrorHandler(); // the host's X error handler (T-27)
     }
 
     int samples (double seconds) const { return static_cast<int> (std::lround (seconds * fs)); }
