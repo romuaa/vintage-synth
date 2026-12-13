@@ -109,6 +109,9 @@ dated log below has the reasons.
 
 ## T-27, an X error on the shared Linux display: orchestrator's calls (2026-12-13, all review)
 
+Owner's decisions (2026-12-13): "run 83" (one CI run, `targets=no-macos`), "merge 83, when
+green", "cleanup t27" (the agent's worktree and local branch), "wait on 82".
+
 - **The Linux tests keep sharing one display, and the test processes install an X error handler
   (review).** `docs/architecture.md` 7.1.2 named two remedies for a shared thing: give each test
   its own, or `RESOURCE_LOCK`. Neither was taken. A lock or `[serial]` needs a tag on every test
