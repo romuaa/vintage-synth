@@ -9,6 +9,22 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-10, late evening). Version 0.10.1 is on `main`
 (`a4d5e60`: pull request 79, merge commit `de2d071`, then 80, `a4d5e60`, both on the owner's
 "A" after three CI runs). The release run has made NO draft: no tag `v0.10.1`, no release.**
+- **T-27 is done on its branch (2026-12-13), test code only; it waits for the owner's word.**
+  Branch `tasks/t27-shared-display`: the contract note (`docs/architecture.md` 7.1.2), then the
+  agent's commit, then the records. Cause: not the test and not the editor. The Linux tests of
+  one run share a virtual display; when a window takes the focus the toolkit walks the parents
+  of the focused window, which can be another test process's and vanish meanwhile, and with no
+  host there is no X error handler, so Xlib ends the process. Any test that opens a window
+  could be hit. An agent (opus) reproduced it in the gate's container (264 of 1,800 runs with
+  18 processes on one display; none of 1,800 with a display per process; 2 of 10 gate-like
+  rounds) and none after the change (0 of 1,800, 0 of 10). Both editor rigs now install a
+  handler that ignores only BadWindow on a window-tree query. Read by the orchestrator, no
+  separate review. The orchestrator's full `scripts/preflight.sh` passed on `fac9fdb` (all
+  seven steps, 23m45s, full tier). **Not verified:** Windows (MSVC; there the new function is
+  empty) and Linux x86_64, until a CI run; the path is not reproduced for B-Side's rig, which
+  got the same call. **Left in place, to remove on the owner's word:** the agent's worktree
+  `.claude/worktrees/t27` and its local branch `tasks/t27-error-windows-close` (`7a6394b`,
+  the same change as `fac9fdb`).
 - **Release run 48629247273 on `a4d5e60` (`targets=all`, `release=true`, the owner's "release
   run").** Attempt 1: Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers (46
   minutes) and the seven distribution checks passed; **macOS was cancelled after 15 minutes

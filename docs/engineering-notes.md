@@ -3,6 +3,22 @@
 Things that went wrong or surprised us, the fix, and the rule that follows from each.
 `docs/decisions.md` records *what* we chose; this file records the *traps*. Newest milestone first.
 
+## A test that died without a failed check (T-27, 2026-12-13)
+
+- **"X Error of failed request" and exit code 1 with no failed assertion is Xlib's default
+  error handler, not the test.** The toolkit installs its own handler only in a standalone
+  application; in a plugin the handler is the host's, and a test process is the host.
+- **On a shared virtual display another process's window can vanish under a request.** When a
+  window takes the focus, the toolkit asks which window has the focus and walks its parents; the
+  focused window may belong to another test process that destroys it in between. 264 of 1,800
+  runs failed with 18 processes on one display and no load, none of 1,800 with a display per
+  process and full load. Load only raises the rate; the flaky test is whichever one opens a
+  window at that moment.
+- **Find whose window it was before suspecting a double close.** A preloaded handler that
+  prints the failing resource ID next to the client's own ID range answered it in one run.
+- **A Catch2 test name with a comma matches nothing on the command line** (commas separate
+  test specs): the run "fails" every time with exit code 2. Check the count of tests run.
+
 ## Comparing a sound with a stored program (B-5, 2026-12-09)
 
 - **The same program is not the same bits after one round trip.** A value applied from a
@@ -329,6 +345,7 @@ is a rule, a line here.
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
 - Warnings as errors is a property of each target; a command-line flag in one script covers only that script. Set it by directory (`tests/CMakeLists.txt`) and check it at configure time.
+- A test process that opens windows on Linux installs an X error handler (`tests/support/SharedDisplay.h`); without one, another test's vanished window ends it with "X Error of failed request" and no failed check.
 - GCC 11 warns (`-Wvolatile`) when an assignment to a volatile is the increment of a `for`; make it the loop body.
 - A value read under one lock and used under another, taken later, is read again or checked against a generation inside the second.
 - A test does not require two threads to collide in a small window: force the interleaving on one thread.

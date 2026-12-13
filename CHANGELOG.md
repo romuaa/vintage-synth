@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### Project
+- Tests on Linux: a test that opens a window is no longer ended now and then by an X error about another test's
+  window (the tests of one run share a virtual display). The test processes install the error handler a host
+  would; it ignores that one error only. Test code only; the plugins are unchanged (T-27).
+
 ## [0.10.1] - 2026-12-10
 
 ### Changed

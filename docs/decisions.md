@@ -107,6 +107,27 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## T-27, an X error on the shared Linux display: orchestrator's calls (2026-12-13, all review)
+
+- **The Linux tests keep sharing one display, and the test processes install an X error handler
+  (review).** `docs/architecture.md` 7.1.2 named two remedies for a shared thing: give each test
+  its own, or `RESOURCE_LOCK`. Neither was taken. A lock or `[serial]` needs a tag on every test
+  that opens a focus-taking window (at least eight files, no reliable way to list them, one
+  missed tag is a new flake); a display per test costs a display start for each of about 1,700
+  tests and a change to the Linux launcher and the CI scripts. The handler makes the sharing
+  harmless and is what a host does for a plugin.
+- **Exactly one error is ignored: BadWindow on a window-tree query (review).** Every failure
+  seen was that one, on another process's window. A window closed twice or used after it is
+  gone in our own code gives BadWindow on other requests, which still end the test.
+- **No change to the product for the same path inside a real host (review).** The toolkit code
+  that failed also runs in the plugin, where the handler is the host's. A host without one could
+  be ended by another application's focused window closing between two requests. Not seen, not
+  reproduced outside the tests, and the window is microseconds: by the owner's rule of
+  2026-12-09 (weigh how likely) nothing is done and no bug is opened.
+- **No separate independent review (review).** Test support code only, 75 lines, read by the
+  orchestrator; the agent's raw logs show the failure with and without the change under the
+  same load, and that a display per process removes it without the change.
+
 ## B-5, a restored session compared with its slot: orchestrator's calls (2026-12-09, all review)
 
 | # | Call | Reason |
