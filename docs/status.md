@@ -9,6 +9,29 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-11). The draft release `v0.10.1` exists and is checked;
 it is NOT published: no tag `v0.10.1`. The next step is the owner's: install from the zips,
 then publish.**
+- **State on 2026-12-14:** the draft is still a draft, no tag `v0.10.1`. Pull request 83
+  (T-27) is merged (`e7e9e97`). Open: pull request 82 (this branch; the owner's "wait on 82":
+  the records after the publication come here) and pull request 84 (T-30 and T-20, branch
+  `tasks/t30-t20-gate-checks`; asked of the owner: one CI run and the word to merge). No
+  agent, no worktree and no CI run is in flight.
+- **T-27: CI run 49162365573 on `db9c365` (`targets=no-macos`, the owner's "run 83") is green
+  in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64 and ARM64, the
+  sanitizers, both bundle jobs, the seven distribution checks. Merged on the owner's "merge 83,
+  when green"; the commit after `db9c365` changes records only. The agent's worktree and its
+  local branch were removed on the owner's "cleanup t27".
+- **T-27 was done on its branch (2026-12-13), test code only.**
+  Branch `tasks/t27-shared-display`: the contract note (`docs/architecture.md` 7.1.2), then the
+  agent's commit, then the records. Cause: not the test and not the editor. The Linux tests of
+  one run share a virtual display; when a window takes the focus the toolkit walks the parents
+  of the focused window, which can be another test process's and vanish meanwhile, and with no
+  host there is no X error handler, so Xlib ends the process. Any test that opens a window
+  could be hit. An agent (opus) reproduced it in the gate's container (264 of 1,800 runs with
+  18 processes on one display; none of 1,800 with a display per process; 2 of 10 gate-like
+  rounds) and none after the change (0 of 1,800, 0 of 10). Both editor rigs now install a
+  handler that ignores only BadWindow on a window-tree query. Read by the orchestrator, no
+  separate review. The orchestrator's full `scripts/preflight.sh` passed on `fac9fdb` (all
+  seven steps, 23m45s, full tier). **Not verified:** the path is not reproduced for B-Side's rig, which
+  got the same call.
 - **Release run 48657094818 on `main` at `1716755` (`targets=all`, `release=true`, the owner's
   "release run") is green in its first attempt, every job:** macOS universal, Windows x64 and
   ARM64, Linux x86_64 and ARM64, the sanitizers (53 minutes for the job, under the 90-minute
@@ -26,13 +49,12 @@ then publish.**
   worktree, no stash and no CI run is in flight. Kept branches: `bugs/b3-diag` (local),
   `bside/s3a-modela`, `study/crossmod-aliasing`.
 - **Asked of the owner, not answered yet:** (1) install both plugins from the two macOS zips
-  of the draft, following only each `INSTALL.txt`; (2) publish the draft; (3) pull request
-  82: "merge 82" now, or "wait" (recommended) so that the records after the publication go
-  into the same pull request. Nothing is published or tagged without the owner's own act.
+  of the draft, following only each `INSTALL.txt`; (2) publish the draft. Nothing is
+  published or tagged without the owner's own act.
 - **Then, in order:** the owner's install from the macOS zips following only `INSTALL.txt`;
   the publication (the owner's act; it creates the tag); after it the records of the skill
   `release`, step 5, the recheck of the open bugs against 0.10.1 and the removal of the Done
-  items in `TODO.md`. T-27 only if time allows. No new feature before the features are
+  items in `TODO.md`. No new feature before the features are
   prioritised with the owner.
 - **How the draft came about (2026-12-10, history).** Version 0.10.1 came to `main` with pull
   requests 79 (`de2d071`) and 80 (`a4d5e60`), on the owner's "A" after three CI runs. The
