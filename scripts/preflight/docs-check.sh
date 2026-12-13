@@ -15,11 +15,18 @@
 #      tier from the plan.
 #      resources/release/IDENTITY.txt and IDENTITY-BSIDE.txt agree with CMakeLists.txt (bundle identifier, class
 #      IDs from the manufacturer and plugin code) and share nothing; no workflow turns B-Side off in a release run.
+#      Supply-chain pins over every workflow (and composite action): each `uses:` is local, a full
+#      40-digit lowercase commit SHA, or a docker image with @sha256: digest; each runner label is versioned
+#      (no -latest, no bare family; ${{ matrix.* }} resolved, the matrix rows of scripts/ci/plan.sh included;
+#      unresolvable fails); container and service images carry a digest (T-20; scripts/preflight/check-pins.rb,
+#      self-tested by test-pins.sh).
 #   4. Source layout: source/common includes nothing from an instrument directory; the JUCE-free
 #      directories include no JUCE header; no two files differ only by case; no Python bytecode
 #      (`__pycache__/`, `*.pyc`, `*.pyo`) is tracked; no tracked file, text or binary, contains an
 #      absolute home path (macOS, Windows or Linux user directory followed by a user name).
 #      No std::getenv or std::fopen outside tests/support/Env.h (a Windows-only build error).
+#      No statement straight after Catch2's FAIL (...) in tests/**/*.cpp and *.h (MSVC C4702, an error in the
+#      Windows builds; T-30; scripts/preflight/check-after-fail.py, self-tested by test-after-fail.sh).
 #   5. Shell scripts pass `bash -n` (and shellcheck at error severity, when it is installed).
 #   6. The self-test of the pluginval teardown-crash wrapper (scripts/linux-check/pluginval-run-selftest.sh).
 set -uo pipefail
@@ -86,6 +93,18 @@ else
     ok "trigger policy self-test passes"
   else
     fail "trigger policy self-test: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
+  fi
+  # Supply-chain pins (T-20): uses: by commit SHA, versioned runner images, container images by digest.
+  while IFS= read -r line; do
+    case $line in
+      ok\ *) ok "pins: ${line#ok }" ;;
+      fail\ *) fail "pins: ${line#fail }" ;;
+    esac
+  done < <(ruby scripts/preflight/check-pins.rb --plan scripts/ci/plan.sh .github/workflows .github/actions 2>&1)
+  if scripts/preflight/test-pins.sh >"$tmp/selftest" 2>&1; then
+    ok "pins self-test passes ($(grep -c ': ok:' "$tmp/selftest") cases)"
+  else
+    fail "pins self-test: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
   fi
   # JSON row strings: every '{...}' single-quoted shell literal that starts with {"name" in the plan script.
   n=0
@@ -337,6 +356,21 @@ if [[ -n $bad ]]; then
   fail "getenv or fopen (a Windows build error, C4996; use juce::SystemStats / juce::File or tests/support/Env.h):"; echo "$bad" >&2
 else
   ok "no getenv or fopen outside tests/support/Env.h"
+fi
+# No statement straight after Catch2's FAIL: MSVC reports it as unreachable (C4702), an error in the Windows builds
+# that Clang and GCC never show (docs/engineering-notes.md). The self-test proves the check can fail.
+if command -v python3 >/dev/null 2>&1; then
+  grep -zE '^tests/.*\.(cpp|h)$' "$tmp/files" > "$tmp/test-sources"
+  if python3 scripts/preflight/check-after-fail.py < "$tmp/test-sources" >"$tmp/afterfail" 2>&1; then
+    ok "no statement straight after Catch2 FAIL in the test sources (MSVC C4702)"
+  else
+    fail "a statement straight after FAIL (...) is unreachable for MSVC, C4702 (set a result, FAIL under an if, return once):"; cat "$tmp/afterfail" >&2
+  fi
+  if scripts/preflight/test-after-fail.sh >"$tmp/selftest" 2>&1; then
+    ok "FAIL-statement check self-test passes ($(grep -c ': ok:' "$tmp/selftest") cases)"
+  else
+    fail "FAIL-statement check self-test: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
+  fi
 fi
 dups=$(tr '\0' '\n' < "$tmp/files" | tr 'A-Z' 'a-z' | sort | uniq -d)
 if [[ -n $dups ]]; then
