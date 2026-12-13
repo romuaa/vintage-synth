@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No statement straight after Catch2's FAIL (T-30).
 
-MSVC calls code that follows a Catch2 `FAIL (...)` in the same block unreachable (warning C4702, an
+MSVC can call code that follows a Catch2 `FAIL (...)` in the same block unreachable (warning C4702, an
 error in the Windows builds); Clang and GCC say nothing. This check reads C++ files and reports, as
 `file:line: ...`, every `FAIL (...)` statement whose closing `;` is followed (whitespace and comments
 skipped) by anything other than `}`.
@@ -163,7 +163,7 @@ def check_text(s):
             nk, nt, npos = toks[j + 2]
             if not (nt == "}" or (nk == "id" and nt in ("else", "case", "default"))):
                 nline = s.count("\n", 0, npos) + 1
-                hits.append((line, "statement after FAIL (...) (line %d: '%s'); MSVC reports it as unreachable (C4702)"
+                hits.append((line, "statement after FAIL (...) (line %d: '%s'); MSVC can report it as unreachable (C4702)"
                              % (nline, s[npos:npos + 30].split("\n")[0].rstrip())))
         k = j + 2
     return hits

@@ -72,6 +72,7 @@ fi
 # 3. Workflows ---------------------------------------------------------------------------------
 if ! command -v ruby >/dev/null 2>&1; then
   echo "docs-check: skip: ruby not found (needed to parse the workflow YAML)"
+  fail "ruby not found: the supply-chain pins check (T-20) did not run"
 else
   for wf in .github/workflows/*.yml .github/workflows/*.yaml; do
     [[ -f $wf ]] || continue
@@ -95,12 +96,20 @@ else
     fail "trigger policy self-test: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
   fi
   # Supply-chain pins (T-20): uses: by commit SHA, versioned runner images, container images by digest.
+  # Fail closed: a checker that died (exit status non-zero, no "fail" line) or printed nothing is a failure.
+  pins_out=$(ruby scripts/preflight/check-pins.rb --plan scripts/ci/plan.sh .github/workflows .github/actions 2>&1); pins_rc=$?
+  pins_ok=0; pins_fail=0
   while IFS= read -r line; do
     case $line in
-      ok\ *) ok "pins: ${line#ok }" ;;
-      fail\ *) fail "pins: ${line#fail }" ;;
+      ok\ *) pins_ok=$((pins_ok + 1)); ok "pins: ${line#ok }" ;;
+      fail\ *) pins_fail=$((pins_fail + 1)); fail "pins: ${line#fail }" ;;
     esac
-  done < <(ruby scripts/preflight/check-pins.rb --plan scripts/ci/plan.sh .github/workflows .github/actions 2>&1)
+  done <<< "$pins_out"
+  if [[ $pins_rc -ne 0 && $pins_fail -eq 0 ]]; then
+    fail "pins: check-pins.rb exited $pins_rc without a result line: $(printf '%s' "$pins_out" | head -n 2 | tr '\n' ' ')"
+  elif [[ $pins_rc -eq 0 && $pins_ok -eq 0 ]]; then
+    fail "pins: check-pins.rb printed no result line (the check did not run)"
+  fi
   if scripts/preflight/test-pins.sh >"$tmp/selftest" 2>&1; then
     ok "pins self-test passes ($(grep -c ': ok:' "$tmp/selftest") cases)"
   else
@@ -364,13 +373,15 @@ if command -v python3 >/dev/null 2>&1; then
   if python3 scripts/preflight/check-after-fail.py < "$tmp/test-sources" >"$tmp/afterfail" 2>&1; then
     ok "no statement straight after Catch2 FAIL in the test sources (MSVC C4702)"
   else
-    fail "a statement straight after FAIL (...) is unreachable for MSVC, C4702 (set a result, FAIL under an if, return once):"; cat "$tmp/afterfail" >&2
+    fail "a statement straight after FAIL (...) can be unreachable for MSVC, C4702 (set a result, FAIL under an if, return once):"; cat "$tmp/afterfail" >&2
   fi
   if scripts/preflight/test-after-fail.sh >"$tmp/selftest" 2>&1; then
     ok "FAIL-statement check self-test passes ($(grep -c ': ok:' "$tmp/selftest") cases)"
   else
     fail "FAIL-statement check self-test: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
   fi
+else
+  fail "python3 not found: the FAIL-statement check (T-30) did not run"
 fi
 dups=$(tr '\0' '\n' < "$tmp/files" | tr 'A-Z' 'a-z' | sort | uniq -d)
 if [[ -n $dups ]]; then
