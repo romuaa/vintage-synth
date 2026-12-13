@@ -19,6 +19,16 @@ then publish.**
   `scripts/package-release.sh verify --license LICENSE <zip>` says "verify: ok" for each;
   every `SOURCE.txt` names the tag `v0.10.1` and the commit `1716755`. **Not done:** a
   hands-on install (the owner's step 4; Windows and Linux hands-on stay T-6).
+- **State at the hand-over to a new session (checked 2026-12-13):** the draft is still a
+  draft, no tag `v0.10.1`. **Pull request 82 is open** (branch
+  `records/release-0.10.1-draft`, checked out in the root; records only: this block, T-32
+  Done, the owner's "merge 81"); its CodeQL and security checks passed. No agent, no
+  worktree, no stash and no CI run is in flight. Kept branches: `bugs/b3-diag` (local),
+  `bside/s3a-modela`, `study/crossmod-aliasing`.
+- **Asked of the owner, not answered yet:** (1) install both plugins from the two macOS zips
+  of the draft, following only each `INSTALL.txt`; (2) publish the draft; (3) pull request
+  82: "merge 82" now, or "wait" (recommended) so that the records after the publication go
+  into the same pull request. Nothing is published or tagged without the owner's own act.
 - **Then, in order:** the owner's install from the macOS zips following only `INSTALL.txt`;
   the publication (the owner's act; it creates the tag); after it the records of the skill
   `release`, step 5, the recheck of the open bugs against 0.10.1 and the removal of the Done
