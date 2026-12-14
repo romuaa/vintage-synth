@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 ## [Unreleased]
 
 ### Project
+- The local gate's `docs` step has two more checks, each with a self-test: no statement straight after Catch2's
+  `FAIL` in the test sources (a Windows-only build error that stopped two CI runs, T-30), and every workflow's
+  actions pinned by full commit, runner images versioned and container images by digest (T-20). One test helper
+  was rewritten to pass the first check; the plugins are unchanged.
 - Tests on Linux: a test that opens a window is no longer ended now and then by an X error about another test's
   window (the tests of one run share a virtual display). The test processes install the error handler a host
   would; it ignores that one error only. Test code only; the plugins are unchanged (T-27).

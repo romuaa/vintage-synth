@@ -9,11 +9,25 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-11). The draft release `v0.10.1` exists and is checked;
 it is NOT published: no tag `v0.10.1`. The next step is the owner's: install from the zips,
 then publish.**
-- **State on 2026-12-14:** the draft is still a draft, no tag `v0.10.1`. Pull request 83
-  (T-27) is merged (`e7e9e97`). Open: pull request 82 (this branch; the owner's "wait on 82":
-  the records after the publication come here) and pull request 84 (T-30 and T-20, branch
-  `tasks/t30-t20-gate-checks`; asked of the owner: one CI run and the word to merge). No
+- **State on 2026-12-14:** the draft is still a draft, no tag `v0.10.1`. Pull requests 83
+  (T-27, `e7e9e97`) and 84 (T-30 and T-20, `801afbb`) are merged. Open: pull request 82 only
+  (this branch; the owner's "wait on 82": the records after the publication come here). No
   agent, no worktree and no CI run is in flight.
+- **T-30 and T-20: CI run 49265271934 on `6e6eab3` (`targets=no-macos`, the owner's "run 84",
+  2026-12-14) is green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64
+  and ARM64, the sanitizers, both bundle jobs, the seven distribution checks. Merged on the
+  owner's "merge 84 when green"; the commit after `6e6eab3` changes records only.
+- **T-30 and T-20 were done on their branch (2026-12-13), scripts and one test helper.** Branch `tasks/t30-t20-gate-checks` (the owner's "take the gate
+  tasks T-30 and T-20"). The `docs` step of the local gate now fails on a statement straight
+  after Catch2's `FAIL` in the test sources and on a workflow whose actions are not pinned by
+  full commit, whose runner images are not versioned or whose container images have no digest;
+  each check has a self-test (22 and 44 cases) and fails when it cannot run. The first check
+  found `tests/bside/trace/ShapeDataTests.cpp` (a `return` after `FAIL` that the Windows builds
+  had accepted); rewritten to one return. An implementer (sonnet), read by the orchestrator,
+  one fix round (the two call sites could pass without running), no separate review. The
+  orchestrator's full `scripts/preflight.sh` passed on `7dddef6` (all seven steps, 22m11s,
+  full tier), and again on `3f9ddd0` after `main` with T-27 was merged in (21m33s); the `docs` step takes 14 s (10 s before). **Not verified:** the branches for a missing `ruby` or
+  `python3` were not shown failing.
 - **T-27: CI run 49162365573 on `db9c365` (`targets=no-macos`, the owner's "run 83") is green
   in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64 and ARM64, the
   sanitizers, both bundle jobs, the seven distribution checks. Merged on the owner's "merge 83,

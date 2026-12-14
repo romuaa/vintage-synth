@@ -107,6 +107,26 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Gate checks T-30 and T-20: owner's word and orchestrator's calls (2026-12-13)
+
+Owner's decisions: "take the gate tasks T-30 and T-20" while the features wait for their
+priorities (2026-12-13); "run 84, merge 84 when green" (2026-12-14). The orchestrator's calls (review):
+
+- **Both checks in one branch and by one agent**: both extend `scripts/preflight/docs-check.sh`.
+- **The T-30 rule is stricter than the compiler.** It flags every statement straight after a
+  `FAIL (...)` in the same block. It found `tests/bside/trace/ShapeDataTests.cpp`, which every
+  Windows build so far had accepted, so MSVC does not report every instance. The helper was
+  rewritten anyway (one return): one plain rule is easier to keep than guessing which instances
+  the compiler minds. A `FAIL` that is the braceless body of an `if` is not flagged; that is the
+  form the notes prescribe.
+- **A runner label is "pinned" when it names a version** (`ubuntu-24.04`, `windows-11-arm`,
+  `macos-26`); `-latest`, a bare family name and `self-hosted` alone fail. The matrix of
+  `build.yml` comes from `scripts/ci/plan.sh`, so the check reads the `"os"` values of the
+  plan's rows; a runner expression it cannot resolve fails.
+- **Both checks fail when they cannot run** (no interpreter, a checker that dies or prints
+  nothing), instead of being skipped.
+- **No separate independent review**: scripts and one test helper, read by the orchestrator;
+  each rule has a self-test case that fails when the rule is broken.
 ## T-27, an X error on the shared Linux display: orchestrator's calls (2026-12-13, all review)
 
 Owner's decisions (2026-12-13): "run 83" (one CI run, `targets=no-macos`), "merge 83, when
