@@ -109,8 +109,8 @@ dated log below has the reasons.
 
 ## Gate checks T-30 and T-20: owner's word and orchestrator's calls (2026-12-13)
 
-Owner's decision: "take the gate tasks T-30 and T-20" while the features wait for their
-priorities. The orchestrator's calls (review):
+Owner's decisions: "take the gate tasks T-30 and T-20" while the features wait for their
+priorities (2026-12-13); "run 84, merge 84 when green" (2026-12-14). The orchestrator's calls (review):
 
 - **Both checks in one branch and by one agent**: both extend `scripts/preflight/docs-check.sh`.
 - **The T-30 rule is stricter than the compiler.** It flags every statement straight after a
