@@ -18,8 +18,8 @@
 #                                        git-ignored build/ (caches, Docker volumes and images), then exit
 #
 # Steps, in run order (cheap and fast-failing first):
-#   docs           brand-name deny-list, no Claude-Session trailers, workflow YAML + trigger policy + JSON + CI plan table,
-#                  shell syntax, pluginval-wrapper self-test          (scripts/preflight/docs-check.sh)
+#   docs           brand-name deny-list, no Claude-Session trailers, workflow YAML + trigger policy + action/runner/image pins + JSON + CI plan
+#                  table, no statement after Catch2 FAIL (MSVC C4702), shell syntax, pluginval-wrapper self-test         (scripts/preflight/docs-check.sh)
 #   scan           Trivy (vuln, secret, misconfig; HIGH/CRITICAL fail) from its pinned container image,
 #                  scanning a read-only snapshot of the tracked files (same settings as security.yml)
 #   mac            macOS universal Release build of both plugins, warnings as errors, lipo check of

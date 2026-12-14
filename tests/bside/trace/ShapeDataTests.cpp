@@ -222,11 +222,16 @@ std::vector<std::uint8_t> chipReads (const std::string& name)
 
 const shapes::LoadedPlan& planNamed (const std::string& name)
 {
+    // One return after the search: MSVC can call a `return` straight after FAIL unreachable (C4702).
+    const shapes::LoadedPlan* found = nullptr;
     for (const auto& lp : loaded())
-        if (lp.spec.name == name)
-            return lp;
-    FAIL ("no plan " << name);
-    return loaded().front();
+        if (found == nullptr && lp.spec.name == name)
+            found = &lp;
+    if (found == nullptr)
+    {
+        FAIL ("no plan " << name);
+    }
+    return found != nullptr ? *found : loaded().front();
 }
 } // namespace
 
