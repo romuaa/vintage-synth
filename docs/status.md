@@ -9,10 +9,23 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-11). The draft release `v0.10.1` exists and is checked;
 it is NOT published: no tag `v0.10.1`. The next step is the owner's: install from the zips,
 then publish.**
-- **State on 2026-12-14:** the draft is still a draft, no tag `v0.10.1`. Pull requests 83
-  (T-27, `e7e9e97`) and 84 (T-30 and T-20, `801afbb`) are merged. Open: pull request 82 only
-  (this branch; the owner's "wait on 82": the records after the publication come here). No
-  agent, no worktree and no CI run is in flight.
+- **State at the hand-over to a new session (checked 2026-12-16):** the draft "Exitium Synths
+  & FX 0.10.1" is still a draft, no tag `v0.10.1`. Pull requests 83 (T-27, `e7e9e97`) and 84
+  (T-30 and T-20, `801afbb`) are merged; `main` is at `801afbb`. **Open: pull request 82
+  only** (branch `records/release-0.10.1-draft`, checked out in the root, level with `main`
+  plus records; the owner's "wait on 82": the records after the publication come here). No
+  agent, no worktree, no stash and no CI run is in flight. Kept branches: `bugs/b3-diag`
+  (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
+- **THE NEXT SESSION ASKS THE OWNER THESE AGAIN, in its first "What I need from you" (the
+  owner's instruction of 2026-12-16), after checking that each is still open:**
+  1. **Release 0.10.1:** install both plugins from the draft's two macOS zips following only
+     each `INSTALL.txt`, then publish the draft on the repository's releases page. Reply
+     "installed ok" and "published", or say what went wrong. Publishing is the owner's act.
+  2. **What comes next:** name the features to prioritise (F-1 to F-11 in `TODO.md`), or name
+     tasks to take meanwhile. Recommended: T-31 next (split the sanitizer job of `build.yml`,
+     which sits close to its time limit; the one open task that can fail a release run).
+     Reply "take T-31" or name others.
+  Nothing else is started before one of the two is answered.
 - **T-30 and T-20: CI run 49265271934 on `6e6eab3` (`targets=no-macos`, the owner's "run 84",
   2026-12-14) is green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64
   and ARM64, the sanitizers, both bundle jobs, the seven distribution checks. Merged on the
@@ -56,15 +69,6 @@ then publish.**
   `scripts/package-release.sh verify --license LICENSE <zip>` says "verify: ok" for each;
   every `SOURCE.txt` names the tag `v0.10.1` and the commit `1716755`. **Not done:** a
   hands-on install (the owner's step 4; Windows and Linux hands-on stay T-6).
-- **State at the hand-over to a new session (checked 2026-12-13):** the draft is still a
-  draft, no tag `v0.10.1`. **Pull request 82 is open** (branch
-  `records/release-0.10.1-draft`, checked out in the root; records only: this block, T-32
-  Done, the owner's "merge 81"); its CodeQL and security checks passed. No agent, no
-  worktree, no stash and no CI run is in flight. Kept branches: `bugs/b3-diag` (local),
-  `bside/s3a-modela`, `study/crossmod-aliasing`.
-- **Asked of the owner, not answered yet:** (1) install both plugins from the two macOS zips
-  of the draft, following only each `INSTALL.txt`; (2) publish the draft. Nothing is
-  published or tagged without the owner's own act.
 - **Then, in order:** the owner's install from the macOS zips following only `INSTALL.txt`;
   the publication (the owner's act; it creates the tag); after it the records of the skill
   `release`, step 5, the recheck of the open bugs against 0.10.1 and the removal of the Done
