@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -34,13 +35,19 @@ inline bool makeLink (const juce::File& link, const std::filesystem::path& targe
     return ! ec;
 }
 
+/** Whether `f` is a symbolic link. Throws (the test fails) when that cannot be told, also when there is
+    nothing at `f`: an error must not read as "no link". */
 inline bool isLink (const juce::File& f)
 {
     std::error_code ec;
-    return std::filesystem::is_symlink (fsPath (f), ec);
+    const auto status = std::filesystem::symlink_status (fsPath (f), ec);
+    if (ec || ! std::filesystem::exists (status))
+        throw std::runtime_error ("isLink: nothing to ask at " + f.getFullPathName().toStdString());
+    return std::filesystem::is_symlink (status);
 }
 
-/** The names in `folder` (also hidden ones, such as a temporary file left behind), sorted. */
+/** The names in `folder` (also hidden ones, such as a temporary file left behind), sorted. A folder that
+    cannot be listed gives an "<error: ...>" entry, so it is neither empty nor equal to any expected names. */
 inline std::vector<std::string> entriesOf (const juce::File& folder)
 {
     std::vector<std::string> names;
@@ -48,6 +55,8 @@ inline std::vector<std::string> entriesOf (const juce::File& folder)
     for (std::filesystem::directory_iterator it (fsPath (folder), ec), end; ! ec && it != end; it.increment (ec))
         names.push_back (it->path().filename().string());
     std::sort (names.begin(), names.end());
+    if (ec)
+        names.push_back ("<error: " + ec.message() + ">");
     return names;
 }
 } // namespace vs::tsupport

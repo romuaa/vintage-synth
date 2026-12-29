@@ -782,6 +782,9 @@ juce::String PresetManager::writeFile (const juce::File& file, const std::string
     // A folder is never replaced (moving the temporary file onto an empty folder replaces it on Linux).
     if (target.isDirectory())
         return errorFor (file, "That is a folder, not a file");
+    // Nor is a pipe, a device or a socket: the rename would put a plain file in its place.
+    if (isSpecialFile (target))
+        return errorFor (file, "Not an ordinary file: not saved");
 #if ! JUCE_WINDOWS
     // A read-only file is left alone. On macOS and Linux the temporary file below would be moved over it (a rename
     // asks only the folder) and the flag would be gone, so it is checked before anything is written. Not on
@@ -807,6 +810,15 @@ juce::String PresetManager::writeFile (const juce::File& file, const std::string
     if (afterWriteHook)
         afterWriteHook();
     return {};
+}
+
+juce::String PresetManager::writeBankFile (const juce::File& file, const std::string& text, bool followSymlinks) const
+{
+    // A session names a bank of the Banks folder and resolveBankFile refuses a link there. (A file found by
+    // that name, followSymlinks false, keeps writeFile's own message.)
+    if (followSymlinks && file.getParentDirectory() == getLocations().banks() && isLinkFile (file))
+        return errorFor (file, "Songs cannot open a bank through a link in the Banks folder: choose another file name");
+    return writeFile (file, text, followSymlinks);
 }
 
 juce::String PresetManager::loadProgramFile (const juce::File& file)
@@ -907,11 +919,11 @@ juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::St
         b = bank; // the stored programs: never the current, unsaved changes
     }
     // A copy written onto the bank's own file would leave the name shown different from the file's.
-    if (shown != juce::File() && (file == shown || isSameFileThroughLink (file, shown)))
+    if (shown != juce::File() && (file == shown || isSameFilePath (file, shown)))
         return "That is the file of the bank shown. Choose another file name for the copy.";
     if (name.isNotEmpty())
         b.name = sanitiseName (name);
-    return writeFile (file, toJson (schema, b)); // nothing else changes
+    return writeBankFile (file, toJson (schema, b)); // nothing else changes
 }
 
 namespace
@@ -974,7 +986,7 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
     Bank asRead;
     if (auto e = bankAsWritten (b, file, text, asRead); e.isNotEmpty())
         return e;
-    if (auto e = writeFile (file, text); e.isNotEmpty())
+    if (auto e = writeBankFile (file, text); e.isNotEmpty())
         return e; // nothing changed
     return showUserBank (std::move (asRead), file, slot, seen);
 }
@@ -1000,7 +1012,7 @@ juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, c
     Bank asRead;
     if (auto e = bankAsWritten (updated, file, text, asRead); e.isNotEmpty())
         return e;
-    if (auto e = writeFile (file, text); e.isNotEmpty())
+    if (auto e = writeBankFile (file, text); e.isNotEmpty())
         return e; // nothing changed
     return showUserBank (std::move (asRead), file, slot, seen);
 }
@@ -1037,7 +1049,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name, std::o
     Bank asRead;
     if (auto e = bankAsWritten (updated, file, text, asRead); e.isNotEmpty())
         return e;
-    if (auto e = writeFile (file, text, followSymlinks); e.isNotEmpty())
+    if (auto e = writeBankFile (file, text, followSymlinks); e.isNotEmpty())
         return e; // memory unchanged: the slot still holds what the file holds
     {
         // One scope under both locks, as in showUserBank.
@@ -1088,7 +1100,7 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
     if (file == juce::File())
         return "The bank has no file.";
     updated.programs[static_cast<size_t> (i)].meta.name = n;
-    if (auto e = writeFile (file, toJson (schema, updated), followSymlinks); e.isNotEmpty())
+    if (auto e = writeBankFile (file, toJson (schema, updated), followSymlinks); e.isNotEmpty())
         return e; // nothing renamed
     {
         // The slot and the current program's name change in one scope under `lock`, which a state save also

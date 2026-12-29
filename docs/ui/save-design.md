@@ -407,17 +407,26 @@ for the owner's review; `docs/decisions.md`)
   a save onto a link writes the file the link points to; the link itself stays. The temporary
   file is created next to the real target, so the replacement stays one atomic rename on one
   volume. A chain of links is followed to its end. Every check made before writing (folder,
-  read-only) is made on that target.
+  read-only) is made on that target. The exception is a bank file in the `Banks` folder, (b).
   (b) Where the plugin refuses to read a link (a bank file found by name in the banks folder when
   a session is restored), a save there is refused in the same way: nothing is written and the
-  error window says why, as for a read-only file.
+  error window says why, as for a read-only file. A host's rename of a program has no error
+  window: the rename does not happen and the host is told the name the slot still has.
+  A save of a **bank** file onto a symbolic link that is itself directly in the plugin's `Banks`
+  folder is refused in the same way, however the file was chosen (dialog or by name): songs open
+  the banks of that folder by name and never through a link. This covers a new bank file, a copy
+  of the bank, storing into a bank file and storing or renaming in the bank shown. Program and
+  tone files there are written through, and so are bank files onto links anywhere else.
+  A pipe, a device or any other thing that is neither an ordinary file nor a folder is never
+  replaced, whether it was chosen directly or reached through a link: the save is refused.
   (c) A link that cannot be resolved (its target's folder does not exist, a loop) or that points
   to a folder: the save is refused, nothing is written and the error window says why. A dangling
   link whose target's folder exists is written through: the target file is created.
   (d) The confirmation sentence after a save names the path the user chose (the link), as today;
   R19 judges that path too.
   "Save a copy of this bank" still refuses the file of the bank shown (R15), also when it is
-  reached through a link.
+  reached through a link to the file or to a folder on the way. A hard link to that file is
+  another name of it and takes the copy as any file does: the bank shown keeps its own.
 
 ### The Save window (D1 "window", recommended)
 

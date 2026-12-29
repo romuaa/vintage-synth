@@ -36,7 +36,7 @@ juce::File fileOf (const std::filesystem::path& p)
 #endif
 }
 
-constexpr int kMaxLinkHops = 40; // the limit Linux itself has: a longer chain is taken for a loop
+constexpr int kMaxLinkHops = 40; // a longer chain is taken for a loop
 } // namespace
 
 juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out)
@@ -144,17 +144,31 @@ juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool follo
     return {};
 }
 
+bool isLinkFile (const juce::File& file)
+{
+    // std::filesystem, not juce: on Windows juce calls every reparse point a link (cloud files too).
+    std::error_code ec;
+    return std::filesystem::is_symlink (std::filesystem::symlink_status (pathOf (file), ec));
+}
+
+bool isSpecialFile (const juce::File& file)
+{
+    std::error_code ec;
+    const auto status = std::filesystem::status (pathOf (file), ec);
+    return ! ec && std::filesystem::exists (status) && ! std::filesystem::is_regular_file (status) && ! std::filesystem::is_directory (status);
+}
+
 juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juce::File& target)
 {
     target = file;
+    const bool isLink = isLinkFile (file);
     if (! followSymlinks)
-        return file.isSymbolicLink() ? errorFor (file, "The file is a link: not saved") : juce::String(); // as resolveBankFile
+        return isLink ? errorFor (file, "The file is a link: not saved") : juce::String();
+    if (! isLink)
+        return {};
 
-    // std::filesystem, not juce: on Windows juce calls every reparse point a link (cloud files too).
     std::error_code ec;
     auto path = pathOf (file);
-    if (! std::filesystem::is_symlink (std::filesystem::symlink_status (path, ec)))
-        return {};
     const auto lost = errorFor (file, "The link cannot be followed");
     for (int hops = 0;; ++hops)
     {
@@ -177,14 +191,13 @@ juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juc
     return {};
 }
 
-bool isSameFileThroughLink (const juce::File& a, const juce::File& b)
+bool isSameFilePath (const juce::File& a, const juce::File& b)
 {
-    std::error_code ec;
-    const auto first = pathOf (a), second = pathOf (b);
-    if (! std::filesystem::is_symlink (std::filesystem::symlink_status (first, ec))
-        && ! std::filesystem::is_symlink (std::filesystem::symlink_status (second, ec)))
-        return false;
-    return std::filesystem::equivalent (first, second, ec) && ! ec;
+    // The canonical paths, not std::filesystem::equivalent: that is also true for two hard links.
+    std::error_code first, second;
+    const auto one = std::filesystem::canonical (pathOf (a), first);
+    const auto two = std::filesystem::canonical (pathOf (b), second);
+    return ! first && ! second && fileOf (one) == fileOf (two); // as juce compares names: case by the platform
 }
 
 bool isSafeBankFileName (const juce::String& name, const juce::String& extension)
