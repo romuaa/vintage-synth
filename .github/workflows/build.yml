@@ -24,6 +24,8 @@ name: build
 #    has cores, scripts/test-jobs.sh; a test tagged [serial] runs alone). Row order: build, smoke tier
 #    (it includes the VST3 validator tests), pluginval, artifact upload, then the slow tests
 #    (`ctest -L slow`, only with tests=full). docs/architecture.md 7.1 has the contract.
+#    The sanitizer job runs as two shards on two runners, linux-sanitizers (1/2) and (2/2): each builds
+#    the same test binaries and runs every second test of the tier (scripts/ci/sanitizer-tests.sh).
 #  - Compiler cache: a cache saved by a run on a feature branch cannot be read from another branch;
 #    every branch starts from the cache last saved on main, and that cache goes stale when a runner
 #    image gets a new compiler (Windows x64, 2026-11: 0 % hits, a 31-minute build). Dispatch one run
@@ -437,11 +439,16 @@ jobs:
   # AddressSanitizer + UndefinedBehaviorSanitizer on the unit and render-regression tests.
   # Clang on the newest-but-one LTS image: best diagnostics. Runs for linux, no-macos and all.
   linux-sanitizers:
-    name: linux-sanitizers
+    name: linux-sanitizers (${{ matrix.shard }}/2)
     needs: plan
     if: ${{ needs.plan.outputs.sanitizers == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90  # 60 again once the job is split (docs/architecture.md 7.1, T-31)
+    timeout-minutes: 60  # per shard: a cold build of about 22 minutes plus half of the tests (docs/architecture.md 7.1.4)
+    # Two shards on two runners: the same build, each runs every second test of the tier (T-31).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
       ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1
@@ -483,9 +490,9 @@ jobs:
         if: always()
         run: ccache --show-stats || true
 
-      # The tier the run asked for (the plan job's `tests`), in parallel.
+      # The tier the run asked for (the plan job's `tests`), in parallel; this shard's half of it.
       - name: Tests (ASan + UBSan)
-        run: bash scripts/ci/sanitizer-tests.sh
+        run: bash scripts/ci/sanitizer-tests.sh ${{ matrix.shard }} 2
 
   # ---- Release (docs/architecture.md section 10): only when the run was dispatched with release=true ----
 
