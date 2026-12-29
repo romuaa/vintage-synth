@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 ## [Unreleased]
 
 ### Project
+- CI: the sanitizer job runs as two shards on two runners, each with every second test, and its time limit is 60
+  minutes again (it was cancelled once at that limit with no test failed, T-31). Each shard checks before it runs
+  that exactly its tests would run; the selection has a self-test in the local gate.
+- CI: the step that merges the two architectures of each plugin's bundle now checks both folders of both plugins
+  and names what is missing; before, a missing x64 folder of the first plugin went unnoticed (T-19).
 - The local gate's `docs` step has two more checks, each with a self-test: no statement straight after Catch2's
   `FAIL` in the test sources (a Windows-only build error that stopped two CI runs, T-30), and every workflow's
   actions pinned by full commit, runner images versioned and container images by digest (T-20). One test helper
