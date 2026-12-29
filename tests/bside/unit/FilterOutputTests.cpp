@@ -898,6 +898,23 @@ TEST_CASE ("filter: a processWithCutoff table taken from another filter is the r
     CHECK (staleTaken == 0);
 }
 
+TEST_CASE ("filter: adoptCutTable takes nothing when the table is up to date, nor from the filter itself", "[filter]")
+{
+    for (const Model m : { Model::A, Model::B })
+    {
+        Filter donor, f;
+        donor.prepare (m, 96000.0, 0.5f);
+        f.prepare (m, 96000.0, 0.5f);
+        CHECK_FALSE (f.adoptCutTable (f)); // out of date: stays so
+        CHECK_FALSE (f.cutTableValid());
+        (void) donor.linearPartWithCutoff (900.0f);
+        (void) f.linearPartWithCutoff (900.0f);
+        CHECK_FALSE (f.adoptCutTable (donor)); // no copy when it is not needed
+        CHECK_FALSE (f.adoptCutTable (f));
+        CHECK (f.cutTableValid());
+    }
+}
+
 TEST_CASE ("filter: every pole inside the unit circle at every register value, resonance, variation and rate", "[filter][stability]")
 {
     // The spectral radius of the state matrix of setCutoff's mapping and of processWithCutoff's (at every register
