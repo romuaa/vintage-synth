@@ -465,3 +465,196 @@ TEST_CASE ("B-Side space bar: a control focused by Tab uses it if it is one of t
     const std::set<juce::String> expected { "ChipStrip", "FilterModeToggles::Button", "LimitChip", "MistakeList", "NameButton", "NoteLine", "PageRail::Button", "PowerSwitch", "RadioButton", "SaveWindow::PartSwitch", "StepTypeToggle::Button", "TableLink", "Toggle", "ToneSourceSwitch" };
     CHECK (users == expected);
 }
+
+// ==== Independent review of T-28: the same rules with JUCE's own focus code =====================================================
+//
+// A window that exists only in memory: a ComponentPeer that always says it has the operating system's focus. JUCE's own
+// Component focus code, mouse routing and ComponentPeer::handleKeyPress run unchanged on it, on every platform and without a
+// display, so these tests see what a computed focus cannot: toFront (true), hiding or disabling what has the focus, a
+// window that loses the focus and gets it back.
+
+namespace
+{
+class MemoryPeer final : public juce::ComponentPeer
+{
+public:
+    MemoryPeer (juce::Component& c, int windowStyle) : juce::ComponentPeer (c, windowStyle) {}
+    void* getNativeHandle() const override { return nullptr; }
+    void setVisible (bool) override {}
+    void setTitle (const juce::String&) override {}
+    void setBounds (const juce::Rectangle<int>& b, bool) override { area = b; }
+    juce::Rectangle<int> getBounds() const override { return area; }
+    juce::Point<float> localToGlobal (juce::Point<float> p) override { return p + area.getPosition().toFloat(); }
+    juce::Point<float> globalToLocal (juce::Point<float> p) override { return p - area.getPosition().toFloat(); }
+    using juce::ComponentPeer::globalToLocal;
+    using juce::ComponentPeer::localToGlobal;
+    void setMinimised (bool) override {}
+    bool isMinimised() const override { return false; }
+    bool isShowing() const override { return true; }
+    void setFullScreen (bool) override {}
+    bool isFullScreen() const override { return false; }
+    void setIcon (const juce::Image&) override {}
+    bool contains (juce::Point<int> p, bool) const override { return area.withZeroOrigin().contains (p); }
+    OptionalBorderSize getFrameSizeIfPresent() const override { return {}; }
+    juce::BorderSize<int> getFrameSize() const override { return {}; }
+    bool setAlwaysOnTop (bool) override { return true; }
+    void toFront (bool) override {}
+    void toBehind (juce::ComponentPeer*) override {}
+    bool isFocused() const override { return true; }
+    void grabFocus() override {}
+    void repaint (const juce::Rectangle<int>&) override {}
+    void performAnyPendingRepaintsNow() override {}
+    void setAlpha (float) override {}
+    juce::StringArray getAvailableRenderingEngines() override { return { "None" }; }
+
+private:
+    void textInputRequired (juce::Point<int>, juce::TextInputTarget&) override {}
+    juce::Rectangle<int> area;
+};
+
+/** The plugin wrapper's window: holds the editor, wants no focus itself. */
+struct MemoryWindow final : juce::Component
+{
+    explicit MemoryWindow (juce::Component& editor)
+    {
+        setSize (editor.getWidth(), editor.getHeight());
+        addAndMakeVisible (editor);
+        setVisible (true);
+        addToDesktop (0);
+    }
+    ~MemoryWindow() override
+    {
+        removeAllChildren();
+        removeFromDesktop();
+    }
+    juce::ComponentPeer* createNewPeer (const juce::DesktopWindowOptions& options) override { return new MemoryPeer (*this, options.getStyleFlags()); }
+};
+
+struct WindowRig : SpaceRig
+{
+    std::unique_ptr<MemoryWindow> window { std::make_unique<MemoryWindow> (*editor) };
+    juce::int64 time = 1000;
+
+    WindowRig() { tick(); }
+    ~WindowRig() { window.reset(); }
+
+    void mouse (juce::Point<float> where, bool down)
+    {
+        time += 1000; // never a double-click
+        window->getPeer()->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, where,
+                                             down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 0.0f, 0.0f, time);
+    }
+    void clickAt (juce::Point<int> where)
+    {
+        mouse (where.toFloat(), false);
+        mouse (where.toFloat(), true);
+        mouse (where.toFloat(), false);
+    }
+    /** Presses at `where` and lets go outside the window: a control that acts on the press acts, a button does not. */
+    void pressAndLeave (juce::Point<int> where)
+    {
+        mouse (where.toFloat(), false);
+        mouse (where.toFloat(), true);
+        mouse ({ -50.0f, -50.0f }, true);
+        mouse ({ -50.0f, -50.0f }, false);
+        juce::PopupMenu::dismissAllActiveMenus();
+        FlushModals::run();
+    }
+    void loseAndRegainWindowFocus()
+    {
+        window->getPeer()->handleFocusLoss();
+        window->getPeer()->handleFocusGain();
+    }
+    juce::Point<int> pointOf (juce::Component& c) const { return window->getLocalPoint (&c, c.getLocalBounds().getCentre()); }
+    void click (juce::Component& c)
+    {
+        INFO ("click on " << describe (c));
+        REQUIRE (editor->getComponentAt (editor->getLocalPoint (window.get(), pointOf (c))) == &c); // nothing covers it
+        clickAt (pointOf (c));
+    }
+    bool key (const juce::KeyPress& k) { return window->getPeer()->handleKeyPress (k); }
+    bool space() { return key (spaceKey()); }
+    static juce::Component* focused() { return juce::Component::getCurrentlyFocusedComponent(); }
+    static juce::String focusName() { return focused() != nullptr ? describe (*focused()) : juce::String ("nothing"); }
+
+    juce::Component& byId (const juce::String& id)
+    {
+        juce::Component* found = nullptr;
+        forEachVisible (*editor, [&] (juce::Component& c) {
+            if (c.getComponentID() == id && found == nullptr)
+                found = &c;
+        });
+        INFO (id);
+        REQUIRE (found != nullptr);
+        return *found;
+    }
+};
+} // namespace
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: after a press on anything it goes to the host or into a text field (T-28 review)", "[bside-ui][space]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    int pressed = 0;
+    for (const auto& state : allStates())
+    {
+        state.enter (rig);
+        std::vector<juce::Point<int>> places;
+        std::set<juce::Component*> seen;
+        for (int y = 1; y < rig.editor->getHeight(); y += 4)
+            for (int x = 1; x < rig.editor->getWidth(); x += 4)
+                if (auto* c = rig.editor->getComponentAt (juce::Point<int> (x, y)); c != nullptr && seen.insert (c).second)
+                    places.emplace_back (x, y);
+        for (const auto& place : places)
+        {
+            state.enter (rig); // a press may have changed the page or opened something
+            rig.editor->grabKeyboardFocus();
+            auto* target = rig.editor->getComponentAt (place);
+            REQUIRE (target != nullptr);
+            INFO (state.name << ": pressed " << describe (*target));
+            rig.pressAndLeave (place);
+            if (auto* f = WindowRig::focused(); f != nullptr && isTextField (*f))
+                continue;
+            INFO ("focused " << WindowRig::focusName());
+            CHECK_FALSE (rig.space());
+            ++pressed;
+        }
+    }
+    CHECK (pressed > 400);
+}
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: a button of the table text that disables or hides itself leaves it to the host (T-28 review)", "[bside-ui][space]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    showPage (rig, kTablePage, 0);
+    auto& table = rig.editor->getTablePage (0).getTextEditor();
+    const auto typeMistake = [&] {
+        table.getDocument().replaceAllContent ("bside-table 1\n[wave1]\nfrobnicate\n");
+        rig.tick();
+        rig.tick (500.0); // the check runs 150 ms after the last change
+        rig.tick();
+        REQUIRE (table.getMistakeRows() > 0);
+    };
+    const auto clickAndPress = [&] (juce::Component& button) {
+        rig.click (button);
+        INFO ("focused " << WindowRig::focusName());
+        CHECK_FALSE (rig.space());
+    };
+    typeMistake();
+    clickAndPress (table.getRevertButton());
+    CHECK_FALSE (table.getRevertButton().isEnabled());
+    typeMistake();
+    clickAndPress (table.getClearButton());
+    CHECK_FALSE (table.getClearButton().isEnabled());
+    typeMistake();
+    auto& presets = rig.proc.getPresets();
+    REQUIRE (presets.selectProgram ((presets.currentIndex() + 1) % presets.bankSize())); // brings another table
+    rig.tick();
+    REQUIRE (table.getKeepButton().isShowing());
+    clickAndPress (table.getKeepButton());
+    CHECK_FALSE (table.getKeepButton().isShowing());
+    // A row of the list jumps to the text, which then takes the space.
+    rig.click (table.getMistakeList());
+    CHECK (WindowRig::focused() == &table.getCodeEditor());
+}
