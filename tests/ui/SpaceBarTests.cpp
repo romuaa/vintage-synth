@@ -363,6 +363,8 @@ TEST_CASE ("Space bar: with no text field focused the editor leaves it to the ho
 }
 
 // Finding T-28 (open): these controls take the focus on a mouse click and then use the space bar, so the host does not get it.
+// A click on an empty part of the frame or of a page hands the focus to the first control inside it, so it counts too. The list
+// names the focus the click gives, before the clicked component acts: the level meter then moves it to the popover it opens.
 TEST_CASE ("Space bar: a mouse click on a control does not take the space bar from the host (T-28)", "[.t28-finding]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
