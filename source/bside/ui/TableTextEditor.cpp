@@ -1,7 +1,7 @@
 #include "bside/ui/TableTextEditor.h"
 
-#include "common/ui/ClickFocus.h"
 #include "common/presets/PresetModel.h"
+#include "common/ui/ClickFocus.h"
 #include "common/ui/PreparedText.h"
 
 #include <array>

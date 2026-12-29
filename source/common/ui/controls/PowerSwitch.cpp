@@ -1,6 +1,7 @@
 #include "common/ui/controls/PowerSwitch.h"
 
 #include "common/ui/ClickFocus.h"
+
 namespace vs::ui
 {
 PowerSwitch::PowerSwitch (UiContext& c, const juce::String& levelId, const juce::String& effectName, std::atomic<float>& lastLevel)

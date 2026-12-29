@@ -1,6 +1,7 @@
 #include "bside/ui/FilterModeToggles.h"
 
 #include "common/ui/ClickFocus.h"
+
 namespace bs::ui
 {
 namespace

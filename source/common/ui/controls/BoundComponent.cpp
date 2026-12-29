@@ -1,6 +1,7 @@
 #include "common/ui/controls/BoundComponent.h"
 
 #include "common/ui/ClickFocus.h"
+
 #include <algorithm>
 
 namespace vs::ui

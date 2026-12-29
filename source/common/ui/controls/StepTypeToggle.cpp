@@ -1,7 +1,7 @@
 #include "common/ui/controls/StepTypeToggle.h"
 
-#include "common/ui/ClickFocus.h"
 #include "common/params/FxArpParams.h"
+#include "common/ui/ClickFocus.h"
 #include "common/ui/models/StepGridModel.h"
 
 namespace vs::ui
