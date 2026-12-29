@@ -740,6 +740,7 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
         const juce::ScopedLock sl (lock);
         ++generation;
         bankReference.clear();
+        bankFoundByName = false;
         if (userFile == juce::File())
         {
             status = BankStatus::Factory;
@@ -771,29 +772,37 @@ void PresetManager::setBank (Bank b, const juce::File& userFile)
 // ---------------------------------------------------------------------------------------------
 // Files
 // ---------------------------------------------------------------------------------------------
-juce::String PresetManager::writeFile (const juce::File& file, const std::string& text) const
+juce::String PresetManager::writeFile (const juce::File& file, const std::string& text, bool followSymlinks) const
 {
+    // R37: a link is written through or refused, never replaced. Everything below is about the file written
+    // (`target`); messages name the file the user chose.
+    juce::File target;
+    if (auto e = resolveSaveTarget (file, followSymlinks, target); e.isNotEmpty())
+        return e;
     // A folder is never replaced (moving the temporary file onto an empty folder replaces it on Linux).
-    if (file.isDirectory())
+    if (target.isDirectory())
         return errorFor (file, "That is a folder, not a file");
+    // Nor is a pipe, a device or a socket: the rename would put a plain file in its place.
+    if (isSpecialFile (target))
+        return errorFor (file, "Not an ordinary file: not saved");
 #if ! JUCE_WINDOWS
     // A read-only file is left alone. On macOS and Linux the temporary file below would be moved over it (a rename
     // asks only the folder) and the flag would be gone, so it is checked before anything is written. Not on
     // Windows: there hasWriteAccess asks the file's security descriptor and says "no" whenever that cannot be read
     // (network shares, file systems without access lists), which would refuse files that can be written; and
     // Windows itself refuses to replace a read-only file (ReplaceFile), with the "could not be replaced" below.
-    if (file.exists() && ! file.hasWriteAccess())
+    if (target.exists() && ! target.hasWriteAccess())
         return errorFor (file, "The file is read-only");
 #endif
     // Never write what this instrument's own reader would refuse (a save that cannot be loaded again).
     if (text.size() > schema.instrument().fileCap())
         return errorFor (file, "Not saved: the file would be " + juce::String (static_cast<juce::int64> (text.size())) + " bytes, more than the "
                                    + juce::String (static_cast<juce::int64> (schema.instrument().fileCap())) + " bytes this instrument reads");
-    if (! file.getParentDirectory().createDirectory())
+    if (! target.getParentDirectory().createDirectory())
         return errorFor (file, "The folder could not be created");
     // Written to a uniquely named temporary file next to the target and moved over it, so a failed
     // write never damages an existing file.
-    juce::TemporaryFile tmp (file, juce::TemporaryFile::useHiddenFile);
+    juce::TemporaryFile tmp (target, juce::TemporaryFile::useHiddenFile);
     if (! tmp.getFile().replaceWithData (text.data(), text.size()))
         return errorFor (file, "The file could not be written");
     if (! tmp.overwriteTargetFileWithTemporary())
@@ -801,6 +810,15 @@ juce::String PresetManager::writeFile (const juce::File& file, const std::string
     if (afterWriteHook)
         afterWriteHook();
     return {};
+}
+
+juce::String PresetManager::writeBankFile (const juce::File& file, const std::string& text, bool followSymlinks) const
+{
+    // A session names a bank of the Banks folder and resolveBankFile refuses a link there. (A file found by
+    // that name, followSymlinks false, keeps writeFile's own message.)
+    if (followSymlinks && file.getParentDirectory() == getLocations().banks() && isLinkFile (file))
+        return errorFor (file, "Songs cannot open a bank through a link in the Banks folder: choose another file name");
+    return writeFile (file, text, followSymlinks);
 }
 
 juce::String PresetManager::loadProgramFile (const juce::File& file)
@@ -893,16 +911,19 @@ void PresetManager::showFactoryBankFirstProgram()
 juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::String& name)
 {
     Bank b;
+    juce::File shown;
     {
         const juce::ScopedLock sl (lock);
-        // A copy written onto the bank's own file would leave the name shown different from the file's.
-        if (status == BankStatus::User && file == userBankFile)
-            return "That is the file of the bank shown. Choose another file name for the copy.";
+        if (status == BankStatus::User)
+            shown = userBankFile;
         b = bank; // the stored programs: never the current, unsaved changes
     }
+    // A copy written onto the bank's own file would leave the name shown different from the file's.
+    if (shown != juce::File() && (file == shown || isSameFilePath (file, shown)))
+        return "That is the file of the bank shown. Choose another file name for the copy.";
     if (name.isNotEmpty())
         b.name = sanitiseName (name);
-    return writeFile (file, toJson (schema, b)); // nothing else changes
+    return writeBankFile (file, toJson (schema, b)); // nothing else changes
 }
 
 namespace
@@ -940,6 +961,7 @@ juce::String PresetManager::showUserBank (Bank&& b, const juce::File& file, int 
         bank = std::move (b);
         status = BankStatus::User;
         userBankFile = file;
+        bankFoundByName = false; // a file the user chose
         bankReference.clear();
         setCurrent (slot, bank.programs[static_cast<size_t> (slot)].meta, false, false); // `lock` is re-entrant
     }
@@ -964,7 +986,7 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
     Bank asRead;
     if (auto e = bankAsWritten (b, file, text, asRead); e.isNotEmpty())
         return e;
-    if (auto e = writeFile (file, text); e.isNotEmpty())
+    if (auto e = writeBankFile (file, text); e.isNotEmpty())
         return e; // nothing changed
     return showUserBank (std::move (asRead), file, slot, seen);
 }
@@ -990,7 +1012,7 @@ juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, c
     Bank asRead;
     if (auto e = bankAsWritten (updated, file, text, asRead); e.isNotEmpty())
         return e;
-    if (auto e = writeFile (file, text); e.isNotEmpty())
+    if (auto e = writeBankFile (file, text); e.isNotEmpty())
         return e; // nothing changed
     return showUserBank (std::move (asRead), file, slot, seen);
 }
@@ -1006,6 +1028,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name, std::o
     Bank updated;
     std::uint32_t gen = 0;
     juce::File file;
+    bool followSymlinks = true;
     {
         const juce::ScopedLock sl (lock);
         // The program changed since the capture (a host's restore on its own thread, which can also leave no user bank
@@ -1017,6 +1040,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name, std::o
         updated = bank;
         gen = generation;
         file = userBankFile;
+        followSymlinks = ! bankFoundByName;
     }
     if (file == juce::File())
         return "The bank has no file.";
@@ -1025,7 +1049,7 @@ juce::String PresetManager::storeInBank (int i, const juce::String& name, std::o
     Bank asRead;
     if (auto e = bankAsWritten (updated, file, text, asRead); e.isNotEmpty())
         return e;
-    if (auto e = writeFile (file, text); e.isNotEmpty())
+    if (auto e = writeBankFile (file, text, followSymlinks); e.isNotEmpty())
         return e; // memory unchanged: the slot still holds what the file holds
     {
         // One scope under both locks, as in showUserBank.
@@ -1063,6 +1087,7 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
     Bank updated;
     std::uint32_t gen = 0;
     juce::File file;
+    bool followSymlinks = true;
     {
         const juce::ScopedLock sl (lock);
         if (status != BankStatus::User)
@@ -1070,11 +1095,12 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
         updated = bank;
         gen = generation;
         file = userBankFile;
+        followSymlinks = ! bankFoundByName;
     }
     if (file == juce::File())
         return "The bank has no file.";
     updated.programs[static_cast<size_t> (i)].meta.name = n;
-    if (auto e = writeFile (file, toJson (schema, updated)); e.isNotEmpty())
+    if (auto e = writeBankFile (file, toJson (schema, updated), followSymlinks); e.isNotEmpty())
         return e; // nothing renamed
     {
         // The slot and the current program's name change in one scope under `lock`, which a state save also
@@ -1228,6 +1254,7 @@ void PresetManager::restoreSessionInfo (const juce::ValueTree& info)
         ++generation;
         bank = factory;
         userBankFile = juce::File();
+        bankFoundByName = false;
         status = userBank ? BankStatus::Pending : BankStatus::Factory;
         bankReference = userBank ? reference : juce::String();
         bankDisplayName = userBank ? displayName : juce::String();
@@ -1294,6 +1321,7 @@ void PresetManager::resolvePendingBank()
                 bank = std::move (loaded);
                 bank.programs.resize (static_cast<size_t> (bankSize()), makeInitProgram (schema));
                 userBankFile = file;
+                bankFoundByName = true;
                 bankReference.clear();
                 const int slot = index.load (std::memory_order_relaxed);
                 if (! modified.load (std::memory_order_relaxed) && ! detached.load (std::memory_order_relaxed) && slot >= 0
