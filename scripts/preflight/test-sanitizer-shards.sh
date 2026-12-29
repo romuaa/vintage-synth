@@ -152,6 +152,27 @@ run full 2 2; rc=$?
 check "a shard with no test: exit status 1 (got $rc)" test "$rc" -eq 1
 check "a shard with no test: nothing runs" test ! -s "$t/ran"
 check "a shard with no test: says so" grep -q "has no test to run" "$t/out"
+# A failing test must fail its shard (and the run without arguments), with its output shown; the other shard passes.
+dir=$t/failing; mkdir -p "$dir/build"
+printf '#!/bin/sh\necho "output of the failing test"\nexit 3\n' > "$w/bin/failing-test"; chmod +x "$w/bin/failing-test"
+printf 'add_test(one "%s")\nadd_test(two "%s")\nadd_test(three "%s")\n' "$true_bin" "$w/bin/failing-test" "$true_bin" > "$dir/build/CTestTestfile.cmake"
+run full 1 2; rc=$?
+check "a failing test in shard 2: shard 1 passes (got $rc)" test "$rc" -eq 0
+run full 2 2; rc=$?
+check "a failing test in shard 2: shard 2 fails (got $rc)" test "$rc" -ne 0
+check "a failing test in shard 2: its output is shown" grep -q "output of the failing test" "$t/out"
+run full; rc=$?
+check "a failing test: the run without arguments fails (got $rc)" test "$rc" -ne 0
+# ctest adds the setup test of a fixture by itself, so -I would run more than the shard's tests: refused, nothing runs.
+dir=$t/fixture; mkdir -p "$dir/build"
+{
+  printf 'add_test(one "%s")\nadd_test(setup "%s")\nadd_test(three "%s")\n' "$true_bin" "$true_bin" "$true_bin"
+  printf 'set_tests_properties(setup PROPERTIES FIXTURES_SETUP f)\nset_tests_properties(three PROPERTIES FIXTURES_REQUIRED f)\n'
+} > "$dir/build/CTestTestfile.cmake"
+run full 1 2; rc=$?
+check "ctest would run a test of another shard: exit status 1 (got $rc)" test "$rc" -eq 1
+check "ctest would run a test of another shard: nothing runs" test ! -s "$t/ran"
+check "ctest would run a test of another shard: says so" grep -q "would not run exactly the shard's tests" "$t/out"
 for a in "0 2" "3 2" "x 2" "1 x" "1" "1 2 3"; do
   # shellcheck disable=SC2086
   run full $a; rc=$?
