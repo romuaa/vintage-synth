@@ -47,20 +47,34 @@ The next step is the owner's: name what comes next.**
     hits (the unsharded job took 52 to 53 minutes); shard 1 saved the cache, shard 2 did not.
     The commit after `e86173b` changes records only. **Not seen:** a shard with a cold cache
     (estimated at about 22 minutes of build plus 23 to 27 of tests).
-  - **T-10 (B-Side: one cutoff-table build per resonance write instead of three):** built
-    (opus) and reviewed independently (opus: mergeable, 0 must, 1 should, 3 nit; bit-identical
-    over 8,000 random write sequences), on `tasks/t10-cutoff-table-rebuilds`. Open: the
-    orchestrator's gate and the benchmark alone, the records, the pull request.
-  - **T-16 (a save onto a symbolic link replaced the link by a plain file):** rule R37 built
-    (sonnet) on `tasks/t16-save-through-link`, reviewed independently (opus: 0 must, 4 should,
-    5 nit; tests on `review/t16`); the fix round is running.
-  - **T-28 (the space bar types a space in text fields and starts the host elsewhere):** tests
-    on `tasks/t28-space-bar` (sonnet). They found that a mouse click gives button-like controls
-    the keyboard focus, which then take the space bar; the fix is running. Asked of the owner:
-    what the space bar does for a control focused with the Tab key.
-  - **T-4 (the eight Vintage pictures retaken):** done on `tasks/t4-vintage-pictures` (sonnet),
-    rendered off-screen as B-Side's are; the orchestrator looked at all eight. Open: the gate,
-    the records, the pull request.
+  - **T-4, T-10, T-16 and T-28 are on one branch, `tasks/t4-t10-t16-t28`** (the orchestrator's
+    call: one gate and one CI run for four small items; it contains the CI branch above).
+    - **T-4 (the eight Vintage pictures retaken):** an agent (sonnet); rendered off-screen by a
+      hidden test case, as B-Side's are; the orchestrator looked at all eight.
+    - **T-10 (B-Side: one cutoff-table build per resonance write instead of three):** an
+      implementer (opus), one independent review (opus: mergeable, 0 must, 1 should, 3 nit; its
+      own harness: 8,000 random write sequences, 242 million samples, none differing from
+      `main`; its test that pins one build per write is taken). Nothing per sample was added.
+    - **T-16 (a save onto a symbolic link replaced the link by a plain file):** rule R37
+      (`docs/ui/save-design.md`). An implementer (sonnet), one independent review (opus: 0 must,
+      4 should, 5 nit: a bank saved onto a link in the Banks folder was lost to songs, a pipe
+      was replaced through a link), one fix round (sonnet) read by the orchestrator, no second
+      independent review. Found beside it: B-18 (a linked bank loaded by hand is not found by
+      the reopened song).
+    - **T-28 (the space bar types a space in text fields and starts the host elsewhere):** the
+      tests (sonnet) found that a mouse click gave button-like controls the keyboard focus,
+      which then took the space bar. Contract `docs/architecture.md` 9.2.5. Fix round one
+      (sonnet), the first independent review (opus: 2 must, 3 should, 3 nit: Esc no longer
+      closed the Save window after the plugin window lost and regained the system's focus; the
+      Save window reopened after a failed save took the space bar), fix round two (opus: the
+      editor remembers whether the last input was a press or a key), the second independent
+      review (opus: mergeable, 0 must, 0 should, 3 nit; `main` and the branch compared over
+      about 15,800 probe lines: space consumed 409 times on `main`, 0 on the branch outside
+      text fields; Tab order and keys on Tab stops as on `main`). **Not verified: a real host
+      and a real window** (the tests run the framework's own focus, mouse and key code on a
+      window in memory); the owner's trial is added to T-22. **Open with the owner:** what
+      space does on a control reached with Tab (today: it activates it). Left: one hidden test
+      (`[.t28-review2-open]`, a click on the greyed Slot box of the Save window).
 - **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
   a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
   root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.

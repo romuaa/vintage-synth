@@ -351,6 +351,9 @@ only the most general ones. When something new bites, add a row to a dated secti
 is a rule, a line here.
 
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
+- `setMouseClickGrabsKeyboardFocus (false)` covers clicks only: hiding or removing the focused component and `toFront (true)` still give the focus to the first child. Headless tests that compute the focus with a copied rule do not see it; run the framework's own focus code on a peer in memory.
+- `Component::isMouseOver` reads the real pointer of the machine: a test cannot simulate it, and it is false after a touch ends. Do not decide "opened by mouse" with it; remember the last input.
+- A component that toggles "wants keyboard focus" in `focusLost` loses the focus for good when the window loses and regains the system's focus: the peer restores it only to a component that still wants it.
 - Test names are unique across all test executables: the sharded sanitizer job of CI matches tests by name and stops both shards on a name that occurs twice (the local gate is not sharded and does not show it).
 - A self-test whose made-up tests all pass cannot see that a failure is reported: give it one failing case (the shard self-test passed with `|| true` after the test run until the review added one).
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
