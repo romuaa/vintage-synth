@@ -705,6 +705,72 @@ TEST_CASE ("Space bar, JUCE's own focus: a click on a choice of the Save window 
     CHECK (tabStops (*rig.editor).size() == stopsBefore);
 }
 
+/** Ends a control's typed value as Return and Esc do, without a message loop (they do it in a callAsync). */
+struct TypedEntry : ui::BoundComponent
+{
+    static void close (ui::BoundComponent& c) { (c.*(&TypedEntry::closeTypedEntry))(); } // named through this class, as in FlushModals
+};
+
+TEST_CASE ("Space bar, JUCE's own focus: a typed value of a toggle, ended or left by a click, does not leave the focus on the toggle (T-28 review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    std::vector<ui::Toggle*> toggles;
+    for (const auto& [page, part] : allPages()) // the first page with two of them
+    {
+        toggles.clear();
+        showPage (rig, page, part);
+        forEachVisible (*rig.editor, [&toggles] (juce::Component& c) {
+            if (auto* t = dynamic_cast<ui::Toggle*> (&c))
+                toggles.push_back (t);
+        });
+        if (toggles.size() >= 2)
+            break;
+    }
+    REQUIRE (toggles.size() >= 2);
+    auto& toggle = *toggles[0];
+    auto* modals = juce::ModalComponentManager::getInstance();
+    REQUIRE (modals->getNumModalComponents() == 0);
+    toggle.mouseDown (rightClick (toggle));
+    REQUIRE (modals->getNumModalComponents() == 1);
+    modals->getModalComponent (0)->exitModalState (2); // "Type a value..."
+    FlushModals::run();
+    REQUIRE (WindowRig::focused() != nullptr);
+    REQUIRE (isTextField (*WindowRig::focused()));
+
+    SECTION ("ended")
+    {
+        TypedEntry::close (toggle);
+        CHECK (WindowRig::focused() == rig.editor.get());
+        CHECK_FALSE (rig.space());
+    }
+    SECTION ("a click on another toggle")
+    {
+        rig.click (*toggles[1]);
+        CHECK (WindowRig::focused() == rig.editor.get());
+        CHECK_FALSE (rig.space());
+    }
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: the Save window closed after its opener went away, and a click on its background (T-28 review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    showPage (rig, kBrowserPage, 0);
+    auto& browser = rig.editor->getBrowserPage();
+    browser.getActions().saveAs (browser.getSaveAsButton());
+    auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+    REQUIRE (w != nullptr);
+    juce::Component::unfocusAllComponents();
+    rig.clickAt (rig.window->getLocalPoint (w, juce::Point<int> (w->getWidth() / 2, 4))); // the title row
+    CHECK (WindowRig::focused() == w);
+    showPage (rig, 0, 0); // a host's restore can do that: the button that opened the window is hidden
+    CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK (WindowRig::focused() == rig.editor.get());
+    CHECK_FALSE (rig.space());
+}
+
 // ---- Open findings of the review: hidden tags, they fail until the finding is fixed ---------------------------------------------
 
 TEST_CASE ("T-28 review, open: the Save window keeps Esc and Tab when the plugin window loses the focus and gets it back", "[.t28-review-open]")
