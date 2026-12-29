@@ -19,7 +19,7 @@ The next step is the owner's: name what comes next.**
   Browser line and the questions, a song reopened after its slot was overwritten, the wording).
   The owner's answer: "installed ok". **Not done by anyone:** a hands-on install from the
   Windows and Linux zips (T-6), an error window inside a host and a screen reader (T-22, T-7).
-- **Records after publishing (pull request 82):** `README.md`, `docs/installing.md`,
+- **Records after publishing (in pull request 82):** `README.md`, `docs/installing.md`,
   `docs/roadmap.md`, `CHANGELOG.md` (the header; the heading's date is the day of
   publication), `CLAUDE.md`, the skill `add-parameter`, `TODO.md`, `docs/decisions.md`, this
   file. `SECURITY.md` needed no change (it names no version). In `TODO.md` the open bugs were
@@ -27,9 +27,17 @@ The next step is the owner's: name what comes next.**
   T-29 is Done.
 - **Not in 0.10.1** (merged to `main` after `1716755`, under "Unreleased" in the changelog):
   T-27, T-30 and T-20, test and gate code only.
-- **Open with the owner:** what comes next (the features F-1 to F-11 of `TODO.md`, or tasks;
-  recommended T-31, the sanitizer job of `build.yml`); the merge word for pull request 82;
-  the answers for B-3 (host, how programs were changed, what the top bar showed).
+- **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
+  a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
+  root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.
+- **New rule (owner, 2026-12-29; `CLAUDE.md`, "Task list"):** an item's ID is always given
+  with a short description of the item.
+- **Open with the owner:** what comes next: the features of `TODO.md` (F-1 to F-11: B-Side's
+  next step S5, signing and installers, the deferred editor items, and the research on user
+  folders, more effects and an equaliser), or a task; recommended T-31 (split the sanitizer
+  job of `build.yml`, which runs close to its time limit). Also the answers for B-3 (the
+  plugin seemed to stop responding to program changes in a demo): the host, how programs were
+  changed, what the top bar showed.
 - **Kept branches:** `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
 
 **The resume point of 2026-12-11 follows (history: release 0.10.1 as a draft; it is published
