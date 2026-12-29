@@ -1,7 +1,7 @@
 # Downloading and installing
 
 Both plugins are VST3 instruments. Download the zip for your plugin and platform from the
-[releases page](https://github.com/romuaa/vintage-synth/releases) (0.10.0, a public beta). You do not need both plugins.
+[releases page](https://github.com/romuaa/vintage-synth/releases) (0.10.1, a public beta). You do not need both plugins.
 
 | OS | Architectures | Format |
 |---|---|---|
@@ -25,7 +25,7 @@ Both plugins are VST3 instruments. Download the zip for your plugin and platform
 - The Windows ARM64 and Linux ARM64 parts of the merged bundles are experimental: built and
   unit-tested, but not run through pluginval and not tuned.
 - On Linux the plugin needs glibc 2.35 or newer, libfontconfig and libfreetype.
-- Release 0.10.0 was tried by hand on macOS; 0.9.0 in Cubase and Reaper on macOS, Windows 11 and
+- Releases 0.10.0 and 0.10.1 were tried by hand on macOS; 0.9.0 in Cubase and Reaper on macOS, Windows 11 and
   Linux.
 
 How the zips are made and checked: [architecture.md](architecture.md) section 10 and

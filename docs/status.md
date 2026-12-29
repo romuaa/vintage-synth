@@ -4,11 +4,36 @@ Where the project is, what is parked, what comes next, and the history of what w
 The orchestrator keeps this file current; `CLAUDE.md` links here. Read "Where the project is"
 first when resuming.
 
-## Where the project is (2026-12-04) — read this first when resuming
+## Where the project is (2026-12-29) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-11). The draft release `v0.10.1` exists and is checked;
-it is NOT published: no tag `v0.10.1`. The next step is the owner's: install from the zips,
-then publish.**
+**RESUME EXACTLY HERE (written 2026-12-29). Release 0.10.1 is published. Nothing is in flight.
+The next step is the owner's: name what comes next.**
+- **Published.** "Exitium Synths & FX 0.10.1" is public since 2026-12-29 (the owner's
+  "installed ok, publish"; the orchestrator published the draft). Tag `v0.10.1` points at
+  `1716755` (checked with `git ls-remote --tags origin`); seven assets (six zips and
+  `SHA256SUMS.txt`), the ones release run 48657094818 built and the orchestrator verified on
+  2026-12-11. It is the latest release on the host.
+- **The owner's check before publishing (2026-12-29):** both plugins installed from the macOS
+  zips following only each `INSTALL.txt`, then a list of 15 points on what 0.10.1 changed
+  (loading of 0.10.0 songs and files, the Save window, the file dialogs, the factory bank, the
+  Browser line and the questions, a song reopened after its slot was overwritten, the wording).
+  The owner's answer: "installed ok". **Not done by anyone:** a hands-on install from the
+  Windows and Linux zips (T-6), an error window inside a host and a screen reader (T-22, T-7).
+- **Records after publishing (pull request 82):** `README.md`, `docs/installing.md`,
+  `docs/roadmap.md`, `CHANGELOG.md` (the header; the heading's date is the day of
+  publication), `CLAUDE.md`, the skill `add-parameter`, `TODO.md`, `docs/decisions.md`, this
+  file. `SECURITY.md` needed no change (it names no version). In `TODO.md` the open bugs were
+  rechecked against 0.10.1 (B-3 stays open, never reproduced) and the 35 Done items removed;
+  T-29 is Done.
+- **Not in 0.10.1** (merged to `main` after `1716755`, under "Unreleased" in the changelog):
+  T-27, T-30 and T-20, test and gate code only.
+- **Open with the owner:** what comes next (the features F-1 to F-11 of `TODO.md`, or tasks;
+  recommended T-31, the sanitizer job of `build.yml`); the merge word for pull request 82;
+  the answers for B-3 (host, how programs were changed, what the top bar showed).
+- **Kept branches:** `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
+
+**The resume point of 2026-12-11 follows (history: release 0.10.1 as a draft; it is published
+now, see above).**
 - **State at the hand-over to a new session (checked 2026-12-16):** the draft "Exitium Synths
   & FX 0.10.1" is still a draft, no tag `v0.10.1`. Pull requests 83 (T-27, `e7e9e97`) and 84
   (T-30 and T-20, `801afbb`) are merged; `main` is at `801afbb`. **Open: pull request 82

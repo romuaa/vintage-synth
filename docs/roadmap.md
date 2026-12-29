@@ -15,7 +15,7 @@ What is planned next and where the project stands today: [status.md](status.md) 
 | M5 | Chorus, delay and reverb | Done |
 | M6 | Presets, patch banks, 64 factory programs, golden-render regression tests | Done |
 | M7 | Custom UI | Done (M7a–M7f); final category colours and a top-bar redesign deferred |
-| M8 | Hardening and the first release (0.9.0, a public beta: unsigned zips, no installers; signing and installers later) | Done: 0.9.0 published on 2026-11-20; 0.10.0 on 2026-12-04 |
+| M8 | Hardening and the first release (0.9.0, a public beta: unsigned zips, no installers; signing and installers later) | Done: 0.9.0 published on 2026-11-20; 0.10.0 on 2026-12-04; 0.10.1 (bug fixes and the new saving) on 2026-12-29 |
 
 ## Exitium B-Side
 

@@ -39,7 +39,7 @@ never assumed: ask the owner, then record the answer there.
   (MSVC, static runtime), Linux x86_64 and ARM64 (GCC, glibc 2.35 floor).
 - **Identity:** company "Exitium"; Vintage `com.exitium.vintagesynth`, codes `Exit` / `Vsy1`;
   B-Side `com.exitium.bside`, code `Bsy1`. **Never change these after the first release.**
-- **Releases:** 0.9.0 and 0.10.0 are public betas of both plugins; parameter IDs and the state
+- **Releases:** 0.9.0 (Vintage only), 0.10.0 and 0.10.1 are public betas; parameter IDs and the state
   format freeze at 1.0.0. One unsigned zip per plugin and platform, no installers
   (`docs/architecture.md` section 10; skill `release`).
 - **Budget:** 32 voices at 2× oversampling under 15 % of one core at 48 kHz, effects included.

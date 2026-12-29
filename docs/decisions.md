@@ -107,6 +107,18 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Release 0.10.1 published: owner's word and orchestrator's calls (2026-12-29)
+
+Owner's decision: "installed ok, publish" (2026-12-29), after installing both plugins from the
+draft's macOS zips and going through a list of what 0.10.1 changed. The orchestrator published
+the draft; the tag `v0.10.1` points at `1716755`. The orchestrator's calls (review):
+
+- The heading of the `## [0.10.1]` section of `CHANGELOG.md` carries the day of publication
+  (2026-12-29), not the day the draft was built (2026-12-10), as was done for 0.10.0.
+- B-3 stays open against 0.10.1: it was never reproduced and nothing in 0.10.1 was aimed at it.
+- T-22 stays open with a note: the owner's "installed ok" covers the saving on macOS; an error
+  window inside a host and a screen reader were not on the list.
+
 ## Gate checks T-30 and T-20: owner's word and orchestrator's calls (2026-12-13)
 
 Owner's decisions: "take the gate tasks T-30 and T-20" while the features wait for their
