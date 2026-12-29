@@ -70,7 +70,8 @@ working tree by content, so it is safe across branch switches.
 
 Linux and sanitizers in CI: the `linux-x64` row (ubuntu-22.04, GCC) runs everything including
 pluginval and the validator; the `linux-sanitizers` job (ubuntu-24.04, Clang, ASan + UBSan,
-`halt_on_error`) runs the tests without `host_smoke` in every CI tier. A Linux-only manual run:
+`halt_on_error`) runs the tests without `host_smoke` in every CI tier, as two shards,
+`linux-sanitizers (1/2)` and `(2/2)`, each with every second test: read both. A Linux-only manual run:
 `gh workflow run build.yml --ref <branch> -f targets=linux`. The input `tests` (`full`, the default, or
 `smoke`) picks the tier; only a `full` run on the branch tip confirms a merge, and a release run needs `full`.
 
