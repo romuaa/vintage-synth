@@ -251,6 +251,11 @@ if command -v ruby >/dev/null 2>&1; then
     bad << "sanitizer job: the test step has an if:, it must run in every shard" if sc.size == 1 && sc[0].key?("if")
     bad << "sanitizer job: the name #{sj["name"].inspect} does not say shard of #{n}" unless sj["name"] == "linux-sanitizers (${{ matrix.shard }}/#{n})"
     bad << "sanitizer job: timeout-minutes is #{sj["timeout-minutes"].inspect}, expected 60" unless sj["timeout-minutes"] == 60
+    # The job counts: nothing lets a failing shard pass, and the release waits for both shards.
+    bad << "sanitizer job: continue-on-error is set on the job or on a step" if sj.key?("continue-on-error") || sj["steps"].any? { |s| s.key?("continue-on-error") }
+    bad << "the pack job does not need linux-sanitizers" unless Array(y["jobs"]["pack"]["needs"]).include?("linux-sanitizers")
+    cache = sj["steps"].select { |s| s["uses"].to_s.include?("ccache-action") }
+    bad << "sanitizer job: the compiler cache must be saved by shard 1 only (save: ${{ matrix.shard == 1 }})" unless cache.size == 1 && cache[0]["with"].to_h["save"].to_s.delete(" ") == "${{matrix.shard==1}}"
     rt = File.readlines("scripts/ci/run-tests.sh").reject { |l| l.strip.start_with?("#") }.join
     bad << "run-tests.sh: the smoke case must set -LE slow (once) and call check-tiers.sh" unless rt =~ /^\s*smoke\)[^\n]*check-tiers\.sh[^\n]*label=\(-LE slow\)/ && rt.scan(/-LE slow/).size == 1
     bad << "run-tests.sh: the slow case must set -L slow (once)" unless rt =~ /^\s*slow\)[^\n]*label=\(-L slow\)/ && rt.scan(/(^|[ (])-L slow/).size == 1
