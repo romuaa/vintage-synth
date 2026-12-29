@@ -438,8 +438,21 @@ namespace
 class MemoryPeer final : public juce::ComponentPeer
 {
 public:
-    MemoryPeer (juce::Component& c, int windowStyle) : juce::ComponentPeer (c, windowStyle) {}
-    void* getNativeHandle() const override { return nullptr; }
+    MemoryPeer (juce::Component& c, int windowStyle) : juce::ComponentPeer (c, windowStyle)
+    {
+       #if JUCE_LINUX || JUCE_BSD
+        handleOwner.setSize (8, 8);
+        handleOwner.addToDesktop (0);
+       #endif
+    }
+    void* getNativeHandle() const override
+    {
+       #if JUCE_LINUX || JUCE_BSD
+        return handleOwner.getWindowHandle(); // X11 sets the mouse cursor on it: a window id of 0 ends the process
+       #else
+        return nullptr;
+       #endif
+    }
     void setVisible (bool) override {}
     void setTitle (const juce::String&) override {}
     void setBounds (const juce::Rectangle<int>& b, bool) override { area = b; }
@@ -470,6 +483,9 @@ public:
 private:
     void textInputRequired (juce::Point<int>, juce::TextInputTarget&) override {}
     juce::Rectangle<int> area;
+   #if JUCE_LINUX || JUCE_BSD
+    juce::Component handleOwner; // a real window that is never shown
+   #endif
 };
 
 /** The plugin wrapper's window: holds the editor, wants no focus itself. */
