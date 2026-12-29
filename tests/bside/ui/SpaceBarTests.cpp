@@ -721,3 +721,36 @@ TEST_CASE ("B-Side space bar, JUCE's own focus: the Save window by the mouse and
     REQUIRE (rig.frame().isDialogOpen());
     CHECK (WindowRig::focused() == tabStops (*rig.frame().getDialog()).front());
 }
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: Esc and Tab in the table text are the text's, behind an open Save window the window's (T-28 second review)", "[bside-ui][space]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    const juce::KeyPress esc (juce::KeyPress::escapeKey), tab (juce::KeyPress::tabKey);
+    showPage (rig, kTablePage, 0);
+    auto& code = rig.editor->getTablePage (0).getTextEditor().getCodeEditor();
+    const auto text = [&code] { return code.getDocument().getAllContent(); };
+    const auto before = text();
+    for (const bool escape : { true, false })
+    {
+        rig.click (rig.editor->getBar().getSaveButton());
+        REQUIRE (rig.frame().isDialogOpen());
+        code.grabKeyboardFocus();
+        REQUIRE (WindowRig::focused() == &code);
+        CHECK (rig.key (escape ? esc : tab));
+        CHECK (rig.frame().isDialogOpen() != escape);
+        CHECK (text() == before);
+        if (! escape)
+        {
+            CHECK (rig.frame().getDialog()->isParentOf (WindowRig::focused()));
+            CHECK (rig.key (esc));
+        }
+        CHECK_FALSE (rig.frame().isDialogOpen());
+    }
+    code.grabKeyboardFocus();
+    CHECK (rig.key (tab)); // types spaces, as before
+    CHECK (WindowRig::focused() == &code);
+    CHECK (text() != before);
+    CHECK (rig.key (esc)); // leaves the text
+    CHECK (WindowRig::focused() != &code);
+}

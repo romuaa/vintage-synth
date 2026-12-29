@@ -1144,3 +1144,150 @@ TEST_CASE ("Space bar, JUCE's own focus: a click on an empty area ends the searc
         CHECK (w.part() == 0);
     }
 }
+
+// ---- Second review: the frame's key watch, a failed save whose error window takes the focus, lifetimes --------------------------
+
+TEST_CASE ("Space bar, JUCE's own focus: a key nothing uses comes back to the host from every Tab stop (T-28 second review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    int asked = 0;
+    for (const auto& state : allStates())
+    {
+        state.enter (rig);
+        juce::Component* container = rig.editor.get();
+        if (auto* dialog = rig.frame().getDialog())
+            container = dialog;
+        for (auto* stop : tabStops (*container))
+        {
+            stop->grabKeyboardFocus();
+            REQUIRE (WindowRig::focused() == stop);
+            INFO (state.name << ": " << describe (*stop));
+            const auto before = snapshot (rig);
+            CHECK_FALSE (rig.key (juce::KeyPress (juce::KeyPress::F5Key)));
+            if (! isTextField (*stop))
+                CHECK_FALSE (rig.key (juce::KeyPress ('a', juce::ModifierKeys(), 'a')));
+            CHECK (snapshot (rig) == before);
+            CHECK (WindowRig::focused() == stop);
+            ++asked;
+        }
+    }
+    CHECK (asked > 300);
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: a failed save whose error window takes the system's focus leaves Esc and Tab to the window opened again (T-28 second review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& save = rig.editor->getBar().getSaveButton();
+    auto& actions = rig.editor->getBar().getActions();
+    const auto taken = rig.temp.dir.getChildFile ("Taken.vsprog");
+    REQUIRE (taken.createDirectory()); // the file cannot be written: a folder has its name
+    actions.setFileSource ([taken] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> chosen) { chosen (taken); });
+    for (const bool lostBefore : { true, false }) // the plugin window hears of it before or after the Save window opens again
+        for (const bool byKey : { false, true })
+            for (const bool escape : { true, false })
+            {
+                INFO ("lost before: " << lostBefore << ", by key: " << byKey << ", then " << (escape ? "Esc" : "Tab"));
+                actions.setErrorHandler ([&rig, lostBefore] (const juce::String&) {
+                    if (lostBefore)
+                        rig.setWindowFocus (false);
+                });
+                if (byKey)
+                    rig.returnKeyOn (save, save.onClick);
+                else
+                    rig.click (save);
+                auto& first = rig.saveWindow();
+                REQUIRE (first.choosePlace (m::SavePlace::ProgramFile));
+                first.setNameText ("Taken");
+                if (byKey)
+                    rig.returnKeyOn (first.getSaveButton(), first.getSaveButton().onClick);
+                else
+                    rig.click (first.getSaveButton());
+                if (! lostBefore)
+                    rig.setWindowFocus (false);
+                rig.setWindowFocus (true); // the error window is answered
+                auto& again = rig.saveWindow();
+                CHECK (again.nameText() == "Taken");
+                if (! byKey)
+                    CHECK_FALSE (rig.space());
+                if (escape)
+                {
+                    CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+                    CHECK_FALSE (rig.frame().isDialogOpen());
+                }
+                else
+                {
+                    CHECK (rig.key (juce::KeyPress (juce::KeyPress::tabKey)));
+                    CHECK (again.isParentOf (WindowRig::focused()));
+                }
+                rig.closeSaveWindow();
+            }
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: Esc in a popup menu over the Save window closes the menu only (T-28 second review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& w = rig.openSaveWindow();
+    for (juce::Component* focus : { static_cast<juce::Component*> (&w.getCancelButton()), static_cast<juce::Component*> (rig.editor.get()) })
+    {
+        focus->grabKeyboardFocus();
+        juce::PopupMenu menu;
+        menu.addItem (1, "A1");
+        int result = -1;
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (w.getCancelButton()), [&result] (int r) { result = r; });
+        REQUIRE (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 1);
+        CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+        FlushModals::run();
+        CHECK (result == 0);
+        CHECK (rig.frame().isDialogOpen());
+    }
+    rig.editor->grabKeyboardFocus();
+    CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK_FALSE (rig.frame().isDialogOpen());
+}
+
+// Says nothing by itself: the sanitizer builds read it (a listener that outlives what it listens to, or the reverse).
+TEST_CASE ("Space bar, JUCE's own focus: the editor goes with the Save window open, closed from its own key or never opened (T-28 second review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    const juce::KeyPress esc (juce::KeyPress::escapeKey), tab (juce::KeyPress::tabKey);
+    for (int how = 0; how < 5; ++how)
+    {
+        WindowRig rig;
+        if (how > 0)
+        {
+            auto& w = rig.openSaveWindow();
+            if (how == 2) // the redirect closes it, from a listener of the editor
+            {
+                rig.editor->grabKeyboardFocus();
+                CHECK (rig.key (esc));
+            }
+            if (how == 3) // its own keyPressed closes it; then another one
+            {
+                ui::focusSurface (w);
+                CHECK (rig.key (esc));
+                rig.openSaveWindow();
+            }
+            if (how == 4) // places made again, one of the old ones had the focus
+            {
+                w.chooseWhat (m::SaveWhat::Tone);
+                CHECK (rig.key (tab));
+            }
+        }
+        // The editor leaves its window and comes back; then it is closed and another one opens in the same window.
+        rig.window->removeChildComponent (rig.editor.get());
+        rig.window->addAndMakeVisible (*rig.editor);
+        rig.editor->grabKeyboardFocus();
+        rig.key (tab);
+        rig.window->removeAllChildren();
+        rig.editor.reset();
+        rig.key (tab);
+        rig.open();
+        rig.window->addAndMakeVisible (*rig.editor);
+        rig.editor->grabKeyboardFocus();
+        CHECK (rig.key (tab));
+        CHECK_FALSE (rig.key (esc));
+    }
+}
