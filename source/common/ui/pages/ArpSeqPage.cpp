@@ -1,10 +1,10 @@
 #include "common/ui/pages/ArpSeqPage.h"
 
-#include "common/ui/ClickFocus.h"
 #include "common/engine/KeyRouter.h"
 #include "common/params/GlobalParams.h"
 #include "common/params/ParamFactory.h"
 #include "common/shell/ShellSupport.h" // detail::partSelected: the processor's own rule
+#include "common/ui/ClickFocus.h"
 
 #include <algorithm>
 
@@ -375,10 +375,8 @@ void ArpSeqPage::rebuildIcons()
 void ArpSeqPage::applyView()
 {
     const bool arpView = view == 0;
-    for (juce::Component* going : { static_cast<juce::Component*> (&patternPanel), static_cast<juce::Component*> (&previewPanel),
-                                    static_cast<juce::Component*> (&stepsPanel), static_cast<juce::Component*> (&length) })
-        if ((going == &stepsPanel || going == &length) == arpView && going->hasKeyboardFocus (true))
-            focusSurfaceOf (*going); // as in EditorFrame::showPage
+    // What is hidden here may have the focus. JUCE then gives it to the first control of the page (the mode switch) or, for
+    // `length`, of its panel (the rate switch): neither uses the space bar, so no hand-over as in EditorFrame::showPage.
     patternPanel.setVisible (arpView);
     previewPanel.setVisible (arpView);
     stepsPanel.setVisible (! arpView);

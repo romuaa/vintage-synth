@@ -473,12 +473,14 @@ public:
     bool setAlwaysOnTop (bool) override { return true; }
     void toFront (bool) override {}
     void toBehind (juce::ComponentPeer*) override {}
-    bool isFocused() const override { return true; }
+    bool isFocused() const override { return hasSystemFocus; }
     void grabFocus() override {}
     void repaint (const juce::Rectangle<int>&) override {}
     void performAnyPendingRepaintsNow() override {}
     void setAlpha (float) override {}
     juce::StringArray getAvailableRenderingEngines() override { return { "None" }; }
+
+    bool hasSystemFocus = true;
 
 private:
     void textInputRequired (juce::Point<int>, juce::TextInputTarget&) override {}
@@ -536,10 +538,52 @@ struct WindowRig : SpaceRig
         juce::PopupMenu::dismissAllActiveMenus();
         FlushModals::run();
     }
+    void setWindowFocus (bool hasIt)
+    {
+        auto* peer = dynamic_cast<MemoryPeer*> (window->getPeer());
+        REQUIRE (peer != nullptr);
+        peer->hasSystemFocus = hasIt;
+        if (hasIt)
+            peer->handleFocusGain();
+        else
+            peer->handleFocusLoss();
+    }
     void loseAndRegainWindowFocus()
     {
-        window->getPeer()->handleFocusLoss();
-        window->getPeer()->handleFocusGain();
+        setWindowFocus (false);
+        setWindowFocus (true);
+    }
+    /** Hovers, presses and lets go with a finger or a pen; false: this system has no such pointer. */
+    bool tapWith (juce::MouseInputSource::InputSourceType type, juce::Component& c)
+    {
+        const auto where = pointOf (c).toFloat();
+        for (const bool down : { false, true, false })
+        {
+            time += 1000;
+            window->getPeer()->handleMouseEvent (type, where, down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(),
+                                                 0.0f, 0.0f, time);
+        }
+        const auto& desktop = juce::Desktop::getInstance();
+        for (int i = 0; i < desktop.getNumMouseSources(); ++i)
+            if (desktop.getMouseSource (i)->getType() == type)
+                return true;
+        return false;
+    }
+    /** Return on a focused button or in the name field. JUCE posts the action as a message; there is no message loop here, so
+        `action` stands for its arrival. */
+    void returnKeyOn (juce::Component& c, const std::function<void()>& action)
+    {
+        c.grabKeyboardFocus();
+        REQUIRE (focused() == &c);
+        CHECK (key (juce::KeyPress (juce::KeyPress::returnKey)));
+        REQUIRE (action != nullptr);
+        action();
+    }
+    ui::SaveWindow& saveWindow()
+    {
+        auto* w = dynamic_cast<ui::SaveWindow*> (frame().getDialog());
+        REQUIRE (w != nullptr);
+        return *w;
     }
     juce::Point<int> pointOf (juce::Component& c) const { return window->getLocalPoint (&c, c.getLocalBounds().getCentre()); }
     void click (juce::Component& c)
@@ -771,9 +815,7 @@ TEST_CASE ("Space bar, JUCE's own focus: the Save window closed after its opener
     CHECK_FALSE (rig.space());
 }
 
-// ---- Open findings of the review: hidden tags, they fail until the finding is fixed ---------------------------------------------
-
-TEST_CASE ("T-28 review, open: the Save window keeps Esc and Tab when the plugin window loses the focus and gets it back", "[.t28-review-open]")
+TEST_CASE ("Space bar, JUCE's own focus: the Save window keeps Esc and Tab when the plugin window loses the focus and gets it back (T-28 review)", "[ui][space]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     WindowRig rig;
@@ -786,7 +828,7 @@ TEST_CASE ("T-28 review, open: the Save window keeps Esc and Tab when the plugin
     CHECK_FALSE (rig.frame().isDialogOpen());
 }
 
-TEST_CASE ("T-28 review, open: the Save window opened again after a failed save (R29) leaves the space bar to the host", "[.t28-review-open]")
+TEST_CASE ("Space bar, JUCE's own focus: the Save window opened again after a failed save (R29) leaves the space bar to the host (T-28 review)", "[ui][space]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     WindowRig rig;
@@ -812,7 +854,7 @@ TEST_CASE ("T-28 review, open: the Save window opened again after a failed save 
     CHECK_FALSE (rig.space());
 }
 
-TEST_CASE ("T-28 review, open: a click on the empty part of the page rail ends a typed value, as on main", "[.t28-review-open]")
+TEST_CASE ("Space bar, JUCE's own focus: a click on the empty part of the page rail ends a typed value (T-28 review)", "[ui][space]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     WindowRig rig;
@@ -829,4 +871,276 @@ TEST_CASE ("T-28 review, open: a click on the empty part of the page rail ends a
     REQUIRE (empty.x >= 0);
     rig.clickAt (empty);
     CHECK (WindowRig::focused() != field);
+}
+
+// ---- The Save window, the plugin window's focus and what opened it ---------------------------------------------------------------
+
+TEST_CASE ("Space bar, JUCE's own focus: Esc and Tab are the open Save window's wherever the system's focus comes back to (T-28)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    const juce::KeyPress esc (juce::KeyPress::escapeKey), tab (juce::KeyPress::tabKey);
+    const juce::KeyPress backTab (juce::KeyPress::tabKey, juce::ModifierKeys (juce::ModifierKeys::shiftModifier), 0);
+    const auto stopsBefore = tabStops (*rig.editor).size();
+    // Tab in both directions stays in the window; then Esc closes it.
+    const auto requireTabAndEsc = [&] (ui::SaveWindow& w) {
+        INFO ("focused " << WindowRig::focusName());
+        for (const auto& k : { tab, tab, backTab, backTab, backTab })
+        {
+            CHECK (rig.key (k));
+            REQUIRE (WindowRig::focused() != nullptr);
+            CHECK (w.isParentOf (WindowRig::focused()));
+        }
+        CHECK_FALSE (w.getWantsKeyboardFocus()); // no Tab stop
+        CHECK (rig.key (esc));
+        CHECK_FALSE (rig.frame().isDialogOpen());
+        CHECK (tabStops (*rig.editor).size() == stopsBefore);
+    };
+
+    SECTION ("a control of the window had it")
+    {
+        auto& w = rig.openSaveWindow();
+        for (auto* c : tabStops (w))
+        {
+            c->grabKeyboardFocus();
+            rig.loseAndRegainWindowFocus();
+            CHECK (WindowRig::focused() == c);
+        }
+        requireTabAndEsc (w);
+    }
+    SECTION ("the window itself had it, and Tab follows")
+    {
+        auto& w = rig.openSaveWindow();
+        ui::focusSurface (w);
+        rig.loseAndRegainWindowFocus();
+        CHECK (WindowRig::focused() == &w);
+        CHECK_FALSE (rig.space());
+        requireTabAndEsc (w);
+    }
+    SECTION ("the window stops being a Tab stop however the focus moves on inside it")
+    {
+        auto& w = rig.openSaveWindow();
+        const std::vector<std::function<void()>> ways { [&] { rig.click (w.getNameField()); }, [&] { rig.key (tab); }, [&] { w.getCancelButton().grabKeyboardFocus(); } };
+        for (const auto& moveOn : ways)
+        {
+            ui::focusSurface (w);
+            REQUIRE (w.getWantsKeyboardFocus());
+            moveOn();
+            CHECK (w.isParentOf (WindowRig::focused()));
+            CHECK_FALSE (w.getWantsKeyboardFocus());
+        }
+        requireTabAndEsc (w);
+    }
+    SECTION ("another window of the plugin takes it, before or after the plugin window hears that it lost it")
+    {
+        juce::TextButton inOther ("OK"); // a question or an error window
+        inOther.setSize (100, 40);
+        MemoryWindow other (inOther);
+        auto& w = rig.openSaveWindow();
+        for (const bool lossFirst : { true, false })
+        {
+            ui::focusSurface (w);
+            if (lossFirst)
+                rig.setWindowFocus (false);
+            inOther.grabKeyboardFocus();
+            REQUIRE (WindowRig::focused() == &inOther);
+            if (! lossFirst)
+                rig.setWindowFocus (false);
+            CHECK (w.getWantsKeyboardFocus());
+            rig.setWindowFocus (true);
+            CHECK (WindowRig::focused() == &w);
+        }
+        requireTabAndEsc (w);
+    }
+    SECTION ("the window was opened by a press while the plugin window was without it")
+    {
+        rig.setWindowFocus (false);
+        rig.click (rig.editor->getBar().getSaveButton());
+        auto& w = rig.saveWindow();
+        CHECK_FALSE (w.hasKeyboardFocus (true));
+        CHECK_FALSE (w.getWantsKeyboardFocus()); // it did not get it: no Tab stop is left behind
+        rig.setWindowFocus (true);
+        CHECK_FALSE (rig.space());
+        SECTION ("Tab") { requireTabAndEsc (w); }
+        SECTION ("Esc")
+        {
+            CHECK (rig.key (esc));
+            CHECK_FALSE (rig.frame().isDialogOpen());
+        }
+    }
+    SECTION ("a control behind the window has it")
+    {
+        auto& w = rig.openSaveWindow();
+        rig.byId ("master.volume").grabKeyboardFocus();
+        REQUIRE_FALSE (w.hasKeyboardFocus (true));
+        requireTabAndEsc (w);
+    }
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: what has the focus in the Save window depends on the input that opened it (T-28)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& save = rig.editor->getBar().getSaveButton();
+    // What the last mouse event was over. (Component::isMouseOver asks for the position of the real pointer.)
+    const auto underPointer = [] { return juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse(); };
+    const auto requireByPress = [&rig] {
+        auto& w = rig.saveWindow();
+        INFO ("focused " << WindowRig::focusName());
+        CHECK (WindowRig::focused() == &w);
+        CHECK_FALSE (rig.space());
+    };
+    const auto requireByKey = [&rig] {
+        auto& w = rig.saveWindow();
+        INFO ("focused " << WindowRig::focusName());
+        CHECK (WindowRig::focused() == tabStops (w).front());
+        CHECK (WindowRig::focused() == &w.getWhatButton (m::SaveWhat::Program));
+    };
+
+    SECTION ("the mouse")
+    {
+        rig.click (save);
+        requireByPress();
+    }
+    SECTION ("the mouse, which has moved away when the window opens")
+    {
+        rig.pressAndLeave (rig.pointOf (save));
+        REQUIRE (underPointer() != &save);
+        rig.openSaveWindow();
+        requireByPress();
+    }
+    SECTION ("a pen, and a finger where the system has touch")
+    {
+        using Type = juce::MouseInputSource::InputSourceType;
+        for (const auto type : { Type::pen, Type::touch })
+        {
+            rig.key (juce::KeyPress (juce::KeyPress::rightKey)); // the last input before it is a key
+            if (! rig.tapWith (type, save))
+            {
+                CHECK (type == Type::touch); // JUCE makes no touch source here (macOS)
+                continue;
+            }
+            requireByPress();
+            rig.closeSaveWindow();
+        }
+    }
+    SECTION ("Return, with the pointer resting on the button, after a click on something else")
+    {
+        rig.click (rig.byId ("ui.part"));
+        rig.mouse (rig.pointOf (save).toFloat(), false);
+        REQUIRE (underPointer() == &save);
+        rig.returnKeyOn (save, save.onClick);
+        requireByKey();
+    }
+    SECTION ("by turns")
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            rig.click (save);
+            requireByPress();
+            CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+            CHECK (WindowRig::focused() == &save); // the focus is back on the button
+            rig.returnKeyOn (save, save.onClick);
+            requireByKey();
+            CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+        }
+    }
+    SECTION ("the Browser's button, and no input at all")
+    {
+        showPage (rig, kBrowserPage, 0);
+        auto& saveAs = rig.editor->getBrowserPage().getSaveAsButton();
+        rig.openSaveWindow(); // as a screen reader's press does
+        requireByKey();
+        rig.closeSaveWindow();
+        rig.click (saveAs);
+        requireByPress();
+        rig.closeSaveWindow();
+        rig.click (rig.editor->getBrowserPage().getSearchBox()); // the last input before Return is a press
+        rig.returnKeyOn (saveAs, saveAs.onClick);
+        requireByKey();
+    }
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: the Save window opened again (R29) follows the input that saved (T-28)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& save = rig.editor->getBar().getSaveButton();
+    auto& actions = rig.editor->getBar().getActions();
+    int errors = 0;
+    actions.setErrorHandler ([&errors] (const juce::String&) { ++errors; });
+    const auto taken = rig.temp.dir.getChildFile ("Taken.vsprog");
+    REQUIRE (taken.createDirectory()); // the file cannot be written: a folder has its name
+    actions.setFileSource ([taken] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> chosen) { chosen (taken); });
+    for (const bool openedByKey : { false, true })
+        for (const juce::String how : { "click", "Return in the name field", "Return on Save" })
+        {
+            INFO ("opened by " << (openedByKey ? "Return" : "a click") << ", saved by " << how);
+            if (openedByKey)
+                rig.returnKeyOn (save, save.onClick);
+            else
+                rig.click (save);
+            auto& first = rig.saveWindow();
+            REQUIRE (first.choosePlace (m::SavePlace::ProgramFile));
+            first.setNameText ("Taken");
+            const int before = errors;
+            if (how == "click")
+                rig.click (first.getSaveButton());
+            else if (how == "Return on Save")
+                rig.returnKeyOn (first.getSaveButton(), first.getSaveButton().onClick);
+            else
+                rig.returnKeyOn (first.getNameField(), first.getNameField().onReturnKey);
+            REQUIRE (errors == before + 1);
+            auto& again = rig.saveWindow();
+            INFO ("focused " << WindowRig::focusName());
+            CHECK (again.nameText() == "Taken");
+            if (how == "click")
+            {
+                CHECK (WindowRig::focused() == &again);
+                CHECK_FALSE (rig.space());
+            }
+            else
+                CHECK (WindowRig::focused() == tabStops (again).front());
+            rig.closeSaveWindow();
+        }
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: a click on an empty area ends the search and the typing in the name field where it always did (T-28)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& rail = rig.frame().getRail();
+    juce::Point<int> empty (-1, -1); // of the rail
+    for (int y = 1; y < rig.editor->getHeight() && empty.x < 0; y += 4)
+        if (rig.editor->getComponentAt (juce::Point<int> (20, y)) == &rail)
+            empty = { 20, y };
+    REQUIRE (empty.x >= 0);
+
+    SECTION ("the rail: the search")
+    {
+        showPage (rig, kBrowserPage, 0);
+        rig.click (rig.editor->getBrowserPage().getSearchBox());
+        REQUIRE (isTextField (*WindowRig::focused()));
+        rig.clickAt (empty);
+        CHECK (WindowRig::focused() == rig.editor.get());
+        CHECK_FALSE (rig.space());
+    }
+    SECTION ("the rail: a page button reached with Tab keeps the focus")
+    {
+        auto& button = rig.byId ("page.sound");
+        button.grabKeyboardFocus();
+        rig.clickAt (empty);
+        CHECK (WindowRig::focused() == &button);
+    }
+    SECTION ("the Save window: its part switch while it is disabled, and its background")
+    {
+        auto& w = rig.openSaveWindow();
+        REQUIRE_FALSE (w.getPartSwitch().isEnabled());
+        rig.click (w.getNameField());
+        rig.clickAt (rig.window->getLocalPoint (&w, juce::Point<int> (w.getWidth() / 2, 4))); // the title row
+        CHECK (WindowRig::focused() == &w.getNameField());
+        rig.click (w.getPartSwitch());
+        CHECK (WindowRig::focused() == &w);
+        CHECK (w.part() == 0);
+    }
 }

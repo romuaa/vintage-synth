@@ -188,6 +188,8 @@ void PageRail::resized()
     }
 }
 
+void PageRail::mouseDown (const juce::MouseEvent&) { focusSurfaceUnlessInside (*this); }
+
 void PageRail::paint (juce::Graphics& g)
 {
     g.fillAll (colour (Tok::BgWindow));

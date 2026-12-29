@@ -674,3 +674,50 @@ TEST_CASE ("B-Side space bar, JUCE's own focus: a button of the table text that 
     rig.click (table.getMistakeList());
     CHECK (WindowRig::focused() == &table.getCodeEditor());
 }
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: a click on the empty part of the Filter page and of the page rail ends a typed value (T-28)", "[bside-ui][space]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    for (const auto& [page, part] : { std::pair<int, int> { 1, 0 }, std::pair<int, int> { 1, 1 } })
+    {
+        showPage (rig, page, part);
+        for (juce::Component* area : { rig.frame().currentPageComponent(), static_cast<juce::Component*> (&rig.frame().getRail()) })
+        {
+            juce::Point<int> empty (-1, -1);
+            for (int y = 1; y < rig.editor->getHeight() && empty.x < 0; y += 4)
+                for (int x = 1; x < rig.editor->getWidth() && empty.x < 0; x += 4)
+                    if (rig.editor->getComponentAt (juce::Point<int> (x, y)) == area)
+                        empty = { x, y };
+            INFO (describe (*area));
+            REQUIRE (empty.x >= 0);
+            rig.byId ("master.volume").grabKeyboardFocus();
+            CHECK (rig.key (juce::KeyPress (juce::KeyPress::returnKey)));
+            REQUIRE (WindowRig::focused() != nullptr);
+            REQUIRE (isTextField (*WindowRig::focused()));
+            rig.clickAt (empty);
+            CHECK (WindowRig::focused() == rig.editor.get());
+            CHECK_FALSE (rig.space());
+        }
+    }
+}
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: the Save window by the mouse and by Return, Esc after the plugin window's focus came back (T-28)", "[bside-ui][space]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& save = rig.editor->getBar().getSaveButton();
+    rig.click (save);
+    REQUIRE (rig.frame().isDialogOpen());
+    CHECK (WindowRig::focused() == rig.frame().getDialog());
+    CHECK_FALSE (rig.space());
+    rig.loseAndRegainWindowFocus();
+    CHECK (WindowRig::focused() == rig.frame().getDialog());
+    CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK (WindowRig::focused() == &save);
+    CHECK (rig.key (juce::KeyPress (juce::KeyPress::returnKey))); // JUCE posts the click; there is no message loop here
+    save.onClick();
+    REQUIRE (rig.frame().isDialogOpen());
+    CHECK (WindowRig::focused() == tabStops (*rig.frame().getDialog()).front());
+}

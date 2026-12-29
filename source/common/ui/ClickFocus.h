@@ -10,13 +10,17 @@
 namespace vs::ui
 {
 /** Gives the focus to `surface` itself: something that does not use the space bar (the editor, the output popover, a
-    dialog). A dialog does not want the focus for Tab's sake, so it wants it from here on; it gives that up in focusLost(). */
+    dialog). A dialog does not want the focus for Tab's sake, so it wants it from here on, if it got it; it gives that up in
+    focusLost(). (It does not get it while the plugin window is without the system's focus.) */
 inline void focusSurface (juce::Component& surface)
 {
     if (! surface.isShowing())
         return;
+    const bool wantedIt = surface.getWantsKeyboardFocus();
     surface.setWantsKeyboardFocus (true);
     surface.grabKeyboardFocus();
+    if (! wantedIt && ! surface.hasKeyboardFocus (false))
+        surface.setWantsKeyboardFocus (false);
 }
 
 /** focusSurface() on the nearest parent of `c` that takes the focus (the popover, the editor) or keeps it inside (a dialog). */
@@ -28,5 +32,14 @@ inline void focusSurfaceOf (juce::Component& c)
             focusSurface (*p);
             return;
         }
+}
+
+/** For mouseDown of an empty area whose first control uses the space bar (the page rail). JUCE offers a click there to that
+    control, which refuses it, so an open text field elsewhere would stay open. As with every other empty area, the focus
+    stays where it is when it is inside the area. */
+inline void focusSurfaceUnlessInside (juce::Component& area)
+{
+    if (! area.hasKeyboardFocus (true))
+        focusSurfaceOf (area);
 }
 } // namespace vs::ui

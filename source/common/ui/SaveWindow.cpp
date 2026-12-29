@@ -1,7 +1,7 @@
 #include "common/ui/SaveWindow.h"
 
-#include "common/ui/ClickFocus.h"
 #include "common/presets/PresetBar.h"
+#include "common/ui/ClickFocus.h"
 #include "common/ui/frame/EditorFrame.h"
 #include "common/ui/pages/BrowserPage.h"
 
@@ -192,9 +192,9 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
+        focusSurfaceOf (*this); // also while it is disabled: a click on it ends the typing in the name field
         if (! isEnabled())
             return;
-        focusSurfaceOf (*this);
         set (e.x * names.size() / juce::jmax (1, getWidth()), true);
     }
     bool keyPressed (const juce::KeyPress& k) override
@@ -734,12 +734,19 @@ void SaveWindow::mouseDown (const juce::MouseEvent&)
         focusSurface (*this);
 }
 
-void SaveWindow::focusLost (FocusChangeType) { setWantsKeyboardFocus (false); }
+void SaveWindow::focusLost (FocusChangeType)
+{
+    // focusSurface made the window want the focus. It stops wanting it when the focus moves on inside the plugin window, so
+    // it is no Tab stop. When the plugin window itself loses the system's focus (nothing of ours has it then, or something in
+    // another window of ours) it keeps wanting it: JUCE gives the focus back only to a component that does.
+    if (const auto* now = getCurrentlyFocusedComponent(); now != nullptr && now->getTopLevelComponent() == getTopLevelComponent())
+        setWantsKeyboardFocus (false);
+}
 
 bool SaveWindow::keyPressed (const juce::KeyPress& k)
 {
-    // Tab from the window itself (focusSurface) goes into it, not on to what is behind it.
-    if (k.getKeyCode() == juce::KeyPress::tabKey && hasKeyboardFocus (false))
+    // Tab from the window itself (focusSurface), or from behind it (EditorFrame::keySeen), goes into it.
+    if (k.getKeyCode() == juce::KeyPress::tabKey && (hasKeyboardFocus (false) || ! hasKeyboardFocus (true)))
         if (auto traverser = createKeyboardFocusTraverser())
             if (const auto inside = traverser->getAllComponents (this); ! inside.empty())
             {
