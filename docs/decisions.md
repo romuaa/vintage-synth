@@ -107,6 +107,30 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## After release 0.10.1: the order of work (owner's decisions, 2026-12-29)
+
+Owner: "The CI problems needs to be fixed first"; then "implement / fix all tasks. Ask, when
+needed", meaning every open task the agents can do, not the ones only the owner can do. The
+owner's "Start on all features. Also the deferred ones" was followed at once by "stop": no
+feature is started until the owner says so again. The orchestrator's calls (review):
+
+- T-31 (the sanitizer job of the build workflow near its time limit) is solved by two shards
+  that each build the test binaries and run every second test, not by one build job that
+  hands its binaries to two test jobs: the sanitizer binaries are large, a hand-over adds an
+  upload and a download per run, and the duplicated build is cheap with a warm compiler cache.
+  Cost: with a cold cache both shards build in full (about 22 minutes each).
+- T-31 and T-19 (the bundle merge check covers only the last plugin) share one branch and one
+  CI run: both change the workflow's scripts.
+- T-16 (a save onto a symbolic link replaces the link by a plain file): the save writes
+  through the link where the plugin reads through links (a file picked in a dialog) and is
+  refused where the plugin refuses to read a link (a bank file found by name in the banks
+  folder); rule R37 of `docs/ui/save-design.md`. Why: a user who links a file elsewhere
+  expects the linked file to change, as editors do; refusing by name keeps the banks folder's
+  existing protection.
+- T-28 (the space bar types a space in text fields and starts the host elsewhere): tests
+  only in this step; a place where the editors behave differently becomes a hidden test and
+  a finding for the owner, not a silent change.
+
 ## Item IDs are always described (owner decision, 2026-12-29)
 
 Owner: when a feature, a bug or a task is mentioned by its ID, a short description of the item
