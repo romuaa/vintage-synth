@@ -1291,3 +1291,23 @@ TEST_CASE ("Space bar, JUCE's own focus: the editor goes with the Save window op
         CHECK_FALSE (rig.key (esc));
     }
 }
+
+TEST_CASE ("Space bar, JUCE's own focus: Tab goes to the first and Shift+Tab to the last place of the Save window, from the window and from behind it (T-28 second review)", "[ui][space]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& w = rig.openSaveWindow();
+    const auto inside = tabStops (w);
+    REQUIRE (inside.size() > 2);
+    for (const bool fromBehind : { false, true })
+        for (const bool backwards : { false, true })
+        {
+            INFO ("from behind: " << fromBehind << ", backwards: " << backwards);
+            if (fromBehind)
+                rig.editor->grabKeyboardFocus();
+            else
+                ui::focusSurface (w);
+            CHECK (rig.key (juce::KeyPress (juce::KeyPress::tabKey, juce::ModifierKeys (backwards ? juce::ModifierKeys::shiftModifier : 0), 0)));
+            CHECK (WindowRig::focused() == (backwards ? inside.back() : inside.front()));
+        }
+}

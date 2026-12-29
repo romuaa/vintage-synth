@@ -754,3 +754,28 @@ TEST_CASE ("B-Side space bar, JUCE's own focus: Esc and Tab in the table text ar
     CHECK (rig.key (esc)); // leaves the text
     CHECK (WindowRig::focused() != &code);
 }
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: a click on the empty part of the Filter page leaves the focus on a control of the page (T-28 second review)", "[bside-ui][space]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    showPage (rig, 1, 0);
+    auto* page = rig.frame().currentPageComponent();
+    REQUIRE (page != nullptr);
+    juce::Point<int> empty (-1, -1);
+    for (int y = 1; y < rig.editor->getHeight() && empty.x < 0; y += 4)
+        for (int x = 1; x < rig.editor->getWidth() && empty.x < 0; x += 4)
+            if (rig.editor->getComponentAt (juce::Point<int> (x, y)) == page)
+                empty = { x, y };
+    REQUIRE (empty.x >= 0);
+    int kept = 0;
+    for (auto* stop : tabStops (*page))
+    {
+        stop->grabKeyboardFocus();
+        rig.clickAt (empty);
+        INFO (describe (*stop));
+        CHECK (WindowRig::focused() == stop);
+        ++kept;
+    }
+    CHECK (kept > 3);
+}
