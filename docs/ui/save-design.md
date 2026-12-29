@@ -399,6 +399,26 @@ for the owner's review; `docs/decisions.md`)
   file..." in a user bank holds the file's sound linked to the slot as unchanged; it now
   reopens marked changed, which is what R10 says.
 
+**Added on 2026-12-29 (task T-16, orchestrator's call, for the owner's review)**
+
+- **R37.** A save never replaces a symbolic link by a plain file.
+  (a) Where the plugin reads a place through links (a file the user picked in a file dialog:
+  program files, tone files, bank files chosen by path, also the bank shown after such a choice),
+  a save onto a link writes the file the link points to; the link itself stays. The temporary
+  file is created next to the real target, so the replacement stays one atomic rename on one
+  volume. A chain of links is followed to its end. Every check made before writing (folder,
+  read-only) is made on that target.
+  (b) Where the plugin refuses to read a link (a bank file found by name in the banks folder when
+  a session is restored), a save there is refused in the same way: nothing is written and the
+  error window says why, as for a read-only file.
+  (c) A link that cannot be resolved (its target's folder does not exist, a loop) or that points
+  to a folder: the save is refused, nothing is written and the error window says why. A dangling
+  link whose target's folder exists is written through: the target file is created.
+  (d) The confirmation sentence after a save names the path the user chose (the link), as today;
+  R19 judges that path too.
+  "Save a copy of this bank" still refuses the file of the bank shown (R15), also when it is
+  reached through a link.
+
 ### The Save window (D1 "window", recommended)
 
 A small window inside the editor, opened by Save (when it does not store in place), by "Save as..."
