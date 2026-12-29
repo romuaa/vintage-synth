@@ -40,10 +40,13 @@ The next step is the owner's: name what comes next.**
     from showing those checks fail was committed by mistake and removed in the next commit; the
     new check caught it at the gate. The orchestrator's full `scripts/preflight.sh` passed on
     `ff0554d` (all seven steps, 28m53s, full tier; other agents were building, load 32).
-    **Not verified:** the sharded job on a real sanitizer build, whether each shard fits in 60
-    minutes (estimated about 23 and 27 minutes of tests after a build of up to 22), and the
-    saving of the cache by shard 1 only: the one dispatched CI run shows them (the owner's "run
-    when ready").
+    **CI run 52620647176 on `e86173b` (`targets=no-macos`, the owner's "run when ready") is
+    green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64 and ARM64, both
+    sanitizer shards, both bundle jobs, the seven distribution checks. Shard 1 ran 846 and shard
+    2 ran 845 of the 1691 tests; their jobs took 20 and 22 minutes with 89 % compiler-cache
+    hits (the unsharded job took 52 to 53 minutes); shard 1 saved the cache, shard 2 did not.
+    The commit after `e86173b` changes records only. **Not seen:** a shard with a cold cache
+    (estimated at about 22 minutes of build plus 23 to 27 of tests).
   - **T-10 (B-Side: one cutoff-table build per resonance write instead of three):** built
     (opus) and reviewed independently (opus: mergeable, 0 must, 1 should, 3 nit; bit-identical
     over 8,000 random write sequences), on `tasks/t10-cutoff-table-rebuilds`. Open: the
