@@ -12,7 +12,9 @@
 #      tier into the run summary, so the `if:` conditions and the docs cannot drift apart; and the use of the
 #      tier is read as text (build.yml and scripts/ci/run-tests.sh, sanitizer-tests.sh): one always-run smoke step
 #      (-LE slow) and one slow step (-L slow) with if: tests == full per build row, the sanitizer job takes the
-#      tier from the plan.
+#      tier from the plan and runs as two shards whose matrix, name and <k> <n> call agree, 60 minutes each.
+#      The self-tests of the shard selection (test-sanitizer-shards.sh) and of the bundle merge
+#      (test-merge-bundles.sh) pass.
 #      resources/release/IDENTITY.txt and IDENTITY-BSIDE.txt agree with CMakeLists.txt (bundle identifier, class
 #      IDs from the manufacturer and plugin code) and share nothing; no workflow turns B-Side off in a release run.
 #      Supply-chain pins over every workflow (and composite action): each `uses:` is local, a full
@@ -212,7 +214,8 @@ fi
 
 # How the plan's `tests` output is USED (contract 7.1.5 item 2). In build.yml no step runs ctest inline: the build
 # job has exactly one step `run-tests.sh smoke` (always runs) and exactly one `run-tests.sh slow` (only with
-# tests=full); the sanitizer job takes the tier from the plan (TESTS) and has one step `sanitizer-tests.sh`. In the
+# tests=full); the sanitizer job takes the tier from the plan (TESTS) and has one step `sanitizer-tests.sh <k> <n>`
+# whose n is the number of matrix shards. In the
 # scripts: run-tests.sh gives `smoke` -LE slow and `slow` -L slow and passes that label to every ctest call;
 # sanitizer-tests.sh adds -LE slow only when TESTS is smoke and never runs -L slow. Plain text matching.
 if command -v ruby >/dev/null 2>&1; then
@@ -237,6 +240,22 @@ if command -v ruby >/dev/null 2>&1; then
     bad << "sanitizer job: a step runs ctest inline" unless inline.("linux-sanitizers").empty?
     bad << "sanitizer job: #{sc.size} sanitizer-tests.sh steps, expected 1" unless sc.size == 1
     bad << "sanitizer job: TESTS is not taken from needs.plan.outputs.tests" unless sj["env"].to_h["TESTS"].to_s.delete(" ") == "${{needs.plan.outputs.tests}}"
+    # Two shards (T-31): the matrix rows, the job name and the <k> <n> of the call must agree.
+    shards = sj["strategy"].to_h
+    mx = shards["matrix"].to_h
+    bad << "sanitizer job: the matrix is #{mx.inspect}, expected shard: [1, 2]" unless mx == { "shard" => [1, 2] }
+    n = mx["shard"].is_a?(Array) ? mx["shard"].size : 0
+    bad << "sanitizer job: fail-fast is not false" unless shards["fail-fast"] == false
+    want = "bash scripts/ci/sanitizer-tests.sh ${{ matrix.shard }} #{n}"
+    bad << "sanitizer job: the test step is #{sc[0]["run"].strip.inspect}, expected #{want.inspect} (one shard per matrix row)" if sc.size == 1 && sc[0]["run"].strip != want
+    bad << "sanitizer job: the test step has an if:, it must run in every shard" if sc.size == 1 && sc[0].key?("if")
+    bad << "sanitizer job: the name #{sj["name"].inspect} does not say shard of #{n}" unless sj["name"] == "linux-sanitizers (${{ matrix.shard }}/#{n})"
+    bad << "sanitizer job: timeout-minutes is #{sj["timeout-minutes"].inspect}, expected 60" unless sj["timeout-minutes"] == 60
+    # The job counts: nothing lets a failing shard pass, and the release waits for both shards.
+    bad << "sanitizer job: continue-on-error is set on the job or on a step" if sj.key?("continue-on-error") || sj["steps"].any? { |s| s.key?("continue-on-error") }
+    bad << "the pack job does not need linux-sanitizers" unless Array(y["jobs"]["pack"]["needs"]).include?("linux-sanitizers")
+    cache = sj["steps"].select { |s| s["uses"].to_s.include?("ccache-action") }
+    bad << "sanitizer job: the compiler cache must be saved by shard 1 only (save: ${{ matrix.shard == 1 }})" unless cache.size == 1 && cache[0]["with"].to_h["save"].to_s.delete(" ") == "${{matrix.shard==1}}"
     rt = File.readlines("scripts/ci/run-tests.sh").reject { |l| l.strip.start_with?("#") }.join
     bad << "run-tests.sh: the smoke case must set -LE slow (once) and call check-tiers.sh" unless rt =~ /^\s*smoke\)[^\n]*check-tiers\.sh[^\n]*label=\(-LE slow\)/ && rt.scan(/-LE slow/).size == 1
     bad << "run-tests.sh: the slow case must set -L slow (once)" unless rt =~ /^\s*slow\)[^\n]*label=\(-L slow\)/ && rt.scan(/(^|[ (])-L slow/).size == 1
@@ -251,7 +270,7 @@ if command -v ruby >/dev/null 2>&1; then
     end
     puts bad' 2>&1)
   if [[ -z $tier_report ]]; then
-    ok "CI tiers: build job = one always-run smoke step (-LE slow) + one slow step (-L slow) only with tests=full, through scripts/ci/run-tests.sh; sanitizer job takes the tier from the plan"
+    ok "CI tiers: build job = one always-run smoke step (-LE slow) + one slow step (-L slow) only with tests=full, through scripts/ci/run-tests.sh; sanitizer job takes the tier from the plan and runs as two shards, 60 minutes each"
   else
     fail "CI tiers: $tier_report"
   fi
@@ -325,6 +344,15 @@ if command -v ruby >/dev/null 2>&1; then
   if [[ -z $skip_report ]]; then ok "no step or job that mentions B-Side has an if: on inputs.release"
   else fail "release-only condition on a B-Side step: $skip_report"; fi
 fi
+
+# The shard selection of the sanitizer job (T-31) and the bundle merge check (T-19), on made-up inputs.
+for t in test-sanitizer-shards test-merge-bundles; do
+  if "scripts/preflight/$t.sh" >"$tmp/selftest" 2>&1; then
+    ok "$t.sh passes ($(grep -c ': ok:' "$tmp/selftest") cases)"
+  else
+    fail "$t.sh: $(grep FAIL "$tmp/selftest" | head -n 2 | tr '\n' ' ')"
+  fi
+done
 
 # 4. Source layout -----------------------------------------------------------------------------
 # source/common/ is shared by every instrument and must not depend on one: no include of

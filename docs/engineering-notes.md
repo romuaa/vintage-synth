@@ -351,6 +351,8 @@ only the most general ones. When something new bites, add a row to a dated secti
 is a rule, a line here.
 
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
+- Test names are unique across all test executables: the sharded sanitizer job of CI matches tests by name and stops both shards on a name that occurs twice (the local gate is not sharded and does not show it).
+- A self-test whose made-up tests all pass cannot see that a failure is reported: give it one failing case (the shard self-test passed with `|| true` after the test run until the review added one).
 - A float value recorded on one system is compared bit for bit only there: fused multiply-add differs per compiler and processor (`-ffp-contract=off` on arm64 reproduces MSVC and x86_64).
 - A read-only folder does not stop a write on Windows; use a read-only file to provoke a failed save.
 - Warnings as errors is a property of each target; a command-line flag in one script covers only that script. Set it by directory (`tests/CMakeLists.txt`) and check it at configure time.

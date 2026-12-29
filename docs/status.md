@@ -27,6 +27,40 @@ The next step is the owner's: name what comes next.**
   T-29 is Done.
 - **Not in 0.10.1** (merged to `main` after `1716755`, under "Unreleased" in the changelog):
   T-27, T-30 and T-20, test and gate code only.
+- **In flight since 2026-12-29 (the owner's "The CI problems needs to be fixed first", then
+  "implement / fix all tasks", the ones agents can do):** one branch and pull request per item.
+  No feature is started (the owner's "start on all features" was followed by "stop").
+  - **T-31 (the sanitizer job of the build workflow in two shards) and T-19 (the bundle merge
+    checks every plugin): done on `tasks/t31-t19-ci`.** The contract first (`docs/architecture.md`
+    7.1.4), an implementer (sonnet), one independent review (opus: "mergeable after small fixes",
+    0 must, 3 should, 4 nit; with real test projects on three ctest versions no test was lost and
+    none ran twice; no bundle case is looser than before), one fix round by the orchestrator (the
+    reviewer's seven test cases; the docs check fails on `continue-on-error` in the job, on a
+    `pack` job that does not need it and on a cache saved by more than shard 1). A breakage line
+    from showing those checks fail was committed by mistake and removed in the next commit; the
+    new check caught it at the gate. The orchestrator's full `scripts/preflight.sh` passed on
+    `ff0554d` (all seven steps, 28m53s, full tier; other agents were building, load 32).
+    **CI run 52620647176 on `e86173b` (`targets=no-macos`, the owner's "run when ready") is
+    green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64 and ARM64, both
+    sanitizer shards, both bundle jobs, the seven distribution checks. Shard 1 ran 846 and shard
+    2 ran 845 of the 1691 tests; their jobs took 20 and 22 minutes with 89 % compiler-cache
+    hits (the unsharded job took 52 to 53 minutes); shard 1 saved the cache, shard 2 did not.
+    The commit after `e86173b` changes records only. **Not seen:** a shard with a cold cache
+    (estimated at about 22 minutes of build plus 23 to 27 of tests).
+  - **T-10 (B-Side: one cutoff-table build per resonance write instead of three):** built
+    (opus) and reviewed independently (opus: mergeable, 0 must, 1 should, 3 nit; bit-identical
+    over 8,000 random write sequences), on `tasks/t10-cutoff-table-rebuilds`. Open: the
+    orchestrator's gate and the benchmark alone, the records, the pull request.
+  - **T-16 (a save onto a symbolic link replaced the link by a plain file):** rule R37 built
+    (sonnet) on `tasks/t16-save-through-link`, reviewed independently (opus: 0 must, 4 should,
+    5 nit; tests on `review/t16`); the fix round is running.
+  - **T-28 (the space bar types a space in text fields and starts the host elsewhere):** tests
+    on `tasks/t28-space-bar` (sonnet). They found that a mouse click gives button-like controls
+    the keyboard focus, which then take the space bar; the fix is running. Asked of the owner:
+    what the space bar does for a control focused with the Tab key.
+  - **T-4 (the eight Vintage pictures retaken):** done on `tasks/t4-vintage-pictures` (sonnet),
+    rendered off-screen as B-Side's are; the orchestrator looked at all eight. Open: the gate,
+    the records, the pull request.
 - **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
   a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
   root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.

@@ -740,13 +740,29 @@ is not raised.
 - Order in a build row: build, smoke tier, pluginval and the validator, artifact upload, then
   (only with `tests=full`) the slow tests (`ctest -L slow`). Each test step is parallel. The
   smoke tier and the slow tests together are exactly the full tier.
-- The sanitizer job runs the tier the run asked for, in parallel.
+- The sanitizer job runs the tier the run asked for, in parallel. **It runs as two shards
+  (T-31, 2026-12-29):** one job with a matrix of two rows, `linux-sanitizers (1/2)` and
+  `(2/2)`, on two runners at the same time. Each shard configures and builds the same test
+  binaries (same compiler cache key) and runs every second test of the selected tier: shard
+  `k` of `n` runs the tests at positions `k, k+n, k+2n, ...` of the list ctest gives for the
+  tier's selection (`scripts/ci/sanitizer-tests.sh <k> <n>`; without arguments it runs
+  everything, as before). Nothing is removed: before running, each shard prints the number of
+  tests it runs and the number in the whole selection, and the script's self-test in the
+  local `docs` step shows for several list lengths and shard counts that the shards are
+  disjoint and together are the whole list. A shard that would run no test fails. The job id
+  stays `linux-sanitizers`, so the jobs that need it wait for both shards. The local gate's
+  sanitizer steps are not sharded.
 - The run summary states the tier. The `plan` job stays the one place that maps inputs to what
   runs, and `scripts/preflight/docs-check.sh` checks it for every value of `targets` and `tests`.
-- `timeout-minutes` of the build job stays at 60. The sanitizer job's is 90 from 2026-12-10 (the
-  owner's decision, for release 0.10.1): in CI run 48521783923 it was cancelled at 60 minutes
-  with no test failed, after 52 minutes in the run before. It returns to 60 when the job is
-  split or made faster (T-31 in `TODO.md`). No workflow gains a trigger.
+- `timeout-minutes` of the build job stays at 60. The sanitizer job's was 90 from 2026-12-10
+  (the owner's decision, for release 0.10.1): in CI run 48521783923 it was cancelled at 60
+  minutes with no test failed, after 52 minutes in the run before. With the two shards it is
+  60 again, per shard (a cold build of about 22 minutes plus half of the tests). No workflow
+  gains a trigger.
+- **The bundle jobs check every plugin (T-19, 2026-12-29).** `scripts/ci/merge-bundles.sh`
+  fails, naming the plugin and the folder, when either architecture folder of either plugin
+  is missing after the merge (on Linux: holds no `.so`). Before, a missing first folder was
+  noticed only for the last plugin. Its self-test runs in the local `docs` step.
 - **Compiler cache.** A cache saved by a run on a feature branch cannot be read from another
   branch; every branch starts from the cache last saved on `main`. That cache goes stale when the
   runner image gets a new compiler (Windows x64, 2026-11: 0 % hits, a 31-minute build). So the
