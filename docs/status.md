@@ -4,11 +4,61 @@ Where the project is, what is parked, what comes next, and the history of what w
 The orchestrator keeps this file current; `CLAUDE.md` links here. Read "Where the project is"
 first when resuming.
 
-## Where the project is (2026-12-04) — read this first when resuming
+## Where the project is (2026-12-29) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-10, late evening). Version 0.10.1 is on `main`
-(`a4d5e60`: pull request 79, merge commit `de2d071`, then 80, `a4d5e60`, both on the owner's
-"A" after three CI runs). The release run has made NO draft: no tag `v0.10.1`, no release.**
+**RESUME EXACTLY HERE (written 2026-12-29). Release 0.10.1 is published. Nothing is in flight.
+The next step is the owner's: name what comes next.**
+- **Published.** "Exitium Synths & FX 0.10.1" is public since 2026-12-29 (the owner's
+  "installed ok, publish"; the orchestrator published the draft). Tag `v0.10.1` points at
+  `1716755` (checked with `git ls-remote --tags origin`); seven assets (six zips and
+  `SHA256SUMS.txt`), the ones release run 48657094818 built and the orchestrator verified on
+  2026-12-11. It is the latest release on the host.
+- **The owner's check before publishing (2026-12-29):** both plugins installed from the macOS
+  zips following only each `INSTALL.txt`, then a list of 15 points on what 0.10.1 changed
+  (loading of 0.10.0 songs and files, the Save window, the file dialogs, the factory bank, the
+  Browser line and the questions, a song reopened after its slot was overwritten, the wording).
+  The owner's answer: "installed ok". **Not done by anyone:** a hands-on install from the
+  Windows and Linux zips (T-6), an error window inside a host and a screen reader (T-22, T-7).
+- **Records after publishing (in pull request 82):** `README.md`, `docs/installing.md`,
+  `docs/roadmap.md`, `CHANGELOG.md` (the header; the heading's date is the day of
+  publication), `CLAUDE.md`, the skill `add-parameter`, `TODO.md`, `docs/decisions.md`, this
+  file. `SECURITY.md` needed no change (it names no version). In `TODO.md` the open bugs were
+  rechecked against 0.10.1 (B-3 stays open, never reproduced) and the 35 Done items removed;
+  T-29 is Done.
+- **Not in 0.10.1** (merged to `main` after `1716755`, under "Unreleased" in the changelog):
+  T-27, T-30 and T-20, test and gate code only.
+- **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
+  a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
+  root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.
+- **New rule (owner, 2026-12-29; `CLAUDE.md`, "Task list"):** an item's ID is always given
+  with a short description of the item.
+- **Open with the owner:** what comes next: the features of `TODO.md` (F-1 to F-11: B-Side's
+  next step S5, signing and installers, the deferred editor items, and the research on user
+  folders, more effects and an equaliser), or a task; recommended T-31 (split the sanitizer
+  job of `build.yml`, which runs close to its time limit). Also the answers for B-3 (the
+  plugin seemed to stop responding to program changes in a demo): the host, how programs were
+  changed, what the top bar showed.
+- **Kept branches:** `bugs/b3-diag` (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
+
+**The resume point of 2026-12-11 follows (history: release 0.10.1 as a draft; it is published
+now, see above).**
+- **State at the hand-over to a new session (checked 2026-12-16):** the draft "Exitium Synths
+  & FX 0.10.1" is still a draft, no tag `v0.10.1`. Pull requests 83 (T-27, `e7e9e97`) and 84
+  (T-30 and T-20, `801afbb`) are merged; `main` is at `801afbb`. **Open: pull request 82
+  only** (branch `records/release-0.10.1-draft`, checked out in the root, level with `main`
+  plus records; the owner's "wait on 82": the records after the publication come here). No
+  agent, no worktree, no stash and no CI run is in flight. Kept branches: `bugs/b3-diag`
+  (local), `bside/s3a-modela`, `study/crossmod-aliasing`.
+- **THE NEXT SESSION ASKS THE OWNER THESE AGAIN, in its first "What I need from you" (the
+  owner's instruction of 2026-12-16), after checking that each is still open:**
+  1. **Release 0.10.1:** install both plugins from the draft's two macOS zips following only
+     each `INSTALL.txt`, then publish the draft on the repository's releases page. Reply
+     "installed ok" and "published", or say what went wrong. Publishing is the owner's act.
+  2. **What comes next:** name the features to prioritise (F-1 to F-11 in `TODO.md`), or name
+     tasks to take meanwhile. Recommended: T-31 next (split the sanitizer job of `build.yml`,
+     which sits close to its time limit; the one open task that can fail a release run).
+     Reply "take T-31" or name others.
+  Nothing else is started before one of the two is answered.
 - **T-30 and T-20: CI run 49265271934 on `6e6eab3` (`targets=no-macos`, the owner's "run 84",
   2026-12-14) is green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64
   and ARM64, the sanitizers, both bundle jobs, the seven distribution checks. Merged on the
@@ -42,37 +92,37 @@ first when resuming.
   separate review. The orchestrator's full `scripts/preflight.sh` passed on `fac9fdb` (all
   seven steps, 23m45s, full tier). **Not verified:** the path is not reproduced for B-Side's rig, which
   got the same call.
-- **Release run 48629247273 on `a4d5e60` (`targets=all`, `release=true`, the owner's "release
-  run").** Attempt 1: Windows x64 and ARM64, Linux x86_64 and ARM64, the sanitizers (46
-  minutes) and the seven distribution checks passed; **macOS was cancelled after 15 minutes
-  without a step** ("not acquired by Runner of type hosted", as in the 0.10.0 run). The
-  orchestrator ran `gh run rerun --failed` (not asked first: the approved run, and no code
-  of ours had run in that job). Attempt 2: macOS built (27 minutes) and **failed in the
-  smoke tests on one test, T-32** (`tests/ui/SaveFlowReviewTests.cpp:956` and `:957`:
-  `171 <= 2`, `137 <= 2`; the question window is not centred over the editor on the
-  runner); 1471 of 1472 passed. The validation tool, the slow tests, both bundle jobs, the
-  packing, the zip smoke tests and the draft did not run. That test had never run on a
-  macOS runner (macOS runs only with `targets=all`; the test is of 2026-12-08) and passes on
-  the development Mac.
-- **T-32 is fixed on its branch (2026-12-10), test code only:** `tests/t32-question-window-centre`,
-  checked out in the root. Cause: on a small screen the editor opens at 75 %, the question
-  window takes that scale as its own, and the test compared its scaled bounds with the
-  editor's centre on screen; on screen the window is centred, so the product is unchanged.
-  It fails every time on such a screen: a rerun of the job would not have helped. An agent
-  (opus) found it, reproduced 171 and 138 on this Mac at 75 %, fixed the test and showed it
-  failing with the window detached from the editor and with the old measurement; read by
-  the orchestrator, who changed the first run to keep the editor's own size (no size larger
-  than the screen is forced); no separate review. The orchestrator's full
-  `scripts/preflight.sh` passed on `129557f` (all seven steps, 23m35s, full tier). **Not
-  verified:** a macOS runner (only the next release run shows it; the runner's screen size
-  is inferred, 1024 wide fits the numbers); no `build.yml` run for this branch (on Windows
-  and Linux the changed checks are skipped: no real window). The agent's worktree and
-  branch are removed. **Asked of the owner:** the word to merge its pull request; the new
-  release run on `main` follows under the owner's "release run".
-- **Then, in order:** a green release run; the check of the draft (skill `release`, step
-  3); the owner's install; the publication (the owner's act); after it the records of the
-  skill `release`, step 5, the recheck of open bugs and the removal of Done items in
-  `TODO.md`. T-27 only if time allows.
+- **Release run 48657094818 on `main` at `1716755` (`targets=all`, `release=true`, the owner's
+  "release run") is green in its first attempt, every job:** macOS universal, Windows x64 and
+  ARM64, Linux x86_64 and ARM64, the sanitizers (53 minutes for the job, under the 90-minute
+  limit), both bundle jobs, the seven distribution checks, the packing, the zip smoke tests
+  on macOS, Windows and Linux, and the draft. The macOS job got a runner after ten minutes.
+- **The draft, checked by the orchestrator (skill `release`, step 3):** title "Exitium Synths
+  & FX 0.10.1", six zips and `SHA256SUMS.txt`; `shasum -a 256 -c` says OK for all six;
+  `scripts/package-release.sh verify --license LICENSE <zip>` says "verify: ok" for each;
+  every `SOURCE.txt` names the tag `v0.10.1` and the commit `1716755`. **Not done:** a
+  hands-on install (the owner's step 4; Windows and Linux hands-on stay T-6).
+- **Then, in order:** the owner's install from the macOS zips following only `INSTALL.txt`;
+  the publication (the owner's act; it creates the tag); after it the records of the skill
+  `release`, step 5, the recheck of the open bugs against 0.10.1 and the removal of the Done
+  items in `TODO.md`. No new feature before the features are
+  prioritised with the owner.
+- **How the draft came about (2026-12-10, history).** Version 0.10.1 came to `main` with pull
+  requests 79 (`de2d071`) and 80 (`a4d5e60`), on the owner's "A" after three CI runs. The
+  first release run, 48629247273 on `a4d5e60`, made no draft: in attempt 1 the macOS job was
+  cancelled after 15 minutes without a runner (every other job passed); the orchestrator
+  reran the failed jobs without asking first; in attempt 2 macOS built and failed in the
+  smoke tests on one test of 1472, T-32 (`tests/ui/SaveFlowReviewTests.cpp:956` and `:957`:
+  `171 <= 2`, `137 <= 2`), its first run ever on a macOS runner.
+- **T-32 (test code only, pull request 81, merged on the owner's "merge 81" as `1716755`).**
+  Cause: on a small screen the editor opens at 75 %, the question window takes that scale as
+  its own, and the test compared its scaled bounds with the editor's centre on screen; on
+  screen the window is centred, so the product is unchanged. An agent (opus) found it,
+  reproduced 171 and 138 on this Mac at 75 %, fixed the test and showed it failing with the
+  window detached from the editor and with the old measurement; the orchestrator changed the
+  first run to keep the editor's own size; no separate review. The orchestrator's full
+  `scripts/preflight.sh` passed on `129557f` (all seven steps, 23m35s, full tier). The macOS
+  job of run 48657094818 confirms the fix on a runner. It had no `build.yml` run of its own.
 - **How 2026-12-10 went before the merges (history):**
 - **CI run 48623448982 on `bb4eb30` (`targets=windows`, the owner's "run 3 windows") is
   green in its first attempt:** Windows x64 (build, 1455 smoke tests, the validation tool on

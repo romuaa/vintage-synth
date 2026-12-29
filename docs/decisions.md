@@ -107,6 +107,24 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Item IDs are always described (owner decision, 2026-12-29)
+
+Owner: when a feature, a bug or a task is mentioned by its ID, a short description of the item
+is always added, also when it was mentioned earlier or recently. The rule is in `CLAUDE.md`,
+"Task list". Also on 2026-12-29: "merge 82" (the records of release 0.10.1).
+
+## Release 0.10.1 published: owner's word and orchestrator's calls (2026-12-29)
+
+Owner's decision: "installed ok, publish" (2026-12-29), after installing both plugins from the
+draft's macOS zips and going through a list of what 0.10.1 changed. The orchestrator published
+the draft; the tag `v0.10.1` points at `1716755`. The orchestrator's calls (review):
+
+- The heading of the `## [0.10.1]` section of `CHANGELOG.md` carries the day of publication
+  (2026-12-29), not the day the draft was built (2026-12-10), as was done for 0.10.0.
+- B-3 stays open against 0.10.1: it was never reproduced and nothing in 0.10.1 was aimed at it.
+- T-22 stays open with a note: the owner's "installed ok" covers the saving on macOS; an error
+  window inside a host and a screen reader were not on the list.
+
 ## Gate checks T-30 and T-20: owner's word and orchestrator's calls (2026-12-13)
 
 Owner's decisions: "take the gate tasks T-30 and T-20" while the features wait for their
@@ -195,6 +213,7 @@ Owner's decision: the validation step retries itself once on exactly the known s
 | 3 | After run 48521783923 failed (one MSVC-only warning in a B-5 test; the sanitizer job cancelled at its 60-minute limit with no test failed): "b", the sanitizer job's limit is 90 minutes, for that job only, until the job is split or made faster (T-31); then 60 again. This changes the sentence of `docs/architecture.md` 7.1 for that job; the build job's limit stays at 60. |
 | 4 | "run 2": a second CI run on `release/0.10.1` after the fix. |
 | 5 | After run 48565959590 failed only in the Windows x64 validation step (the new runner image has no `unzip`): "run 3 windows", a third run with `targets=windows`; the Linux jobs, green in the second run, are not repeated. |
+| 6 | "merge 81": pull request 81 (T-32, test code only) is merged; the new release run on `main` follows under decision 2. |
 
 ## Release run of 0.10.1 and T-32: orchestrator's calls (2026-12-10, all review)
 

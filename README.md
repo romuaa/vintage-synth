@@ -1,7 +1,7 @@
 # Exitium Vintage Synth and Exitium B-Side
 
 Two software instruments in VST3 format, by **Exitium**, for macOS, Windows and Linux. Both are
-free and open source (AGPLv3) and are released as a public beta: version 0.10.0.
+free and open source (AGPLv3) and are released as a public beta: version 0.10.1.
 
 **[Download](https://github.com/romuaa/vintage-synth/releases)** · [Install](docs/installing.md) ·
 [Screenshots](docs/screenshots.md) · [Demo video](https://youtu.be/IdVCa7lpVsQ) (Vintage Synth, about 5 minutes)
