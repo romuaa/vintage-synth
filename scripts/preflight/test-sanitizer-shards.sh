@@ -156,7 +156,7 @@ for a in "0 2" "3 2" "x 2" "1 x" "1" "1 2 3"; do
   # shellcheck disable=SC2086
   run full $a; rc=$?
   check "sanitizer-tests.sh refuses the arguments '$a': exit status 2 (got $rc)" test "$rc" -eq 2
-  check "sanitizer-tests.sh refuses the arguments '$a': usage message" grep -q "^usage:" "$t/out"
+  check "sanitizer-tests.sh refuses the arguments '$a': usage message" grep -q "^usage: sanitizer-tests.sh" "$t/out"
 done
 
 if [[ $fails -gt 0 ]]; then
