@@ -1,5 +1,6 @@
 #include "common/ui/pages/BrowserPage.h"
 
+#include "common/ui/ClickFocus.h"
 #include "common/ui/models/SaveModel.h"
 
 #include <algorithm>
@@ -256,6 +257,7 @@ void ProgramGrid::paint (juce::Graphics& g)
 ChipStrip::ChipStrip (const Theme& t) : theme (t)
 {
     setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
     setTitle ("Categories");
     setComponentID ("browser.chips");
     setSize (766, 2 * kChipH + kGap);
@@ -465,13 +467,13 @@ void ChipStrip::mouseExit (const juce::MouseEvent&)
 
 void ChipStrip::mouseDown (const juce::MouseEvent& e)
 {
+    focusSurfaceOf (*this);
     const int chip = chipAt (e.getPosition());
     if (chip == -2)
         return;
     for (size_t i = 0; i < layout.size(); ++i)
         if (layout[i].chip == chip)
             focusSlot = static_cast<int> (i);
-    grabKeyboardFocus();
     if (chip < 0)
         showMore();
     else
@@ -697,6 +699,7 @@ public:
     explicit ToneSourceSwitch (const Theme& t) : fonts (t)
     {
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setTitle ("Take its tone");
     }
     int selected() const noexcept { return index; }
@@ -733,7 +736,7 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
-        grabKeyboardFocus();
+        focusSurfaceOf (*this);
         set (e.x * 2 >= getWidth() ? 1 : 0, true);
     }
     bool keyPressed (const juce::KeyPress& k) override

@@ -1,5 +1,6 @@
 #include "common/ui/controls/SegmentedSwitch.h"
 
+#include "common/ui/ClickFocus.h"
 #include <algorithm>
 
 namespace vs::ui
@@ -400,6 +401,7 @@ std::unique_ptr<juce::AccessibilityHandler> SegmentedSwitch::createAccessibility
 Toggle::Toggle (UiContext& c, const juce::String& paramId, const juce::String& caption, int partIndex, Placement placement)
     : BoundComponent (c, paramId, caption, partIndex, "Toggle", placement), model (handle)
 {
+    setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
     refresh();
 }
 
@@ -448,6 +450,7 @@ void Toggle::paint (juce::Graphics& g)
 
 void Toggle::mouseDown (const juce::MouseEvent& e)
 {
+    focusSurfaceOf (*this);
     if (e.mods.isPopupMenu())
     {
         showContextMenu();

@@ -1,5 +1,6 @@
 #include "common/ui/frame/EditorFrame.h"
 
+#include "common/ui/ClickFocus.h"
 namespace vs::ui
 {
 namespace
@@ -88,6 +89,7 @@ public:
     {
         setTitle ("Limiter (opens the output settings)");
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         getProperties().set (helpIdProperty(), "ui.output");
         getProperties().set (helpLabelProperty(), "Output");
         setComponentID ("ui.limit");
@@ -118,7 +120,11 @@ public:
         if (hasKeyboardFocus (false))
             drawFocusRing (g, r, r.getHeight() * 0.5f);
     }
-    void mouseDown (const juce::MouseEvent&) override { frame.openOutputPopover(); }
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        focusSurfaceOf (*this);
+        frame.openOutputPopover();
+    }
     bool keyPressed (const juce::KeyPress& k) override
     {
         if (k.getKeyCode() != juce::KeyPress::returnKey && k.getKeyCode() != juce::KeyPress::spaceKey)
@@ -340,9 +346,14 @@ void EditorFrame::showPage (int pageIndex, int partIndex)
         if (e.component != shown && e.component->isVisible())
             if (auto* content = dynamic_cast<InteractiveContent*> (e.component))
                 content->cancelInteraction();
+        // Hiding what has the focus would hand it to the first control of the frame, a page button that uses the space bar.
+        if (e.component != shown && e.component->hasKeyboardFocus (true))
+            focusSurfaceOf (*e.component);
         e.component->setVisible (e.component == shown);
     }
     partSwitch.setPart (part);
+    if (! isPartPage() && partSwitch.hasKeyboardFocus (false))
+        focusSurfaceOf (partSwitch);
     partSwitch.setVisible (isPartPage());
     rail.setCurrent (page, isPartPage() ? part : -1);
     helpLine.setBanner (isPartPage() ? banner : juce::String());
@@ -375,12 +386,18 @@ void EditorFrame::openOutputPopover()
 
 void EditorFrame::closeOutputPopover()
 {
+    if (popover.hasKeyboardFocus (true))
+        focusSurfaceOf (popover); // as in showPage
     popover.setVisible (false);
     scrim->setVisible (false);
 }
 
 void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Component* returnFocusTo)
 {
+    // With the keyboard the first control gets the focus. Opened with the mouse (the pointer is on what opened it), the
+    // window itself does: its first control is a radio button, which would use the space bar (ClickFocus.h). Asked
+    // before anything covers the opener.
+    const bool byMouse = returnFocusTo != nullptr && returnFocusTo->isMouseOver (true);
     closeDialog();
     closeOutputPopover();
     closedDialog.reset(); // the one closed before: nothing of it runs any more
@@ -394,7 +411,9 @@ void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Componen
     addAndMakeVisible (*dialog);
     bubble.setVisible (false);
     bubble.toFront (false);
-    dialog->toFront (true);
+    dialog->toFront (! byMouse);
+    if (byMouse)
+        focusSurface (*dialog);
     if (auto* h = getAccessibilityHandler())
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
 }
@@ -403,6 +422,8 @@ void EditorFrame::closeDialog()
 {
     if (dialog == nullptr)
         return;
+    if (dialog->hasKeyboardFocus (true))
+        focusSurfaceOf (*dialog); // as in showPage; `returnFocus` takes it from there
     dialog->setVisible (false);
     removeChildComponent (dialog.get());
     closedDialog = std::move (dialog);

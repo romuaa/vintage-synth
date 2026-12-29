@@ -1,5 +1,6 @@
 #include "common/ui/pages/ArpSeqPage.h"
 
+#include "common/ui/ClickFocus.h"
 #include "common/engine/KeyRouter.h"
 #include "common/params/GlobalParams.h"
 #include "common/params/ParamFactory.h"
@@ -72,6 +73,7 @@ public:
     {
         setTitle (text);
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
     const juce::String& getText() const noexcept { return text; }
@@ -106,6 +108,7 @@ public:
     }
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseDown (const juce::MouseEvent&) override { focusSurfaceOf (*this); }
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition()))
@@ -372,6 +375,10 @@ void ArpSeqPage::rebuildIcons()
 void ArpSeqPage::applyView()
 {
     const bool arpView = view == 0;
+    for (juce::Component* going : { static_cast<juce::Component*> (&patternPanel), static_cast<juce::Component*> (&previewPanel),
+                                    static_cast<juce::Component*> (&stepsPanel), static_cast<juce::Component*> (&length) })
+        if ((going == &stepsPanel || going == &length) == arpView && going->hasKeyboardFocus (true))
+            focusSurfaceOf (*going); // as in EditorFrame::showPage
     patternPanel.setVisible (arpView);
     previewPanel.setVisible (arpView);
     stepsPanel.setVisible (! arpView);

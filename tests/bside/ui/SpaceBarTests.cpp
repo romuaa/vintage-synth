@@ -103,8 +103,8 @@ juce::String kindOf (juce::Component& c)
     return name;
 }
 
-/** The controls that use the space bar themselves today (finding T-28, hidden test below; each is also what a Tab user gets).
-    A class added to this list is a new place where the host does not get the space bar. */
+/** The controls that use the space bar themselves once Tab has given them the focus. A mouse click never gives one of them
+    the focus (ClickFocus.h); a class added to this list must be left without it too. */
 bool usesSpaceItself (juce::Component& c)
 {
     const auto kind = kindOf (c);
@@ -383,8 +383,7 @@ TEST_CASE ("B-Side space bar: with no text field focused the editor leaves it to
         CHECK_FALSE (dispatch (*rig.editor, spaceKey()));
         CHECK (snapshot (rig) == untouched);
 
-        // After a mouse click anywhere. A control of usesSpaceItself() is the finding below: for it, everything above it
-        // must still let the key through.
+        // After a mouse click anywhere.
         for (auto* clicked : clickTargets (*rig.editor))
         {
             auto* focused = focusAfterClick (*clicked);
@@ -392,9 +391,8 @@ TEST_CASE ("B-Side space bar: with no text field focused the editor leaves it to
                 focused = rig.editor.get();
             if (isTextField (*focused))
                 continue;
-            auto* start = usesSpaceItself (*focused) ? focused->getParentComponent() : focused;
             INFO ("clicked " << describe (*clicked) << ", focused " << describe (*focused));
-            CHECK_FALSE (dispatch (*start, spaceKey()));
+            CHECK_FALSE (dispatch (*focused, spaceKey()));
             CHECK (snapshot (rig) == untouched);
             ++pressed;
         }
@@ -403,11 +401,9 @@ TEST_CASE ("B-Side space bar: with no text field focused the editor leaves it to
     CHECK (pressed > 500);
 }
 
-// Finding T-28 (open): these controls take the focus on a mouse click and then use the space bar, so the host does not get it.
-// A click on an empty part of the frame or of a page hands the focus to the first control inside it, so it counts too. The list
-// is by the focus the click gives, before the clicked component acts, so it can name more than a user meets:
-// the LIMIT chip and the level meter move it to the popover they open; a row of the mistake list moves it to the text.
-TEST_CASE ("B-Side space bar: a mouse click on a control does not take the space bar from the host (T-28)", "[.t28-finding]")
+// The same rule named by control, so that a failure says which ones. A click on an empty part of the frame or of a page
+// hands the focus to the first control inside it, so it counts too.
+TEST_CASE ("B-Side space bar: a mouse click on a control does not take the space bar from the host (T-28)", "[bside-ui][space]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SpaceRig rig;

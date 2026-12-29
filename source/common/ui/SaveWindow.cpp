@@ -1,5 +1,6 @@
 #include "common/ui/SaveWindow.h"
 
+#include "common/ui/ClickFocus.h"
 #include "common/presets/PresetBar.h"
 #include "common/ui/frame/EditorFrame.h"
 #include "common/ui/pages/BrowserPage.h"
@@ -41,7 +42,12 @@ public:
         setRadioGroupId (group, juce::dontSendNotification);
         setClickingTogglesState (true);
         setWantsKeyboardFocus (true);
-        setMouseClickGrabsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        focusSurfaceOf (*this); // the window: Esc still closes it
+        juce::ToggleButton::mouseDown (e);
     }
     void setExplanation (const juce::String& explanation)
     {
@@ -128,6 +134,7 @@ public:
     PartSwitch (const Theme& theme, juce::StringArray partNames) : fonts (theme), names (std::move (partNames))
     {
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setTitle ("Part to save");
         for (int i = 0; i < names.size(); ++i)
         {
@@ -187,7 +194,7 @@ public:
     {
         if (! isEnabled())
             return;
-        grabKeyboardFocus();
+        focusSurfaceOf (*this);
         set (e.x * names.size() / juce::jmax (1, getWidth()), true);
     }
     bool keyPressed (const juce::KeyPress& k) override
@@ -720,8 +727,25 @@ void SaveWindow::commit()
     }
 }
 
+void SaveWindow::mouseDown (const juce::MouseEvent&)
+{
+    // A click on the window's background: the focus stays on what is inside, else the window takes it, for Esc.
+    if (! hasKeyboardFocus (true))
+        focusSurface (*this);
+}
+
+void SaveWindow::focusLost (FocusChangeType) { setWantsKeyboardFocus (false); }
+
 bool SaveWindow::keyPressed (const juce::KeyPress& k)
 {
+    // Tab from the window itself (focusSurface) goes into it, not on to what is behind it.
+    if (k.getKeyCode() == juce::KeyPress::tabKey && hasKeyboardFocus (false))
+        if (auto traverser = createKeyboardFocusTraverser())
+            if (const auto inside = traverser->getAllComponents (this); ! inside.empty())
+            {
+                (k.getModifiers().isShiftDown() ? inside.back() : inside.front())->grabKeyboardFocus();
+                return true;
+            }
     if (k.isKeyCode (juce::KeyPress::escapeKey))
     {
         cancel();
