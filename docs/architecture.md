@@ -2614,6 +2614,9 @@ Also gated, so that the part cannot hide a slower chain: `chip_bench` `chainB` â
 gate is reported with its output and goes to the owner; no gate is widened and nothing audible is
 traded for it. If Model B misses 5 %, the first candidates are the two avoidable cutoff-table
 rebuilds per resonance write (`ChipVoice.h`, "RESONANCE") and the part's own overhead.
+(The two rebuilds are gone since T-10, 2026-12-29: a resonance write with the cutoff moving
+builds the table once and the step copy and the filter take it, `Filter::adoptCutTable`; the
+output is bit for bit the same. A mode write in the same window still builds up to two more.)
 
 #### 8.21.1 S4a: the part and its wiring
 - **Files.** New: the part and its note voice in `source/bside/engine/` (`Part.*`, `NoteVoice.*`,
