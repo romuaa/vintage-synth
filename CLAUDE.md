@@ -77,6 +77,9 @@ how the lists, statuses and IDs work.
   or your own work) is added in the same turn, not later.
 - Set an item to In progress when work on it starts and to Done in the pull request that
   finishes it. Refer to items by their ID (`F-3`, `B-1`, `T-7`).
+- **An ID never stands alone.** Every mention of an item to a person or in the records carries
+  a short description next to the ID, for example "T-31 (split the sanitizer job of the build
+  workflow)": every time, also when the item was described a moment ago.
 - Read it when you start work, and check before ending a session that it matches what was done.
 - At each release: recheck every open bug against the new release and remove the Done items.
 

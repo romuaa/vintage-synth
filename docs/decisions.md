@@ -107,6 +107,12 @@ dated log below has the reasons.
 - **Panel interpretation, DSP ranges and design choices:** see `docs/decisions.md`. Add every new
   judgement call there (with the reason), and mark the ones the user should review.
 
+## Item IDs are always described (owner decision, 2026-12-29)
+
+Owner: when a feature, a bug or a task is mentioned by its ID, a short description of the item
+is always added, also when it was mentioned earlier or recently. The rule is in `CLAUDE.md`,
+"Task list". Also on 2026-12-29: "merge 82" (the records of release 0.10.1).
+
 ## Release 0.10.1 published: owner's word and orchestrator's calls (2026-12-29)
 
 Owner's decision: "installed ok, publish" (2026-12-29), after installing both plugins from the
