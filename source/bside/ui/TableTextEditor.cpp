@@ -1,6 +1,7 @@
 #include "bside/ui/TableTextEditor.h"
 
 #include "common/presets/PresetModel.h"
+#include "common/ui/ClickFocus.h"
 #include "common/ui/PreparedText.h"
 
 #include <array>
@@ -221,6 +222,7 @@ public:
     MistakeList (const vs::ui::Theme& theme, TableTextEditor& ownerEditor) : font (theme.font (kText)), owner (ownerEditor)
     {
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setComponentID ("table.text.mistakes");
         setTitle (partName (owner.getPart()) + " table text: mistakes");
         for (auto& item : items)
@@ -277,6 +279,7 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
+        vs::ui::focusSurfaceOf (*this); // a row with a place in the text then gives the focus to the text (jumpTo)
         const int row = first + (e.y - 4) / kRowH;
         if (row >= 0 && row < rowCount())
         {

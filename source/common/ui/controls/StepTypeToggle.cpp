@@ -1,6 +1,7 @@
 #include "common/ui/controls/StepTypeToggle.h"
 
 #include "common/params/FxArpParams.h"
+#include "common/ui/ClickFocus.h"
 #include "common/ui/models/StepGridModel.h"
 
 namespace vs::ui
@@ -11,6 +12,7 @@ public:
     Button (StepTypeToggle& o, int w) : owner (o), which (w)
     {
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setTitle (juce::String ("Step ") + juce::String (o.stepNumber()) + (w == 0 ? " rest" : " tie"));
         setComponentID (o.getComponentID() + (w == 0 ? ".rest" : ".tie"));
         setHelp (*this, o.handle.param().paramID, "Step " + juce::String (o.stepNumber()) + " type", o.ctx.help);
@@ -35,6 +37,7 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
+        focusSurfaceOf (*this);
         if (e.mods.isPopupMenu())
             owner.openContextMenu();
         else

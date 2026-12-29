@@ -4,6 +4,7 @@
 #include "common/params/GlobalParams.h"
 #include "common/params/ParamFactory.h"
 #include "common/shell/ShellSupport.h" // detail::partSelected: the processor's own rule
+#include "common/ui/ClickFocus.h"
 
 #include <algorithm>
 
@@ -72,6 +73,7 @@ public:
     {
         setTitle (text);
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
     const juce::String& getText() const noexcept { return text; }
@@ -106,6 +108,7 @@ public:
     }
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseDown (const juce::MouseEvent&) override { focusSurfaceOf (*this); }
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition()))
@@ -372,6 +375,8 @@ void ArpSeqPage::rebuildIcons()
 void ArpSeqPage::applyView()
 {
     const bool arpView = view == 0;
+    // What is hidden here may have the focus. JUCE then gives it to the first control of the page (the mode switch) or, for
+    // `length`, of its panel (the rate switch): neither uses the space bar, so no hand-over as in EditorFrame::showPage.
     patternPanel.setVisible (arpView);
     previewPanel.setVisible (arpView);
     stepsPanel.setVisible (! arpView);

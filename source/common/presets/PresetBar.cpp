@@ -1,5 +1,6 @@
 #include "common/presets/PresetBar.h"
 
+#include "common/ui/ClickFocus.h"
 #include "common/ui/Theme.h"
 
 namespace vs::presets
@@ -14,7 +15,13 @@ public:
     {
         setDescription ("Opens a list of the programs of this bank, grouped by category");
         setWantsKeyboardFocus (true);
-        setMouseClickGrabsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        ui::focusSurfaceOf (*this);
+        juce::Button::mouseDown (e);
     }
 
     bool keyPressed (const juce::KeyPress& k) override

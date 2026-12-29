@@ -1,5 +1,7 @@
 #include "bside/ui/FilterModeToggles.h"
 
+#include "common/ui/ClickFocus.h"
+
 namespace bs::ui
 {
 namespace
@@ -37,6 +39,7 @@ public:
         setTitle (vs::ui::partPrefix (owner.getPart()) + kSpoken[bit]);
         setComponentID (kIds[bit]);
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         vs::ui::setHelp (*this, owner.ctx.mirror.parameter (owner.getParamIndex()).paramID, kNames[bit], owner.ctx.help);
     }
 
@@ -68,6 +71,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        vs::ui::focusSurfaceOf (*this);
         if (e.mods.isPopupMenu())
         {
             owner.showContextMenu();

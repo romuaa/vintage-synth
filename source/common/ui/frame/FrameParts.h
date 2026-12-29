@@ -71,6 +71,7 @@ public:
     std::function<void (int)> onPageChosen;
     void resized() override;
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
 
     class Button;
 

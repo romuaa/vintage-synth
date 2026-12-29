@@ -1,5 +1,7 @@
 #include "common/ui/frame/EditorFrame.h"
 
+#include "common/ui/ClickFocus.h"
+
 namespace vs::ui
 {
 namespace
@@ -88,6 +90,7 @@ public:
     {
         setTitle ("Limiter (opens the output settings)");
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         getProperties().set (helpIdProperty(), "ui.output");
         getProperties().set (helpLabelProperty(), "Output");
         setComponentID ("ui.limit");
@@ -118,7 +121,11 @@ public:
         if (hasKeyboardFocus (false))
             drawFocusRing (g, r, r.getHeight() * 0.5f);
     }
-    void mouseDown (const juce::MouseEvent&) override { frame.openOutputPopover(); }
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        focusSurfaceOf (*this);
+        frame.openOutputPopover();
+    }
     bool keyPressed (const juce::KeyPress& k) override
     {
         if (k.getKeyCode() != juce::KeyPress::returnKey && k.getKeyCode() != juce::KeyPress::spaceKey)
@@ -171,6 +178,19 @@ public:
         stopTimer();
         frame.endMessage();
     }
+
+private:
+    EditorFrame& frame;
+};
+
+/** Tells the frame of every key press. A press of the mouse reaches the frame from every child (addMouseListener); a key
+    goes to the focused component only, and up from there until one uses it, so the watch is a listener of each of them. */
+class EditorFrame::KeyWatch final : public juce::KeyListener
+{
+public:
+    explicit KeyWatch (EditorFrame& f) : frame (f) {}
+    using juce::KeyListener::keyPressed;
+    bool keyPressed (const juce::KeyPress& k, juce::Component*) override { return frame.keySeen (k); }
 
 private:
     EditorFrame& frame;
@@ -258,6 +278,8 @@ EditorFrame::EditorFrame (UiContext& c, std::vector<Page> p, juce::Component& pr
     popover.setExplicitFocusOrder (order + 3);
 
     addMouseListener (this, true); // hover help for every child
+    keyWatch = std::make_unique<KeyWatch> (*this);
+    watchKeys (*this);
     juce::Desktop::getInstance().addFocusChangeListener (this);
     setSize (kDesignWidth, kDesignHeight); // last: resized() places every child
 }
@@ -268,6 +290,9 @@ EditorFrame::~EditorFrame()
     messageTimer->stopTimer();
     if (dialog != nullptr)
         removeChildComponent (dialog.get());
+    unwatchKeys (*this); // the preset area and the pages may live longer
+    if (watchedParent != nullptr)
+        watchedParent->removeKeyListener (keyWatch.get());
     juce::Desktop::getInstance().removeFocusChangeListener (this);
     removeMouseListener (this);
     ctx.mirror.unsubscribe (this);
@@ -309,6 +334,7 @@ void EditorFrame::addPageComponent (int pageIndex, int partIndex, juce::Componen
     pageComponents.push_back ({ pageIndex, partIndex, &comp });
     comp.setExplicitFocusOrder (firstPageFocusOrder);
     addChildComponent (comp);
+    watchKeys (comp);
     comp.setBounds (pageArea());
     // Overlays stay above the pages.
     scrim->toFront (false);
@@ -340,9 +366,14 @@ void EditorFrame::showPage (int pageIndex, int partIndex)
         if (e.component != shown && e.component->isVisible())
             if (auto* content = dynamic_cast<InteractiveContent*> (e.component))
                 content->cancelInteraction();
+        // Hiding what has the focus would hand it to the first control of the frame, a page button that uses the space bar.
+        if (e.component != shown && e.component->hasKeyboardFocus (true))
+            focusSurfaceOf (*e.component);
         e.component->setVisible (e.component == shown);
     }
     partSwitch.setPart (part);
+    if (! isPartPage() && partSwitch.hasKeyboardFocus (false))
+        focusSurfaceOf (partSwitch);
     partSwitch.setVisible (isPartPage());
     rail.setCurrent (page, isPartPage() ? part : -1);
     helpLine.setBanner (isPartPage() ? banner : juce::String());
@@ -375,12 +406,17 @@ void EditorFrame::openOutputPopover()
 
 void EditorFrame::closeOutputPopover()
 {
+    if (popover.hasKeyboardFocus (true))
+        focusSurfaceOf (popover); // as in showPage
     popover.setVisible (false);
     scrim->setVisible (false);
 }
 
 void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Component* returnFocusTo)
 {
+    // Opened with a key, its first control gets the focus. Opened by a press, the window itself does: its first control is
+    // a radio button, which would use the space bar (ClickFocus.h). A window opened again after a failed save (R29) follows
+    // the input that saved, the last one before it.
     closeDialog();
     closeOutputPopover();
     closedDialog.reset(); // the one closed before: nothing of it runs any more
@@ -392,9 +428,12 @@ void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Componen
     dialog->setTopLeftPosition ((kDesignWidth - dialog->getWidth()) / 2, kTopBar + 64);
     dialog->setExplicitFocusOrder (popover.getExplicitFocusOrder() + 1);
     addAndMakeVisible (*dialog);
+    watchKeys (*dialog);
     bubble.setVisible (false);
     bubble.toFront (false);
-    dialog->toFront (true);
+    dialog->toFront (! lastInputWasPress);
+    if (lastInputWasPress)
+        focusSurface (*dialog);
     if (auto* h = getAccessibilityHandler())
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
 }
@@ -403,6 +442,8 @@ void EditorFrame::closeDialog()
 {
     if (dialog == nullptr)
         return;
+    if (dialog->hasKeyboardFocus (true))
+        focusSurfaceOf (*dialog); // as in showPage; `returnFocus` takes it from there
     dialog->setVisible (false);
     removeChildComponent (dialog.get());
     closedDialog = std::move (dialog);
@@ -601,6 +642,7 @@ void EditorFrame::mouseExit (const juce::MouseEvent& e)
 
 void EditorFrame::mouseDown (const juce::MouseEvent&)
 {
+    lastInputWasPress = true;
     // Hidden while dragging.
     stopTimer();
     bubble.setVisible (false);
@@ -610,5 +652,44 @@ void EditorFrame::globalFocusChanged (juce::Component* focused)
 {
     if (focused != nullptr && isParentOf (focused))
         hoverHelp (focused);
+}
+
+// ---- Keys ----
+
+void EditorFrame::watchKeys (juce::Component& root)
+{
+    root.addKeyListener (keyWatch.get());
+    for (auto* child : root.getChildren())
+        watchKeys (*child);
+}
+
+void EditorFrame::unwatchKeys (juce::Component& root)
+{
+    root.removeKeyListener (keyWatch.get());
+    for (auto* child : root.getChildren())
+        unwatchKeys (*child);
+}
+
+void EditorFrame::parentHierarchyChanged()
+{
+    auto* parent = getParentComponent();
+    if (parent == watchedParent.getComponent())
+        return;
+    if (watchedParent != nullptr)
+        watchedParent->removeKeyListener (keyWatch.get());
+    watchedParent = parent;
+    if (parent != nullptr)
+        parent->addKeyListener (keyWatch.get());
+}
+
+bool EditorFrame::keySeen (const juce::KeyPress& k)
+{
+    lastInputWasPress = false;
+    // The focus can be behind an open dialog: the plugin window got the system's focus after the dialog opened, or JUCE could
+    // not give it back to what had it. Esc and Tab are the dialog's all the same.
+    if (dialog != nullptr && ! dialog->hasKeyboardFocus (true)
+        && (k.isKeyCode (juce::KeyPress::escapeKey) || k.isKeyCode (juce::KeyPress::tabKey)))
+        return dialog->keyPressed (k);
+    return false;
 }
 } // namespace vs::ui

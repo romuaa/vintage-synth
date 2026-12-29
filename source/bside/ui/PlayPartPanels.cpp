@@ -1,5 +1,6 @@
 #include "bside/ui/PlayPartPanels.h"
 
+#include "common/ui/ClickFocus.h"
 #include "common/ui/PreparedText.h"
 
 #include <atomic>
@@ -36,6 +37,7 @@ public:
     {
         setComponentID (partIndex == 0 ? "play.lower.table_steps" : "play.upper.table_steps");
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
     void setText (const juce::String& figures)
@@ -80,6 +82,7 @@ public:
     }
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseDown (const juce::MouseEvent&) override { vs::ui::focusSurfaceOf (*this); }
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (! e.mods.isPopupMenu() && getLocalBounds().contains (e.getPosition()))
