@@ -1311,3 +1311,20 @@ TEST_CASE ("Space bar, JUCE's own focus: Tab goes to the first and Shift+Tab to 
             CHECK (WindowRig::focused() == (backwards ? inside.back() : inside.front()));
         }
 }
+
+// Open (nit): the slot chooser is disabled while another place is chosen. A click on it is offered to the first place, which
+// refuses it, so the name field goes on taking the typing; before T-28 that click ended it (as the disabled part switch does).
+TEST_CASE ("Space bar, JUCE's own focus: a click on the disabled slot chooser ends the typing in the name field (T-28 second review, open)", "[.t28-review2-open]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    REQUIRE (rig.proc.getPresets().createBankFile (rig.temp.dir.getChildFile ("Mine.vsbank"), "Mine", 0, "Program").isEmpty());
+    auto& w = rig.openSaveWindow();
+    REQUIRE (w.choosePlace (m::SavePlace::BankFile));
+    REQUIRE (w.getSlotChooser().isShowing());
+    REQUIRE_FALSE (w.getSlotChooser().isEnabled());
+    rig.click (w.getNameField());
+    REQUIRE (WindowRig::focused() == &w.getNameField());
+    rig.clickAt (rig.pointOf (w.getSlotChooser()));
+    CHECK (WindowRig::focused() != &w.getNameField());
+}
