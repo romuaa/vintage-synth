@@ -18,6 +18,16 @@ namespace vs::presets
     link is refused. Returns an empty string on success, else a message (and `out` is empty). */
 juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out);
 
+/** The file a save onto `file` writes (docs/ui/save-design.md R37), in `target`: a save never replaces a
+    symbolic link by a plain file. Not a link: `file` itself. A link, with followSymlinks true: the end of
+    the chain of links, with the links of its folder resolved too (it need not exist; its folder must).
+    A link, with followSymlinks false (a place whose links are not read either): refused. Returns "" or
+    the message (and nothing may be written). The caller still checks what `target` is. */
+juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juce::File& target);
+
+/** Whether `a` and `b` are one file that at least one of them reaches through a symbolic link. */
+bool isSameFileThroughLink (const juce::File& a, const juce::File& b);
+
 /** Whether `name` may be used as the file name of a user bank stored in a session: a plain file
     name with the given extension, nothing that can leave the banks folder or name something other
     than an ordinary file there. Refused: empty or longer than 128 characters, absolute paths,

@@ -1,0 +1,53 @@
+// Test helper for the saves onto symbolic links (docs/ui/save-design.md R37). Creating a link needs a
+// privilege on Windows: makeLink then returns false and the test skips.
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace vs::tsupport
+{
+inline std::filesystem::path fsPath (const juce::File& f)
+{
+#if JUCE_WINDOWS
+    return std::filesystem::path (f.getFullPathName().toWideCharPointer());
+#else
+    return std::filesystem::path (f.getFullPathName().toRawUTF8());
+#endif
+}
+
+/** `link` points to `target` (absolute, or relative to the link's folder, kept as given). The link's folder
+    is created. `toFolder`: Windows tells links to folders from links to files. */
+inline bool makeLink (const juce::File& link, const std::filesystem::path& target, bool toFolder = false)
+{
+    link.getParentDirectory().createDirectory();
+    std::error_code ec;
+    if (toFolder)
+        std::filesystem::create_directory_symlink (target, fsPath (link), ec);
+    else
+        std::filesystem::create_symlink (target, fsPath (link), ec);
+    return ! ec;
+}
+
+inline bool isLink (const juce::File& f)
+{
+    std::error_code ec;
+    return std::filesystem::is_symlink (fsPath (f), ec);
+}
+
+/** The names in `folder` (also hidden ones, such as a temporary file left behind), sorted. */
+inline std::vector<std::string> entriesOf (const juce::File& folder)
+{
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it (fsPath (folder), ec), end; ! ec && it != end; it.increment (ec))
+        names.push_back (it->path().filename().string());
+    std::sort (names.begin(), names.end());
+    return names;
+}
+} // namespace vs::tsupport

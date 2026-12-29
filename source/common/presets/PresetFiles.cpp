@@ -2,10 +2,10 @@
 
 #include "common/presets/PresetModel.h"
 
-#if JUCE_WINDOWS
- #include <filesystem>
- #include <system_error>
-#else
+#include <filesystem>
+#include <system_error>
+
+#if ! JUCE_WINDOWS
  #include <cerrno>
  #include <fcntl.h>
  #include <sys/stat.h>
@@ -17,6 +17,26 @@ namespace vs::presets
 namespace
 {
 juce::String errorFor (const juce::File& f, const juce::String& what) { return what + " (" + f.getFileName() + ")"; }
+
+std::filesystem::path pathOf (const juce::File& f)
+{
+#if JUCE_WINDOWS
+    return std::filesystem::path (f.getFullPathName().toWideCharPointer());
+#else
+    return std::filesystem::path (f.getFullPathName().toRawUTF8());
+#endif
+}
+
+juce::File fileOf (const std::filesystem::path& p)
+{
+#if JUCE_WINDOWS
+    return juce::File (juce::String (p.c_str()));
+#else
+    return juce::File (juce::String::fromUTF8 (p.c_str()));
+#endif
+}
+
+constexpr int kMaxLinkHops = 40; // the limit Linux itself has: a longer chain is taken for a loop
 } // namespace
 
 juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out)
@@ -122,6 +142,49 @@ juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool follo
     }
     out.resize (total);
     return {};
+}
+
+juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juce::File& target)
+{
+    target = file;
+    if (! followSymlinks)
+        return file.isSymbolicLink() ? errorFor (file, "The file is a link: not saved") : juce::String(); // as resolveBankFile
+
+    // std::filesystem, not juce: on Windows juce calls every reparse point a link (cloud files too).
+    std::error_code ec;
+    auto path = pathOf (file);
+    if (! std::filesystem::is_symlink (std::filesystem::symlink_status (path, ec)))
+        return {};
+    const auto lost = errorFor (file, "The link cannot be followed");
+    for (int hops = 0;; ++hops)
+    {
+        const auto type = std::filesystem::symlink_status (path, ec).type();
+        if (type == std::filesystem::file_type::none)
+            return lost;
+        if (type != std::filesystem::file_type::symlink)
+            break;
+        const auto next = std::filesystem::read_symlink (path, ec);
+        if (ec || hops >= kMaxLinkHops)
+            return lost;
+        // Not normalised: ".." after a linked folder means that folder's real parent, which the system knows.
+        path = next.is_absolute() ? next : path.parent_path() / next;
+    }
+    // The folder's real path before the File is made (juce removes ".." from a path by its text alone).
+    const auto folder = std::filesystem::canonical (path.parent_path(), ec);
+    if (ec || ! std::filesystem::is_directory (folder, ec))
+        return errorFor (file, "The folder the link points to does not exist");
+    target = fileOf (folder / path.filename());
+    return {};
+}
+
+bool isSameFileThroughLink (const juce::File& a, const juce::File& b)
+{
+    std::error_code ec;
+    const auto first = pathOf (a), second = pathOf (b);
+    if (! std::filesystem::is_symlink (std::filesystem::symlink_status (first, ec))
+        && ! std::filesystem::is_symlink (std::filesystem::symlink_status (second, ec)))
+        return false;
+    return std::filesystem::equivalent (first, second, ec) && ! ec;
 }
 
 bool isSafeBankFileName (const juce::String& name, const juce::String& extension)
