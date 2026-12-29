@@ -453,6 +453,9 @@ void ChipVoice::stepDynamics (double in, std::int64_t t) noexcept
         {
             stepCopy[static_cast<std::size_t> (j)] = stepCopy[static_cast<std::size_t> (j - 1)];
             stepCopy[static_cast<std::size_t> (j)].setResonance (res[static_cast<std::size_t> (j - 1)]);
+            // with the cutoff moving, outNow's table is built (its output equation ran this sample): the same one unless
+            // a newer resonance is already written
+            stepCopy[static_cast<std::size_t> (j)].adoptCutTable (outNow);
         }
         std::array<double, 2> mix { 0.0, 0.0 };
         double before = 0.0;
@@ -467,6 +470,7 @@ void ChipVoice::stepDynamics (double in, std::int64_t t) noexcept
             mix[1] += w * sj[1];
         }
         filter->setResonance (res[static_cast<std::size_t> (n - 1)]);
+        filter->adoptCutTable (stepCopy[static_cast<std::size_t> (n)]); // the last step ran with these parameters
         filter->setState (mix);
     }
     if (dynCount == 0)

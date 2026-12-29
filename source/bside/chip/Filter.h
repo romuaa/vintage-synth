@@ -79,7 +79,7 @@
 // THREAD AND COST. setCutoff / setResonance / setMode / setVariation redo the mapping (an exp, two sines, a few
 // square roots, and up to four logarithms and two exponentials for the zeros' side); process() costs about a dozen
 // multiplications (Model B) or two dozen (Model A) per sample. processWithCutoff rebuilds its table at its first call
-// after a resonance, mode or rate change (with the write's own update about 0.6 microseconds on Model B and 0.85 on
+// after a resonance, mode or rate change unless adoptCutTable took it from a filter with the same settings (with the write's own update about 0.6 microseconds on Model B and 0.85 on
 // Model A, measured at 96 kHz on the development machine): a resonance or mode write every sample therefore costs that
 // every sample; write them only when they change.
 
@@ -130,6 +130,13 @@ public:
     }
     /** The same for processWithCutoffLinearDouble at a register value (builds this filter's table if needed). */
     double peekWithCutoffLinearDouble (double in, float registerValue, const Filter& stateOf, double& lowPass) noexcept;
+    /** Takes processWithCutoff's table from another filter instead of rebuilding it, when this one's is out of date and the
+        other's is built for the same model, rate, resonance and mode: all the table depends on, so it is the one a
+        rebuild would give, bit for bit (tested). Otherwise nothing changes (the next use rebuilds as always). Returns
+        whether it was taken. */
+    bool adoptCutTable (const Filter& from) noexcept;
+    /** Test aid: whether processWithCutoff's table is up to date (the next use does not rebuild it). */
+    bool cutTableValid() const noexcept { return cutValid; }
     /** The state (two values) and setting it (a mixture of steps taken from one state: ChipVoice). */
     std::array<double, 2> state() const noexcept { return { s1, s2 }; }
     /** The state process () settles to for the constant input `in` with this filter's parameters (its fixed point),

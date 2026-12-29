@@ -2496,6 +2496,66 @@ TEST_CASE ("chain: the cutoff runs per sample while it moves and through setCuto
     }
 }
 
+TEST_CASE ("chain: a resonance write with the cutoff moving leaves the filter with the new resonance's table, not a rebuild (nor another resonance's)", "[chain][cost]")
+{
+    // ChipVoice.h "Cost of a resonance write": the step copy and the filter take the table of the newest output
+    // parameters. At the sample in which the filter's resonance changes, its table is up to date already (a rebuild would
+    // wait for the next sample) and has the bits of one built afresh. The second write of a pair (60 cycles later, inside
+    // the first one's window) makes the newest output parameters another resonance than the one that takes effect first:
+    // that table must not be taken.
+    for (const Model m : { Model::A, Model::B })
+        for (const double rate : { 88200.0, 96000.0, 192000.0 })
+        {
+            INFO ("model " << (m == Model::A ? "A" : "B") << ", rate " << rate);
+            PerNote p (m, rate, true);
+            ChipVoice& v = *p.v;
+            osc (v, 0, 7480.0, 2048.0f, static_cast<std::uint8_t> (ctrl::saw | ctrl::gate));
+            v.write (0x16, 0x80);
+            v.write (0x17, 0x03);
+            v.write (0x18, 0x1f);
+            constexpr int kWrites = 32;
+            int changes = 0, outOfDate = 0, wrong = 0, res = 0, writes = 0;
+            std::uint64_t next = 2000;
+            for (int i = 0; i < static_cast<int> (rate * 0.1); ++i)
+            {
+                double out = 0.0;
+                const std::uint64_t before = v.chip().cycle();
+                if (before >= next && writes < kWrites)
+                {
+                    v.write (0x16, static_cast<std::uint8_t> (0x40 + (writes * 7) % 0x80));
+                    v.write (0x17, static_cast<std::uint8_t> (((1 + writes * 5) % 16) << 4 | 0x03));
+                    ++writes;
+                    next += (writes % 2) != 0 ? 60 : 1000;
+                }
+                (void) v.renderUntil (&out, 1, ~std::uint64_t { 0 });
+                if (p.f->resonance() == res)
+                    continue;
+                res = p.f->resonance();
+                if (! v.cutoffMoving())
+                    continue; // the first cutoff write is not a movement yet
+                ++changes;
+                outOfDate += p.f->cutTableValid() ? 0 : 1;
+                Filter fresh;
+                fresh.prepare (m, rate, 0.5f);
+                fresh.setMode (0x1f);
+                fresh.setResonance (res);
+                for (int r = 8; r < 2048; r += 16)
+                {
+                    const auto a = p.f->linearPartWithCutoff (static_cast<float> (r)), b = fresh.linearPartWithCutoff (static_cast<float> (r));
+                    wrong += std::bit_cast<std::uint64_t> (a.a11) == std::bit_cast<std::uint64_t> (b.a11)
+                                     && std::bit_cast<std::uint64_t> (a.a22) == std::bit_cast<std::uint64_t> (b.a22)
+                                     && std::bit_cast<std::uint64_t> (a.o1) == std::bit_cast<std::uint64_t> (b.o1)
+                                 ? 0
+                                 : 1;
+                }
+            }
+            CHECK (writes == kWrites);
+            CHECK (changes >= kWrites - 2);
+            CHECK (outOfDate == 0);
+            CHECK (wrong == 0);
+        }
+}
+
 TEST_CASE ("chain: at most kMaxConfigs + 1 configurations are blended; a further mode, volume or resonance write in the window retires the oldest at once", "[chain][queue]")
 {
     // ChipVoice.h "TIMING" (VOLUME and MODE; RESONANCE): every 0x18 write that changes a mode or the volume, and every

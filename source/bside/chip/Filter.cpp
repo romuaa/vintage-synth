@@ -579,6 +579,16 @@ void Filter::buildCutTable() noexcept
     cutValid = true;
 }
 
+bool Filter::adoptCutTable (const Filter& from) noexcept
+{
+    // the rate is stored, never computed, so equal settings have equal rates (no float ==: GCC -Wfloat-equal)
+    if (cutValid || ! from.cutValid || from.mdl != mdl || from.res != res || from.modeBits != modeBits || from.rate < rate || from.rate > rate)
+        return false;
+    cutTable = from.cutTable;
+    cutValid = true;
+    return true;
+}
+
 double Filter::cutRegister (float registerValue) noexcept
 {
     return std::isfinite (registerValue) ? std::clamp (static_cast<double> (registerValue), 0.0, 2047.0) : 0.0;

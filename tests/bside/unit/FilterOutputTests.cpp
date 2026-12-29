@@ -844,6 +844,60 @@ TEST_CASE ("filter: processWithCutoff follows a mode, resonance, rate or variati
     }
 }
 
+TEST_CASE ("filter: a processWithCutoff table taken from another filter is the rebuilt one bit for bit, and a stale one is refused", "[filter]")
+{
+    // Filter::adoptCutTable (ChipVoice takes the table after a resonance write instead of rebuilding it): for every
+    // resonance and mode of both models the linear part over the whole register (every knot of the table) has the bits
+    // of a filter that built its own; a table of another resonance, mode, rate or model, or one not built, is refused.
+    auto same = [] (const Filter::Linear& x, const Filter::Linear& y) {
+        return sameBits (x.a11, y.a11) && sameBits (x.a12, y.a12) && sameBits (x.a21, y.a21) && sameBits (x.a22, y.a22) && sameBits (x.a1x, y.a1x)
+               && sameBits (x.a2x, y.a2x) && sameBits (x.ox, y.ox) && sameBits (x.o1, y.o1) && sameBits (x.o2, y.o2);
+    };
+    auto make = [] (Model m, double rate, int res, int mode, float cutoff, float variation) {
+        Filter f;
+        f.prepare (m, rate, variation);
+        f.setCutoff (cutoff);
+        f.setMode (static_cast<std::uint8_t> (mode << 4));
+        f.setResonance (res);
+        return f;
+    };
+    int differing = 0, notTaken = 0, staleTaken = 0, checked = 0;
+    for (const Model m : { Model::A, Model::B })
+        for (const double rate : { 88200.0, 96000.0, 192000.0 })
+            for (int mode = 0; mode < 8; ++mode)
+                for (int res = 0; res < 16; ++res)
+                {
+                    // the donor's stored cutoff and variation differ: the table does not depend on them
+                    Filter donor = make (m, rate, res, mode, 300.0f, 0.2f);
+                    Filter taker = make (m, rate, (res + 5) % 16, mode, 1500.0f, 0.5f);
+                    Filter built = make (m, rate, res, mode, 1500.0f, 0.5f);
+                    (void) taker.linearPartWithCutoff (900.0f); // a table of the old resonance, out of date after the write
+                    taker.setResonance (res);
+                    staleTaken += taker.adoptCutTable (donor) ? 1 : 0; // not built yet
+                    (void) donor.linearPartWithCutoff (900.0f);
+                    notTaken += taker.adoptCutTable (donor) && taker.cutTableValid() ? 0 : 1;
+                    for (int v = 0; v < 2048; v += 16)
+                    {
+                        const auto fc = static_cast<float> (v) + 0.5f;
+                        differing += same (taker.linearPartWithCutoff (fc), built.linearPartWithCutoff (fc)) ? 0 : 1;
+                        ++checked;
+                    }
+                    const Model other = m == Model::A ? Model::B : Model::A;
+                    for (Filter stale : { make (m, rate, (res + 1) % 16, mode, 300.0f, 0.5f), make (m, rate, res, (mode + 1) % 8, 300.0f, 0.5f),
+                                          make (m, rate + 1000.0, res, mode, 300.0f, 0.5f), make (m, rate - 1000.0, res, mode, 300.0f, 0.5f),
+                                          make (other, rate, res, mode, 300.0f, 0.5f) })
+                    {
+                        (void) stale.linearPartWithCutoff (900.0f);
+                        Filter f = make (m, rate, res, mode, 1500.0f, 0.5f);
+                        staleTaken += f.adoptCutTable (stale) || f.cutTableValid() ? 1 : 0;
+                    }
+                }
+    CHECK (checked == 2 * 3 * 8 * 16 * 128);
+    CHECK (notTaken == 0);
+    CHECK (differing == 0);
+    CHECK (staleTaken == 0);
+}
+
 TEST_CASE ("filter: every pole inside the unit circle at every register value, resonance, variation and rate", "[filter][stability]")
 {
     // The spectral radius of the state matrix of setCutoff's mapping and of processWithCutoff's (at every register
