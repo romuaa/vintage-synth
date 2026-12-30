@@ -157,8 +157,8 @@ for more selections"), the owner answered four questions:
   Save window's program guard; B-23, the extension is appended to the name and not put in
   place of what follows a dot, and the plugin asks before replacing a file the system's dialog
   did not ask about; B-24, no change of behaviour, the Save buttons no longer stand under a
-  heading that says "Selected program". Whether F-12 (the user bank) also belongs to this
-  release is asked of the owner.
+  heading that says "Selected program". F-12 (the user bank) is not part of this release (the
+  owner's "no"): it follows as the next one, after its design is approved.
 
 ## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
 
