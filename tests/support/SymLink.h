@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -54,8 +53,9 @@ inline std::string readAsTheSystemOpens (const juce::File& f)
 {
     std::ifstream in (fsPath (f), std::ios::binary);
     std::string bytes;
-    if (in.is_open())
-        bytes.assign (std::istreambuf_iterator<char> (in), std::istreambuf_iterator<char>());
+    // get(), not a stream buffer iterator: GCC's library opens a folder and throws out of the iterator's read.
+    for (char c = 0; in.get (c);)
+        bytes.push_back (c);
     return bytes.empty() ? "<nothing readable>" : bytes;
 }
 
