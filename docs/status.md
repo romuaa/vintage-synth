@@ -96,9 +96,14 @@ The next step is the owner's: name what comes next.**
       **Windows is not run locally**; the rule for ".." in a link's text on Windows rests on the
       vendor's documentation, which one third-party source contradicts. Found beside it: B-19
       (the Banks-folder refusal is missed when the folder is reached through a linked folder).
-    - **The orchestrator's full `scripts/preflight.sh` passed on `55c9186`** (all seven steps,
-      28m19s, full tier). **Not verified: Windows and Linux x86_64** (no CI run dispatched yet
-      for this branch; it needs the owner's word).
+    - **The orchestrator's full `scripts/preflight.sh` passed on `b8d5998`** (all seven steps,
+      23m55s, full tier; before the fix on `55c9186`, 28m19s).
+    - **CI run 52741388981 on `b8d5998` (`targets=no-macos`, the owner's "run 86 again") is
+      green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64 and ARM64,
+      both sanitizer shards, both bundle jobs, the seven distribution checks. On Windows x64
+      1515 of 1515 tests passed; the two link tests that had failed ran and passed (not
+      skipped), so the vendor's documented rule for ".." in a link's text holds there. The
+      commit after `b8d5998` changes records only.
 - **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
   a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
   root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.
