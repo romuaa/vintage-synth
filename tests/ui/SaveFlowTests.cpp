@@ -1099,7 +1099,7 @@ TEST_CASE ("R24: the actions object going away with a question open does nothing
 }
 
 // =================================================================================================
-// B-20 (open): two places where "New bank file..." does not do what it says. Hidden until fixed.
+// B-20: two places where "New bank file..." did not do what it says.
 // =================================================================================================
 
 namespace

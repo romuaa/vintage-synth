@@ -59,7 +59,7 @@ function browser(o) {
     }
   }
   // selected program panel
-  panel(1000, 136, 348, 578, 'Selected program');
+  panel(1000, 136, 348, 578, 'Program and bank');
   const s = P64[slotIndex(o.selected || 'A1')];
   const sname = (o.names && o.names[s[0]]) || (o.blankRest ? 'Init' : s[1]);
   const scat = (o.cats && o.cats[s[0]]) || (o.blankRest ? 'Init' : s[2]);
