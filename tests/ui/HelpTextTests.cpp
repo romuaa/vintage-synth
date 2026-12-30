@@ -96,8 +96,8 @@ TEST_CASE ("Help texts: the save texts of docs/ui/save-design.md", "[ui][help]")
 {
     const auto help = HelpTexts::parse (embedded());
     const std::pair<const char*, const char*> expected[] = {
-        { "ui.save", "Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version." },
-        { "ui.save_as", "Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed." },
+        { "ui.save", "Stores the current program, not a cell you only selected, in its slot of your bank. From the factory bank or in no slot, it asks where to keep it." },
+        { "ui.save_as", "Saves the current program, not a cell you only selected, or one tone: to a slot of your bank, a new bank or a file. The factory bank is never changed." },
         { "ui.init", "Starts a new sound: every parameter goes to its default. Nothing is saved or stored; unsaved changes are asked about first." },
         { "ui.bank", "The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours." },
         { "ui.import_bank", "Shows a bank file of yours in the grid and loads its first program." },

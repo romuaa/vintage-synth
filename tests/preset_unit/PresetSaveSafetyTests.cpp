@@ -1432,6 +1432,105 @@ TEST_CASE ("Saves through links: a copy onto a link to the bank shown is refused
     CHECK (isLink (link));
 }
 
+// ---------------------------------------------------------------------------------------------------
+// A save that would replace the file of the bank shown with something else (B-22)
+// ---------------------------------------------------------------------------------------------------
+namespace
+{
+juce::String newBankRefusal (const juce::String& fileName)
+{
+    return "\"" + fileName + "\" is the file of your bank \"Shown Bank\", which is shown: a new bank file would replace all its programs. "
+           "Choose another name, or use \"Save as...\" and \"Into your bank\" to store this program in a slot.";
+}
+
+/** "Shown Bank" in `file`, shown, its 64 programs named after their slots, the current program slot 3, changed. */
+void showNamedBank (PresetRig& rig, const juce::File& file)
+{
+    auto& pm = rig.presets();
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, file, "Shown Bank").isEmpty());
+    for (int s = 0; s < pm.bankSize(); ++s)
+        REQUIRE (pm.renameProgram (s, "Kept " + juce::String (s)).isEmpty());
+    REQUIRE (pm.selectProgram (3));
+    rig.setAll (randomProgram (rig.schema(), 5, "Mine").values);
+    REQUIRE (pm.isModified());
+}
+
+/** `save` is refused with `message`; the bank's file, the bank shown, its programs and the current program stay. */
+void checkBankKept (PresetRig& rig, const juce::File& shown, const juce::String& message, const std::function<juce::String()>& save)
+{
+    auto& pm = rig.presets();
+    const auto bytes = readText (shown);
+    const auto before = stateOf (rig);
+    CHECK (save() == message);
+    CHECK (readText (shown) == bytes);
+    CHECK (stateOf (rig) == before);
+    CHECK (pm.bankFile() != juce::File());
+    for (int s = 0; s < pm.bankSize(); ++s)
+        CHECK (pm.programName (s) == "Kept " + juce::String (s));
+}
+} // namespace
+
+TEST_CASE ("Saves: a new bank file is never written onto the file of the bank shown", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = inBanks (rig, "Shown");
+    showNamedBank (rig, shown);
+
+    // The same file, also named by another path to it.
+    for (const auto& f : { shown, (rig.temp / "Banks").getChildFile ("..").getChildFile ("Banks").getChildFile ("Shown.vsbank") })
+        checkBankKept (rig, shown, newBankRefusal ("Shown.vsbank"), [&] { return pm.createBankFile (f, "Other", 0, "Zero"); });
+
+    // Onto another bank file that exists, as before.
+    const auto other = inBanks (rig, "Other");
+    REQUIRE (pm.saveBankCopy (other, "Other").isEmpty());
+    CHECK (pm.createBankFile (other, "Replaced", 0, "Zero") == juce::String());
+    CHECK (pm.bankFile() == other);
+    CHECK (readBankFile (rig, other).name == "Replaced");
+
+    // While the factory bank is shown, no file is the shown bank's.
+    pm.setBank ({}, juce::File());
+    CHECK (pm.createBankFile (shown, "Anew", 0, "Zero") == juce::String());
+    CHECK (readBankFile (rig, shown).name == "Anew");
+}
+
+TEST_CASE ("Saves: a program or tone file is never written onto the file of the bank shown", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = inBanks (rig, "Shown");
+    showNamedBank (rig, shown);
+    const juce::String start = "\"Shown.vsbank\" is the file of your bank \"Shown Bank\", which is shown: a ";
+    const juce::String end = " file saved there would replace all its programs. Choose another name.";
+
+    checkBankKept (rig, shown, start + "program" + end, [&] { return pm.saveProgramFile (shown, "Prog"); });
+    checkBankKept (rig, shown, start + "tone" + end, [&] { return pm.saveToneFile (shown, 0, "Tone"); });
+}
+
+TEST_CASE ("Saves through links: a new bank, program or tone file is not written onto the bank shown", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = emptyFolder (rig, "Elsewhere").getChildFile ("Shown.vsbank");
+    showNamedBank (rig, shown);
+    const auto links = emptyFolder (rig, "Links");
+    const auto link = links.getChildFile ("link.vsbank");
+    const auto program = links.getChildFile ("link.vsprog");
+    const auto folder = links.getChildFile ("folder");
+    if (! makeLink (link, fsPath (shown)) || ! makeLink (program, fsPath (shown)) || ! makeLink (folder, fsPath (shown.getParentDirectory()), true))
+        SKIP (kNoLinks);
+
+    checkBankKept (rig, shown, newBankRefusal ("link.vsbank"), [&] { return pm.createBankFile (link, "Other", 0, "Zero"); });
+    checkBankKept (rig, shown, newBankRefusal ("Shown.vsbank"),
+                   [&] { return pm.createBankFile (folder.getChildFile ("Shown.vsbank"), "Other", 0, "Zero"); });
+    checkBankKept (rig, shown,
+                   "\"link.vsprog\" is the file of your bank \"Shown Bank\", which is shown: a program file saved there would replace all "
+                   "its programs. Choose another name.",
+                   [&] { return pm.saveProgramFile (program, "Prog"); });
+    CHECK (isLink (link));
+    CHECK (isLink (program));
+}
+
 // (b): a bank found by name in the banks folder is never read through a link, so it is never written through one.
 TEST_CASE ("Saves through links: a bank found by name that is a link by now is not written", "[presets][save-safety][links]")
 {
@@ -1771,6 +1870,7 @@ TEST_CASE ("Saves through links, review: a song finds the bank saved onto a link
     if (! makeLink (link, fsPath (real)))
         SKIP (kNoLinks);
     REQUIRE (link.getParentDirectory() == pm.getLocations().banks());
+    pm.setBank ({}, juce::File()); // else a new bank onto the link is refused as the bank shown
     const auto bytes = readText (real);
     const auto before = stateOf (rig);
 
@@ -1854,4 +1954,105 @@ TEST_CASE ("Saves through links: the test helpers report what they cannot read",
     const auto missing = rig.temp / "Nothing";
     CHECK_FALSE (entriesOf (missing).empty());
     CHECK_THROWS (isLink (missing));
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Independent review of B-21 to B-24
+// ---------------------------------------------------------------------------------------------------
+TEST_CASE ("Saving review: a refused new bank leaves no trace, whatever spelling of the shown file is used", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto folder = emptyFolder (rig, "Banks");
+    // On disk with a decomposed A-umlaut, as an archive made on an older system unpacks it.
+    const auto shown = folder.getChildFile (juce::String::fromUTF8 ("A\xCC\x88nna.vsbank"));
+    showNamedBank (rig, shown);
+    const auto names = entriesOf (folder);
+    std::vector<juce::File> spellings { shown, folder.getChildFile (".").getChildFile (shown.getFileName()) };
+    for (const auto& name : { juce::String::fromUTF8 ("\xC3\x84nna.vsbank"), juce::String::fromUTF8 ("A\xCC\x88NNA.VSBANK") })
+        if (const auto f = folder.getChildFile (name); f.existsAsFile()) // the volume says whether it is the same file
+            spellings.push_back (f);
+    for (const auto& f : spellings)
+    {
+        INFO (f.getFullPathName());
+        checkBankKept (rig, shown, newBankRefusal (f.getFileName()), [&] { return pm.createBankFile (f, "Other", 0, "Zero", pm.programEpoch()); });
+        CHECK (entriesOf (folder) == names); // no temporary file stays
+    }
+}
+
+TEST_CASE ("Saving review: a hard link to the shown bank takes a new bank and the shown file keeps its programs", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = emptyFolder (rig, "Elsewhere").getChildFile ("Shown.vsbank");
+    showNamedBank (rig, shown);
+    const auto other = shown.getSiblingFile ("Hard.vsbank");
+    std::error_code ec;
+    std::filesystem::create_hard_link (fsPath (shown), fsPath (other), ec);
+    if (ec)
+        SKIP ("no hard links here");
+    const auto bytes = readText (shown);
+    CHECK (pm.createBankFile (other, "Other", 0, "Zero") == juce::String());
+    CHECK (readText (shown) == bytes);
+    CHECK (pm.bankFile() == other);
+}
+
+TEST_CASE ("Saving review: the shown bank's file deleted or replaced on disk is still refused to a new bank", "[presets][save-safety]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = inBanks (rig, "Shown");
+    showNamedBank (rig, shown);
+    const auto before = stateOf (rig);
+    REQUIRE (shown.replaceWithText ("replaced by something else"));
+    CHECK (pm.createBankFile (shown, "Other", 0, "Zero") == newBankRefusal ("Shown.vsbank"));
+    CHECK (readText (shown) == "replaced by something else");
+    REQUIRE (shown.deleteFile());
+    CHECK (pm.createBankFile (shown, "Other", 0, "Zero") == newBankRefusal ("Shown.vsbank"));
+    CHECK_FALSE (shown.exists());
+    CHECK (stateOf (rig) == before);
+}
+
+TEST_CASE ("Saving review: a new bank onto the file of a bank a song reports as not found keeps the song's sound, marked changed", "[presets][save-safety]")
+{
+    juce::MemoryBlock song;
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto file = inBanks (rig, "Live");
+    showNamedBank (rig, file);
+    REQUIRE (pm.selectProgram (3));
+    const auto sound = rig.raw();
+    rig.proc.getStateInformation (song);
+
+    const auto good = readText (file);
+    REQUIRE (file.replaceWithText ("damaged")); // the bank cannot be read when the song opens
+    rig.proc.setStateInformation (song.getData(), static_cast<int> (song.getSize()));
+    pm.pollRequests();
+    REQUIRE (pm.bankStatus() == BankStatus::Missing);
+    REQUIRE (file.replaceWithText (juce::String::fromUTF8 (good.data(), static_cast<int> (good.size())))); // and is back later
+
+    CHECK (pm.createBankFile (file, "Live", 0, "Zero") == juce::String()); // written after the system's question only
+    CHECK (readBankFile (rig, file).programs[3].meta.name == "Init");
+
+    rig.proc.setStateInformation (song.getData(), static_cast<int> (song.getSize()));
+    pm.pollRequests();
+    CHECK (pm.bankStatus() == BankStatus::User);
+    CHECK (pm.currentIndex() == 3);
+    CHECK (pm.currentName() == "Kept 3");
+    CHECK (sameValues (rig.raw(), sound));
+    CHECK (pm.isModified()); // R36: the slot is blank now
+}
+
+// B-25, reproduced: not part of the four fixes.
+TEST_CASE ("Saving review: two instances that show one bank file keep each other's stores (B-25, open)", "[presets][save-safety][.saving-review-open]")
+{
+    PresetRig one, two;
+    two.presets().setLocations (one.presets().getLocations());
+    const auto file = inBanks (one, "Shared");
+    showNamedBank (one, file);
+    REQUIRE (two.presets().loadBankFile (file).isEmpty());
+    REQUIRE (one.presets().storeInBank (1, "From one").isEmpty());
+    REQUIRE (two.presets().storeInBank (2, "From two").isEmpty());
+    CHECK (readBankFile (one, file).programs[1].meta.name == "From one");
+    CHECK (readBankFile (one, file).programs[2].meta.name == "From two");
 }

@@ -5,12 +5,15 @@
 // accessibility (roles, names, Tab order inside it, Esc from every control, focus back to the opener) and its paint.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "EditorRig.h"
 #include "EditorWalk.h"
 #include "../support/ui/NullGraphicsContext.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "../support/UserBank.h"
+#include "common/presets/PresetFiles.h"
+#include "common/presets/PresetFormat.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
 #include "common/ui/pages/BrowserPage.h"
@@ -702,7 +705,7 @@ TEST_CASE ("Help line: a confirmation stays 8 s or until another control is hove
     frame.hoverHelp (&rig.page().getSaveAsButton());
     CHECK_FALSE (frame.isShowingMessage());
     CHECK (frame.messageMilliseconds() == 0);
-    CHECK (frame.getHelpLine().getText().startsWith ("Save as: Saves the program or one tone"));
+    CHECK (frame.getHelpLine().getText().startsWith ("Save as: Saves the current program"));
 }
 
 TEST_CASE ("Load menu: each kind of file says what it is", "[ui][save][menu]")
@@ -928,6 +931,46 @@ TEST_CASE ("Browser: Init has its own group \"Start from scratch\" with the butt
     CHECK (page.getInitButton().isAccessible());
 }
 
+TEST_CASE ("Browser: Save and Save as... say they act on the current program, also with another cell selected", "[ui][save][browser]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.page();
+    const auto file = rig.makeUserBank();
+    REQUIRE (pm.selectProgram (2));
+    rig.tick();
+    const auto name = pm.currentName();
+    page.selectSlot (9); // a click on a cell selects it and loads nothing
+    CHECK (pm.linkedIndex() == 2);
+    CHECK (pm.currentName() == name);
+    CHECK (page.getSaveButton().isEnabled());
+    CHECK (page.getSaveAsButton().isEnabled());
+
+    juce::StringArray panels;
+    for (auto* c : page.getChildren())
+        if (c->isParentOf (&page.getSaveButton()))
+            panels.add (c->getTitle());
+    CHECK (panels == juce::StringArray { "Program and bank" });
+    CHECK (page.programsHeadingText() == "Save the program");
+    CHECK (page.getSaveButton().getDescription()
+           == "Stores the current program, not a cell you only selected, in its slot of your bank. From the factory bank or in no slot, "
+              "it asks where to keep it.");
+    CHECK (page.getSaveAsButton().getDescription()
+           == "Saves the current program, not a cell you only selected, or one tone: to a slot of your bank, a new bank or a file. "
+              "The factory bank is never changed.");
+
+    // What the texts say is what happens: Save stores in the current program's slot, not the selected one.
+    Said said;
+    said.install (page.getActions());
+    rig.set ("lower.vcf.cutoff", 0.3f);
+    const auto selectedName = pm.programName (9);
+    page.getSaveButton().onClick();
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.messages[0] == "Saved \"" + name + "\" into A3 of your bank \"My Bank\".");
+    CHECK (pm.programName (9) == selectedName);
+}
+
 TEST_CASE ("R24: New blank program asks first when the program is changed; Cancel changes nothing, Discard starts blank", "[ui][save][init][discard]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
@@ -1053,4 +1096,704 @@ TEST_CASE ("R24: the actions object going away with a question open does nothing
     late (true); // Discard, but nobody is there any more
     CHECK (rig.pm().currentName() == name);
     CHECK (rig.pm().isModified());
+}
+
+// =================================================================================================
+// B-20: two places where "New bank file..." did not do what it says.
+// =================================================================================================
+
+namespace
+{
+presets::Bank readBankFile (const presets::PresetManager& pm, const juce::File& file)
+{
+    std::string data;
+    REQUIRE (presets::readPresetFile (file, pm.getSchema().instrument().fileCap(), true, data).isEmpty());
+    auto parsed = presets::parseBank (pm.getSchema(), data);
+    REQUIRE (parsed.ok);
+    return std::move (parsed.value);
+}
+} // namespace
+
+TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's sound under another's name (R16, R25)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.page().getActions());
+    std::function<void (const juce::File&)> answerDialog;
+    rig.page().getActions().setFileSource (
+        [&answerDialog] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { answerDialog = std::move (done); });
+
+    REQUIRE (pm.selectProgram (18));
+    rig.param ("lower.vcf.cutoff").setValueNotifyingHost (0.2f);
+    rig.page().chooseBank (4); // "New bank file...": the file dialog opens
+    REQUIRE (answerDialog != nullptr);
+
+    REQUIRE (pm.selectProgram (5)); // a program change while the dialog is open (MIDI, the host)
+    const auto program = snapshotOf (rig);
+    const auto generation = pm.bankGeneration();
+    const auto file = rig.banks().getChildFile ("My bank.vsbank");
+    answerDialog (file);
+
+    CHECK_FALSE (file.existsAsFile());
+    CHECK (said.messages == juce::StringArray { "The program changed; nothing was saved." });
+    CHECK (said.errors.isEmpty());
+    CHECK (rig.frame().getDialog() == nullptr);
+    CHECK (pm.bankStatus() == presets::BankStatus::Factory);
+    CHECK (pm.bankGeneration() == generation);
+    CHECK (snapshotOf (rig) == program);
+}
+
+TEST_CASE ("Save flow: a file dialog outside the Save window belongs to the program and bank it was opened for (R25)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    std::function<void (const juce::File&)> answerDialog;
+    actions.setFileSource (
+        [&answerDialog] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { answerDialog = std::move (done); });
+    REQUIRE (pm.selectProgram (18));
+    juce::File file;
+    juce::String message = "The program changed; nothing was saved.";
+
+    SECTION ("Save tone file...")
+    {
+        rig.page().getSaveToneButton().onClick();
+        file = pm.getLocations().tones().getChildFile ("Tone.vstone");
+        REQUIRE (pm.selectProgram (5));
+    }
+    SECTION ("the program file dialog of an editor without a Save window")
+    {
+        actions.saveProgramFile();
+        file = pm.getLocations().programs().getChildFile ("Program.vsprog");
+        REQUIRE (pm.selectProgram (5));
+    }
+    SECTION ("Save a copy...: another bank is shown meanwhile")
+    {
+        rig.page().getExportButton().onClick();
+        file = rig.banks().getChildFile ("Factory copy.vsbank");
+        rig.makeUserBank();
+        message = "The bank changed; nothing was saved.";
+    }
+    REQUIRE (answerDialog != nullptr);
+    said.messages.clear();
+    answerDialog (file);
+
+    CHECK_FALSE (file.existsAsFile());
+    CHECK (said.messages == juce::StringArray { message });
+    CHECK (said.errors.isEmpty());
+}
+
+TEST_CASE ("Save flow: the extension is added behind a name with a dot; what follows the dot stays, for every kind of file", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const auto folder = rig.temp.dir.getChildFile ("Out");
+    REQUIRE (folder.createDirectory());
+    const auto& inst = pm.getSchema().instrument();
+    std::function<void()> save;
+    juce::String extension, otherExtension = ".vsprog";
+    SECTION ("a new bank")
+    {
+        save = [&] { actions.saveIntoNewBank ({}); };
+        extension = inst.bankExtension;
+    }
+    SECTION ("a copy of the bank")
+    {
+        save = [&] { actions.saveBankCopy(); };
+        extension = inst.bankExtension;
+    }
+    SECTION ("a program file")
+    {
+        save = [&] { actions.saveProgramFile(); };
+        extension = inst.programExtension;
+        otherExtension = ".vsbank";
+    }
+    SECTION ("a tone file")
+    {
+        save = [&] { actions.saveToneFile (0); };
+        extension = inst.toneExtension;
+    }
+    // What the dialog returns, and the file that is written.
+    const std::pair<juce::String, juce::String> cases[] = {
+        { "Live v1.5", "Live v1.5" + extension },
+        { "Mine" + extension, "Mine" + extension },
+        { "Upper" + extension.toUpperCase(), "Upper" + extension.toUpperCase() },
+        { "Other" + otherExtension, "Other" + otherExtension + extension },
+        { "Dot.", "Dot" + extension },
+    };
+    // A file that dropping what follows the last dot would replace.
+    const auto neighbour = folder.getChildFile ("Live v1" + extension);
+    REQUIRE (neighbour.replaceWithText ("kept"));
+    for (const auto& [returned, written] : cases)
+    {
+        INFO (returned);
+        pm.setBank ({}, juce::File()); // the factory bank: nothing is the file of the bank shown
+        said.answer = folder.getChildFile (returned);
+        save();
+        CHECK (said.errors.isEmpty());
+        CHECK (folder.getChildFile (written).existsAsFile());
+    }
+    CHECK (neighbour.loadFileAsString() == "kept");
+    CHECK (said.questions.isEmpty()); // nothing was there to replace
+    CHECK (folder.getNumberOfChildFiles (juce::File::findFiles) == 6);
+}
+
+TEST_CASE ("Save flow: a file the dialog did not ask about is replaced only after the editor asked", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer.reset(); // the question stays open
+    REQUIRE (pm.selectProgram (3));
+    const auto file = pm.getLocations().programs().getChildFile ("Live v1.5.vsprog");
+    REQUIRE (file.getParentDirectory().createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = file.getSiblingFile ("Live v1.5"); // without the extension
+    actions.saveProgramFile();
+    REQUIRE (said.questions == juce::StringArray { "\"Live v1.5.vsprog\" exists already. Replace it?" });
+    CHECK (file.loadFileAsString() == "kept"); // nothing is written before the answer
+    const auto program = snapshotOf (rig);
+
+    SECTION ("Cancel")
+    {
+        said.pendingAnswers[0] (false);
+        CHECK (file.loadFileAsString() == "kept");
+        CHECK (snapshotOf (rig) == program);
+        CHECK (said.messages.isEmpty());
+    }
+    SECTION ("Replace")
+    {
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() != "kept");
+        CHECK (said.messages.size() == 1);
+    }
+    SECTION ("the program replaced while the question is open")
+    {
+        REQUIRE (pm.selectProgram (5));
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() == "kept");
+        CHECK (said.messages == juce::StringArray { "The program changed; nothing was saved." });
+    }
+    CHECK_FALSE (actions.isAsking());
+    CHECK (said.errors.isEmpty());
+
+    // A name that needs nothing added was the dialog's to ask about: the editor does not ask again.
+    REQUIRE (file.replaceWithText ("kept"));
+    said.questions.clear();
+    said.answer = file;
+    actions.saveProgramFile();
+    CHECK (said.questions.isEmpty());
+    CHECK (file.loadFileAsString() != "kept");
+}
+
+TEST_CASE ("Save flow: the question before a copy of the bank replaces a file (another program does not end it; another bank does)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer.reset();
+    const auto file = rig.banks().getChildFile ("Set 1.2.vsbank");
+    REQUIRE (rig.banks().createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = rig.banks().getChildFile ("Set 1.2");
+    actions.saveBankCopy();
+    REQUIRE (said.pendingAnswers.size() == 1);
+
+    SECTION ("another program meanwhile")
+    {
+        REQUIRE (pm.selectProgram (5));
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() != "kept");
+    }
+    SECTION ("another bank meanwhile")
+    {
+        rig.makeUserBank();
+        said.messages.clear();
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() == "kept");
+        CHECK (said.messages == juce::StringArray { "The bank changed; nothing was saved." });
+    }
+}
+
+TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leaving your bank unchanged (R13)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    const auto file = rig.makeUserBank(); // "My Bank" in Banks/mine.vsbank, 64 factory sounds
+    rig.set ("lower.vcf.cutoff", 0.4f);
+    Said said;
+    said.install (rig.page().getActions());
+    said.install (rig.bar().getActions());
+    said.answer = file; // in the dialog the user picks that very file (the system asks "replace?")
+
+    juce::MemoryBlock bytes;
+    REQUIRE (file.loadFileAsData (bytes));
+    const auto before = readBankFile (pm, file);
+    const auto program = snapshotOf (rig);
+    const juce::String refusal = "\"mine.vsbank\" is the file of your bank \"My Bank\", which is shown: a new bank file would replace "
+                                 "all its programs. Choose another name, or use \"Save as...\" and \"Into your bank\" to store this "
+                                 "program in a slot.";
+
+    const auto nothingChanged = [&]
+    {
+        juce::MemoryBlock now;
+        REQUIRE (file.loadFileAsData (now));
+        CHECK (now == bytes);
+        const auto after = readBankFile (pm, file);
+        REQUIRE (after.programs.size() == 64);
+        for (size_t s = 0; s < after.programs.size(); ++s)
+        {
+            CHECK (after.programs[s].meta.name == before.programs[s].meta.name);
+            CHECK (pm.programName (static_cast<int> (s)) == before.programs[s].meta.name);
+        }
+        CHECK (pm.bankFile() == file);
+        CHECK (pm.bankName() == "My Bank");
+        const auto current = snapshotOf (rig);
+        CHECK (current.values == program.values);
+        CHECK (current.name == program.name);
+        CHECK (current.index == program.index);
+        CHECK (current.detached == program.detached);
+        CHECK (current.modified == program.modified);
+        CHECK (said.messages.isEmpty()); // no confirmation
+    };
+
+    SECTION ("the bank chooser's New bank file")
+    {
+        rig.page().chooseBank (4);
+        REQUIRE (said.errors.size() == 1);
+        CHECK (said.errors[0] == refusal);
+        CHECK (rig.frame().getDialog() == nullptr);
+        nothingChanged();
+    }
+    SECTION ("the Save window's Into a new bank file: it opens again with the user's choices (R29)")
+    {
+        auto& w = rig.openWindow();
+        REQUIRE (w.choosePlace (m::SavePlace::NewBank));
+        w.getNameField().setText ("Kept Name", false);
+        w.getSaveButton().onClick();
+        REQUIRE (said.errors.size() == 1);
+        CHECK (said.errors[0] == refusal);
+        auto* again = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (again != nullptr);
+        CHECK (again->place() == m::SavePlace::NewBank);
+        CHECK (again->getNameField().getText() == "Kept Name");
+        nothingChanged();
+    }
+}
+
+// =================================================================================================
+// Independent review of B-21 to B-24
+// =================================================================================================
+
+namespace
+{
+/** Keeps the answer of the last file dialog. */
+std::function<void (const juce::File&)>& holdDialog (presets::PresetActions& actions, std::function<void (const juce::File&)>& answer)
+{
+    actions.setFileSource ([&answer] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { answer = std::move (done); });
+    return answer;
+}
+
+/** Runs the callbacks of dismissed windows now (as ModalFlush in SaveFlowReviewTests.cpp, which says why it is legal). */
+struct SavingFlush : juce::ModalComponentManager
+{
+    static void run()
+    {
+        auto* manager = juce::ModalComponentManager::getInstance();
+        (manager->*(&SavingFlush::handleAsyncUpdate))();
+    }
+};
+} // namespace
+
+TEST_CASE ("Saving review: the bank shown is refused under the final name, without the replace question, from every save of a whole bank", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    const auto file = rig.makeUserBank ("My Bank", "Live v1.5.vsbank");
+    const auto bytes = readText (file);
+    Said said;
+    said.install (actions);
+    said.answer = file.getSiblingFile ("Live v1.5"); // the final name is the shown bank's
+    SECTION ("new bank") { actions.saveIntoNewBank ({}); }
+    SECTION ("copy") { actions.saveBankCopy(); }
+    CHECK (said.questions.isEmpty());
+    CHECK (said.errors.size() == 1);
+    CHECK (said.messages.isEmpty());
+    CHECK (readText (file) == bytes);
+}
+
+TEST_CASE ("Saving review: events while a file dialog is open (session restore, Init, edit, bank switch, own bank stored)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    juce::MemoryBlock song;
+    rig.proc.getStateInformation (song);
+    rig.makeUserBank();
+    REQUIRE (pm.selectProgram (7));
+    const auto name = pm.currentName();
+    std::function<void (const juce::File&)> answer;
+    holdDialog (actions, answer);
+    const auto file = rig.temp.dir.getChildFile ("Out.vsbank");
+    juce::String expected = m::kProgramChanged;
+
+    SECTION ("a session restored on another thread")
+    {
+        actions.saveIntoNewBank ({});
+        std::thread ([&] { rig.proc.setStateInformation (song.getData(), static_cast<int> (song.getSize())); }).join();
+    }
+    SECTION ("New blank program")
+    {
+        actions.saveIntoNewBank ({});
+        pm.initialise();
+    }
+    SECTION ("the factory bank shown, the changed sound kept")
+    {
+        rig.set ("lower.vcf.cutoff", 0.3f);
+        actions.saveIntoNewBank ({});
+        pm.setBank ({}, juce::File());
+    }
+    SECTION ("a copy, and the same bank stored into meanwhile")
+    {
+        actions.saveBankCopy();
+        REQUIRE (pm.storeInBank (9, "Later").isEmpty());
+        expected = m::kBankChanged;
+    }
+    SECTION ("an edit counts as the same program: the sound as it is when the file is written")
+    {
+        actions.saveIntoNewBank ({});
+        rig.set ("lower.vcf.cutoff", 0.123f);
+        answer (file);
+        REQUIRE (file.existsAsFile());
+        const auto stored = readBankFile (pm, file).programs[0];
+        CHECK (stored.meta.name == name);
+        CHECK (std::abs (pm.slotValue (0, pm.getSchema().indexOf ("lower.vcf.cutoff")) - 0.123f) < 1.0e-3f);
+        return;
+    }
+    said.clear();
+    answer (file);
+    CHECK_FALSE (file.exists());
+    CHECK (said.messages == juce::StringArray { expected });
+    CHECK (said.errors.isEmpty());
+}
+
+TEST_CASE ("Saving review: the editor closed with a save's file dialog or its replace question open writes nothing", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer.reset();
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    std::function<void (const juce::File&)> answer;
+    holdDialog (actions, answer);
+    const bool copy = GENERATE (false, true);
+    if (copy)
+        actions.saveBankCopy();
+    else
+        actions.saveIntoNewBank ({});
+    SECTION ("the dialog")
+    {
+        rig.editor.reset();
+        answer (file.getSiblingFile ("Out 1.2"));
+    }
+    SECTION ("the question")
+    {
+        answer (file.getSiblingFile ("Out 1.2"));
+        REQUIRE (said.pendingAnswers.size() == 1);
+        rig.editor.reset();
+        said.pendingAnswers[0] (true);
+    }
+    CHECK (file.loadFileAsString() == "kept");
+    CHECK (said.messages.isEmpty());
+    CHECK (said.errors.isEmpty());
+    CHECK (pm.bankStatus() == presets::BankStatus::Factory);
+}
+
+TEST_CASE ("Saving review: the replace question in its own window: Cancel has Return and Esc, Replace writes that file", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsprog");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    std::function<void (const juce::File&)> answer;
+    holdDialog (actions, answer);
+    actions.saveProgramFile();
+    answer (file.getSiblingFile ("Out 1.2"));
+    auto* mcm = juce::ModalComponentManager::getInstance();
+    REQUIRE (mcm->getNumModalComponents() == 1);
+    auto* window = dynamic_cast<juce::AlertWindow*> (mcm->getModalComponent (0));
+    REQUIRE (window != nullptr);
+    CHECK (window->getName() == "File exists");
+    REQUIRE (window->getButton ("Cancel") != nullptr);
+    REQUIRE (window->getButton ("Replace") != nullptr);
+    const bool replace = GENERATE (false, true);
+    for (const int key : { juce::KeyPress::returnKey, juce::KeyPress::escapeKey })
+    {
+        CHECK (window->getButton ("Cancel")->isRegisteredForShortcut (juce::KeyPress (key)));
+        CHECK_FALSE (window->getButton ("Replace")->isRegisteredForShortcut (juce::KeyPress (key)));
+    }
+    window->getButton (replace ? "Replace" : "Cancel")->onClick();
+    SavingFlush::run();
+    CHECK (mcm->getNumModalComponents() == 0);
+    CHECK ((file.loadFileAsString() == "kept") == ! replace);
+}
+
+TEST_CASE ("Saving review: Cancel to the replace question brings the Save window back with the user's choices", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    Said said;
+    said.install (rig.bar().getActions());
+    said.discardAnswer = false;
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = file.getSiblingFile ("Out 1.2");
+    auto& w = rig.openWindow();
+    REQUIRE (w.choosePlace (m::SavePlace::NewBank));
+    w.getNameField().setText ("My Name", false);
+    w.getSaveButton().onClick();
+    REQUIRE (said.questions.size() == 1);
+    CHECK (file.loadFileAsString() == "kept");
+    auto* again = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+    CHECK (again != nullptr);
+}
+
+TEST_CASE ("Saving review: the editor closed with the Save window's replace question open opens no window", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    Said said;
+    said.install (rig.bar().getActions());
+    said.discardAnswer.reset();
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = file.getSiblingFile ("Out 1.2");
+    int opened = 0;
+    rig.bar().getActions().setSaveWindowOpener ([&opened] (juce::Component&) { ++opened; });
+    presets::PresetActions::SaveGuard guard;
+    auto& actions = rig.bar().getActions(); // not through the rig: it forgets the editor before destroying it
+    guard.onFailed = [&actions] { actions.reopenSaveWindow ({}); };
+    actions.saveIntoNewBank ({}, guard);
+    REQUIRE (said.questions.size() == 1);
+    rig.editor.reset();
+    CHECK (opened == 0);
+    CHECK (file.loadFileAsString() == "kept");
+}
+
+TEST_CASE ("Saving review: a save that cannot ask because a question is open says that nothing was saved", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    Said said;
+    said.install (rig.page().getActions());
+    said.install (rig.bar().getActions());
+    said.discardAnswer.reset();
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    std::function<void (const juce::File&)> answer;
+    holdDialog (rig.page().getActions(), answer);
+    rig.set ("lower.vcf.cutoff", 0.3f);
+    rig.page().getActions().saveBankCopy();
+    rig.bar().getActions().newBlankProgram(); // its question is open when the dialog returns
+    REQUIRE (said.questions.size() == 1);
+    answer (file.getSiblingFile ("Out 1.2"));
+    CHECK (file.loadFileAsString() == "kept");
+    CHECK (said.messages.size() + said.errors.size() == 1);
+    CHECK (said.errors == juce::StringArray { "Another question is open: nothing was saved." });
+}
+
+TEST_CASE ("Saving review: names the system dialog can return are written beside each other under that name", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const auto folder = rig.temp.dir.getChildFile ("Out");
+    REQUIRE (folder.createDirectory());
+    const std::pair<const char*, const char*> cases[] = {
+        { "\xC3\x84\xC3\xA4ni 2.0", "\xC3\x84\xC3\xA4ni 2.0.vsprog" },
+        { "Three...", "Three.vsprog" },
+        { "Space ", "Space .vsprog" },
+        { "a.VSPROG.b", "a.VSPROG.b.vsprog" },
+    };
+    for (const auto& [returned, written] : cases)
+    {
+        INFO (returned);
+        said.answer = folder.getChildFile (juce::String::fromUTF8 (returned));
+        actions.saveProgramFile();
+        CHECK (said.errors.isEmpty());
+        CHECK (folder.getChildFile (juce::String::fromUTF8 (written)).existsAsFile());
+    }
+    // Longer than a file name can be: an error, nothing written.
+    said.answer = folder.getChildFile (juce::String::repeatedString ("x", 252));
+    actions.saveProgramFile();
+    CHECK (said.errors.size() == 1);
+    CHECK (folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 4);
+}
+
+TEST_CASE ("Saving review: a typed name that starts with ~ stays in the folder chosen", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const auto folder = rig.temp.dir.getChildFile ("Out");
+    REQUIRE (folder.createDirectory());
+    said.answer = juce::File (folder.getFullPathName() + "/~zz review lead"); // as a system dialog that adds no extension returns it
+    REQUIRE (said.answer.getParentDirectory() == folder);
+    // A relative path is what the name turns into today, so the process stands in a folder of the test's meanwhile.
+    const auto elsewhere = rig.temp.dir.getChildFile ("Elsewhere");
+    REQUIRE (elsewhere.createDirectory());
+    const auto was = juce::File::getCurrentWorkingDirectory();
+    REQUIRE (elsewhere.setAsCurrentWorkingDirectory());
+    actions.saveProgramFile();
+    REQUIRE (was.setAsCurrentWorkingDirectory());
+    INFO ("said: " << said.messages.joinIntoString (" | ") << said.errors.joinIntoString (" | "));
+    CHECK (juce::File (folder.getFullPathName() + "/~zz review lead.vsprog").existsAsFile());
+    CHECK (elsewhere.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0);
+}
+
+TEST_CASE ("Saving review: the file a save dialog starts with is in its folder, also for a name that starts with ~", "[ui][save]")
+{
+    TempDir temp;
+    REQUIRE (temp.dir.createDirectory());
+    presets::PresetActions::FileRequest r;
+    r.save = true;
+    r.folder = temp.dir;
+    r.extension = ".vsprog";
+    for (const auto* name : { "~Lead", "~", "..", "Lead" })
+    {
+        INFO (name);
+        r.suggestedName = name;
+        const auto f = presets::PresetActions::dialogSuggestion (r);
+        CHECK (f.getParentDirectory() == temp.dir);
+        CHECK (f.getFileName() == juce::String (name) + ".vsprog");
+    }
+}
+
+TEST_CASE ("Saving review: a bank in the Banks folder that songs will not find gets a warning", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.page().getActions());
+    said.answer = rig.banks().getChildFile ("Live..2.vsbank");
+    rig.page().getActions().saveIntoNewBank ({});
+    REQUIRE (said.answer.existsAsFile());
+    juce::MemoryBlock song;
+    rig.proc.getStateInformation (song);
+    rig.proc.setStateInformation (song.getData(), static_cast<int> (song.getSize()));
+    pm.pollRequests();
+    CHECK ((pm.bankStatus() == presets::BankStatus::User || said.messages.size() == 2)); // found, or R19's kind of warning
+}
+
+TEST_CASE ("Saving review: every save of a bank file into the Banks folder warns of a name songs will not find", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const juce::String warning =
+        "Songs will not find a bank with this file name: choose a name without \"..\" and not starting with \"-\", \".\", \"~\" or a space.";
+    CHECK (rig.frame().messageFits (warning, m::MessageKind::Note)); // R26: never cut off
+    REQUIRE (rig.banks().createDirectory());
+    const auto name = juce::String (GENERATE (as<std::string>{}, "Live..2.vsbank", "-live.vsbank", " live.vsbank", ".live.vsbank", "Live 2.vsbank"));
+    const int how = GENERATE (0, 1, 2); // a new bank, a copy, into a bank file
+    INFO (name << " " << how);
+    const juce::File file (rig.banks().getFullPathName() + "/" + name);
+    said.answer = file;
+    if (how == 0)
+        actions.saveIntoNewBank ({});
+    else if (how == 1)
+        actions.saveBankCopy();
+    else
+    {
+        rig.makeUserBank ("Other", "other.vsbank");
+        REQUIRE (rig.banks().getChildFile ("other.vsbank").copyFileTo (file));
+        actions.saveIntoBankFile ({}, {});
+        REQUIRE (said.menuCallbacks.size() == 1);
+        said.menuCallbacks[0] (2);
+    }
+    CHECK (said.errors.isEmpty());
+    if (name == "Live 2.vsbank")
+        CHECK (said.messages.size() == 1); // a plain name: no warning
+    else
+    {
+        REQUIRE (said.messages.size() == 2);
+        CHECK (said.messages[1] == warning);
+    }
+}
+
+TEST_CASE ("Saving review: a name of dots alone or an extension alone is not written as a hidden, nameless file", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const auto folder = rig.temp.dir.getChildFile ("Out");
+    REQUIRE (folder.createDirectory());
+    const auto name = juce::String (GENERATE (0, 1) == 0 ? "..." : ".vsbank");
+    INFO (name);
+    said.answer = folder.getChildFile (name);
+    actions.saveIntoNewBank ({});
+    CHECK_FALSE (folder.getChildFile (".vsbank").existsAsFile());
+    CHECK (folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0);
+    CHECK (said.errors == juce::StringArray { "The file needs a name." });
+    CHECK (said.messages.isEmpty());
+}
+
+TEST_CASE ("Saving review: another program closes the replace question at once and says so once", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer.reset();
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = file.getSiblingFile ("Out 1.2");
+    actions.saveIntoNewBank ({});
+    REQUIRE (actions.isAsking());
+    REQUIRE (rig.pm().selectProgram (5));
+    CHECK_FALSE (actions.isAsking());
+    said.pendingAnswers[0] (true); // the window's late answer
+    CHECK (said.messages == juce::StringArray { m::kProgramChanged });
+    CHECK (file.loadFileAsString() == "kept");
 }
