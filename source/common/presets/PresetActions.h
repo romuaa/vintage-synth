@@ -200,6 +200,9 @@ public:
     /** Names of the files in the Banks folder (without extension). */
     std::vector<std::string> existingBankNames() const;
 
+    /** The file a save dialog starts with: the suggested name in the request's folder (Documents when that folder
+        cannot be had). */
+    static juce::File dialogSuggestion (const FileRequest& request);
     /** "Programs folder" for a file in the Programs folder, else "<its folder's name> folder" (confirmations). */
     static juce::String folderText (const juce::File& file, const juce::File& usualFolder, const juce::String& usualName);
 

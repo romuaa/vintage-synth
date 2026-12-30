@@ -251,6 +251,12 @@ juce::String PresetActions::folderText (const juce::File& file, const juce::File
     return (parent == usualFolder ? usualName : parent.getFileName()) + " folder";
 }
 
+juce::File PresetActions::dialogSuggestion (const FileRequest& r)
+{
+    return fileInFolder (r.folder.isDirectory() ? r.folder : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
+                         juce::File::createLegalFileName (r.suggestedName) + r.extension); // the name keeps a "~"
+}
+
 void PresetActions::request (const FileRequest& r, std::function<void (const juce::File&)> onChosen)
 {
     if (fileSource)
@@ -263,8 +269,7 @@ void PresetActions::request (const FileRequest& r, std::function<void (const juc
                               : juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     juce::File start;
     if (r.save)
-        start = (r.folder.isDirectory() ? r.folder : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory))
-                    .getChildFile (juce::File::createLegalFileName (r.suggestedName) + r.extension);
+        start = dialogSuggestion (r);
     else if (r.folder.isDirectory())
         start = r.folder;
     chooser = std::make_unique<juce::FileChooser> (r.title, start, r.save ? "*" + r.extension : r.pattern);
@@ -320,7 +325,7 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
         }
         // The extension is added behind the whole name, never in place of what follows its last dot ("Live v1.5").
         if (added)
-            f = f.getSiblingFile (f.getFileName().trimCharactersAtEnd (".") + extension);
+            f = fileInFolder (f.getParentDirectory(), f.getFileName().trimCharactersAtEnd (".") + extension);
         const auto write = [weak, run, say, guard, f] {
             if (weak == nullptr || weak->programReplaced (guard) || weak->bankReplaced (guard))
                 return;

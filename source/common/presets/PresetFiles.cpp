@@ -233,6 +233,14 @@ juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juc
     }
 }
 
+juce::File fileInFolder (const juce::File& folder, const juce::String& name)
+{
+    auto path = folder.getFullPathName();
+    if (! path.endsWith (juce::File::getSeparatorString()))
+        path += juce::File::getSeparatorString();
+    return juce::File (path + name); // a full path: a "~" inside it means nothing
+}
+
 bool isSameFilePath (const juce::File& a, const juce::File& b)
 {
     // The canonical paths, not std::filesystem::equivalent: that is also true for two hard links.

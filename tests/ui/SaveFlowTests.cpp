@@ -1662,7 +1662,7 @@ TEST_CASE ("Saving review: names the system dialog can return are written beside
     CHECK (folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 4);
 }
 
-TEST_CASE ("Saving review: a typed name that starts with ~ stays in the folder chosen", "[ui][save][.saving-review-open]")
+TEST_CASE ("Saving review: a typed name that starts with ~ stays in the folder chosen", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1683,6 +1683,24 @@ TEST_CASE ("Saving review: a typed name that starts with ~ stays in the folder c
     INFO ("said: " << said.messages.joinIntoString (" | ") << said.errors.joinIntoString (" | "));
     CHECK (juce::File (folder.getFullPathName() + "/~zz review lead.vsprog").existsAsFile());
     CHECK (elsewhere.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0);
+}
+
+TEST_CASE ("Saving review: the file a save dialog starts with is in its folder, also for a name that starts with ~", "[ui][save]")
+{
+    TempDir temp;
+    REQUIRE (temp.dir.createDirectory());
+    presets::PresetActions::FileRequest r;
+    r.save = true;
+    r.folder = temp.dir;
+    r.extension = ".vsprog";
+    for (const auto* name : { "~Lead", "~", "..", "Lead" })
+    {
+        INFO (name);
+        r.suggestedName = name;
+        const auto f = presets::PresetActions::dialogSuggestion (r);
+        CHECK (f.getParentDirectory() == temp.dir);
+        CHECK (f.getFileName() == juce::String (name) + ".vsprog");
+    }
 }
 
 TEST_CASE ("Saving review: a bank in the Banks folder that songs will not find gets a warning", "[ui][save][.saving-review-open]")
