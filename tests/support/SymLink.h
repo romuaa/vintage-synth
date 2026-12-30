@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -44,6 +46,17 @@ inline bool isLink (const juce::File& f)
     if (ec || ! std::filesystem::exists (status))
         throw std::runtime_error ("isLink: nothing to ask at " + f.getFullPathName().toStdString());
     return std::filesystem::is_symlink (status);
+}
+
+/** The bytes the system itself finds when it opens `f` (plain file I/O: every link is followed by the system,
+    by no code of ours), or "<nothing readable>" (nothing there, a folder, a loop, an empty file). */
+inline std::string readAsTheSystemOpens (const juce::File& f)
+{
+    std::ifstream in (fsPath (f), std::ios::binary);
+    std::string bytes;
+    if (in.is_open())
+        bytes.assign (std::istreambuf_iterator<char> (in), std::istreambuf_iterator<char>());
+    return bytes.empty() ? "<nothing readable>" : bytes;
 }
 
 /** The names in `folder` (also hidden ones, such as a temporary file left behind), sorted. A folder that

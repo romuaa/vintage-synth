@@ -26,8 +26,9 @@ bool isLinkFile (const juce::File& file);
 bool isSpecialFile (const juce::File& file);
 
 /** The file a save onto `file` writes (docs/ui/save-design.md R37), in `target`: a save never replaces a
-    symbolic link by a plain file. Not a link: `file` itself. A link, with followSymlinks true: the end of
-    the chain of links, with the links of its folder resolved too (it need not exist; its folder must).
+    symbolic link by a plain file. Not a link: `file` itself. A link, with followSymlinks true: the file the
+    system itself opens or would create through it, with the links of its folder resolved too (it need not
+    exist; its folder must).
     A link, with followSymlinks false (a place whose links are not read either): refused. Returns "" or
     the message (and nothing may be written). The caller still checks what `target` is. */
 juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juce::File& target);

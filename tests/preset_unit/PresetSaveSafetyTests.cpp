@@ -1201,6 +1201,7 @@ using vs::tsupport::entriesOf;
 using vs::tsupport::fsPath;
 using vs::tsupport::isLink;
 using vs::tsupport::makeLink;
+using vs::tsupport::readAsTheSystemOpens;
 
 const char* const kNoLinks = "symbolic links cannot be created here (a privilege on Windows)";
 
@@ -1216,6 +1217,21 @@ Program readProgramFile (PresetRig& rig, const juce::File& f)
     auto parsed = parseProgram (rig.schema(), data);
     REQUIRE (parsed.ok);
     return parsed.value;
+}
+
+/** R37 itself: the program the system finds through `link` with plain file I/O ("" if there is none). */
+juce::String nameThroughLink (PresetRig& rig, const juce::File& link)
+{
+    const auto parsed = parseProgram (rig.schema(), readAsTheSystemOpens (link));
+    return parsed.ok ? juce::String (parsed.value.meta.name) : juce::String();
+}
+
+/** For the messages of a failed check: where a save onto `link` would go. */
+std::string resolvedTarget (const juce::File& link)
+{
+    juce::File target;
+    const auto refusal = resolveSaveTarget (link, true, target);
+    return (refusal.isEmpty() ? target.getFullPathName() : "refused: " + refusal).toStdString();
 }
 
 juce::File emptyFolder (PresetRig& rig, const juce::String& name)
@@ -1445,30 +1461,43 @@ TEST_CASE ("Saves through links: a bank found by name that is a link by now is n
 
 TEST_CASE ("Saves through links: a relative link target is taken from the link's real folder", "[presets][save-safety][links]")
 {
+    const bool dangling = GENERATE (false, true);
     PresetRig rig;
     auto& pm = rig.presets();
     const auto elsewhere = emptyFolder (rig, "Deep/Elsewhere");
     const auto programs = emptyFolder (rig, "Deep/Programs");
     const auto real = elsewhere.getChildFile ("real.vsprog");
-    REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
+    if (! dangling)
+        REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
     auto link = programs.getChildFile ("link.vsprog");
     if (! makeLink (link, std::filesystem::path ("..") / "Elsewhere" / "real.vsprog"))
         SKIP (kNoLinks);
+    const auto shortcut = rig.temp / "Shortcut"; // <temp>/Elsewhere does not exist: ".." must not be taken from here
 
     SECTION ("in the link's own folder") {}
     SECTION ("reached through a linked folder, where \"..\" means the real parent")
     {
-        const auto shortcut = rig.temp / "Shortcut";
         if (! makeLink (shortcut, fsPath (programs), true))
             SKIP (kNoLinks);
         link = shortcut.getChildFile ("link.vsprog");
     }
+    SECTION ("the second link of a chain, reached through a linked folder")
+    {
+        const auto first = emptyFolder (rig, "First").getChildFile ("first.vsprog");
+        if (! makeLink (shortcut, fsPath (programs), true) || ! makeLink (first, fsPath (shortcut.getChildFile ("link.vsprog"))))
+            SKIP (kNoLinks);
+        link = first;
+    }
+    CAPTURE (dangling, link.getFullPathName().toStdString(), resolvedTarget (link));
+    REQUIRE (nameThroughLink (rig, link) == (dangling ? "" : "Old"));
 
     CHECK (pm.saveProgramFile (link, "New") == juce::String());
+    CHECK (nameThroughLink (rig, link) == "New");
     CHECK (isLink (link));
-    CHECK (readProgramFile (rig, real).meta.name == "New");
+    CHECK (isLink (programs.getChildFile ("link.vsprog")));
     CHECK (entriesOf (elsewhere) == Names { "real.vsprog" });
     CHECK (entriesOf (programs) == Names { "link.vsprog" });
+    CHECK (readProgramFile (rig, real).meta.name == "New");
 }
 
 TEST_CASE ("Saves through links: a plain file is replaced as before", "[presets][save-safety][links]")
@@ -1528,41 +1557,64 @@ TEST_CASE ("Saves through links, review: odd link texts", "[presets][save-safety
     const auto programs = emptyFolder (rig, "Programs"), elsewhere = emptyFolder (rig, "Elsewhere");
     const auto link = programs.getChildFile ("link.vsprog");
     std::filesystem::path text;
-    bool written = false;
+    juce::File made; // the file the system creates through the link; none: the save is refused
 
     SECTION ("a link to a link to a missing file")
     {
-        written = true;
+        made = elsewhere.getChildFile ("new.vsprog");
         if (! makeLink (elsewhere.getChildFile ("middle.vsprog"), "new.vsprog"))
             SKIP (kNoLinks);
         text = fsPath (elsewhere.getChildFile ("middle.vsprog"));
     }
-    SECTION ("\"..\" after a linked folder means that folder's real parent")
+    // ".." in a link's text: Windows removes it together with the name before it, by the text alone ("Creating
+    // Symbolic Links" in its documentation); the other systems follow the name first and then go to its parent.
+    SECTION ("\"..\" after a linked folder")
     {
-        written = true;
         const auto deep = emptyFolder (rig, "Elsewhere/Deep");
         if (! makeLink (programs.getChildFile ("deep"), fsPath (deep), true))
             SKIP (kNoLinks);
         text = std::filesystem::path ("deep") / ".." / "new.vsprog";
+#if JUCE_WINDOWS
+        made = programs.getChildFile ("new.vsprog");
+#else
+        made = elsewhere.getChildFile ("new.vsprog");
+#endif
+    }
+    SECTION ("\"..\" after a missing folder")
+    {
+        text = std::filesystem::path ("missing") / ".." / "new.vsprog";
+#if JUCE_WINDOWS
+        made = programs.getChildFile ("new.vsprog");
+#endif
     }
     SECTION ("itself") { text = "link.vsprog"; }
     SECTION ("a missing name with a slash at its end") { text = "../Elsewhere/new.vsprog/"; }
+    SECTION ("a missing name taken for a folder") { text = "../Elsewhere/new.vsprog/."; }
     SECTION ("its own folder") { text = "."; }
     SECTION ("the parent folder") { text = ".."; }
 
-    const auto namesBefore = entriesOf (elsewhere);
     if (! makeLink (link, text))
         SKIP (kNoLinks);
+    const bool written = made != juce::File();
+    auto inPrograms = entriesOf (programs), inElsewhere = entriesOf (elsewhere);
+    if (written)
+    {
+        auto& names = made.getParentDirectory() == programs ? inPrograms : inElsewhere;
+        names.push_back ("new.vsprog");
+        std::sort (names.begin(), names.end());
+    }
+    CAPTURE (text.string(), resolvedTarget (link));
+    REQUIRE (nameThroughLink (rig, link) == "");
+
     const auto answer = pm.saveProgramFile (link, "New");
     CAPTURE (answer);
     CHECK (answer.isEmpty() == written);
+    CHECK (nameThroughLink (rig, link) == (written ? "New" : ""));
     CHECK (isLink (link));
-    const auto made = elsewhere.getChildFile ("new.vsprog");
-    CHECK (made.existsAsFile() == written);
+    CHECK (entriesOf (programs) == inPrograms);
+    CHECK (entriesOf (elsewhere) == inElsewhere);
     if (written)
         CHECK (readProgramFile (rig, made).meta.name == "New");
-    else
-        CHECK (entriesOf (elsewhere) == namesBefore);
 }
 
 TEST_CASE ("Saves through links, review: a plain file in a linked folder is replaced there", "[presets][save-safety][links]")

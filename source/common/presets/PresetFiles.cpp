@@ -167,28 +167,70 @@ juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juc
     if (! isLink)
         return {};
 
+    const auto lost = errorFor (file, "The link cannot be followed");
+    const auto noFolder = errorFor (file, "The folder the link points to does not exist");
     std::error_code ec;
     auto path = pathOf (file);
-    const auto lost = errorFor (file, "The link cannot be followed");
-    for (int hops = 0;; ++hops)
+
+    // Something is there: the system itself says what it opens through the link.
+    if (const auto opened = std::filesystem::canonical (path, ec); ! ec)
     {
-        const auto type = std::filesystem::symlink_status (path, ec).type();
-        if (type == std::filesystem::file_type::none)
-            return lost;
-        if (type != std::filesystem::file_type::symlink)
-            break;
-        const auto next = std::filesystem::read_symlink (path, ec);
-        if (ec || hops >= kMaxLinkHops)
-            return lost;
-        // Not normalised: ".." after a linked folder means that folder's real parent, which the system knows.
-        path = next.is_absolute() ? next : path.parent_path() / next;
+        target = fileOf (opened);
+        return {};
     }
-    // The folder's real path before the File is made (juce removes ".." from a path by its text alone).
-    const auto folder = std::filesystem::canonical (path.parent_path(), ec);
-    if (ec || ! std::filesystem::is_directory (folder, ec))
-        return errorFor (file, "The folder the link points to does not exist");
-    target = fileOf (folder / path.filename());
-    return {};
+    if (ec == std::errc::too_many_symbolic_link_levels)
+        return lost;
+
+    // A dangling link: walked as the system walks it to create the file. `done` holds no link and no "..", so a
+    // relative link text is applied to the link's real folder. The path starts again after every link.
+    for (int hops = 0;;)
+    {
+#if JUCE_WINDOWS
+        // Windows removes ".." (with the name before it) from a link's text before it looks at any name in it;
+        // the other systems go to the parent of the folder they have reached by then.
+        path = path.lexically_normal();
+#endif
+        auto done = path.root_path();
+        const auto names = path.relative_path();
+        bool restarted = false;
+        for (auto name = names.begin(); name != names.end(); ++name)
+        {
+            if (*name == "." || *name == "..")
+            {
+                if (! std::filesystem::is_directory (done, ec))
+                    return noFolder;
+                if (*name == "..")
+                    done = done.parent_path();
+                continue;
+            }
+            const auto next = done / *name; // an empty last name (a slash at the end) stays: refused below
+            // Not a junction of Windows: the system walks over one as over a folder.
+            if (name->empty() || ! std::filesystem::is_symlink (std::filesystem::symlink_status (next, ec)))
+            {
+                done = next;
+                continue;
+            }
+            const auto text = std::filesystem::read_symlink (next, ec);
+            if (ec || ++hops > kMaxLinkHops)
+                return lost;
+#if JUCE_WINDOWS
+            // '/' is no separator in the text of a relative link there: the system cannot open such a link.
+            if (! text.is_absolute() && text.native().find (L'/') != std::wstring::npos)
+                return lost;
+#endif
+            path = text.is_absolute() ? text : done / text;
+            while (++name != names.end())
+                path /= *name;
+            restarted = true;
+            break;
+        }
+        if (restarted)
+            continue;
+        if (! done.has_filename() || ! std::filesystem::is_directory (done.parent_path(), ec))
+            return noFolder;
+        target = fileOf (done);
+        return {};
+    }
 }
 
 bool isSameFilePath (const juce::File& a, const juce::File& b)
