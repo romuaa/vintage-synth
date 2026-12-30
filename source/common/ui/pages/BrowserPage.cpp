@@ -784,7 +784,7 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
       actions (manager),
       grid (c.theme),
       chips (c.theme),
-      panel (c.theme, "Selected program", -1)
+      panel (c.theme, "Program and bank", -1) // not "Selected program": Save, Init and the bank buttons below do not act on the selected cell
 {
     setTitle ("Browser");
     setComponentID ("browser");

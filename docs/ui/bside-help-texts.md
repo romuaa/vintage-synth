@@ -182,8 +182,8 @@ Format (one entry per line, nothing else on the line):
 - `ui.bank`: The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours.
 - `ui.category`: Shows one category of the bank. Other programs are dimmed; All shows everything.
 - `ui.program_cell`: One program. Click selects it; double-click or Enter loads it, and the arrow keys move.
-- `ui.save`: Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version.
-- `ui.save_as`: Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed.
+- `ui.save`: Stores the current program, not a cell you only selected, in its slot of your bank. From the factory bank or in no slot, it asks where to keep it.
+- `ui.save_as`: Saves the current program, not a cell you only selected, or one tone: to a slot of your bank, a new bank or a file. The factory bank is never changed.
 - `ui.init`: Starts a new sound: every parameter goes to its default and both tables are removed. Nothing is saved or stored; unsaved changes are asked about first.
 - `ui.import_bank`: Shows a bank file of yours in the grid and loads its first program.
 - `ui.export_bank`: Writes the 64 programs of the bank shown to a new bank file. The grid keeps showing this bank.

@@ -704,7 +704,7 @@ TEST_CASE ("Help line: a confirmation stays 8 s or until another control is hove
     frame.hoverHelp (&rig.page().getSaveAsButton());
     CHECK_FALSE (frame.isShowingMessage());
     CHECK (frame.messageMilliseconds() == 0);
-    CHECK (frame.getHelpLine().getText().startsWith ("Save as: Saves the program or one tone"));
+    CHECK (frame.getHelpLine().getText().startsWith ("Save as: Saves the current program"));
 }
 
 TEST_CASE ("Load menu: each kind of file says what it is", "[ui][save][menu]")
@@ -928,6 +928,46 @@ TEST_CASE ("Browser: Init has its own group \"Start from scratch\" with the butt
     CHECK (page.getInitButton().getY() > page.getSaveAsButton().getBottom());
     CHECK (page.getInitButton().getTitle() == "New blank program");
     CHECK (page.getInitButton().isAccessible());
+}
+
+TEST_CASE ("Browser: Save and Save as... say they act on the current program, also with another cell selected", "[ui][save][browser]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& page = rig.page();
+    const auto file = rig.makeUserBank();
+    REQUIRE (pm.selectProgram (2));
+    rig.tick();
+    const auto name = pm.currentName();
+    page.selectSlot (9); // a click on a cell selects it and loads nothing
+    CHECK (pm.linkedIndex() == 2);
+    CHECK (pm.currentName() == name);
+    CHECK (page.getSaveButton().isEnabled());
+    CHECK (page.getSaveAsButton().isEnabled());
+
+    juce::StringArray panels;
+    for (auto* c : page.getChildren())
+        if (c->isParentOf (&page.getSaveButton()))
+            panels.add (c->getTitle());
+    CHECK (panels == juce::StringArray { "Program and bank" });
+    CHECK (page.programsHeadingText() == "Save the program");
+    CHECK (page.getSaveButton().getDescription()
+           == "Stores the current program, not a cell you only selected, in its slot of your bank. From the factory bank or in no slot, "
+              "it asks where to keep it.");
+    CHECK (page.getSaveAsButton().getDescription()
+           == "Saves the current program, not a cell you only selected, or one tone: to a slot of your bank, a new bank or a file. "
+              "The factory bank is never changed.");
+
+    // What the texts say is what happens: Save stores in the current program's slot, not the selected one.
+    Said said;
+    said.install (page.getActions());
+    rig.set ("lower.vcf.cutoff", 0.3f);
+    const auto selectedName = pm.programName (9);
+    page.getSaveButton().onClick();
+    REQUIRE (said.messages.size() == 1);
+    CHECK (said.messages[0] == "Saved \"" + name + "\" into A3 of your bank \"My Bank\".");
+    CHECK (pm.programName (9) == selectedName);
 }
 
 TEST_CASE ("R24: New blank program asks first when the program is changed; Cancel changes nothing, Discard starts blank", "[ui][save][init][discard]")
