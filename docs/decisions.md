@@ -146,6 +146,11 @@ for more selections"), the owner answered four questions:
   case"). A design for the owner's approval comes first. This replaces the plan below for the
   order of work.
 - **B-18 and B-19 (the two link bugs in the Banks folder): later.**
+- **B-22 (a new bank file saved over the file of the bank shown replaces its programs) goes
+  into 0.10.2** (the owner: "in, fix the bank overwrite before 0.10.2"). The fix (orchestrator's
+  call, review): such a save is refused in the preset manager, as "Save a copy" already is,
+  with an error that says what to do instead. The other defects found with B-20 (B-21, B-23,
+  B-24) wait for the saving rework.
 
 ## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
 
