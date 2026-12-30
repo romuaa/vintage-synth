@@ -282,7 +282,9 @@ for the owner's review; `docs/decisions.md`)
   the program is still the one it was opened for; after any other save nothing more happens. Dots at
   the end of the name are dropped before the extension is added ("Three..." is written as
   "Three.vsprog"). When that question cannot be asked because another question is open, nothing is
-  written and the error window says "Another question is open: nothing was saved." (R29).
+  written and the error window says "Another question is open: nothing was saved." (R29). A name
+  of nothing but dots and spaces ("...", ".vsbank") is refused: nothing is written and the error
+  window says "The file needs a name." (R29).
 - **R25, also without the window** (B-21). A file dialog that the Save window did not open (the
   bank chooser's "New bank file...", "Save tone file...") belongs to the program current when it
   was asked for, with the same refusal. "Save a copy..." belongs to the bank shown then: if that

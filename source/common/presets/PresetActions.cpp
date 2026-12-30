@@ -15,6 +15,7 @@ namespace m = ui::model;
 constexpr const char* kReplaceTitle = "File exists";
 constexpr const char* kReplace = "Replace";
 constexpr const char* kQuestionOpen = "Another question is open: nothing was saved.";
+constexpr const char* kNoName = "The file needs a name.";
 
 juce::String capitalised (const juce::String& s) { return s.substring (0, 1).toUpperCase() + s.substring (1); }
 std::string str (const juce::String& s) { return s.toStdString(); }
@@ -308,9 +309,16 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
             return;
         if (weak->programReplaced (guard) || weak->bankReplaced (guard))
             return; // R25: the program (or the bank to be copied) was replaced while the file dialog was open
-        // The extension is added behind the whole name, never in place of what follows its last dot ("Live v1.5").
+        // A name of dots and spaces alone ("...", ".vsbank") would be written as a hidden, nameless file.
         auto f = chosen;
         const bool added = ! f.hasFileExtension (extension);
+        const auto stem = added ? f.getFileName() : f.getFileName().dropLastCharacters (extension.length());
+        if (stem.trim().containsOnly (". "))
+        {
+            weak->failed (guard, kNoName);
+            return;
+        }
+        // The extension is added behind the whole name, never in place of what follows its last dot ("Live v1.5").
         if (added)
             f = f.getSiblingFile (f.getFileName().trimCharactersAtEnd (".") + extension);
         const auto write = [weak, run, say, guard, f] {

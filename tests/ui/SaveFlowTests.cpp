@@ -1702,7 +1702,7 @@ TEST_CASE ("Saving review: a bank in the Banks folder that songs will not find g
     CHECK ((pm.bankStatus() == presets::BankStatus::User || said.messages.size() == 2)); // found, or R19's kind of warning
 }
 
-TEST_CASE ("Saving review: a name of dots alone or an extension alone is not written as a hidden, nameless file", "[ui][save][.saving-review-open]")
+TEST_CASE ("Saving review: a name of dots alone or an extension alone is not written as a hidden, nameless file", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1716,6 +1716,9 @@ TEST_CASE ("Saving review: a name of dots alone or an extension alone is not wri
     said.answer = folder.getChildFile (name);
     actions.saveIntoNewBank ({});
     CHECK_FALSE (folder.getChildFile (".vsbank").existsAsFile());
+    CHECK (folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0);
+    CHECK (said.errors == juce::StringArray { "The file needs a name." });
+    CHECK (said.messages.isEmpty());
 }
 
 TEST_CASE ("Saving review: another program closes the replace question at once and says so once", "[ui][save]")
