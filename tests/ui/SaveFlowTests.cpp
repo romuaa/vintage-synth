@@ -1565,7 +1565,7 @@ TEST_CASE ("Saving review: the replace question in its own window: Cancel has Re
     CHECK ((file.loadFileAsString() == "kept") == ! replace);
 }
 
-TEST_CASE ("Saving review: Cancel to the replace question brings the Save window back with the user's choices", "[ui][save][.saving-review-open]")
+TEST_CASE ("Saving review: Cancel to the replace question brings the Save window back with the user's choices", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1584,6 +1584,29 @@ TEST_CASE ("Saving review: Cancel to the replace question brings the Save window
     CHECK (file.loadFileAsString() == "kept");
     auto* again = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
     CHECK (again != nullptr);
+}
+
+TEST_CASE ("Saving review: the editor closed with the Save window's replace question open opens no window", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    Said said;
+    said.install (rig.bar().getActions());
+    said.discardAnswer.reset();
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = file.getSiblingFile ("Out 1.2");
+    int opened = 0;
+    rig.bar().getActions().setSaveWindowOpener ([&opened] (juce::Component&) { ++opened; });
+    presets::PresetActions::SaveGuard guard;
+    auto& actions = rig.bar().getActions(); // not through the rig: it forgets the editor before destroying it
+    guard.onFailed = [&actions] { actions.reopenSaveWindow ({}); };
+    actions.saveIntoNewBank ({}, guard);
+    REQUIRE (said.questions.size() == 1);
+    rig.editor.reset();
+    CHECK (opened == 0);
+    CHECK (file.loadFileAsString() == "kept");
 }
 
 TEST_CASE ("Saving review: a save that cannot ask because a question is open says that nothing was saved", "[ui][save][.saving-review-open]")

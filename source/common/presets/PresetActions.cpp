@@ -26,6 +26,7 @@ PresetActions::~PresetActions()
 {
     presets.changes().removeChangeListener (this);
     onMessage = nullptr; // the editor is going: the answer below says nothing
+    openSaveWindow = nullptr; // and opens no window
     dismissQuestion(); // the editor closes with a question open: Cancel, nothing changes
     // An error window belongs to the editor: it closes with it and never blocks an editor opened later ("Errors").
     for (auto& w : errorWindows)
@@ -335,6 +336,8 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
                            return;
                        if (replace)
                            write();
+                       else if (guard.onFailed)
+                           guard.onFailed(); // nothing was written: the Save window comes back with the user's choices (R29)
                    });
     });
 }
