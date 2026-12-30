@@ -159,6 +159,9 @@ for more selections"), the owner answered four questions:
   did not ask about; B-24, no change of behaviour, the Save buttons no longer stand under a
   heading that says "Selected program". F-12 (the user bank) is not part of this release (the
   owner's "no"): it follows as the next one, after its design is approved.
+- **B-25 (two instances that show the same bank file undo each other's stores) waits** (the
+  owner's "B-25 later", 2026-12-31): it is not fixed in 0.10.2, whose notes name it, and is
+  fixed together with F-12 (the user bank).
 
 ## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
 
