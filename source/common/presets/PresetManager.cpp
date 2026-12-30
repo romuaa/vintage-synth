@@ -16,13 +16,6 @@ constexpr const char* kInfoType = "Preset";
 
 juce::String errorFor (const juce::File& f, const juce::String& what) { return what + " (" + f.getFileName() + ")"; }
 
-/** Whether a save onto `file` writes the file of the user bank shown (`shown`; juce::File() when none is): the same
-    path, or the same existing file reached through links or another spelling. */
-bool isShownBankFile (const juce::File& file, const juce::File& shown)
-{
-    return shown != juce::File() && (file == shown || isSameFilePath (file, shown));
-}
-
 bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, sizeof (float)) == 0; }
 
 /** A session flag written as "1"/"0" (or "true"/"false"); anything else is `fallback`. */
@@ -826,6 +819,11 @@ juce::String PresetManager::writeBankFile (const juce::File& file, const std::st
     if (followSymlinks && file.getParentDirectory() == getLocations().banks() && isLinkFile (file))
         return errorFor (file, "Songs cannot open a bank through a link in the Banks folder: choose another file name");
     return writeFile (file, text, followSymlinks);
+}
+
+bool PresetManager::isShownBankFile (const juce::File& file, const juce::File& shown)
+{
+    return shown != juce::File() && (file == shown || isSameFilePath (file, shown));
 }
 
 juce::String PresetManager::refusedOverShownBank (const juce::File& file, const juce::String& what, const juce::String& instead) const

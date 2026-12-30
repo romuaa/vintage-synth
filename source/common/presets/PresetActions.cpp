@@ -324,8 +324,7 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
         };
         // The system's dialog asked about the name it returned, not about the one written: ask before replacing.
         // Not for the file of the bank shown: the manager refuses that one.
-        const auto shown = weak->presets.bankFile();
-        if (! added || ! f.existsAsFile() || (shown != juce::File() && (f == shown || isSameFilePath (f, shown))))
+        if (! added || ! f.existsAsFile() || PresetManager::isShownBankFile (f, weak->presets.bankFile()))
         {
             write();
             return;

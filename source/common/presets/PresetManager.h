@@ -240,6 +240,9 @@ public:
         the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). It does
         not capture the current sound, so it names no program it expects. */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
+    /** Whether a save onto `file` writes the file of the user bank shown (`shown`: bankFile(), juce::File() when
+        none is): the same path, or the same existing file reached through links or another spelling. */
+    static bool isShownBankFile (const juce::File& file, const juce::File& shown);
     /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `storedName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown
         (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be
