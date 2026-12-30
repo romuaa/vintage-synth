@@ -1073,7 +1073,7 @@ presets::Bank readBankFile (const presets::PresetManager& pm, const juce::File& 
 }
 } // namespace
 
-TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's sound under another's name (R16, R25)", "[.b20-open]")
+TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's sound under another's name (R16, R25)", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1086,22 +1086,65 @@ TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's so
 
     REQUIRE (pm.selectProgram (18));
     rig.param ("lower.vcf.cutoff").setValueNotifyingHost (0.2f);
-    const auto clicked = pm.captureProgram();
     rig.page().chooseBank (4); // "New bank file...": the file dialog opens
     REQUIRE (answerDialog != nullptr);
 
     REQUIRE (pm.selectProgram (5)); // a program change while the dialog is open (MIDI, the host)
+    const auto program = snapshotOf (rig);
+    const auto generation = pm.bankGeneration();
     const auto file = rig.banks().getChildFile ("My bank.vsbank");
     answerDialog (file);
 
-    // Either nothing is saved (R25, as the Save window does) or A1 is the program the user asked for.
-    if (file.existsAsFile())
+    CHECK_FALSE (file.existsAsFile());
+    CHECK (said.messages == juce::StringArray { "The program changed; nothing was saved." });
+    CHECK (said.errors.isEmpty());
+    CHECK (rig.frame().getDialog() == nullptr);
+    CHECK (pm.bankStatus() == presets::BankStatus::Factory);
+    CHECK (pm.bankGeneration() == generation);
+    CHECK (snapshotOf (rig) == program);
+}
+
+TEST_CASE ("Save flow: a file dialog outside the Save window belongs to the program and bank it was opened for (R25)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    std::function<void (const juce::File&)> answerDialog;
+    actions.setFileSource (
+        [&answerDialog] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { answerDialog = std::move (done); });
+    REQUIRE (pm.selectProgram (18));
+    juce::File file;
+    juce::String message = "The program changed; nothing was saved.";
+
+    SECTION ("Save tone file...")
     {
-        const auto bank = readBankFile (pm, file);
-        INFO ("A1 is named " << bank.programs[0].meta.name);
-        const auto cutoff = static_cast<size_t> (pm.getSchema().indexOf ("lower.vcf.cutoff"));
-        CHECK (std::abs (bank.programs[0].values[cutoff] - clicked.values[cutoff]) < 1.0e-3f);
+        rig.page().getSaveToneButton().onClick();
+        file = pm.getLocations().tones().getChildFile ("Tone.vstone");
+        REQUIRE (pm.selectProgram (5));
     }
+    SECTION ("the program file dialog of an editor without a Save window")
+    {
+        actions.saveProgramFile();
+        file = pm.getLocations().programs().getChildFile ("Program.vsprog");
+        REQUIRE (pm.selectProgram (5));
+    }
+    SECTION ("Save a copy...: another bank is shown meanwhile")
+    {
+        rig.page().getExportButton().onClick();
+        file = rig.banks().getChildFile ("Factory copy.vsbank");
+        rig.makeUserBank();
+        message = "The bank changed; nothing was saved.";
+    }
+    REQUIRE (answerDialog != nullptr);
+    said.messages.clear();
+    answerDialog (file);
+
+    CHECK_FALSE (file.existsAsFile());
+    CHECK (said.messages == juce::StringArray { message });
+    CHECK (said.errors.isEmpty());
 }
 
 TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leaving your bank unchanged (R13)", "[ui][save]")

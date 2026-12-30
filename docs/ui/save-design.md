@@ -274,6 +274,10 @@ for the owner's review; `docs/decisions.md`)
 
 **Added on 2026-12-08 after the second review of the editor step**
 
+- **R25, also without the window** (B-21). A file dialog that the Save window did not open (the
+  bank chooser's "New bank file...", "Save tone file...") belongs to the program current when it
+  was asked for, with the same refusal. "Save a copy..." belongs to the bank shown then: if that
+  changed meanwhile, nothing is written ("The bank changed; nothing was saved.").
 - **R25, made exact.** "The program it was opened for" is checked inside the manager, in the same
   step that captures the sound for the save: a save names the program it expects, and the manager
   refuses when another program is current ("The program changed; nothing was saved."). A window

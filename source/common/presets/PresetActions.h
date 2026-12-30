@@ -101,6 +101,7 @@ public:
     {
         std::optional<std::uint32_t> epoch; // PresetManager::programEpoch() when the window opened: if the program was replaced since, nothing is written
         std::function<void()> onFailed;     // called after a write failed (the error was shown): the window opens again
+        std::optional<std::uint32_t> bankGeneration; // "Save a copy...": if the bank shown changed since, nothing is written
     };
     /** Opens the Save window again with `choices` (the opener that was used last; the window takes them with
         takeSaveChoices()). When `choices.epoch` is set and another program is current, no window opens and R25's message
@@ -165,6 +166,8 @@ public:
     /** A file dialog for a bank file of the user's, then a menu of its slots (each names the program it holds);
         the chosen slot gets the current sound named `name` and that bank is shown (R17, D3). */
     void saveIntoBankFile (const juce::String& name, const SaveGuard& guard = {});
+    // The three below name the program current at the call when the guard names none (R25: every save that captures
+    // the current sound after a file dialog belongs to the program it was asked for).
     /** A file dialog for a new bank file (suggested "My bank", "My bank 2", ...): the current sound, named `name`,
         in A1, Init in the others; the new bank is shown (R16, D2). */
     void saveIntoNewBank (const juce::String& name, const SaveGuard& guard = {});
@@ -212,6 +215,10 @@ private:
     void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
     /** R25: true (and the message told) if the program was replaced since the window opened. */
     bool programReplaced (const SaveGuard& guard);
+    /** The same for the bank shown (guard.bankGeneration). */
+    bool bankReplaced (const SaveGuard& guard);
+    /** `guard`, naming the current program if it names none. Call before anything else of that program is read. */
+    SaveGuard forCurrentProgram (SaveGuard guard) const;
     /** A save failed: the error is shown, and the window opens again (R29) if its program is still current (R25).
         The manager's refusal of a program that is no longer current is R25's message, not an error. */
     void failed (const SaveGuard& guard, const juce::String& error);

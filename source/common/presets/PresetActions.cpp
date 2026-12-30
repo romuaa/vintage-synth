@@ -164,6 +164,21 @@ bool PresetActions::programReplaced (const SaveGuard& guard)
     return true;
 }
 
+bool PresetActions::bankReplaced (const SaveGuard& guard)
+{
+    if (! guard.bankGeneration.has_value() || *guard.bankGeneration == presets.bankGeneration())
+        return false;
+    tell (m::kBankChanged, m::MessageKind::NotSaved); // nothing is written
+    return true;
+}
+
+PresetActions::SaveGuard PresetActions::forCurrentProgram (SaveGuard guard) const
+{
+    if (! guard.epoch.has_value())
+        guard.epoch = presets.programEpoch();
+    return guard;
+}
+
 void PresetActions::failed (const SaveGuard& guard, const juce::String& error)
 {
     if (error == kProgramChangedNothingSaved)
@@ -277,8 +292,8 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
                  guard] (const juce::File& chosen) {
         if (weak == nullptr)
             return;
-        if (weak->programReplaced (guard))
-            return; // R25: the program was replaced while the file dialog was open
+        if (weak->programReplaced (guard) || weak->bankReplaced (guard))
+            return; // R25: the program (or the bank to be copied) was replaced while the file dialog was open
         auto f = chosen;
         if (! f.hasFileExtension (extension))
             f = f.withFileExtension (extension);
@@ -425,8 +440,9 @@ std::vector<std::string> PresetActions::existingBankNames() const
     return names;
 }
 
-void PresetActions::saveIntoNewBank (const juce::String& name, const SaveGuard& guard)
+void PresetActions::saveIntoNewBank (const juce::String& name, const SaveGuard& asked)
 {
+    const auto guard = forCurrentProgram (asked); // first: the name and the bank read below are that program's
     auto& pm = presets;
     const auto& inst = pm.getSchema().instrument();
     const auto programName = name.isNotEmpty() ? name : pm.currentName();
@@ -538,8 +554,9 @@ void PresetActions::handleBankFileSlotResult (juce::WeakReference<PresetActions>
     self.confirm (t, text (m::banksWarning (file.getParentDirectory() != pm.getLocations().banks())));
 }
 
-void PresetActions::saveProgramFile (const juce::String& suggested, const SaveGuard& guard)
+void PresetActions::saveProgramFile (const juce::String& suggested, const SaveGuard& asked)
 {
+    const auto guard = forCurrentProgram (asked); // first: the name below is that program's
     auto& pm = presets;
     const auto programs = pm.getLocations().programs();
     const auto name = suggested.isNotEmpty() ? suggested : pm.currentName();
@@ -561,8 +578,9 @@ void PresetActions::saveProgramFile (const juce::String& suggested, const SaveGu
         guard);
 }
 
-void PresetActions::saveToneFile (int part, const juce::String& suggested, const SaveGuard& guard)
+void PresetActions::saveToneFile (int part, const juce::String& suggested, const SaveGuard& asked)
 {
+    const auto guard = forCurrentProgram (asked); // first: the name below is that program's
     auto& pm = presets;
     const auto tones = pm.getLocations().tones();
     const auto partText = partName (part);
@@ -583,6 +601,8 @@ void PresetActions::saveBankCopy()
 {
     auto& pm = presets;
     const auto banks = pm.getLocations().banks();
+    SaveGuard guard; // the stored programs of the bank shown, so the bank is guarded and not the program
+    guard.bankGeneration = pm.bankGeneration(); // first: the name below is that bank's
     const auto bank = pm.gridBankName(); // R28: "Factory" while the session's bank is pending or missing
     chooseAndSave (
         text (m::titleBankCopy (str (bank), pm.bankSize())), banks, pm.getSchema().instrument().bankExtension, text (m::bankCopyName (str (bank))),
@@ -593,7 +613,8 @@ void PresetActions::saveBankCopy()
             const auto t = fitted ([&] (size_t limit, bool withFolder) { return m::savedBankCopy (copied, fileName, folder, changed, limit, withFolder); },
                                    m::MessageKind::Saved);
             return std::make_pair (t, text (m::banksWarning (f.getParentDirectory() != banks)));
-        });
+        },
+        guard);
 }
 
 // ---- The Load menu ----
