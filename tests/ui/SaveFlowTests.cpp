@@ -1104,22 +1104,69 @@ TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's so
     }
 }
 
-TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leaving your bank unchanged (R13)", "[.b20-open]")
+TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leaving your bank unchanged (R13)", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
     auto& pm = rig.pm();
     const auto file = rig.makeUserBank(); // "My Bank" in Banks/mine.vsbank, 64 factory sounds
+    rig.set ("lower.vcf.cutoff", 0.4f);
     Said said;
     said.install (rig.page().getActions());
+    said.install (rig.bar().getActions());
     said.answer = file; // in the dialog the user picks that very file (the system asks "replace?")
+
+    juce::MemoryBlock bytes;
+    REQUIRE (file.loadFileAsData (bytes));
     const auto before = readBankFile (pm, file);
+    const auto program = snapshotOf (rig);
+    const juce::String refusal = "\"mine.vsbank\" is the file of your bank \"My Bank\", which is shown: a new bank file would replace "
+                                 "all its programs. Choose another name, or use \"Save as...\" and \"Into your bank\" to store this "
+                                 "program in a slot.";
 
-    rig.page().chooseBank (4); // "New bank file..."
+    const auto nothingChanged = [&]
+    {
+        juce::MemoryBlock now;
+        REQUIRE (file.loadFileAsData (now));
+        CHECK (now == bytes);
+        const auto after = readBankFile (pm, file);
+        REQUIRE (after.programs.size() == 64);
+        for (size_t s = 0; s < after.programs.size(); ++s)
+        {
+            CHECK (after.programs[s].meta.name == before.programs[s].meta.name);
+            CHECK (pm.programName (static_cast<int> (s)) == before.programs[s].meta.name);
+        }
+        CHECK (pm.bankFile() == file);
+        CHECK (pm.bankName() == "My Bank");
+        const auto current = snapshotOf (rig);
+        CHECK (current.values == program.values);
+        CHECK (current.name == program.name);
+        CHECK (current.index == program.index);
+        CHECK (current.detached == program.detached);
+        CHECK (current.modified == program.modified);
+        CHECK (said.messages.isEmpty()); // no confirmation
+    };
 
-    const auto after = readBankFile (pm, file);
-    const bool replaced = after.programs[1].meta.name != before.programs[1].meta.name;
-    const auto confirmations = said.messages.joinIntoString ("\n");
-    INFO (confirmations);
-    CHECK_FALSE ((replaced && confirmations.contains ("your bank \"My Bank\" is unchanged")));
+    SECTION ("the bank chooser's New bank file")
+    {
+        rig.page().chooseBank (4);
+        REQUIRE (said.errors.size() == 1);
+        CHECK (said.errors[0] == refusal);
+        CHECK (rig.frame().getDialog() == nullptr);
+        nothingChanged();
+    }
+    SECTION ("the Save window's Into a new bank file: it opens again with the user's choices (R29)")
+    {
+        auto& w = rig.openWindow();
+        REQUIRE (w.choosePlace (m::SavePlace::NewBank));
+        w.getNameField().setText ("Kept Name", false);
+        w.getSaveButton().onClick();
+        REQUIRE (said.errors.size() == 1);
+        CHECK (said.errors[0] == refusal);
+        auto* again = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (again != nullptr);
+        CHECK (again->place() == m::SavePlace::NewBank);
+        CHECK (again->getNameField().getText() == "Kept Name");
+        nothingChanged();
+    }
 }

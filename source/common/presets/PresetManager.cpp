@@ -16,6 +16,13 @@ constexpr const char* kInfoType = "Preset";
 
 juce::String errorFor (const juce::File& f, const juce::String& what) { return what + " (" + f.getFileName() + ")"; }
 
+/** Whether a save onto `file` writes the file of the user bank shown (`shown`; juce::File() when none is): the same
+    path, or the same existing file reached through links or another spelling. */
+bool isShownBankFile (const juce::File& file, const juce::File& shown)
+{
+    return shown != juce::File() && (file == shown || isSameFilePath (file, shown));
+}
+
 bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, sizeof (float)) == 0; }
 
 /** A session flag written as "1"/"0" (or "true"/"false"); anything else is `fallback`. */
@@ -821,6 +828,24 @@ juce::String PresetManager::writeBankFile (const juce::File& file, const std::st
     return writeFile (file, text, followSymlinks);
 }
 
+juce::String PresetManager::refusedOverShownBank (const juce::File& file, const juce::String& what, const juce::String& instead) const
+{
+    juce::File shown;
+    juce::String name;
+    {
+        const juce::ScopedLock sl (lock);
+        if (status == BankStatus::User)
+        {
+            shown = userBankFile;
+            name = bank.name;
+        }
+    }
+    if (! isShownBankFile (file, shown))
+        return {};
+    return "\"" + file.getFileName() + "\" is the file of your bank \"" + name + "\", which is shown: " + what
+           + " would replace all its programs. " + instead;
+}
+
 juce::String PresetManager::loadProgramFile (const juce::File& file)
 {
     std::string data;
@@ -836,6 +861,9 @@ juce::String PresetManager::loadProgramFile (const juce::File& file)
 
 juce::String PresetManager::saveProgramFile (const juce::File& file, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
 {
+    // Also for a program or tone file: a link can lead one to the bank's file.
+    if (auto e = refusedOverShownBank (file, "a program file saved there", "Choose another name."); e.isNotEmpty())
+        return e;
     auto [p, seen, refused] = captureForSave (expectedEpoch); // see restores
     if (refused)
         return kProgramChangedNothingSaved;
@@ -878,6 +906,8 @@ juce::String PresetManager::saveToneFile (const juce::File& file, int part, cons
 {
     if (part < 0 || part >= schema.numTones())
         return "No such part.";
+    if (auto e = refusedOverShownBank (file, "a tone file saved there", "Choose another name."); e.isNotEmpty())
+        return e;
     const auto c = captureForSave (expectedEpoch); // under `writer`: a tone file is wholly one sound
     if (c.refused)
         return kProgramChangedNothingSaved;
@@ -919,7 +949,7 @@ juce::String PresetManager::saveBankCopy (const juce::File& file, const juce::St
         b = bank; // the stored programs: never the current, unsaved changes
     }
     // A copy written onto the bank's own file would leave the name shown different from the file's.
-    if (shown != juce::File() && (file == shown || isSameFilePath (file, shown)))
+    if (isShownBankFile (file, shown))
         return "That is the file of the bank shown. Choose another file name for the copy.";
     if (name.isNotEmpty())
         b.name = sanitiseName (name);
@@ -975,6 +1005,11 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
+    // Before the capture: a session restored after this check is then another program than expected, and refused.
+    if (auto e = refusedOverShownBank (file, "a new bank file",
+                                       "Choose another name, or use \"Save as...\" and \"Into your bank\" to store this program in a slot.");
+        e.isNotEmpty())
+        return e;
     auto [p, seen, refused] = captureForSave (expectedEpoch); // see restores
     if (refused)
         return kProgramChangedNothingSaved;

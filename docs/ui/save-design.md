@@ -430,6 +430,7 @@ for the owner's review; `docs/decisions.md`)
   "Save a copy of this bank" still refuses the file of the bank shown (R15), also when it is
   reached through a link to the file or to a folder on the way. A hard link to that file is
   another name of it and takes the copy as any file does: the bank shown keeps its own.
+  In the same way, a new bank file (R16), a program file and a tone file are never written onto the file of the bank shown, which would lose all its programs: the save is refused, nothing is written or changed, and the error says what to do instead.
 
 ### The Save window (D1 "window", recommended)
 
