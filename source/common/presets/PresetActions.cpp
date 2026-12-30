@@ -14,6 +14,7 @@ namespace m = ui::model;
 
 constexpr const char* kReplaceTitle = "File exists";
 constexpr const char* kReplace = "Replace";
+constexpr const char* kQuestionOpen = "Another question is open: nothing was saved.";
 
 juce::String capitalised (const juce::String& s) { return s.substring (0, 1).toUpperCase() + s.substring (1); }
 std::string str (const juce::String& s) { return s.toStdString(); }
@@ -73,11 +74,11 @@ void PresetActions::confirmDiscard (std::function<void()> proceed)
     });
 }
 
-void PresetActions::ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
+bool PresetActions::ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
                          std::function<void (bool)> done)
 {
     if (question->open)
-        return; // one question at a time in an editor
+        return false; // one question at a time in an editor
     auto& q = *question;
     static std::uint64_t nextId = 0;
     q.open = true;
@@ -105,7 +106,7 @@ void PresetActions::ask (const juce::String& title, const juce::String& message,
     if (discardAsker)
     {
         discardAsker (message, [end = q.end] (bool accepted) { end (accepted); });
-        return;
+        return true;
     }
     // Default: a window that does not block (no modal loop), centred over the editor. Cancel answers Return and
     // Esc; the other button must be chosen.
@@ -115,6 +116,7 @@ void PresetActions::ask (const juce::String& title, const juce::String& message,
     window->addButton (yes, 1);
     q.window = window;
     window->enterModalState (true, juce::ModalCallbackFunction::create ([end = q.end] (int result) { end (result == 1); }), true);
+    return true;
 }
 
 void PresetActions::newBlankProgram()
@@ -330,15 +332,17 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
             write();
             return;
         }
-        weak->ask (kReplaceTitle, "\"" + f.getFileName() + "\" exists already. Replace it?", kReplace, guard.epoch,
-                   [weak, write, guard] (bool replace) {
-                       if (weak == nullptr || weak->programReplaced (guard)) // also when that dismissed the question
-                           return;
-                       if (replace)
-                           write();
-                       else if (guard.onFailed)
-                           guard.onFailed(); // nothing was written: the Save window comes back with the user's choices (R29)
-                   });
+        const bool asked = weak->ask (kReplaceTitle, "\"" + f.getFileName() + "\" exists already. Replace it?", kReplace, guard.epoch,
+                                      [weak, write, guard] (bool replace) {
+                                          if (weak == nullptr || weak->programReplaced (guard)) // also when that dismissed the question
+                                              return;
+                                          if (replace)
+                                              write();
+                                          else if (guard.onFailed)
+                                              guard.onFailed(); // nothing was written: the Save window comes back with the user's choices (R29)
+                                      });
+        if (! asked)
+            weak->failed (guard, kQuestionOpen); // the save cannot ask, so it did not happen (R29)
     });
 }
 

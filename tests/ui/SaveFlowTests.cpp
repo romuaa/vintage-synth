@@ -1609,7 +1609,7 @@ TEST_CASE ("Saving review: the editor closed with the Save window's replace ques
     CHECK (file.loadFileAsString() == "kept");
 }
 
-TEST_CASE ("Saving review: a save that cannot ask because a question is open says that nothing was saved", "[ui][save][.saving-review-open]")
+TEST_CASE ("Saving review: a save that cannot ask because a question is open says that nothing was saved", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1629,6 +1629,7 @@ TEST_CASE ("Saving review: a save that cannot ask because a question is open say
     answer (file.getSiblingFile ("Out 1.2"));
     CHECK (file.loadFileAsString() == "kept");
     CHECK (said.messages.size() + said.errors.size() == 1);
+    CHECK (said.errors == juce::StringArray { "Another question is open: nothing was saved." });
 }
 
 TEST_CASE ("Saving review: names the system dialog can return are written beside each other under that name", "[ui][save]")

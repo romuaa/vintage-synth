@@ -281,7 +281,8 @@ for the owner's review; `docs/decisions.md`)
   a save that came from the Save window brings the window back with the user's choices (R29), while
   the program is still the one it was opened for; after any other save nothing more happens. Dots at
   the end of the name are dropped before the extension is added ("Three..." is written as
-  "Three.vsprog").
+  "Three.vsprog"). When that question cannot be asked because another question is open, nothing is
+  written and the error window says "Another question is open: nothing was saved." (R29).
 - **R25, also without the window** (B-21). A file dialog that the Save window did not open (the
   bank chooser's "New bank file...", "Save tone file...") belongs to the program current when it
   was asked for, with the same refusal. "Save a copy..." belongs to the bank shown then: if that

@@ -216,12 +216,12 @@ private:
     void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
     /** R25: true (and the message told) if the program was replaced since the window opened. */
     bool programReplaced (const SaveGuard& guard);
-    /** The editor's one question (nothing if one is open already): `done` gets true for the button `yes`, false for
-        Cancel. With `epoch`, it is Cancel once another program is current (R25). */
-    void ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
-              std::function<void (bool)> done);
     /** The same for the bank shown (guard.bankGeneration). */
     bool bankReplaced (const SaveGuard& guard);
+    /** The editor's one question: `done` gets true for the button `yes`, false for Cancel. With `epoch`, it is
+        Cancel once another program is current (R25). False, and `done` is never called, if a question is open already. */
+    bool ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
+              std::function<void (bool)> done);
     /** `guard`, naming the current program if it names none. Call before anything else of that program is read. */
     SaveGuard forCurrentProgram (SaveGuard guard) const;
     /** A save failed: the error is shown, and the window opens again (R29) if its program is still current (R25).
