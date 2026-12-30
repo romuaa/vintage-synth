@@ -131,6 +131,16 @@ feature is started until the owner says so again. The orchestrator's calls (revi
   only in this step; a place where the editors behave differently becomes a hidden test and
   a finding for the owner, not a silent change.
 
+## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
+
+The owner: "Fix these still and then create a fix release?", after asking whether what is done
+deserves one. Order of work: B-18 (a linked bank in the Banks folder, loaded by hand, is not
+found by the reopened song) and B-19 (the refusal of a bank save onto a link in the Banks
+folder is missed when the folder is reached through a linked folder), then a fix release with
+the space bar fix (T-28), the save through a symbolic link (T-16) and B-Side's cheaper
+resonance write (T-10). The owner's own "hiccups" in saving and loading are B-20; details are
+asked. The release number and publishing need the owner's word. Features stay on hold.
+
 ## Space activates a control reached with Tab (owner decision, 2026-12-30)
 
 The owner's answer to the question T-28 (the space bar belongs to the host unless a text field
