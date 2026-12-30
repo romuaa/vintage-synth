@@ -14,7 +14,24 @@ pull request 85 on "merge 85", pull request 86 on "merge 86 when the run is gree
 on the owner's word) **and the saving rework for 0.10.3**: B-20 (a bank saved with "Save a
 copy" did not show up and did not hold the edited program; an agent reproduces every save
 path) and F-12 (a user bank that always exists, the owner's choice; design for approval
-first). B-18 and B-19 (links in the Banks folder) are later. No other feature is started. Still the owner's: T-22 (the saving trial in a host,
+first). B-18 and B-19 (links in the Banks folder) are later. No other feature is started.
+- **0.10.2 also carries four saving bugs found with B-20** (the owner: "in, fix the bank
+  overwrite before 0.10.2", then "Fix B-21, B-23 and B-24 also for this release"): B-22 (a new
+  bank file over the file of the bank shown replaced its programs), B-21 (a save through a file
+  dialog without the program guard), B-23 (a file name with a dot lost what follows the dot),
+  B-24 (the Browser's Save buttons under "Selected program"). An implementer (sonnet), one
+  independent review (opus: mergeable after small fixes, 0 must, 2 should, 8 nit; no way left
+  in these fixes to replace the bank shown or to store a sound under another program's name;
+  19 mutations), one fix round (sonnet) read by the orchestrator, no second independent review.
+  Two nits left on purpose: a path spelling of macOS that a user must type by hand, and a gap
+  of microseconds in "Save a copy...". **Not fixed in 0.10.2 and said in its notes: B-25** (two
+  instances that show one bank file undo each other's stores; hidden test `[.b25]`); the owner
+  was asked whether it waits for the user bank. **Not verified:** a real host and the systems'
+  own file dialogs (whether they add the extension themselves), the look of the new "File
+  exists" question.
+- **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
+  `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
+  to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
 now with the space bar of T-28), which no test here replaces.**
 - **Published.** "Exitium Synths & FX 0.10.1" is public since 2026-12-29 (the owner's
   "installed ok, publish"; the orchestrator published the draft). Tag `v0.10.1` points at

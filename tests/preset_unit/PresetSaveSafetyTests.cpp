@@ -2044,7 +2044,7 @@ TEST_CASE ("Saving review: a new bank onto the file of a bank a song reports as 
 }
 
 // B-25, reproduced: not part of the four fixes.
-TEST_CASE ("Saving review: two instances that show one bank file keep each other's stores (B-25, open)", "[presets][save-safety][.saving-review-open]")
+TEST_CASE ("Saving review: two instances that show one bank file keep each other's stores (B-25, open)", "[.b25]")
 {
     PresetRig one, two;
     two.presets().setLocations (one.presets().getLocations());

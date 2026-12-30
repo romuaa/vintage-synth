@@ -9,6 +9,9 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 A fix release for both plugins. Sessions, programs and banks of 0.10.1 load unchanged.
 
+Known and not fixed in this release: when two instances show the same bank file, a program stored from one can
+be undone by a store from the other. Load the bank file again in an instance before storing into it from there.
+
 ### Fixed
 - Both plugins: the space bar now reaches the host after any mouse click in the editor, so it starts and stops
   playback as hosts expect. Before, a click on a page button, a power switch, a toggle, the program name, a Browser
@@ -16,6 +19,19 @@ A fix release for both plugins. Sessions, programs and banks of 0.10.1 load unch
   space in the text fields (a name in the Save window, the Browser's search, a typed value, B-Side's table text),
   and a control reached with the Tab key is still activated by space. A click on these controls no longer shows
   the focus ring, and the arrow keys act on them only after Tab.
+- Both plugins: a new bank file can no longer be saved over the file of the bank that is shown. Before, choosing
+  that file replaced its 64 programs with one program and 63 blank ones, and the message said the bank was
+  unchanged. The save is refused now and the message says what to do instead.
+- Both plugins: a file name with a dot keeps what follows the dot ("Live v1.5" is saved as "Live v1.5.vsbank",
+  no longer as "Live v1.vsbank"). If the completed name is a file that exists, the editor asks before replacing it.
+  A name of dots alone is refused.
+- Both plugins: "New bank file...", "Save tone file..." and "Save a copy..." write nothing when the program (or
+  the bank) changes while their file dialog is open. Before, "New bank file..." could store one program's sound
+  under another program's name.
+- Both plugins: the Browser's panel is titled "Program and bank" instead of "Selected program", and the help
+  texts of Save and Save as... say that they save the current program, not a cell that is only selected.
+- Both plugins: a bank saved into the Banks folder under a file name that songs cannot find it by (with "..", or
+  starting with "-", ".", "~" or a space) is confirmed with a warning.
 - Both plugins: saving onto a symbolic link no longer replaces the link with a plain file; the file the link
   points to is written. A bank file is not saved onto a link inside the Banks folder (a song could not open it
   again), and a save never replaces a pipe or a device; each is refused with a message.
