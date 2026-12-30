@@ -29,6 +29,12 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   was asked whether it waits for the user bank. **Not verified:** a real host and the systems'
   own file dialogs (whether they add the extension themselves), the look of the new "File
   exists" question.
+- **The orchestrator's full `scripts/preflight.sh` passed on `6306c90`** (all seven steps,
+  23m48s, full tier). The run before it failed in the macOS sanitizer step on the new B-Side
+  save test, which lacked the skip every editor test carries there (the system graphics
+  library's known false report); test code only. Pull request 88 holds the branch. **Not
+  verified: Windows and Linux x86_64** (no `build.yml` run dispatched yet; it waits for the
+  owner's word).
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
