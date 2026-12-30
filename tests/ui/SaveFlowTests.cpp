@@ -11,6 +11,8 @@
 #include "../support/ui/NullGraphicsContext.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "../support/UserBank.h"
+#include "common/presets/PresetFiles.h"
+#include "common/presets/PresetFormat.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
 #include "common/ui/pages/BrowserPage.h"
@@ -1053,4 +1055,71 @@ TEST_CASE ("R24: the actions object going away with a question open does nothing
     late (true); // Discard, but nobody is there any more
     CHECK (rig.pm().currentName() == name);
     CHECK (rig.pm().isModified());
+}
+
+// =================================================================================================
+// B-20 (open): two places where "New bank file..." does not do what it says. Hidden until fixed.
+// =================================================================================================
+
+namespace
+{
+presets::Bank readBankFile (const presets::PresetManager& pm, const juce::File& file)
+{
+    std::string data;
+    REQUIRE (presets::readPresetFile (file, pm.getSchema().instrument().fileCap(), true, data).isEmpty());
+    auto parsed = presets::parseBank (pm.getSchema(), data);
+    REQUIRE (parsed.ok);
+    return std::move (parsed.value);
+}
+} // namespace
+
+TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's sound under another's name (R16, R25)", "[.b20-open]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    Said said;
+    said.install (rig.page().getActions());
+    std::function<void (const juce::File&)> answerDialog;
+    rig.page().getActions().setFileSource (
+        [&answerDialog] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { answerDialog = std::move (done); });
+
+    REQUIRE (pm.selectProgram (18));
+    rig.param ("lower.vcf.cutoff").setValueNotifyingHost (0.2f);
+    const auto clicked = pm.captureProgram();
+    rig.page().chooseBank (4); // "New bank file...": the file dialog opens
+    REQUIRE (answerDialog != nullptr);
+
+    REQUIRE (pm.selectProgram (5)); // a program change while the dialog is open (MIDI, the host)
+    const auto file = rig.banks().getChildFile ("My bank.vsbank");
+    answerDialog (file);
+
+    // Either nothing is saved (R25, as the Save window does) or A1 is the program the user asked for.
+    if (file.existsAsFile())
+    {
+        const auto bank = readBankFile (pm, file);
+        INFO ("A1 is named " << bank.programs[0].meta.name);
+        const auto cutoff = static_cast<size_t> (pm.getSchema().indexOf ("lower.vcf.cutoff"));
+        CHECK (std::abs (bank.programs[0].values[cutoff] - clicked.values[cutoff]) < 1.0e-3f);
+    }
+}
+
+TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leaving your bank unchanged (R13)", "[.b20-open]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    const auto file = rig.makeUserBank(); // "My Bank" in Banks/mine.vsbank, 64 factory sounds
+    Said said;
+    said.install (rig.page().getActions());
+    said.answer = file; // in the dialog the user picks that very file (the system asks "replace?")
+    const auto before = readBankFile (pm, file);
+
+    rig.page().chooseBank (4); // "New bank file..."
+
+    const auto after = readBankFile (pm, file);
+    const bool replaced = after.programs[1].meta.name != before.programs[1].meta.name;
+    const auto confirmations = said.messages.joinIntoString ("\n");
+    INFO (confirmations);
+    CHECK_FALSE ((replaced && confirmations.contains ("your bank \"My Bank\" is unchanged")));
 }
