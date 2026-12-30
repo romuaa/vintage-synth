@@ -151,6 +151,14 @@ for more selections"), the owner answered four questions:
   call, review): such a save is refused in the preset manager, as "Save a copy" already is,
   with an error that says what to do instead. The other defects found with B-20 (B-21, B-23,
   B-24) wait for the saving rework.
+- **Later the same day: B-21, B-23 and B-24 go into this release too** (the owner: "Fix B-21,
+  B-23 and B-24 also for this release. No point of spending time to do two releases."). The
+  fixes (orchestrator's calls, review): B-21, the bank chooser's "New bank file..." gets the
+  Save window's program guard; B-23, the extension is appended to the name and not put in
+  place of what follows a dot, and the plugin asks before replacing a file the system's dialog
+  did not ask about; B-24, no change of behaviour, the Save buttons no longer stand under a
+  heading that says "Selected program". Whether F-12 (the user bank) also belongs to this
+  release is asked of the owner.
 
 ## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
 
