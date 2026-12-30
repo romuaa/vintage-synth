@@ -208,6 +208,11 @@ whose bank is missing).
 - **R19. A bank file outside the `Banks` folder** is written, but the confirmation adds: "Songs find
   banks only in the Banks folder, so this one will be reported as not found when a song is
   reopened." (M7.)
+  A bank file **in** the `Banks` folder whose name a song is never looked up by (one with "..",
+  one starting with "-", ".", "~" or a space, a Windows device name, a character a file name
+  cannot have on every system) is written too, and its confirmation is followed by: "Songs will not
+  find a bank with this file name: choose a name without ".." and not starting with "-", ".", "~"
+  or a space." This holds for a new bank file, a copy and storing into a bank file.
 - **R20. The host cannot rename factory programs.** `changeProgramName` in the factory bank changes
   nothing (today: M12). In a user bank it works as today.
 - **R21. The refusal text changes.** `storeInBank` in the factory bank returns "Factory programs

@@ -195,6 +195,9 @@ public:
     /** True (and the message reported) if `generation` is set and differs from the bank's now. */
     bool bankChangedSince (std::optional<std::uint32_t> generation, const juce::String& message);
 
+    /** The warning after a bank file was written: R19's outside the Banks folder, one of its own inside it for a
+        name songs will not find, else "". */
+    juce::String bankFileWarning (const juce::File& file) const;
     /** The stored names of the bank file `file` (strict reader), or a message in `error` and nothing. */
     juce::StringArray bankFileNames (const juce::File& file, juce::String& error) const;
     /** Names of the files in the Banks folder (without extension). */

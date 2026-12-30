@@ -1703,7 +1703,7 @@ TEST_CASE ("Saving review: the file a save dialog starts with is in its folder, 
     }
 }
 
-TEST_CASE ("Saving review: a bank in the Banks folder that songs will not find gets a warning", "[ui][save][.saving-review-open]")
+TEST_CASE ("Saving review: a bank in the Banks folder that songs will not find gets a warning", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1718,6 +1718,44 @@ TEST_CASE ("Saving review: a bank in the Banks folder that songs will not find g
     rig.proc.setStateInformation (song.getData(), static_cast<int> (song.getSize()));
     pm.pollRequests();
     CHECK ((pm.bankStatus() == presets::BankStatus::User || said.messages.size() == 2)); // found, or R19's kind of warning
+}
+
+TEST_CASE ("Saving review: every save of a bank file into the Banks folder warns of a name songs will not find", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const juce::String warning =
+        "Songs will not find a bank with this file name: choose a name without \"..\" and not starting with \"-\", \".\", \"~\" or a space.";
+    CHECK (rig.frame().messageFits (warning, m::MessageKind::Note)); // R26: never cut off
+    REQUIRE (rig.banks().createDirectory());
+    const auto name = juce::String (GENERATE (as<std::string>{}, "Live..2.vsbank", "-live.vsbank", " live.vsbank", ".live.vsbank", "Live 2.vsbank"));
+    const int how = GENERATE (0, 1, 2); // a new bank, a copy, into a bank file
+    INFO (name << " " << how);
+    const juce::File file (rig.banks().getFullPathName() + "/" + name);
+    said.answer = file;
+    if (how == 0)
+        actions.saveIntoNewBank ({});
+    else if (how == 1)
+        actions.saveBankCopy();
+    else
+    {
+        rig.makeUserBank ("Other", "other.vsbank");
+        REQUIRE (rig.banks().getChildFile ("other.vsbank").copyFileTo (file));
+        actions.saveIntoBankFile ({}, {});
+        REQUIRE (said.menuCallbacks.size() == 1);
+        said.menuCallbacks[0] (2);
+    }
+    CHECK (said.errors.isEmpty());
+    if (name == "Live 2.vsbank")
+        CHECK (said.messages.size() == 1); // a plain name: no warning
+    else
+    {
+        REQUIRE (said.messages.size() == 2);
+        CHECK (said.messages[1] == warning);
+    }
 }
 
 TEST_CASE ("Saving review: a name of dots alone or an extension alone is not written as a hidden, nameless file", "[ui][save]")

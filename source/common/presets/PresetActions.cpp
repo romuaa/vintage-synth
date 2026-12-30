@@ -16,6 +16,9 @@ constexpr const char* kReplaceTitle = "File exists";
 constexpr const char* kReplace = "Replace";
 constexpr const char* kQuestionOpen = "Another question is open: nothing was saved.";
 constexpr const char* kNoName = "The file needs a name.";
+/** As R19's warning, for a bank file in the Banks folder whose name a song is never looked up by (isSafeBankFileName). */
+constexpr const char* kUnfindableName =
+    "Songs will not find a bank with this file name: choose a name without \"..\" and not starting with \"-\", \".\", \"~\" or a space.";
 
 juce::String capitalised (const juce::String& s) { return s.substring (0, 1).toUpperCase() + s.substring (1); }
 std::string str (const juce::String& s) { return s.toStdString(); }
@@ -510,9 +513,18 @@ void PresetActions::saveIntoNewBank (const juce::String& name, const SaveGuard& 
             const auto folder = str (folderText (f, banks, "Banks")), before = str (previous);
             const auto t = fitted ([&] (size_t limit, bool withFolder) { return m::savedIntoNewBank (saved, position, bank, folder, before, limit, withFolder); },
                                    m::MessageKind::Saved);
-            return std::make_pair (t, text (m::banksWarning (f.getParentDirectory() != banks)));
+            return std::make_pair (t, bankFileWarning (f));
         },
         guard);
+}
+
+juce::String PresetActions::bankFileWarning (const juce::File& file) const
+{
+    if (file.getParentDirectory() != presets.getLocations().banks())
+        return text (m::banksWarning (true)); // R19
+    if (! isSafeBankFileName (file.getFileName(), presets.getSchema().instrument().bankExtension))
+        return kUnfindableName;
+    return {};
 }
 
 juce::StringArray PresetActions::bankFileNames (const juce::File& file, juce::String& error) const
@@ -602,7 +614,7 @@ void PresetActions::handleBankFileSlotResult (juce::WeakReference<PresetActions>
     const auto saved = str (pm.currentName()), position = str (pm.positionName (slot)), bank = str (pm.bankName()), fileName = str (file.getFileName());
     const auto t = self.fitted ([&] (size_t limit, bool withFolder) { return m::savedIntoBankFile (saved, position, bank, fileName, limit, withFolder); },
                                 m::MessageKind::Saved);
-    self.confirm (t, text (m::banksWarning (file.getParentDirectory() != pm.getLocations().banks())));
+    self.confirm (t, self.bankFileWarning (file));
 }
 
 void PresetActions::saveProgramFile (const juce::String& suggested, const SaveGuard& asked)
@@ -663,7 +675,7 @@ void PresetActions::saveBankCopy()
             const auto copied = str (bank), fileName = str (f.getFileName()), folder = str (folderText (f, banks, "Banks"));
             const auto t = fitted ([&] (size_t limit, bool withFolder) { return m::savedBankCopy (copied, fileName, folder, changed, limit, withFolder); },
                                    m::MessageKind::Saved);
-            return std::make_pair (t, text (m::banksWarning (f.getParentDirectory() != banks)));
+            return std::make_pair (t, bankFileWarning (f));
         },
         guard);
 }
