@@ -131,6 +131,13 @@ feature is started until the owner says so again. The orchestrator's calls (revi
   only in this step; a place where the editors behave differently becomes a hidden test and
   a finding for the owner, not a silent change.
 
+## Space activates a control reached with Tab (owner decision, 2026-12-30)
+
+The owner's answer to the question T-28 (the space bar belongs to the host unless a text field
+has the focus) left open: "A, today's behaviour". A control that a keyboard user reached with
+the Tab key is activated by the space bar; the host gets the key everywhere else outside the
+text fields. `docs/architecture.md` 9.2.5 already says so.
+
 ## The tasks after 0.10.1 as built: orchestrator's calls (2026-12-30, all review)
 
 - **One branch and one pull request for T-4, T-10, T-16 and T-28** (the Vintage pictures, the

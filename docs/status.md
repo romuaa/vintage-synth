@@ -77,9 +77,13 @@ The next step is the owner's: name what comes next.**
       about 15,800 probe lines: space consumed 409 times on `main`, 0 on the branch outside
       text fields; Tab order and keys on Tab stops as on `main`). **Not verified: a real host
       and a real window** (the tests run the framework's own focus, mouse and key code on a
-      window in memory); the owner's trial is added to T-22. **Open with the owner:** what
-      space does on a control reached with Tab (today: it activates it). Left: one hidden test
+      window in memory); the owner's trial is added to T-22. The owner decided (2026-12-30) that space
+      keeps activating a control reached with Tab. Left: one hidden test
       (`[.t28-review2-open]`, a click on the greyed Slot box of the Save window).
+    - **Pull request 85 (T-31, the sanitizer job in two shards, and T-19, the bundle merge
+      check for every plugin) is merged** on the owner's "merge 85" (2026-12-30), merge commit
+      `2d2226e`. Pull request 86 holds the four tasks of this branch; its one CI run is
+      dispatched on the owner's "run 86".
     - **The orchestrator's full `scripts/preflight.sh` passed on `55c9186`** (all seven steps,
       28m19s, full tier). **Not verified: Windows and Linux x86_64** (no CI run dispatched yet
       for this branch; it needs the owner's word).
