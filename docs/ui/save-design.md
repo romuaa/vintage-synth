@@ -407,7 +407,10 @@ for the owner's review; `docs/decisions.md`)
   a save onto a link writes the file the link points to; the link itself stays. The temporary
   file is created next to the real target, so the replacement stays one atomic rename on one
   volume. A chain of links is followed to its end. Every check made before writing (folder,
-  read-only) is made on that target. The exception is a bank file in the `Banks` folder, (b).
+  read-only) is made on that target. The file written is the one the operating system itself
+  opens, or would create, through the link. Systems differ for ".." in a link's text: Windows
+  removes it, with the name before it, by the text alone; macOS and Linux go to the real parent
+  of the folder reached. The exception is a bank file in the `Banks` folder, (b).
   (b) Where the plugin refuses to read a link (a bank file found by name in the banks folder when
   a session is restored), a save there is refused in the same way: nothing is written and the
   error window says why, as for a read-only file. A host's rename of a program has no error

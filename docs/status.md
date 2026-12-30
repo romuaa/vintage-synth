@@ -84,6 +84,18 @@ The next step is the owner's: name what comes next.**
       check for every plugin) is merged** on the owner's "merge 85" (2026-12-30), merge commit
       `2d2226e`. Pull request 86 holds the four tasks of this branch; its one CI run is
       dispatched on the owner's "run 86".
+    - **CI run 52723539760 on `def86a6` failed in both Windows jobs, in the same 2 of about
+      1,515 tests, both of T-16 (a save onto a symbolic link); every other job passed.** Cause:
+      the resolver built the target path as text with "..", which Windows removes by the text
+      before it follows any link, so a link reached through a linked folder was refused (a
+      product defect); one test expected the macOS and Linux rule for ".." inside a link's
+      text. Fix (opus, read by the orchestrator, retry 1 of 3): the system itself is asked what
+      it opens through an existing link (`canonical`); a dangling link is walked name by name
+      by each system's rule; every `[links]` test of these two now also reads through the link
+      with plain file I/O. Against the system on macOS: 30,000 random links, no mismatch.
+      **Windows is not run locally**; the rule for ".." in a link's text on Windows rests on the
+      vendor's documentation, which one third-party source contradicts. Found beside it: B-19
+      (the Banks-folder refusal is missed when the folder is reached through a linked folder).
     - **The orchestrator's full `scripts/preflight.sh` passed on `55c9186`** (all seven steps,
       28m19s, full tier). **Not verified: Windows and Linux x86_64** (no CI run dispatched yet
       for this branch; it needs the owner's word).

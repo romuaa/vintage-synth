@@ -352,6 +352,7 @@ is a rule, a line here.
 
 - Never build a `juce::MidiMessage` on the audio thread (SysEx allocates); parse raw bytes.
 - `setMouseClickGrabsKeyboardFocus (false)` covers clicks only: hiding or removing the focused component and `toFront (true)` still give the focus to the first child. Headless tests that compute the focus with a copied rule do not see it; run the framework's own focus code on a peer in memory.
+- Windows removes ".." from a path by its text before it follows any link; macOS and Linux go to the real parent of the folder reached. Never build a path with ".." through a link and hand it to the system: ask the system what it opens (`std::filesystem::canonical` on something that exists). A test of link handling also reads through the link with plain file I/O, which is right on every system.
 - The local gate does not build the benchmarks: `build/mac/tests/**/*_bench` can be weeks old and measure code that is gone. Build the benchmark target before a measurement, and build the baseline the same way (same architectures, same flags) in a throwaway worktree.
 - `Component::isMouseOver` reads the real pointer of the machine: a test cannot simulate it, and it is false after a touch ends. Do not decide "opened by mouse" with it; remember the last input.
 - A component that toggles "wants keyboard focus" in `focusLost` loses the focus for good when the window loses and regains the system's focus: the peer restores it only to a component that still wants it.
