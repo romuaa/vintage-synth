@@ -12,6 +12,9 @@ namespace
 {
 namespace m = ui::model;
 
+constexpr const char* kReplaceTitle = "File exists";
+constexpr const char* kReplace = "Replace";
+
 juce::String capitalised (const juce::String& s) { return s.substring (0, 1).toUpperCase() + s.substring (1); }
 std::string str (const juce::String& s) { return s.toStdString(); }
 juce::String text (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
@@ -22,6 +25,7 @@ PresetActions::PresetActions (PresetManager& manager) : presets (manager) {}
 PresetActions::~PresetActions()
 {
     presets.changes().removeChangeListener (this);
+    onMessage = nullptr; // the editor is going: the answer below says nothing
     dismissQuestion(); // the editor closes with a question open: Cancel, nothing changes
     // An error window belongs to the editor: it closes with it and never blocks an editor opened later ("Errors").
     for (auto& w : errorWindows)
@@ -48,7 +52,7 @@ void PresetActions::dismissQuestion()
 void PresetActions::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     // R25: the question belongs to the program it was asked about; if that was replaced, it is Cancel.
-    if (question->open && question->owner == this && presets.programEpoch() != question->epoch)
+    if (question->open && question->owner == this && question->epoch.has_value() && presets.programEpoch() != *question->epoch)
         dismissQuestion();
 }
 
@@ -62,45 +66,52 @@ void PresetActions::confirmDiscard (std::function<void()> proceed)
         proceed();
         return;
     }
+    ask (m::kQuestionTitle, discardQuestion(), m::kDiscard, epochAsked, [next = std::move (proceed)] (bool discard) {
+        if (discard)
+            next();
+    });
+}
+
+void PresetActions::ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
+                         std::function<void (bool)> done)
+{
     if (question->open)
         return; // one question at a time in an editor
     auto& q = *question;
     static std::uint64_t nextId = 0;
     q.open = true;
     q.id = ++nextId;
-    q.epoch = epochAsked;
+    q.epoch = epoch;
     q.owner = this;
     q.window = nullptr;
     presets.changes().addChangeListener (this);
-    // Answers the question once: Cancel, Discard, or the program replaced meanwhile. Holds the question weakly.
+    // Answers the question once: Cancel, the other button, or the program replaced meanwhile. Holds the question weakly.
     q.end = [weakQuestion = std::weak_ptr<Question> (question), id = q.id, weak = juce::WeakReference<PresetActions> (this),
-             next = std::move (proceed)] (bool discard) {
+             next = std::move (done)] (bool accepted) {
         const auto shared = weakQuestion.lock();
         if (shared == nullptr || ! shared->open || shared->id != id)
             return; // answered already (a window's late callback)
-        const auto epoch = shared->epoch;
+        const auto asked = shared->epoch;
         shared->open = false;
         shared->end = nullptr;
         shared->owner = nullptr;
         shared->window = nullptr;
         if (weak == nullptr)
-            return; // the editor is gone: nothing is discarded
+            return; // the editor is gone: nothing is done
         weak->presets.changes().removeChangeListener (weak.get());
-        if (discard && weak->presets.programEpoch() == epoch) // R25: again at the moment of the discard
-            next();
+        next (accepted && (! asked.has_value() || weak->presets.programEpoch() == *asked)); // R25: again at the moment of the answer
     };
-    const auto text = discardQuestion();
     if (discardAsker)
     {
-        discardAsker (text, [end = q.end] (bool discard) { end (discard); });
+        discardAsker (message, [end = q.end] (bool accepted) { end (accepted); });
         return;
     }
     // Default: a window that does not block (no modal loop), centred over the editor. Cancel answers Return and
-    // Esc; "Discard changes" must be chosen.
+    // Esc; the other button must be chosen.
     auto* parent = questionParent != nullptr ? questionParent.getComponent() : lastOpener.getComponent();
-    auto* window = new juce::AlertWindow (m::kQuestionTitle, text, juce::MessageBoxIconType::QuestionIcon, parent);
+    auto* window = new juce::AlertWindow (title, message, juce::MessageBoxIconType::QuestionIcon, parent);
     window->addButton (m::kCancel, 0, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
-    window->addButton (m::kDiscard, 1);
+    window->addButton (yes, 1);
     q.window = window;
     window->enterModalState (true, juce::ModalCallbackFunction::create ([end = q.end] (int result) { end (result == 1); }), true);
 }
@@ -294,17 +305,38 @@ void PresetActions::chooseAndSave (const juce::String& title, const juce::File& 
             return;
         if (weak->programReplaced (guard) || weak->bankReplaced (guard))
             return; // R25: the program (or the bank to be copied) was replaced while the file dialog was open
+        // The extension is added behind the whole name, never in place of what follows its last dot ("Live v1.5").
         auto f = chosen;
-        if (! f.hasFileExtension (extension))
-            f = f.withFileExtension (extension);
-        const auto error = run (f);
-        if (error.isNotEmpty())
-            weak->failed (guard, error); // also "written, but a session was restored meanwhile": never a confirmation
-        else if (say)
+        const bool added = ! f.hasFileExtension (extension);
+        if (added)
+            f = f.getSiblingFile (f.getFileName().trimCharactersAtEnd (".") + extension);
+        const auto write = [weak, run, say, guard, f] {
+            if (weak == nullptr || weak->programReplaced (guard) || weak->bankReplaced (guard))
+                return;
+            const auto error = run (f);
+            if (error.isNotEmpty())
+                weak->failed (guard, error); // also "written, but a session was restored meanwhile": never a confirmation
+            else if (say)
+            {
+                const auto [sentence, warning] = say (f);
+                weak->confirm (sentence, warning);
+            }
+        };
+        // The system's dialog asked about the name it returned, not about the one written: ask before replacing.
+        // Not for the file of the bank shown: the manager refuses that one.
+        const auto shown = weak->presets.bankFile();
+        if (! added || ! f.existsAsFile() || (shown != juce::File() && (f == shown || isSameFilePath (f, shown))))
         {
-            const auto [sentence, warning] = say (f);
-            weak->confirm (sentence, warning);
+            write();
+            return;
         }
+        weak->ask (kReplaceTitle, "\"" + f.getFileName() + "\" exists already. Replace it?", kReplace, guard.epoch,
+                   [weak, write, guard] (bool replace) {
+                       if (weak == nullptr || weak->programReplaced (guard)) // also when that dismissed the question
+                           return;
+                       if (replace)
+                           write();
+                   });
     });
 }
 

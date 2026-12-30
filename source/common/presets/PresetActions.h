@@ -126,7 +126,8 @@ public:
     void runMenu (juce::PopupMenu menu, juce::Component& target, std::function<void (int)> done, int minimumWidth = 0);
 
     // ---- The question before a changed program is discarded (R24; docs/ui/save-design.md) ----
-    /** How the question is asked: `answer(true)` = "Discard changes", `answer(false)` = "Cancel" (also Esc and a
+    /** How a question is asked (this one, and before a save replaces a file the file dialog did not ask about):
+        `answer(true)` = the other button ("Discard changes", "Replace"), `answer(false)` = "Cancel" (also Esc and a
         closed window). Default: an asynchronous alert window (no modal loop) whose default button is Cancel.
         Tests install an asker that keeps the question and the callback instead of showing anything. */
     using DiscardAsker = std::function<void (const juce::String& question, std::function<void (bool discard)> answer)>;
@@ -215,6 +216,10 @@ private:
     void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
     /** R25: true (and the message told) if the program was replaced since the window opened. */
     bool programReplaced (const SaveGuard& guard);
+    /** The editor's one question (nothing if one is open already): `done` gets true for the button `yes`, false for
+        Cancel. With `epoch`, it is Cancel once another program is current (R25). */
+    void ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
+              std::function<void (bool)> done);
     /** The same for the bank shown (guard.bankGeneration). */
     bool bankReplaced (const SaveGuard& guard);
     /** `guard`, naming the current program if it names none. Call before anything else of that program is read. */
@@ -242,7 +247,7 @@ private:
     {
         bool open = false;
         std::uint64_t id = 0;
-        std::uint32_t epoch = 0;                               // PresetManager::programEpoch() when it was asked (R25)
+        std::optional<std::uint32_t> epoch;                    // PresetManager::programEpoch() it belongs to (R25); none for a bank copy
         PresetActions* owner = nullptr;                        // the actions that asked: they listen to the manager
         juce::Component::SafePointer<juce::AlertWindow> window; // the default question's window
         std::function<void (bool)> end;                        // answers it (also for a question of a test's asker)

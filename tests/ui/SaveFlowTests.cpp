@@ -1147,6 +1147,148 @@ TEST_CASE ("Save flow: a file dialog outside the Save window belongs to the prog
     CHECK (said.errors.isEmpty());
 }
 
+TEST_CASE ("Save flow: the extension is added behind a name with a dot; what follows the dot stays, for every kind of file", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    const auto folder = rig.temp.dir.getChildFile ("Out");
+    REQUIRE (folder.createDirectory());
+    const auto& inst = pm.getSchema().instrument();
+    std::function<void()> save;
+    juce::String extension, otherExtension = ".vsprog";
+    SECTION ("a new bank")
+    {
+        save = [&] { actions.saveIntoNewBank ({}); };
+        extension = inst.bankExtension;
+    }
+    SECTION ("a copy of the bank")
+    {
+        save = [&] { actions.saveBankCopy(); };
+        extension = inst.bankExtension;
+    }
+    SECTION ("a program file")
+    {
+        save = [&] { actions.saveProgramFile(); };
+        extension = inst.programExtension;
+        otherExtension = ".vsbank";
+    }
+    SECTION ("a tone file")
+    {
+        save = [&] { actions.saveToneFile (0); };
+        extension = inst.toneExtension;
+    }
+    // What the dialog returns, and the file that is written.
+    const std::pair<juce::String, juce::String> cases[] = {
+        { "Live v1.5", "Live v1.5" + extension },
+        { "Mine" + extension, "Mine" + extension },
+        { "Upper" + extension.toUpperCase(), "Upper" + extension.toUpperCase() },
+        { "Other" + otherExtension, "Other" + otherExtension + extension },
+        { "Dot.", "Dot" + extension },
+    };
+    // A file that dropping what follows the last dot would replace.
+    const auto neighbour = folder.getChildFile ("Live v1" + extension);
+    REQUIRE (neighbour.replaceWithText ("kept"));
+    for (const auto& [returned, written] : cases)
+    {
+        INFO (returned);
+        pm.setBank ({}, juce::File()); // the factory bank: nothing is the file of the bank shown
+        said.answer = folder.getChildFile (returned);
+        save();
+        CHECK (said.errors.isEmpty());
+        CHECK (folder.getChildFile (written).existsAsFile());
+    }
+    CHECK (neighbour.loadFileAsString() == "kept");
+    CHECK (said.questions.isEmpty()); // nothing was there to replace
+    CHECK (folder.getNumberOfChildFiles (juce::File::findFiles) == 6);
+}
+
+TEST_CASE ("Save flow: a file the dialog did not ask about is replaced only after the editor asked", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer.reset(); // the question stays open
+    REQUIRE (pm.selectProgram (3));
+    const auto file = pm.getLocations().programs().getChildFile ("Live v1.5.vsprog");
+    REQUIRE (file.getParentDirectory().createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = file.getSiblingFile ("Live v1.5"); // without the extension
+    actions.saveProgramFile();
+    REQUIRE (said.questions == juce::StringArray { "\"Live v1.5.vsprog\" exists already. Replace it?" });
+    CHECK (file.loadFileAsString() == "kept"); // nothing is written before the answer
+    const auto program = snapshotOf (rig);
+
+    SECTION ("Cancel")
+    {
+        said.pendingAnswers[0] (false);
+        CHECK (file.loadFileAsString() == "kept");
+        CHECK (snapshotOf (rig) == program);
+        CHECK (said.messages.isEmpty());
+    }
+    SECTION ("Replace")
+    {
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() != "kept");
+        CHECK (said.messages.size() == 1);
+    }
+    SECTION ("the program replaced while the question is open")
+    {
+        REQUIRE (pm.selectProgram (5));
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() == "kept");
+        CHECK (said.messages == juce::StringArray { "The program changed; nothing was saved." });
+    }
+    CHECK_FALSE (actions.isAsking());
+    CHECK (said.errors.isEmpty());
+
+    // A name that needs nothing added was the dialog's to ask about: the editor does not ask again.
+    REQUIRE (file.replaceWithText ("kept"));
+    said.questions.clear();
+    said.answer = file;
+    actions.saveProgramFile();
+    CHECK (said.questions.isEmpty());
+    CHECK (file.loadFileAsString() != "kept");
+}
+
+TEST_CASE ("Save flow: the question before a copy of the bank replaces a file (another program does not end it; another bank does)", "[ui][save]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer.reset();
+    const auto file = rig.banks().getChildFile ("Set 1.2.vsbank");
+    REQUIRE (rig.banks().createDirectory());
+    REQUIRE (file.replaceWithText ("kept"));
+    said.answer = rig.banks().getChildFile ("Set 1.2");
+    actions.saveBankCopy();
+    REQUIRE (said.pendingAnswers.size() == 1);
+
+    SECTION ("another program meanwhile")
+    {
+        REQUIRE (pm.selectProgram (5));
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() != "kept");
+    }
+    SECTION ("another bank meanwhile")
+    {
+        rig.makeUserBank();
+        said.messages.clear();
+        said.pendingAnswers[0] (true);
+        CHECK (file.loadFileAsString() == "kept");
+        CHECK (said.messages == juce::StringArray { "The bank changed; nothing was saved." });
+    }
+}
+
 TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leaving your bank unchanged (R13)", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();

@@ -274,6 +274,10 @@ for the owner's review; `docs/decisions.md`)
 
 **Added on 2026-12-08 after the second review of the editor step**
 
+- **The extension of a saved file** (B-23) is added behind the whole name the dialog returned
+  unless it ends with it already ("Live v1.5" is written as "Live v1.5.vsbank"). When a file of
+  that longer name exists, the editor asks first ('"Live v1.5.vsbank" exists already. Replace
+  it?', "Cancel" the default): the system's dialog did not ask about it.
 - **R25, also without the window** (B-21). A file dialog that the Save window did not open (the
   bank chooser's "New bank file...", "Save tone file...") belongs to the program current when it
   was asked for, with the same refusal. "Save a copy..." belongs to the bank shown then: if that
