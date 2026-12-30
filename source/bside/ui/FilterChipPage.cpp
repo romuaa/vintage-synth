@@ -1,6 +1,7 @@
 #include "bside/ui/FilterChipPage.h"
 
 #include "bside/params/PartMappings.h"
+#include "common/ui/ClickFocus.h"
 
 #include <algorithm>
 #include <cmath>
@@ -345,6 +346,8 @@ void FilterChipPage::updateStates()
     repaint (juce::Rectangle<int> (filter.getX() + 12, filter.getY() + kTopologyNoteY, 582, 16));
     repaint (juce::Rectangle<int> (chipBounds.getX() + 12, chipBounds.getY() + 92, 582, 32));
 }
+
+void FilterChipPage::mouseDown (const juce::MouseEvent&) { vs::ui::focusSurfaceUnlessInside (*this); } // the first control is a mode toggle
 
 void FilterChipPage::resized()
 {

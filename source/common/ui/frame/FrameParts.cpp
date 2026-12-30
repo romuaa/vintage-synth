@@ -1,5 +1,6 @@
 #include "common/ui/frame/FrameParts.h"
 
+#include "common/ui/ClickFocus.h"
 #include "common/ui/controls/BoundComponent.h"
 
 #include <cmath>
@@ -90,6 +91,7 @@ public:
     {
         setTitle (rail.pages[static_cast<size_t> (i)].title);
         setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
         setComponentID ("page." + rail.pages[static_cast<size_t> (i)].title.toLowerCase().removeCharacters (" +"));
         getProperties().set (helpIdProperty(), "ui.page");
         getProperties().set (helpLabelProperty(), rail.pages[static_cast<size_t> (i)].title);
@@ -112,7 +114,11 @@ public:
     void resized() override { iconPath = pageIconPath (rail.pages[static_cast<size_t> (index)].icon, iconArea()); } // made on a size change, not in paint()
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
-    void mouseDown (const juce::MouseEvent&) override { choose(); }
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        focusSurfaceOf (*this);
+        choose();
+    }
     bool keyPressed (const juce::KeyPress& k) override
     {
         if (k.getKeyCode() != juce::KeyPress::returnKey && k.getKeyCode() != juce::KeyPress::spaceKey)
@@ -181,6 +187,8 @@ void PageRail::resized()
         r.removeFromTop (8);
     }
 }
+
+void PageRail::mouseDown (const juce::MouseEvent&) { focusSurfaceUnlessInside (*this); }
 
 void PageRail::paint (juce::Graphics& g)
 {

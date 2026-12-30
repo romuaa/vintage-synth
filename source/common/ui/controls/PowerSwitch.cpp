@@ -1,10 +1,13 @@
 #include "common/ui/controls/PowerSwitch.h"
 
+#include "common/ui/ClickFocus.h"
+
 namespace vs::ui
 {
 PowerSwitch::PowerSwitch (UiContext& c, const juce::String& levelId, const juce::String& effectName, std::atomic<float>& lastLevel)
     : BoundComponent (c, levelId, effectName + " power", -1, "PowerSwitch", Placement::Secondary), last (lastLevel), effect (effectName), fonts (c.theme)
 {
+    setMouseClickGrabsKeyboardFocus (false); // space is the host's after a click (ClickFocus.h)
     setHelp (*this, "ui.fx_power", effectName + " power", ctx.help);
     setAccent (colour (Tok::AccentGlobal));
     refresh();
@@ -59,6 +62,7 @@ void PowerSwitch::paint (juce::Graphics& g)
 
 void PowerSwitch::mouseDown (const juce::MouseEvent& e)
 {
+    focusSurfaceOf (*this);
     if (e.mods.isPopupMenu())
         return; // the level's own menu belongs to its slider
     press();

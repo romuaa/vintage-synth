@@ -131,6 +131,40 @@ feature is started until the owner says so again. The orchestrator's calls (revi
   only in this step; a place where the editors behave differently becomes a hidden test and
   a finding for the owner, not a silent change.
 
+## Space activates a control reached with Tab (owner decision, 2026-12-30)
+
+The owner's answer to the question T-28 (the space bar belongs to the host unless a text field
+has the focus) left open: "A, today's behaviour". A control that a keyboard user reached with
+the Tab key is activated by the space bar; the host gets the key everywhere else outside the
+text fields. `docs/architecture.md` 9.2.5 already says so.
+
+## The tasks after 0.10.1 as built: orchestrator's calls (2026-12-30, all review)
+
+- **One branch and one pull request for T-4, T-10, T-16 and T-28** (the Vintage pictures, the
+  B-Side table rebuilds, the save onto a symbolic link, the space bar): four small items that
+  touch different files; one full gate and one CI run instead of four.
+- **T-16, rule R37, after its review:** a bank file is not saved onto a symbolic link that
+  sits in the Banks folder, however the file was chosen, because a song stores such a bank by
+  name and never opens a link there; before T-16 the link was replaced by a plain file, which
+  the song then found. A pipe or a device is never replaced, also when chosen directly (the
+  code before T-16 replaced it). A refused save shows the error window, as a read-only file
+  does. The fix round had no second independent review (about 60 lines, read by the
+  orchestrator, each fix with a test that failed before it).
+- **T-28, what a mouse user loses:** after a click on a control that uses the space bar (page
+  button, toggle, power switch, program name, Browser chip, the Save window's choices) the
+  arrow keys no longer act on it, the focus ring is not shown and Tab starts from the editor's
+  first stop; the click gives no focus, which is what keeps the space bar with the host.
+  Keyboard users (Tab) keep all of it.
+- **T-28, how the Save window is focused:** opened by a press it takes the focus itself;
+  opened by a key its first choice does, as before. A screen reader's press follows the last
+  real input. The window reopened after a failed save follows the input that saved.
+- **T-28, left as it is:** an open popup menu chooses its highlighted item with space (the
+  framework's own window; unchanged); a click on the greyed Slot box of the Save window no
+  longer ends typing in Name (before, it moved the focus to a choice that then took space).
+- **T-10:** the test that pins one table build per write reaches two private members of the
+  filter through an explicit template instantiation, so that no test hook is added to the
+  audio code.
+
 ## Item IDs are always described (owner decision, 2026-12-29)
 
 Owner: when a feature, a bug or a task is mentioned by its ID, a short description of the item

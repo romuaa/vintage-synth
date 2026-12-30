@@ -51,6 +51,7 @@ public:
 
     void resized() override;
     void paintOverChildren (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
 
 private:
     void updateStates() override;

@@ -5,7 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+### Fixed
+- Both plugins: the space bar now reaches the host after any mouse click in the editor, so it starts and stops
+  playback as hosts expect. Before, a click on a page button, a power switch, a toggle, the program name, a Browser
+  chip or some empty areas left the keyboard focus on a control that used the space bar itself. It still types a
+  space in the text fields (a name in the Save window, the Browser's search, a typed value, B-Side's table text),
+  and a control reached with the Tab key is still activated by space. A click on these controls no longer shows
+  the focus ring, and the arrow keys act on them only after Tab.
+- Both plugins: saving onto a symbolic link no longer replaces the link with a plain file; the file the link
+  points to is written. A bank file is not saved onto a link inside the Banks folder (a song could not open it
+  again), and a save never replaces a pipe or a device; each is refused with a message.
+
+### Changed
+- B-Side: a resonance change while the cutoff moves costs about half of what it did (one table build instead of
+  three; measured 2.0 to 1.0 microseconds per write on Model B, 3.0 to 1.5 on Model A). The sound is bit for bit
+  the same.
+
 ### Project
+- The eight pictures of Exitium Vintage Synth in `docs/images/` are retaken: they show the product name and the
+  new saving, and are rendered by a hidden test case, as B-Side's are (T-4).
 - CI: the sanitizer job runs as two shards on two runners, each with every second test, and its time limit is 60
   minutes again (it was cancelled once at that limit with no test failed, T-31). Each shard checks before it runs
   that exactly its tests would run; the selection has a self-test in the local gate.

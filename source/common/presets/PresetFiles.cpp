@@ -2,10 +2,10 @@
 
 #include "common/presets/PresetModel.h"
 
-#if JUCE_WINDOWS
- #include <filesystem>
- #include <system_error>
-#else
+#include <filesystem>
+#include <system_error>
+
+#if ! JUCE_WINDOWS
  #include <cerrno>
  #include <fcntl.h>
  #include <sys/stat.h>
@@ -17,6 +17,26 @@ namespace vs::presets
 namespace
 {
 juce::String errorFor (const juce::File& f, const juce::String& what) { return what + " (" + f.getFileName() + ")"; }
+
+std::filesystem::path pathOf (const juce::File& f)
+{
+#if JUCE_WINDOWS
+    return std::filesystem::path (f.getFullPathName().toWideCharPointer());
+#else
+    return std::filesystem::path (f.getFullPathName().toRawUTF8());
+#endif
+}
+
+juce::File fileOf (const std::filesystem::path& p)
+{
+#if JUCE_WINDOWS
+    return juce::File (juce::String (p.c_str()));
+#else
+    return juce::File (juce::String::fromUTF8 (p.c_str()));
+#endif
+}
+
+constexpr int kMaxLinkHops = 40; // a longer chain is taken for a loop
 } // namespace
 
 juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out)
@@ -122,6 +142,104 @@ juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool follo
     }
     out.resize (total);
     return {};
+}
+
+bool isLinkFile (const juce::File& file)
+{
+    // std::filesystem, not juce: on Windows juce calls every reparse point a link (cloud files too).
+    std::error_code ec;
+    return std::filesystem::is_symlink (std::filesystem::symlink_status (pathOf (file), ec));
+}
+
+bool isSpecialFile (const juce::File& file)
+{
+    std::error_code ec;
+    const auto status = std::filesystem::status (pathOf (file), ec);
+    return ! ec && std::filesystem::exists (status) && ! std::filesystem::is_regular_file (status) && ! std::filesystem::is_directory (status);
+}
+
+juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juce::File& target)
+{
+    target = file;
+    const bool isLink = isLinkFile (file);
+    if (! followSymlinks)
+        return isLink ? errorFor (file, "The file is a link: not saved") : juce::String();
+    if (! isLink)
+        return {};
+
+    const auto lost = errorFor (file, "The link cannot be followed");
+    const auto noFolder = errorFor (file, "The folder the link points to does not exist");
+    std::error_code ec;
+    auto path = pathOf (file);
+
+    // Something is there: the system itself says what it opens through the link.
+    if (const auto opened = std::filesystem::canonical (path, ec); ! ec)
+    {
+        target = fileOf (opened);
+        return {};
+    }
+    if (ec == std::errc::too_many_symbolic_link_levels)
+        return lost;
+
+    // A dangling link: walked as the system walks it to create the file. `done` holds no link and no "..", so a
+    // relative link text is applied to the link's real folder. The path starts again after every link.
+    for (int hops = 0;;)
+    {
+#if JUCE_WINDOWS
+        // Windows removes ".." (with the name before it) from a link's text before it looks at any name in it;
+        // the other systems go to the parent of the folder they have reached by then.
+        path = path.lexically_normal();
+#endif
+        auto done = path.root_path();
+        const auto names = path.relative_path();
+        bool restarted = false;
+        for (auto name = names.begin(); name != names.end(); ++name)
+        {
+            if (*name == "." || *name == "..")
+            {
+                if (! std::filesystem::is_directory (done, ec))
+                    return noFolder;
+                if (*name == "..")
+                    done = done.parent_path();
+                continue;
+            }
+            const auto next = done / *name; // an empty last name (a slash at the end) stays: refused below
+            // Not a junction of Windows: the system walks over one as over a folder.
+            if (name->empty() || ! std::filesystem::is_symlink (std::filesystem::symlink_status (next, ec)))
+            {
+                done = next;
+                continue;
+            }
+            const auto text = std::filesystem::read_symlink (next, ec);
+            if (ec || ++hops > kMaxLinkHops)
+                return lost;
+#if JUCE_WINDOWS
+            // '/' is no separator in the text of a relative link there: the system cannot open such a link.
+            if (! text.is_absolute() && text.native().find (L'/') != std::wstring::npos)
+                return lost;
+#endif
+            path = text.is_absolute() ? text : done / text;
+            while (++name != names.end())
+                path /= *name;
+            restarted = true;
+            break;
+        }
+        if (restarted)
+            continue;
+        if (! done.has_filename() || ! std::filesystem::is_directory (done.parent_path(), ec))
+            return noFolder;
+        target = fileOf (done);
+        return {};
+    }
+}
+
+bool isSameFilePath (const juce::File& a, const juce::File& b)
+{
+    // The canonical paths, not std::filesystem::equivalent: that is also true for two hard links.
+    std::error_code first, second;
+    const auto one = std::filesystem::canonical (pathOf (a), first);
+    const auto two = std::filesystem::canonical (pathOf (b), second);
+    return ! first && ! second && fileOf (one) == fileOf (two); // as juce compares names: case by the platform
 }
 
 bool isSafeBankFileName (const juce::String& name, const juce::String& extension)

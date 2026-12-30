@@ -118,7 +118,9 @@ public:
 
     /** A dialog inside the editor window (the Save window), built like the output popover but modal: the frame
         behind it is dimmed and takes no clicks. One at a time (opening one closes the other and the popover). The
-        dialog gets the keyboard focus; closeDialog() gives it back to `returnFocusTo` if that is still there. A
+        dialog gets the keyboard focus: its first control when the last input was a key, the dialog itself when it was a
+        press (its first control may use the space bar, ClickFocus.h). While it is open, Esc and Tab that arrive outside
+        it (the plugin window got the system's focus back) go to its keyPressed(). closeDialog() gives it back to `returnFocusTo` if that is still there. A
         closed dialog is kept (hidden, not a child) until the next one opens or the frame goes, so it may close
         itself from inside one of its own callbacks. */
     void openDialog (std::unique_ptr<juce::Component> dialog, juce::Component* returnFocusTo);
@@ -148,6 +150,7 @@ public:
     void mouseEnter (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    void parentHierarchyChanged() override;
 
     static constexpr int kBubbleDelayMs = 600;
 
@@ -155,6 +158,15 @@ private:
     class LimitChip;
     class Scrim;
     class MessageTimer;
+    class KeyWatch;
+
+    /** Sees every key press that reaches `root` or what is inside it now, before the component does. What is made later (a
+        typed value's field, the Save window's places after "What" changed) is not watched itself: no key there opens or
+        saves anything, and one it does not use still arrives at its parent. */
+    void watchKeys (juce::Component& root);
+    void unwatchKeys (juce::Component& root);
+    /** A key press, before the component it goes to gets it. True: used here. */
+    bool keySeen (const juce::KeyPress& key);
 
     void timerCallback() override;
     void globalFocusChanged (juce::Component* focused) override;
@@ -184,6 +196,9 @@ private:
     OutputPopover popover;
     std::unique_ptr<juce::Component> dialog, closedDialog;
     juce::Component::SafePointer<juce::Component> returnFocus, focusReturnedTo;
+    std::unique_ptr<KeyWatch> keyWatch;
+    juce::Component::SafePointer<juce::Component> watchedParent; // the editor around the frame: it has the focus after a press
+    bool lastInputWasPress = false; // mouse, touch or pen, as opposed to a key; none yet counts as a key
     std::unique_ptr<MessageTimer> messageTimer;
     struct QueuedMessage
     {

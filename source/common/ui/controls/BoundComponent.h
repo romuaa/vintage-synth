@@ -130,6 +130,7 @@ protected:
     virtual bool isInGesture() const { return false; }
     void showContextMenu();
     void showTypedEntry (juce::Rectangle<int> where);
+    void closeTypedEntry();
     void typed (float normalised);
     juce::Colour accent() const noexcept { return accentColour; }
     juce::Colour textColour() const noexcept { return inactive ? colour (Tok::TextDisabled) : colour (Tok::TextPrimary); }

@@ -425,7 +425,12 @@ private:
         gate.takeMidiProgram();
     }
     static bool onMessageThread() noexcept { return juce::MessageManager::existsAndIsCurrentThread(); }
-    juce::String writeFile (const juce::File& file, const std::string& text) const;
+    /** The one place a user file is written (temporary file, then renamed over it). A symbolic link is written
+        through, or refused with followSymlinks false (R37, resolveSaveTarget). */
+    juce::String writeFile (const juce::File& file, const std::string& text, bool followSymlinks = true) const;
+    /** writeFile for a bank file: also refused onto a link directly in the Banks folder, which no song can
+        open (R37). Every write of a bank goes through here. */
+    juce::String writeBankFile (const juce::File& file, const std::string& text, bool followSymlinks = true) const;
     /** `text`: the file `b` is written as; `asRead`: what this instrument's reader makes of that text, i.e. what a
         reload of the file shows (the bank in memory after a store is always that, R2). Message if it would not read back. */
     juce::String bankAsWritten (const Bank& b, const juce::File& file, std::string& text, Bank& asRead) const;
@@ -494,6 +499,7 @@ private:
     Bank bank;
     BankStatus status = BankStatus::Factory;
     juce::File userBankFile;         // status User
+    bool bankFoundByName = false;    // userBankFile was found by a session's name: its link is not followed (R37)
     juce::String bankReference;  // status Pending / Missing: the file name the session named
     juce::String bankDisplayName; // status Pending / Missing: the bank's name as the session had it
     std::uint32_t generation = 0; // bumped by every bank change: a stale lookup result is dropped

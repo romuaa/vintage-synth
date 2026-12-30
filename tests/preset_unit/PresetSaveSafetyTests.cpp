@@ -7,6 +7,7 @@
 
 #include "PresetTestHelpers.h"
 #include "../support/StoredBankScript.h"
+#include "../support/SymLink.h"
 #include "../support/UserBank.h"
 #include "common/presets/PresetFiles.h"
 
@@ -16,6 +17,10 @@
 #include <cstdio>
 #include <random>
 #include <thread>
+
+#if ! JUCE_WINDOWS
+ #include <sys/stat.h>
+#endif
 
 using namespace vs;
 using namespace vs::presets;
@@ -1185,4 +1190,668 @@ TEST_CASE ("Saves: a session restored on a host thread changes the program count
     CHECK (pm.bankStatus() == BankStatus::Factory);
     CHECK_FALSE (pm.isDetached());
     CHECK (pm.currentIndex() == 0);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// R37: a save never replaces a symbolic link by a plain file (T-16)
+// ---------------------------------------------------------------------------------------------------
+namespace
+{
+using vs::tsupport::entriesOf;
+using vs::tsupport::fsPath;
+using vs::tsupport::isLink;
+using vs::tsupport::makeLink;
+using vs::tsupport::readAsTheSystemOpens;
+
+const char* const kNoLinks = "symbolic links cannot be created here (a privilege on Windows)";
+
+using Names = std::vector<std::string>;
+
+const juce::String kLinkInBanks = "Songs cannot open a bank through a link in the Banks folder: choose another file name";
+const juce::String kSpecialFile = "Not an ordinary file: not saved";
+
+Program readProgramFile (PresetRig& rig, const juce::File& f)
+{
+    std::string data;
+    REQUIRE (readPresetFile (f, rig.schema().instrument().fileCap(), true, data).isEmpty());
+    auto parsed = parseProgram (rig.schema(), data);
+    REQUIRE (parsed.ok);
+    return parsed.value;
+}
+
+/** R37 itself: the program the system finds through `link` with plain file I/O ("" if there is none). */
+juce::String nameThroughLink (PresetRig& rig, const juce::File& link)
+{
+    const auto parsed = parseProgram (rig.schema(), readAsTheSystemOpens (link));
+    return parsed.ok ? juce::String (parsed.value.meta.name) : juce::String();
+}
+
+/** For the messages of a failed check: where a save onto `link` would go. */
+std::string resolvedTarget (const juce::File& link)
+{
+    juce::File target;
+    const auto refusal = resolveSaveTarget (link, true, target);
+    return (refusal.isEmpty() ? target.getFullPathName() : "refused: " + refusal).toStdString();
+}
+
+juce::File emptyFolder (PresetRig& rig, const juce::String& name)
+{
+    const auto folder = rig.temp / name;
+    REQUIRE (folder.createDirectory());
+    return folder;
+}
+} // namespace
+
+TEST_CASE ("Saves through links: a program file link is written through and stays a link", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto real = emptyFolder (rig, "Elsewhere").getChildFile ("real.vsprog");
+    REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
+    const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
+    if (! makeLink (link, fsPath (real)))
+        SKIP (kNoLinks);
+
+    CHECK (pm.saveProgramFile (link, "New") == juce::String());
+    CHECK (isLink (link));
+    CHECK (readProgramFile (rig, real).meta.name == "New");
+    CHECK (entriesOf (real.getParentDirectory()) == Names { "real.vsprog" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "link.vsprog" });
+    CHECK (pm.currentName() == "New");
+}
+
+TEST_CASE ("Saves through links: a chain of two links is followed to its end", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto real = emptyFolder (rig, "End").getChildFile ("real.vsprog");
+    REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
+    const auto middle = emptyFolder (rig, "Middle").getChildFile ("middle.vsprog");
+    const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
+    if (! makeLink (middle, fsPath (real)) || ! makeLink (link, fsPath (middle)))
+        SKIP (kNoLinks);
+
+    CHECK (pm.saveProgramFile (link, "New") == juce::String());
+    CHECK (isLink (link));
+    CHECK (isLink (middle));
+    CHECK (readProgramFile (rig, real).meta.name == "New");
+    CHECK (entriesOf (real.getParentDirectory()) == Names { "real.vsprog" });
+    CHECK (entriesOf (middle.getParentDirectory()) == Names { "middle.vsprog" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "link.vsprog" });
+}
+
+TEST_CASE ("Saves through links: a dangling link whose target's folder exists creates the target", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto real = emptyFolder (rig, "Elsewhere").getChildFile ("notyet.vsprog");
+    const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
+    if (! makeLink (link, fsPath (real)))
+        SKIP (kNoLinks);
+
+    CHECK (pm.saveProgramFile (link, "New") == juce::String());
+    CHECK (isLink (link));
+    REQUIRE (real.existsAsFile());
+    CHECK (readProgramFile (rig, real).meta.name == "New");
+    CHECK (entriesOf (real.getParentDirectory()) == Names { "notyet.vsprog" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "link.vsprog" });
+}
+
+TEST_CASE ("Saves through links: a link that cannot be followed or names a folder is refused", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto programs = emptyFolder (rig, "Programs");
+    const auto link = programs.getChildFile ("link.vsprog");
+    juce::String expected;
+    Names names { "link.vsprog" };
+
+    SECTION ("its target's folder does not exist")
+    {
+        if (! makeLink (link, fsPath ((rig.temp / "Missing").getChildFile ("real.vsprog"))))
+            SKIP (kNoLinks);
+        expected = "The folder the link points to does not exist (link.vsprog)";
+    }
+    SECTION ("a loop")
+    {
+        if (! makeLink (link, fsPath (programs.getChildFile ("other.vsprog"))) || ! makeLink (programs.getChildFile ("other.vsprog"), fsPath (link)))
+            SKIP (kNoLinks);
+        expected = "The link cannot be followed (link.vsprog)";
+        names = { "link.vsprog", "other.vsprog" };
+    }
+    SECTION ("a folder")
+    {
+        if (! makeLink (link, fsPath (emptyFolder (rig, "Folder")), true))
+            SKIP (kNoLinks);
+        expected = "That is a folder, not a file (link.vsprog)";
+    }
+    const bool linksToFolder = (rig.temp / "Folder").isDirectory();
+
+    const auto before = stateOf (rig);
+    CHECK (pm.saveProgramFile (link, "New") == expected);
+    CHECK (isLink (link));
+    CHECK (entriesOf (programs) == names);
+    CHECK_FALSE ((rig.temp / "Missing").exists());
+    if (linksToFolder)
+        CHECK (entriesOf (rig.temp / "Folder").empty());
+    CHECK (stateOf (rig) == before);
+}
+
+TEST_CASE ("Saves through links: a link to a read-only file is refused; nothing changes", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    if (! readOnlyStopsWrites (rig))
+        SKIP ("read-only does not stop a write here (a user with root rights)");
+    auto& pm = rig.presets();
+    const auto real = emptyFolder (rig, "Elsewhere").getChildFile ("real.vsprog");
+    REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
+    const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
+    if (! makeLink (link, fsPath (real)))
+        SKIP (kNoLinks);
+    const auto bytes = readText (real);
+    const ReadOnlyScope ro (real);
+    const auto before = stateOf (rig);
+
+    checkReadOnlyAnswer (pm.saveProgramFile (link, "New"), link);
+    CHECK (isLink (link));
+    CHECK (readText (real) == bytes);
+    CHECK_FALSE (real.hasWriteAccess());
+    CHECK (entriesOf (real.getParentDirectory()) == Names { "real.vsprog" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "link.vsprog" });
+    CHECK (stateOf (rig) == before);
+}
+
+TEST_CASE ("Saves through links: every save onto a file the user chose writes through", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto elsewhere = emptyFolder (rig, "Elsewhere");
+    const auto shown = elsewhere.getChildFile ("real.vsbank");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, shown, "Real").isEmpty());
+    const auto tone = elsewhere.getChildFile ("real.vstone");
+    REQUIRE (pm.saveToneFile (tone, 0, "Old").isEmpty());
+    const auto link = emptyFolder (rig, "Links").getChildFile ("link.vsbank");
+    const auto toneLink = link.getSiblingFile ("link.vstone");
+    if (! makeLink (link, fsPath (shown)) || ! makeLink (toneLink, fsPath (tone)))
+        SKIP (kNoLinks);
+    pm.setBank ({}, juce::File());
+    REQUIRE (pm.selectProgram (0));
+
+    const auto written = [&] (int slot) { return readBankFile (rig, shown).programs[static_cast<size_t> (slot)].meta.name; };
+    SECTION ("a tone file")
+    {
+        CHECK (pm.saveToneFile (toneLink, 0, "Toned") == juce::String());
+        CHECK (juce::String (readText (tone)).contains ("Toned"));
+    }
+    SECTION ("a copy of the bank")
+    {
+        CHECK (pm.saveBankCopy (link, "Copied") == juce::String());
+        CHECK (readBankFile (rig, shown).name == "Copied");
+    }
+    SECTION ("a new bank file")
+    {
+        CHECK (pm.createBankFile (link, "Created", 2, "Stored") == juce::String());
+        CHECK (written (2) == "Stored");
+    }
+    SECTION ("into a bank file of the user's, then in place and a rename")
+    {
+        CHECK (pm.storeInBankFile (link, 3, "Into") == juce::String());
+        CHECK (written (3) == "Into");
+        CHECK (isLink (link));
+        CHECK (pm.storeInBank (4, "In place") == juce::String());
+        CHECK (written (4) == "In place");
+        CHECK (isLink (link));
+        CHECK (pm.renameProgram (5, "Renamed") == juce::String());
+        CHECK (written (5) == "Renamed");
+    }
+    SECTION ("a bank loaded through the link, then in place")
+    {
+        REQUIRE (pm.loadBankFile (link).isEmpty());
+        CHECK (pm.storeInBank (4, "In place") == juce::String());
+        CHECK (written (4) == "In place");
+    }
+    CHECK (isLink (link));
+    CHECK (isLink (toneLink));
+    CHECK (entriesOf (elsewhere) == Names { "real.vsbank", "real.vstone" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "link.vsbank", "link.vstone" });
+}
+
+TEST_CASE ("Saves through links: a copy onto a link to the bank shown is refused", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = inBanks (rig, "Shown");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, shown, "Shown").isEmpty());
+    const auto link = emptyFolder (rig, "Links").getChildFile ("link.vsbank");
+    if (! makeLink (link, fsPath (shown)))
+        SKIP (kNoLinks);
+    const auto bytes = readText (shown);
+
+    CHECK (pm.saveBankCopy (link, "Other") == "That is the file of the bank shown. Choose another file name for the copy.");
+    CHECK (readText (shown) == bytes);
+    CHECK (isLink (link));
+}
+
+// (b): a bank found by name in the banks folder is never read through a link, so it is never written through one.
+TEST_CASE ("Saves through links: a bank found by name that is a link by now is not written", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto session = makeSession (rig); // "Session.vsbank" in Banks, slot 9
+    rig.proc.setStateInformation (session.state.getData(), static_cast<int> (session.state.getSize()));
+    pm.pollRequests();
+    REQUIRE (pm.bankStatus() == BankStatus::User);
+    const auto inFolder = inBanks (rig, "Session");
+    const auto moved = emptyFolder (rig, "Elsewhere").getChildFile ("moved.vsbank");
+    REQUIRE (inFolder.moveFileTo (moved));
+    if (! makeLink (inFolder, fsPath (moved)))
+        SKIP (kNoLinks);
+    const auto bytes = readText (moved);
+    const auto before = stateOf (rig);
+    const auto expected = juce::String ("The file is a link: not saved (Session.vsbank)");
+
+    SECTION ("store in place") { CHECK (pm.storeInBank (9, "Stored") == expected); }
+    SECTION ("a host's rename") { CHECK (pm.renameProgram (9, "Renamed") == expected); }
+    CHECK (isLink (inFolder));
+    CHECK (readText (moved) == bytes);
+    CHECK (entriesOf (moved.getParentDirectory()) == Names { "moved.vsbank" });
+    CHECK (entriesOf (inFolder.getParentDirectory()) == Names { "Session.vsbank" });
+    CHECK (stateOf (rig) == before);
+}
+
+TEST_CASE ("Saves through links: a relative link target is taken from the link's real folder", "[presets][save-safety][links]")
+{
+    const bool dangling = GENERATE (false, true);
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto elsewhere = emptyFolder (rig, "Deep/Elsewhere");
+    const auto programs = emptyFolder (rig, "Deep/Programs");
+    const auto real = elsewhere.getChildFile ("real.vsprog");
+    if (! dangling)
+        REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
+    auto link = programs.getChildFile ("link.vsprog");
+    if (! makeLink (link, std::filesystem::path ("..") / "Elsewhere" / "real.vsprog"))
+        SKIP (kNoLinks);
+    const auto shortcut = rig.temp / "Shortcut"; // <temp>/Elsewhere does not exist: ".." must not be taken from here
+
+    SECTION ("in the link's own folder") {}
+    SECTION ("reached through a linked folder, where \"..\" means the real parent")
+    {
+        if (! makeLink (shortcut, fsPath (programs), true))
+            SKIP (kNoLinks);
+        link = shortcut.getChildFile ("link.vsprog");
+    }
+    SECTION ("the second link of a chain, reached through a linked folder")
+    {
+        const auto first = emptyFolder (rig, "First").getChildFile ("first.vsprog");
+        if (! makeLink (shortcut, fsPath (programs), true) || ! makeLink (first, fsPath (shortcut.getChildFile ("link.vsprog"))))
+            SKIP (kNoLinks);
+        link = first;
+    }
+    CAPTURE (dangling, link.getFullPathName().toStdString(), resolvedTarget (link));
+    REQUIRE (nameThroughLink (rig, link) == (dangling ? "" : "Old"));
+
+    CHECK (pm.saveProgramFile (link, "New") == juce::String());
+    CHECK (nameThroughLink (rig, link) == "New");
+    CHECK (isLink (link));
+    CHECK (isLink (programs.getChildFile ("link.vsprog")));
+    CHECK (entriesOf (elsewhere) == Names { "real.vsprog" });
+    CHECK (entriesOf (programs) == Names { "link.vsprog" });
+    CHECK (readProgramFile (rig, real).meta.name == "New");
+}
+
+TEST_CASE ("Saves through links: a plain file is replaced as before", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto file = emptyFolder (rig, "Programs").getChildFile ("plain.vsprog");
+    REQUIRE (pm.saveProgramFile (file, "Old").isEmpty());
+
+    CHECK (pm.saveProgramFile (file, "New") == juce::String());
+    CHECK_FALSE (isLink (file));
+    CHECK (readProgramFile (rig, file).meta.name == "New");
+    CHECK (entriesOf (file.getParentDirectory()) == Names { "plain.vsprog" });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// R37, the independent review of T-16. A hidden test (tag [.t16-review-open]) shows an open finding.
+// ---------------------------------------------------------------------------------------------------
+TEST_CASE ("Saves through links, review: the temporary file is made next to the target only", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto targets = emptyFolder (rig, "Elsewhere"), programs = emptyFolder (rig, "Programs");
+    const auto real = targets.getChildFile ("real.vsprog"), link = programs.getChildFile ("link.vsprog");
+    REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
+    if (! makeLink (link, fsPath (real)))
+        SKIP (kNoLinks);
+    const auto bytes = readText (real);
+
+    SECTION ("the link's folder is read-only: written")
+    {
+        const ReadOnlyScope ro (programs);
+        if (! ro.effective)
+            SKIP ("a read-only folder does not stop a write here");
+        CHECK (pm.saveProgramFile (link, "New") == juce::String());
+        CHECK (readProgramFile (rig, real).meta.name == "New");
+    }
+    SECTION ("the target's folder is read-only: refused, nothing changes")
+    {
+        const ReadOnlyScope ro (targets);
+        if (! ro.effective)
+            SKIP ("a read-only folder does not stop a write here");
+        const auto before = stateOf (rig);
+        CHECK (pm.saveProgramFile (link, "New") == "The file could not be written (link.vsprog)");
+        CHECK (readText (real) == bytes);
+        CHECK (stateOf (rig) == before);
+    }
+    CHECK (isLink (link));
+    CHECK (entriesOf (targets) == Names { "real.vsprog" });
+    CHECK (entriesOf (programs) == Names { "link.vsprog" });
+}
+
+TEST_CASE ("Saves through links, review: odd link texts", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto programs = emptyFolder (rig, "Programs"), elsewhere = emptyFolder (rig, "Elsewhere");
+    const auto link = programs.getChildFile ("link.vsprog");
+    std::filesystem::path text;
+    juce::File made; // the file the system creates through the link; none: the save is refused
+
+    SECTION ("a link to a link to a missing file")
+    {
+        made = elsewhere.getChildFile ("new.vsprog");
+        if (! makeLink (elsewhere.getChildFile ("middle.vsprog"), "new.vsprog"))
+            SKIP (kNoLinks);
+        text = fsPath (elsewhere.getChildFile ("middle.vsprog"));
+    }
+    // ".." in a link's text: Windows removes it together with the name before it, by the text alone ("Creating
+    // Symbolic Links" in its documentation); the other systems follow the name first and then go to its parent.
+    SECTION ("\"..\" after a linked folder")
+    {
+        const auto deep = emptyFolder (rig, "Elsewhere/Deep");
+        if (! makeLink (programs.getChildFile ("deep"), fsPath (deep), true))
+            SKIP (kNoLinks);
+        text = std::filesystem::path ("deep") / ".." / "new.vsprog";
+#if JUCE_WINDOWS
+        made = programs.getChildFile ("new.vsprog");
+#else
+        made = elsewhere.getChildFile ("new.vsprog");
+#endif
+    }
+    SECTION ("\"..\" after a missing folder")
+    {
+        text = std::filesystem::path ("missing") / ".." / "new.vsprog";
+#if JUCE_WINDOWS
+        made = programs.getChildFile ("new.vsprog");
+#endif
+    }
+    SECTION ("itself") { text = "link.vsprog"; }
+    SECTION ("a missing name with a slash at its end") { text = "../Elsewhere/new.vsprog/"; }
+    SECTION ("a missing name taken for a folder") { text = "../Elsewhere/new.vsprog/."; }
+    SECTION ("its own folder") { text = "."; }
+    SECTION ("the parent folder") { text = ".."; }
+
+    if (! makeLink (link, text))
+        SKIP (kNoLinks);
+    const bool written = made != juce::File();
+    auto inPrograms = entriesOf (programs), inElsewhere = entriesOf (elsewhere);
+    if (written)
+    {
+        auto& names = made.getParentDirectory() == programs ? inPrograms : inElsewhere;
+        names.push_back ("new.vsprog");
+        std::sort (names.begin(), names.end());
+    }
+    CAPTURE (text.string(), resolvedTarget (link));
+    REQUIRE (nameThroughLink (rig, link) == "");
+
+    const auto answer = pm.saveProgramFile (link, "New");
+    CAPTURE (answer);
+    CHECK (answer.isEmpty() == written);
+    CHECK (nameThroughLink (rig, link) == (written ? "New" : ""));
+    CHECK (isLink (link));
+    CHECK (entriesOf (programs) == inPrograms);
+    CHECK (entriesOf (elsewhere) == inElsewhere);
+    if (written)
+        CHECK (readProgramFile (rig, made).meta.name == "New");
+}
+
+TEST_CASE ("Saves through links, review: a plain file in a linked folder is replaced there", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto elsewhere = emptyFolder (rig, "Elsewhere");
+    const auto shortcut = rig.temp / "Shortcut";
+    if (! makeLink (shortcut, fsPath (elsewhere), true))
+        SKIP (kNoLinks);
+    CHECK (pm.saveProgramFile (shortcut.getChildFile ("plain.vsprog"), "One") == juce::String());
+    CHECK (pm.saveProgramFile (shortcut.getChildFile ("plain.vsprog"), "Two") == juce::String());
+    CHECK (isLink (shortcut));
+    CHECK (entriesOf (elsewhere) == Names { "plain.vsprog" });
+    CHECK (readProgramFile (rig, elsewhere.getChildFile ("plain.vsprog")).meta.name == "Two");
+}
+
+TEST_CASE ("Saves through links, review: after a refusal by name the bank can be saved elsewhere and chosen by hand", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto session = makeSession (rig);
+    const auto restore = [&] {
+        rig.proc.setStateInformation (session.state.getData(), static_cast<int> (session.state.getSize()));
+        pm.pollRequests();
+    };
+    restore();
+    REQUIRE (pm.bankStatus() == BankStatus::User);
+    const auto inFolder = inBanks (rig, "Session");
+    const auto moved = emptyFolder (rig, "Elsewhere").getChildFile ("moved.vsbank");
+    REQUIRE (inFolder.moveFileTo (moved));
+    if (! makeLink (inFolder, fsPath (moved)))
+        SKIP (kNoLinks);
+    const auto refusal = juce::String ("The file is a link: not saved (Session.vsbank)");
+    REQUIRE (pm.storeInBank (9, "No") == refusal);
+
+    const auto copy = inBanks (rig, "Copy");
+    CHECK (pm.saveBankCopy (copy, "Copy") == juce::String());
+    CHECK (copy.existsAsFile());
+    CHECK (pm.storeInBank (9, "No") == refusal); // the copy changed nothing (R15)
+
+    // Chosen by hand it is still a link in the Banks folder: it can be read, not written.
+    const auto bytes = readText (moved);
+    SECTION ("stored into the same link, chosen in the dialog")
+    {
+        CHECK (pm.storeInBankFile (inFolder, 8, "Hand") == kLinkInBanks + " (Session.vsbank)");
+        CHECK (pm.storeInBank (9, "No") == refusal);
+    }
+    SECTION ("loaded by hand")
+    {
+        CHECK (pm.loadBankFile (inFolder) == juce::String());
+        CHECK (pm.storeInBank (9, "No") == kLinkInBanks + " (Session.vsbank)");
+    }
+    CHECK (isLink (inFolder));
+    CHECK (readText (moved) == bytes);
+    CHECK (entriesOf (moved.getParentDirectory()) == Names { "moved.vsbank" });
+
+    // The copy under a plain name is the way on: chosen by hand, it takes the store.
+    CHECK (pm.storeInBankFile (copy, 9, "Yes") == juce::String());
+    CHECK (readBankFile (rig, copy).programs[9].meta.name == "Yes");
+
+    // A session that names the link: not read (6b.4), so there is no bank to store in and nothing is written.
+    restore();
+    CHECK (pm.bankStatus() == BankStatus::Missing);
+    CHECK (pm.storeInBank (9, "No").startsWith ("Factory programs cannot be changed."));
+    CHECK (readText (moved) == bytes);
+}
+
+#if ! JUCE_WINDOWS
+TEST_CASE ("Saves through links, review: a link to the null device is refused", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    if (! readOnlyStopsWrites (rig))
+        SKIP ("never as a user with root rights: the device could be replaced");
+    auto& pm = rig.presets();
+    const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
+    REQUIRE (makeLink (link, "/dev/null"));
+    CHECK (pm.saveProgramFile (link, "New").isNotEmpty());
+    CHECK (isLink (link));
+    CHECK (std::filesystem::is_character_file ("/dev/null"));
+}
+
+TEST_CASE ("Saves through links, review: a link to a pipe does not replace the pipe", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto pipe = emptyFolder (rig, "Elsewhere").getChildFile ("pipe");
+    REQUIRE (::mkfifo (pipe.getFullPathName().toRawUTF8(), 0600) == 0);
+    const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
+    REQUIRE (makeLink (link, fsPath (pipe)));
+    const auto before = stateOf (rig);
+    CHECK (pm.saveProgramFile (link, "New") == kSpecialFile + " (link.vsprog)");
+    CHECK (isLink (link));
+    CHECK (std::filesystem::is_fifo (fsPath (pipe)));
+    CHECK (entriesOf (pipe.getParentDirectory()) == Names { "pipe" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "link.vsprog" });
+    CHECK (stateOf (rig) == before);
+}
+
+TEST_CASE ("Saves: a pipe chosen as the file is not replaced", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto pipe = emptyFolder (rig, "Programs").getChildFile ("pipe.vsprog");
+    REQUIRE (::mkfifo (pipe.getFullPathName().toRawUTF8(), 0600) == 0);
+    const auto before = stateOf (rig);
+    CHECK (pm.saveProgramFile (pipe, "New") == kSpecialFile + " (pipe.vsprog)");
+    CHECK (std::filesystem::is_fifo (fsPath (pipe)));
+    CHECK (entriesOf (pipe.getParentDirectory()) == Names { "pipe.vsprog" });
+    CHECK (stateOf (rig) == before);
+}
+#endif
+
+TEST_CASE ("Saves through links, review: a copy onto the bank shown through a linked folder is refused", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = inBanks (rig, "Shown");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, shown, "Shown").isEmpty());
+    const auto shortcut = rig.temp / "Shortcut";
+    if (! makeLink (shortcut, fsPath (shown.getParentDirectory()), true))
+        SKIP (kNoLinks);
+    CHECK (pm.saveBankCopy (shortcut.getChildFile ("Shown.vsbank"), "Other")
+           == "That is the file of the bank shown. Choose another file name for the copy.");
+    CHECK (readBankFile (rig, shown).name == "Shown");
+}
+
+// A hard link is another name of the same file, not the same path: the copy replaces that name alone.
+TEST_CASE ("Saves through links: a copy onto a hard link to the bank shown is written", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto shown = inBanks (rig, "Shown");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, shown, "Shown").isEmpty());
+    const auto other = emptyFolder (rig, "Elsewhere").getChildFile ("hard.vsbank");
+    std::error_code ec;
+    std::filesystem::create_hard_link (fsPath (shown), fsPath (other), ec);
+    if (ec)
+        SKIP ("hard links cannot be created here");
+    const auto bytes = readText (shown);
+
+    CHECK (pm.saveBankCopy (other, "Other") == juce::String());
+    CHECK (readBankFile (rig, other).name == "Other");
+    CHECK (readText (shown) == bytes);
+}
+
+TEST_CASE ("Saves through links, review: a song finds the bank saved onto a link in the Banks folder", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto real = emptyFolder (rig, "Elsewhere").getChildFile ("real.vsbank");
+    REQUIRE (pm.createBankFile (real, "Real", 2, "Mine").isEmpty());
+    const auto link = inBanks (rig, "Linked");
+    if (! makeLink (link, fsPath (real)))
+        SKIP (kNoLinks);
+    REQUIRE (link.getParentDirectory() == pm.getLocations().banks());
+    const auto bytes = readText (real);
+    const auto before = stateOf (rig);
+
+    CHECK (pm.createBankFile (link, "Linked", 2, "Mine") == kLinkInBanks + " (Linked.vsbank)");
+    CHECK (isLink (link));
+    CHECK (readText (real) == bytes);
+    CHECK (entriesOf (real.getParentDirectory()) == Names { "real.vsbank" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "Linked.vsbank" });
+    CHECK (stateOf (rig) == before);
+
+    // Under a plain name in the same folder, the song finds the bank.
+    REQUIRE (pm.createBankFile (inBanks (rig, "Plain"), "Plain", 2, "Mine").isEmpty());
+    juce::MemoryBlock state;
+    rig.proc.getStateInformation (state);
+    pm.setBank ({}, juce::File());
+    rig.proc.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    pm.pollRequests();
+    CHECK (pm.bankStatus() == BankStatus::User);
+    CHECK (pm.bankName() == "Plain");
+}
+
+TEST_CASE ("Saves through links: no save of a bank goes onto a link in the Banks folder", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto real = emptyFolder (rig, "Elsewhere").getChildFile ("real.vsbank");
+    REQUIRE (vs::tsupport::adoptAsUserBank (pm, real, "Real").isEmpty());
+    pm.setBank ({}, juce::File()); // else a copy onto the link is refused as the bank shown
+    const auto link = inBanks (rig, "Linked");
+    bool dangling = false;
+    SECTION ("the link's file exists") {}
+    SECTION ("a dangling link") { dangling = true; }
+    const auto target = dangling ? real.getSiblingFile ("notyet.vsbank") : real;
+    if (! makeLink (link, fsPath (target)))
+        SKIP (kNoLinks);
+    const auto bytes = readText (real);
+    const auto refusal = kLinkInBanks + " (Linked.vsbank)";
+    auto before = stateOf (rig);
+
+    CHECK (pm.createBankFile (link, "New", 2, "Mine") == refusal);
+    CHECK (pm.saveBankCopy (link, "Copy") == refusal);
+    CHECK (stateOf (rig) == before);
+    if (! dangling)
+    {
+        CHECK (pm.storeInBankFile (link, 3, "Into") == refusal);
+        CHECK (stateOf (rig) == before);
+        REQUIRE (pm.loadBankFile (link).isEmpty()); // a chosen file is read through its link
+        before = stateOf (rig);
+        CHECK (pm.storeInBank (4, "In place") == refusal);
+        CHECK (pm.renameProgram (5, "Renamed") == refusal);
+        CHECK (stateOf (rig) == before);
+    }
+    CHECK (isLink (link));
+    CHECK (readText (real) == bytes);
+    CHECK_FALSE (real.getSiblingFile ("notyet.vsbank").exists());
+    CHECK (entriesOf (real.getParentDirectory()) == Names { "real.vsbank" });
+    CHECK (entriesOf (link.getParentDirectory()) == Names { "Linked.vsbank" });
+}
+
+TEST_CASE ("Saves through links: program and tone files on a link in the Banks folder are written through", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto elsewhere = emptyFolder (rig, "Elsewhere");
+    const auto banks = emptyFolder (rig, "Banks");
+    const auto program = banks.getChildFile ("link.vsprog"), tone = banks.getChildFile ("link.vstone");
+    if (! makeLink (program, fsPath (elsewhere.getChildFile ("real.vsprog")))
+        || ! makeLink (tone, fsPath (elsewhere.getChildFile ("real.vstone"))))
+        SKIP (kNoLinks);
+    CHECK (pm.saveProgramFile (program, "New") == juce::String());
+    CHECK (pm.saveToneFile (tone, 0, "Toned") == juce::String());
+    CHECK (isLink (program));
+    CHECK (isLink (tone));
+    CHECK (entriesOf (elsewhere) == Names { "real.vsprog", "real.vstone" });
+}
+
+// The helpers the assertions above rest on: an error is neither "no link" nor "an empty folder".
+TEST_CASE ("Saves through links: the test helpers report what they cannot read", "[presets][save-safety][links]")
+{
+    PresetRig rig;
+    const auto missing = rig.temp / "Nothing";
+    CHECK_FALSE (entriesOf (missing).empty());
+    CHECK_THROWS (isLink (missing));
 }

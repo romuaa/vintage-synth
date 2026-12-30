@@ -4,10 +4,15 @@ Where the project is, what is parked, what comes next, and the history of what w
 The orchestrator keeps this file current; `CLAUDE.md` links here. Read "Where the project is"
 first when resuming.
 
-## Where the project is (2026-12-29) — read this first when resuming
+## Where the project is (2026-12-30) — read this first when resuming
 
-**RESUME EXACTLY HERE (written 2026-12-29). Release 0.10.1 is published. Nothing is in flight.
-The next step is the owner's: name what comes next.**
+**RESUME EXACTLY HERE (written 2026-12-30). Release 0.10.1 is published. The six tasks the owner
+gave after it (T-31, T-19, T-4, T-10, T-16, T-28; see "In flight" below for each) are merged:
+pull request 85 on "merge 85", pull request 86 on "merge 86 when the run is green" (CI run
+52741388981 green). Nothing is in flight. No feature is started (the owner's "stop"). The next
+step is the owner's: name what comes next (features F-1 to F-11, the low bugs B-18 and B-19 on
+links in the Banks folder, or other work). Still the owner's: T-22 (the saving trial in a host,
+now with the space bar of T-28), which no test here replaces.**
 - **Published.** "Exitium Synths & FX 0.10.1" is public since 2026-12-29 (the owner's
   "installed ok, publish"; the orchestrator published the draft). Tag `v0.10.1` points at
   `1716755` (checked with `git ls-remote --tags origin`); seven assets (six zips and
@@ -47,20 +52,63 @@ The next step is the owner's: name what comes next.**
     hits (the unsharded job took 52 to 53 minutes); shard 1 saved the cache, shard 2 did not.
     The commit after `e86173b` changes records only. **Not seen:** a shard with a cold cache
     (estimated at about 22 minutes of build plus 23 to 27 of tests).
-  - **T-10 (B-Side: one cutoff-table build per resonance write instead of three):** built
-    (opus) and reviewed independently (opus: mergeable, 0 must, 1 should, 3 nit; bit-identical
-    over 8,000 random write sequences), on `tasks/t10-cutoff-table-rebuilds`. Open: the
-    orchestrator's gate and the benchmark alone, the records, the pull request.
-  - **T-16 (a save onto a symbolic link replaced the link by a plain file):** rule R37 built
-    (sonnet) on `tasks/t16-save-through-link`, reviewed independently (opus: 0 must, 4 should,
-    5 nit; tests on `review/t16`); the fix round is running.
-  - **T-28 (the space bar types a space in text fields and starts the host elsewhere):** tests
-    on `tasks/t28-space-bar` (sonnet). They found that a mouse click gives button-like controls
-    the keyboard focus, which then take the space bar; the fix is running. Asked of the owner:
-    what the space bar does for a control focused with the Tab key.
-  - **T-4 (the eight Vintage pictures retaken):** done on `tasks/t4-vintage-pictures` (sonnet),
-    rendered off-screen as B-Side's are; the orchestrator looked at all eight. Open: the gate,
-    the records, the pull request.
+  - **T-4, T-10, T-16 and T-28 are on one branch, `tasks/t4-t10-t16-t28`** (the orchestrator's
+    call: one gate and one CI run for four small items; it contains the CI branch above).
+    - **T-4 (the eight Vintage pictures retaken):** an agent (sonnet); rendered off-screen by a
+      hidden test case, as B-Side's are; the orchestrator looked at all eight.
+    - **T-10 (B-Side: one cutoff-table build per resonance write instead of three):** an
+      implementer (opus), one independent review (opus: mergeable, 0 must, 1 should, 3 nit; its
+      own harness: 8,000 random write sequences, 242 million samples, none differing from
+      `main`; its test that pins one build per write is taken). Nothing per sample was added.
+      `chip_bench` by the orchestrator, alone, `main` against the branch, both built fresh the
+      same way (arm64, three runs each, 96 kHz, ns per internal sample): `resMoveB` 72.4 to
+      54.5, `resMoveA` 127.7 to 106.2, `tickB` 94.1 to 76.0, `tickA` 164.6 to 141.0; `chainB`
+      26.3 and 26.1 (limit 32), `chainA` 56.6 and 56.6 (limit 67), `s3bB` 6.1 (limit 7). One
+      resonance write with the cutoff moving: 2.0 to 1.0 us (Model B), 3.0 to 1.5 us (Model A).
+    - **T-16 (a save onto a symbolic link replaced the link by a plain file):** rule R37
+      (`docs/ui/save-design.md`). An implementer (sonnet), one independent review (opus: 0 must,
+      4 should, 5 nit: a bank saved onto a link in the Banks folder was lost to songs, a pipe
+      was replaced through a link), one fix round (sonnet) read by the orchestrator, no second
+      independent review. Found beside it: B-18 (a linked bank loaded by hand is not found by
+      the reopened song).
+    - **T-28 (the space bar types a space in text fields and starts the host elsewhere):** the
+      tests (sonnet) found that a mouse click gave button-like controls the keyboard focus,
+      which then took the space bar. Contract `docs/architecture.md` 9.2.5. Fix round one
+      (sonnet), the first independent review (opus: 2 must, 3 should, 3 nit: Esc no longer
+      closed the Save window after the plugin window lost and regained the system's focus; the
+      Save window reopened after a failed save took the space bar), fix round two (opus: the
+      editor remembers whether the last input was a press or a key), the second independent
+      review (opus: mergeable, 0 must, 0 should, 3 nit; `main` and the branch compared over
+      about 15,800 probe lines: space consumed 409 times on `main`, 0 on the branch outside
+      text fields; Tab order and keys on Tab stops as on `main`). **Not verified: a real host
+      and a real window** (the tests run the framework's own focus, mouse and key code on a
+      window in memory); the owner's trial is added to T-22. The owner decided (2026-12-30) that space
+      keeps activating a control reached with Tab. Left: one hidden test
+      (`[.t28-review2-open]`, a click on the greyed Slot box of the Save window).
+    - **Pull request 85 (T-31, the sanitizer job in two shards, and T-19, the bundle merge
+      check for every plugin) is merged** on the owner's "merge 85" (2026-12-30), merge commit
+      `2d2226e`. Pull request 86 holds the four tasks of this branch; its one CI run is
+      dispatched on the owner's "run 86".
+    - **CI run 52723539760 on `def86a6` failed in both Windows jobs, in the same 2 of about
+      1,515 tests, both of T-16 (a save onto a symbolic link); every other job passed.** Cause:
+      the resolver built the target path as text with "..", which Windows removes by the text
+      before it follows any link, so a link reached through a linked folder was refused (a
+      product defect); one test expected the macOS and Linux rule for ".." inside a link's
+      text. Fix (opus, read by the orchestrator, retry 1 of 3): the system itself is asked what
+      it opens through an existing link (`canonical`); a dangling link is walked name by name
+      by each system's rule; every `[links]` test of these two now also reads through the link
+      with plain file I/O. Against the system on macOS: 30,000 random links, no mismatch.
+      **Windows is not run locally**; the rule for ".." in a link's text on Windows rests on the
+      vendor's documentation, which one third-party source contradicts. Found beside it: B-19
+      (the Banks-folder refusal is missed when the folder is reached through a linked folder).
+    - **The orchestrator's full `scripts/preflight.sh` passed on `b8d5998`** (all seven steps,
+      23m55s, full tier; before the fix on `55c9186`, 28m19s).
+    - **CI run 52741388981 on `b8d5998` (`targets=no-macos`, the owner's "run 86 again") is
+      green in its first attempt, every job:** Windows x64 and ARM64, Linux x86_64 and ARM64,
+      both sanitizer shards, both bundle jobs, the seven distribution checks. On Windows x64
+      1515 of 1515 tests passed; the two link tests that had failed ran and passed (not
+      skipped), so the vendor's documented rule for ".." in a link's text holds there. The
+      commit after `b8d5998` changes records only.
 - **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
   a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
   root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.

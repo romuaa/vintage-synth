@@ -1,7 +1,9 @@
 # Screenshots
 
 The editor of Exitium Vintage Synth, one page per purpose. The pictures show the program
-"Solar Sync" from the factory bank. Pictures taken on macOS at 100 % size (2026-11-19).
+"Solar Sync" from the factory bank. Pictures taken on macOS at 100 % size from the hidden test case
+`VintageSynthTests "UI shots: the eight*"` (2026-12-29); the Play, arpeggiator and sequencer pictures edit the
+program (Dual mode, the mode, a step pattern), so they show it as changed (*).
 
 To hear it as well: the [demo video](https://youtu.be/IdVCa7lpVsQ), an improvisation recorded with version 0.9.0.
 

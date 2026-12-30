@@ -214,6 +214,7 @@ if(VS_BUILD_BSIDE)
         ui/SharedPagesTests.cpp
         ui/TableEditorTests.cpp
         ui/SaveFlowTests.cpp
+        ui/SpaceBarTests.cpp
         ui/BSideSaveReviewShots.cpp)
     target_compile_definitions(BSideTests PRIVATE
         BS_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden"

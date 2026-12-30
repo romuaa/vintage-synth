@@ -1,5 +1,7 @@
 #include "common/ui/controls/BoundComponent.h"
 
+#include "common/ui/ClickFocus.h"
+
 #include <algorithm>
 
 namespace vs::ui
@@ -350,14 +352,24 @@ void BoundComponent::showTypedEntry (juce::Rectangle<int> where)
         float v = 0.0f;
         if (self->handle.parse (self->entry->getText(), v))
             self->typed (v); // unreadable text changes nothing
-        juce::MessageManager::callAsync ([self] { if (self != nullptr) self->entry.reset(); });
+        juce::MessageManager::callAsync ([self] { if (self != nullptr) self->closeTypedEntry(); });
     };
     entry->onEscapeKey = [self] {
-        juce::MessageManager::callAsync ([self] { if (self != nullptr) self->entry.reset(); });
+        juce::MessageManager::callAsync ([self] { if (self != nullptr) self->closeTypedEntry(); });
     };
     entry->onFocusLost = entry->onEscapeKey;
     addAndMakeVisible (*entry);
     entry->grabKeyboardFocus();
+}
+
+void BoundComponent::closeTypedEntry()
+{
+    // Removing a focused field hands the focus to this control. One whose click gives it no focus (it uses the space bar,
+    // or its buttons do) must not get it that way either.
+    if (entry != nullptr && entry->hasKeyboardFocus (true)
+        && (! getWantsKeyboardFocus() || ! getMouseClickGrabsKeyboardFocus()))
+        focusSurfaceOf (*this);
+    entry.reset();
 }
 
 void drawExternalMarker (juce::Graphics& g, juce::Rectangle<float> thumb, juce::Rectangle<float> badge, float alpha, const Theme& theme,

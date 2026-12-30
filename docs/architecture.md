@@ -2630,6 +2630,9 @@ Also gated, so that the part cannot hide a slower chain: `chip_bench` `chainB` â
 gate is reported with its output and goes to the owner; no gate is widened and nothing audible is
 traded for it. If Model B misses 5 %, the first candidates are the two avoidable cutoff-table
 rebuilds per resonance write (`ChipVoice.h`, "RESONANCE") and the part's own overhead.
+(The two rebuilds are gone since T-10, 2026-12-29: a resonance write with the cutoff moving
+builds the table once and the step copy and the filter take it, `Filter::adoptCutTable`; the
+output is bit for bit the same. A mode write in the same window still builds up to two more.)
 
 #### 8.21.1 S4a: the part and its wiring
 - **Files.** New: the part and its note voice in `source/bside/engine/` (`Part.*`, `NoteVoice.*`,
@@ -3615,6 +3618,22 @@ Gestures (`ParamHandle`; hosts record automation only between begin and end):
 - Every control has an accessibility handler with role, name ("Lower VCF cutoff" style: part + label),
   value text from the parameter and description = its help text. Page changes announce the page name.
 - The whole editor is usable with keyboard alone (9.6 manual check with the platform screen reader).
+- **The space bar belongs to the host (T-28, 2026-12-30; both editors).** A host starts and stops
+  its transport with it. It types a space while a text field has the keyboard focus (the Save
+  window's name field, the Browser's search, a typed value, B-Side's table text). Otherwise a
+  user who has only used the mouse or a touch never reaches a state in which the editor uses a
+  space key press: no component consumes it, no parameter and nothing visible changes. So a
+  press on a control that uses the space bar gives that control no keyboard focus (the focus
+  goes to the editor, the output popover or the Save window around it, so an open text field
+  still ends and Esc still closes what is open), and where the focus moves by itself (a page or
+  part change, something closing or hiding, a window opened by a press, the plugin window
+  getting the system's focus back) it does not land on such a control. A control that a
+  keyboard user reached with Tab is activated by space, as before; a window opened from the
+  keyboard focuses its first control, as before. Esc closes the Save window whenever it is
+  open and the plugin window has the system's focus. Tested through the real editors with
+  JUCE's own focus, mouse and key code (`tests/ui/SpaceBarTests.cpp`,
+  `tests/bside/ui/SpaceBarTests.cpp`). Not in this rule: an open popup menu, which chooses its
+  highlighted item with space.
 
 ### 9.3 Pages
 Columns: **ID** (`<p>` = edited part), **Control** (9.2.2), **Captions** (only where they differ

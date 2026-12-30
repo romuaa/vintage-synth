@@ -113,13 +113,16 @@
 //   writes one per cycle (beyond kMaxPending and kMaxStepMix) -67 dB on Model A, -75.7 dB on Model B; six resonance
 //   writes in one sample -90.4 dB. Inside the limits the gate holds -90 dB.
 //   Cost of a resonance write (chip_bench, 96 kHz, the S4 gate patch): about 0.37 us (Model B) and 0.58 us (Model A)
-//   with the cutoff standing still; with it moving (processWithCutoff) about 2.1 us and 3.3 us, because each step copy
-//   and the filter itself rebuild processWithCutoff's table after setResonance (the table depends on the resonance:
-//   rebuilt about three times per write, 0.6 to 0.85 us each); a tick writing cutoff, resonance, mode and volume at
-//   once with the cutoff moving about 3.5 us and 6.0 us per voice (resB, resA, resMoveB, resMoveA, tickB, tickA). The
-//   rebuilds are not all necessary: the newest output parameters (outNow) already hold the new resonance's table, and
-//   the step copy and the filter could take theirs from it instead of rebuilding (two of the three); not done in S3b-2
-//   (S4 may need it for its budget). Tested: the place by itself against a twin filter, to the 0.05-sample grid of the test (a place one
+//   with the cutoff standing still; with it moving (processWithCutoff) about 1.0 us and 1.6 us, and a tick writing
+//   cutoff, resonance, mode and volume at once with the cutoff moving about 2.5 us and 3.9 us per voice (resB, resA,
+//   resMoveB, resMoveA, tickB, tickA; the moving figures: the lowest of 12 runs on a busy machine, 2026-12-29,
+//   indicative). processWithCutoff's table depends on the resonance and the mode, so a write needs a new one (0.6 to
+//   0.85 us). It is built once per resonance write, by the newest output parameters (outNow); the step copy takes it
+//   from there and the filter from the step copy (Filter::adoptCutTable: the same bits as a rebuild; refused when the
+//   settings differ, so a resonance with a newer one already written builds its own). A mode write in the same window
+//   costs up to two more: the configuration between the two writes builds its own table, and so does the filter, which
+//   waits for the resonance's place with the new mode.
+//   Tested: the place by itself against a twin filter, to the 0.05-sample grid of the test (a place one
 //   sample off fails); the excess over an ideal render at 32 times the rate for a write every tick, alone and with a
 //   volume, mode or cutoff write 1, 10, 40 or 200 cycles before or after it, both models, 88.2, 96 and 192 kHz (at most
 //   -90 dB up to 2 kHz; the old two-copy placement measured -81 dB with a volume write 10 cycles later).
