@@ -288,6 +288,7 @@ TEST_CASE ("B-Side save: the Current program line, the Browser's texts and the L
 
 TEST_CASE ("B-Side save: the extension is added behind a name with a dot, and a file of that longer name is asked about first", "[bside-ui][save]")
 {
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
     auto& pm = rig.pm();
     auto& actions = rig.page().getActions();
