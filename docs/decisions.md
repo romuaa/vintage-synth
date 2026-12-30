@@ -131,6 +131,22 @@ feature is started until the owner says so again. The orchestrator's calls (revi
   only in this step; a place where the editors behave differently becomes a hidden test and
   a finding for the owner, not a silent change.
 
+## Release 0.10.2 first, then a user bank (owner decisions, 2026-12-30)
+
+After the owner described the trouble with saving (B-20: a bank saved with "Save a copy" did
+not show up and did not hold the edited program; "so many save buttons, then a dialog asking
+for more selections"), the owner answered four questions:
+- **A fix release now** with what is merged (the space bar fix T-28, the save through a
+  symbolic link T-16, B-Side's cheaper resonance write T-10): 0.10.2. The owner answered "A" to
+  options named X and Y; read as the first, recommended option, and confirmed again before
+  the release run. Publishing needs the owner's word.
+- **F-12 (user slots): a user bank that always exists** (option A of three): Factory and User
+  in the bank chooser, one step to keep a changed program, bank files kept for sound bundles,
+  tone files kept but out of the main path ("maybe keep it but it is not the most used
+  case"). A design for the owner's approval comes first. This replaces the plan below for the
+  order of work.
+- **B-18 and B-19 (the two link bugs in the Banks folder): later.**
+
 ## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
 
 The owner: "Fix these still and then create a fix release?", after asking whether what is done

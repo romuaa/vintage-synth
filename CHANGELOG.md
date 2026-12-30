@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-30
+
+A fix release for both plugins. Sessions, programs and banks of 0.10.1 load unchanged.
+
 ### Fixed
 - Both plugins: the space bar now reaches the host after any mouse click in the editor, so it starts and stops
   playback as hosts expect. Before, a click on a page button, a power switch, a toggle, the program name, a Browser

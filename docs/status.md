@@ -9,9 +9,12 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-30). Release 0.10.1 is published. The six tasks the owner
 gave after it (T-31, T-19, T-4, T-10, T-16, T-28; see "In flight" below for each) are merged:
 pull request 85 on "merge 85", pull request 86 on "merge 86 when the run is green" (CI run
-52741388981 green). Nothing is in flight. No feature is started (the owner's "stop"). The next
-step is the owner's: name what comes next (features F-1 to F-11, the low bugs B-18 and B-19 on
-links in the Banks folder, or other work). Still the owner's: T-22 (the saving trial in a host,
+52741388981 green). **In flight (the owner's decisions of 2026-12-30, `docs/decisions.md`): release 0.10.2** (branch
+`release/0.10.2`: the version and the changelog section; then the release run and a draft, each
+on the owner's word) **and the saving rework for 0.10.3**: B-20 (a bank saved with "Save a
+copy" did not show up and did not hold the edited program; an agent reproduces every save
+path) and F-12 (a user bank that always exists, the owner's choice; design for approval
+first). B-18 and B-19 (links in the Banks folder) are later. No other feature is started. Still the owner's: T-22 (the saving trial in a host,
 now with the space bar of T-28), which no test here replaces.**
 - **Published.** "Exitium Synths & FX 0.10.1" is public since 2026-12-29 (the owner's
   "installed ok, publish"; the orchestrator published the draft). Tag `v0.10.1` points at
