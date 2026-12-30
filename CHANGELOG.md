@@ -17,8 +17,9 @@ versions follow [Semantic Versioning](https://semver.org/). Released so far: 0.9
   again), and a save never replaces a pipe or a device; each is refused with a message.
 
 ### Changed
-- B-Side: a resonance change while the cutoff moves costs about a third of the work it did (one table build
-  instead of three). The sound is bit for bit the same.
+- B-Side: a resonance change while the cutoff moves costs about half of what it did (one table build instead of
+  three; measured 2.0 to 1.0 microseconds per write on Model B, 3.0 to 1.5 on Model A). The sound is bit for bit
+  the same.
 
 ### Project
 - The eight pictures of Exitium Vintage Synth in `docs/images/` are retaken: they show the product name and the

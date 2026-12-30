@@ -55,6 +55,11 @@ The next step is the owner's: name what comes next.**
       implementer (opus), one independent review (opus: mergeable, 0 must, 1 should, 3 nit; its
       own harness: 8,000 random write sequences, 242 million samples, none differing from
       `main`; its test that pins one build per write is taken). Nothing per sample was added.
+      `chip_bench` by the orchestrator, alone, `main` against the branch, both built fresh the
+      same way (arm64, three runs each, 96 kHz, ns per internal sample): `resMoveB` 72.4 to
+      54.5, `resMoveA` 127.7 to 106.2, `tickB` 94.1 to 76.0, `tickA` 164.6 to 141.0; `chainB`
+      26.3 and 26.1 (limit 32), `chainA` 56.6 and 56.6 (limit 67), `s3bB` 6.1 (limit 7). One
+      resonance write with the cutoff moving: 2.0 to 1.0 us (Model B), 3.0 to 1.5 us (Model A).
     - **T-16 (a save onto a symbolic link replaced the link by a plain file):** rule R37
       (`docs/ui/save-design.md`). An implementer (sonnet), one independent review (opus: 0 must,
       4 should, 5 nit: a bank saved onto a link in the Banks folder was lost to songs, a pipe
@@ -75,6 +80,9 @@ The next step is the owner's: name what comes next.**
       window in memory); the owner's trial is added to T-22. **Open with the owner:** what
       space does on a control reached with Tab (today: it activates it). Left: one hidden test
       (`[.t28-review2-open]`, a click on the greyed Slot box of the Save window).
+    - **The orchestrator's full `scripts/preflight.sh` passed on `55c9186`** (all seven steps,
+      28m19s, full tier). **Not verified: Windows and Linux x86_64** (no CI run dispatched yet
+      for this branch; it needs the owner's word).
 - **Pull request 82 (these records) is merged on the owner's "merge 82" (2026-12-29), without
   a dispatched build run:** records and `CLAUDE.md` only, nothing compiled or packaged. The
   root returns to `main`; the branch `records/release-0.10.1-draft` is deleted.
