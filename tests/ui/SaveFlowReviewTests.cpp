@@ -713,7 +713,7 @@ TEST_CASE ("Review: the Browser's panel and the Save window: no child overlaps a
     };
     juce::Component* panel = nullptr;
     for (auto* c : rig.page().getChildren())
-        if (c->getTitle() == "Selected program")
+        if (c->getTitle() == "Program and bank")
             panel = c;
     REQUIRE (panel != nullptr);
     checkChildren (*panel, "Browser panel, factory");

@@ -240,11 +240,16 @@ public:
         the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). It does
         not capture the current sound, so it names no program it expects. */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
+    /** Whether a save onto `file` writes the file of the user bank shown (`shown`: bankFile(), juce::File() when
+        none is): the same path, or the same existing file reached through links or another spelling. */
+    static bool isShownBankFile (const juce::File& file, const juce::File& shown);
     /** Writes a new bank file named `name` (or after the file): the current sound in `slot`, named `storedName`
         if given (else its own name), Init programs in the other slots. Afterwards that file is the bank shown
         (a user bank) and the program is linked to `slot`, unmodified. Nothing changes if the file cannot be
         written. The bank shown after this, storeInBankFile and storeInBank is the file as it reads back (the
-        parameters that are not part of a program at their defaults), bit for bit. */
+        parameters that are not part of a program at their defaults), bit for bit. Refused onto the file of the user
+        bank shown (it would replace all its programs), as are saveProgramFile and saveToneFile (a link can lead one
+        there). */
     juce::String createBankFile (const juce::File& file, const juce::String& name, int slot, const juce::String& storedName = {},
                                  std::optional<std::uint32_t> expectedEpoch = {});
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
@@ -440,6 +445,10 @@ private:
     juce::String showUserBank (Bank&& b, const juce::File& file, int slot, std::uint32_t restoresSeen);
     /** The message of a save whose file was written while a session was restored: nothing else changed. */
     static juce::String restoredMeanwhile (const juce::File& file);
+    /** "" unless `file` is the file of the user bank shown (also through a link or another spelling), else the
+        refusal of a save that would replace that file whole: `what` names the save, `instead` what to do. Takes
+        `lock` for the copy of the file and name only. */
+    juce::String refusedOverShownBank (const juce::File& file, const juce::String& what, const juce::String& instead) const;
     /** captureProgram for a caller that holds `writer`. */
     Program captureHeld() const;
     /** What a save writes and the restore counter it follows, read in one `writer` scope (see restores). `refused`:

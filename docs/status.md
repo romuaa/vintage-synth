@@ -9,9 +9,49 @@ first when resuming.
 **RESUME EXACTLY HERE (written 2026-12-30). Release 0.10.1 is published. The six tasks the owner
 gave after it (T-31, T-19, T-4, T-10, T-16, T-28; see "In flight" below for each) are merged:
 pull request 85 on "merge 85", pull request 86 on "merge 86 when the run is green" (CI run
-52741388981 green). Nothing is in flight. No feature is started (the owner's "stop"). The next
-step is the owner's: name what comes next (features F-1 to F-11, the low bugs B-18 and B-19 on
-links in the Banks folder, or other work). Still the owner's: T-22 (the saving trial in a host,
+52741388981 green). **In flight (the owner's decisions of 2026-12-30, `docs/decisions.md`): release 0.10.2** (branch
+`release/0.10.2`: the version and the changelog section; then the release run and a draft, each
+on the owner's word) **and the saving rework for 0.10.3**: B-20 (a bank saved with "Save a
+copy" did not show up and did not hold the edited program; an agent reproduces every save
+path) and F-12 (a user bank that always exists, the owner's choice; design for approval
+first). B-18 and B-19 (links in the Banks folder) are later. No other feature is started.
+- **0.10.2 also carries four saving bugs found with B-20** (the owner: "in, fix the bank
+  overwrite before 0.10.2", then "Fix B-21, B-23 and B-24 also for this release"): B-22 (a new
+  bank file over the file of the bank shown replaced its programs), B-21 (a save through a file
+  dialog without the program guard), B-23 (a file name with a dot lost what follows the dot),
+  B-24 (the Browser's Save buttons under "Selected program"). An implementer (sonnet), one
+  independent review (opus: mergeable after small fixes, 0 must, 2 should, 8 nit; no way left
+  in these fixes to replace the bank shown or to store a sound under another program's name;
+  19 mutations), one fix round (sonnet) read by the orchestrator, no second independent review.
+  Two nits left on purpose: a path spelling of macOS that a user must type by hand, and a gap
+  of microseconds in "Save a copy...". **Not fixed in 0.10.2 and said in its notes: B-25** (two
+  instances that show one bank file undo each other's stores; hidden test `[.b25]`); the owner
+  decided on 2026-12-31 that it waits for the user bank ("B-25 later"). **Not verified:** a real host and the systems'
+  own file dialogs (whether they add the extension themselves), the look of the new "File
+  exists" question.
+- **The orchestrator's full `scripts/preflight.sh` passed on `6306c90`** (all seven steps,
+  23m48s, full tier). The run before it failed in the macOS sanitizer step on the new B-Side
+  save test, which lacked the skip every editor test carries there (the system graphics
+  library's known false report); test code only. Pull request 88 holds the branch. **Not
+  verified: Windows** (below).
+- **CI run 52855016332 on `b99091b` (`targets=no-macos`, the owner's "run 88", 2026-12-31)
+  failed in both Windows jobs, in one test** (1 of 1544 on x64, 1 of 1542 on ARM64: "Saving
+  review: a refused new bank leaves no trace, whatever spelling of the shown file is used").
+  Linux x86_64 and ARM64, both sanitizer shards and the seven distribution checks passed; the
+  bundle jobs were skipped. Cause, in test code only: the helper that lists a folder
+  (`tests/support/SymLink.h`) converted names to the Windows code page, which throws for the
+  test's accented name; the plugin's path code uses wide strings there. Fixed in `394b048`
+  (names read as UTF-8; retry 1 of 3); the orchestrator's full `scripts/preflight.sh` passed
+  on it (all seven steps, 21m29s).
+- **CI run 53028613042 on `9f9d267` (`targets=windows`, the owner's "run 88 again",
+  2026-12-31) is green in its first attempt:** Windows x64, Windows ARM64 and the Windows
+  bundle job; the test that had failed ran to its end and passed in both jobs (not skipped).
+  The Linux jobs were not run again: they passed on `b99091b`, and since then only that test
+  helper and records changed. The commit after `9f9d267` changes records only. Next: the
+  owner's merge word for pull request 88, then the release run on `main`.
+- **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
+  `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
+  to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
 now with the space bar of T-28), which no test here replaces.**
 - **Published.** "Exitium Synths & FX 0.10.1" is public since 2026-12-29 (the owner's
   "installed ok, publish"; the orchestrator published the draft). Tag `v0.10.1` points at

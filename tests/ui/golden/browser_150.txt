@@ -31,7 +31,7 @@ Editor 0 0 1360 784
       - 1 1 216 30
         - 0 0 216 30
           - 0 0 216 30
-    Selected program 888 88 348 578
+    Program and bank 888 88 348 578
       - 12 36 324 74
       Take its tone 12 190 324 30
       - 12 170 324 18

@@ -101,6 +101,7 @@ public:
     {
         std::optional<std::uint32_t> epoch; // PresetManager::programEpoch() when the window opened: if the program was replaced since, nothing is written
         std::function<void()> onFailed;     // called after a write failed (the error was shown): the window opens again
+        std::optional<std::uint32_t> bankGeneration; // "Save a copy...": if the bank shown changed since, nothing is written
     };
     /** Opens the Save window again with `choices` (the opener that was used last; the window takes them with
         takeSaveChoices()). When `choices.epoch` is set and another program is current, no window opens and R25's message
@@ -125,7 +126,8 @@ public:
     void runMenu (juce::PopupMenu menu, juce::Component& target, std::function<void (int)> done, int minimumWidth = 0);
 
     // ---- The question before a changed program is discarded (R24; docs/ui/save-design.md) ----
-    /** How the question is asked: `answer(true)` = "Discard changes", `answer(false)` = "Cancel" (also Esc and a
+    /** How a question is asked (this one, and before a save replaces a file the file dialog did not ask about):
+        `answer(true)` = the other button ("Discard changes", "Replace"), `answer(false)` = "Cancel" (also Esc and a
         closed window). Default: an asynchronous alert window (no modal loop) whose default button is Cancel.
         Tests install an asker that keeps the question and the callback instead of showing anything. */
     using DiscardAsker = std::function<void (const juce::String& question, std::function<void (bool discard)> answer)>;
@@ -165,6 +167,8 @@ public:
     /** A file dialog for a bank file of the user's, then a menu of its slots (each names the program it holds);
         the chosen slot gets the current sound named `name` and that bank is shown (R17, D3). */
     void saveIntoBankFile (const juce::String& name, const SaveGuard& guard = {});
+    // The three below name the program current at the call when the guard names none (R25: every save that captures
+    // the current sound after a file dialog belongs to the program it was asked for).
     /** A file dialog for a new bank file (suggested "My bank", "My bank 2", ...): the current sound, named `name`,
         in A1, Init in the others; the new bank is shown (R16, D2). */
     void saveIntoNewBank (const juce::String& name, const SaveGuard& guard = {});
@@ -191,11 +195,17 @@ public:
     /** True (and the message reported) if `generation` is set and differs from the bank's now. */
     bool bankChangedSince (std::optional<std::uint32_t> generation, const juce::String& message);
 
+    /** The warning after a bank file was written: R19's outside the Banks folder, one of its own inside it for a
+        name songs will not find, else "". */
+    juce::String bankFileWarning (const juce::File& file) const;
     /** The stored names of the bank file `file` (strict reader), or a message in `error` and nothing. */
     juce::StringArray bankFileNames (const juce::File& file, juce::String& error) const;
     /** Names of the files in the Banks folder (without extension). */
     std::vector<std::string> existingBankNames() const;
 
+    /** The file a save dialog starts with: the suggested name in the request's folder (Documents when that folder
+        cannot be had). */
+    static juce::File dialogSuggestion (const FileRequest& request);
     /** "Programs folder" for a file in the Programs folder, else "<its folder's name> folder" (confirmations). */
     static juce::String folderText (const juce::File& file, const juce::File& usualFolder, const juce::String& usualName);
 
@@ -212,6 +222,14 @@ private:
     void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
     /** R25: true (and the message told) if the program was replaced since the window opened. */
     bool programReplaced (const SaveGuard& guard);
+    /** The same for the bank shown (guard.bankGeneration). */
+    bool bankReplaced (const SaveGuard& guard);
+    /** The editor's one question: `done` gets true for the button `yes`, false for Cancel. With `epoch`, it is
+        Cancel once another program is current (R25). False, and `done` is never called, if a question is open already. */
+    bool ask (const juce::String& title, const juce::String& message, const juce::String& yes, std::optional<std::uint32_t> epoch,
+              std::function<void (bool)> done);
+    /** `guard`, naming the current program if it names none. Call before anything else of that program is read. */
+    SaveGuard forCurrentProgram (SaveGuard guard) const;
     /** A save failed: the error is shown, and the window opens again (R29) if its program is still current (R25).
         The manager's refusal of a program that is no longer current is R25's message, not an error. */
     void failed (const SaveGuard& guard, const juce::String& error);
@@ -235,7 +253,7 @@ private:
     {
         bool open = false;
         std::uint64_t id = 0;
-        std::uint32_t epoch = 0;                               // PresetManager::programEpoch() when it was asked (R25)
+        std::optional<std::uint32_t> epoch;                    // PresetManager::programEpoch() it belongs to (R25); none for a bank copy
         PresetActions* owner = nullptr;                        // the actions that asked: they listen to the manager
         juce::Component::SafePointer<juce::AlertWindow> window; // the default question's window
         std::function<void (bool)> end;                        // answers it (also for a question of a test's asker)
