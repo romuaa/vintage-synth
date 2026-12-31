@@ -42,8 +42,13 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   (`tests/support/SymLink.h`) converted names to the Windows code page, which throws for the
   test's accented name; the plugin's path code uses wide strings there. Fixed in `394b048`
   (names read as UTF-8; retry 1 of 3); the orchestrator's full `scripts/preflight.sh` passed
-  on it (all seven steps, 21m29s). **Not verified:** that the test passes on Windows once it
-  runs to its end; a second run needs the owner's word.
+  on it (all seven steps, 21m29s).
+- **CI run 53028613042 on `9f9d267` (`targets=windows`, the owner's "run 88 again",
+  2026-12-31) is green in its first attempt:** Windows x64, Windows ARM64 and the Windows
+  bundle job; the test that had failed ran to its end and passed in both jobs (not skipped).
+  The Linux jobs were not run again: they passed on `b99091b`, and since then only that test
+  helper and records changed. The commit after `9f9d267` changes records only. Next: the
+  owner's merge word for pull request 88, then the release run on `main`.
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
