@@ -66,7 +66,11 @@ inline std::vector<std::string> entriesOf (const juce::File& folder)
     std::vector<std::string> names;
     std::error_code ec;
     for (std::filesystem::directory_iterator it (fsPath (folder), ec), end; ! ec && it != end; it.increment (ec))
-        names.push_back (it->path().filename().string());
+    {
+        // As UTF-8: string() throws on Windows for a name the system's code page cannot spell.
+        const auto name = it->path().filename().u8string();
+        names.emplace_back (reinterpret_cast<const char*> (name.data()), name.size());
+    }
     std::sort (names.begin(), names.end());
     if (ec)
         names.push_back ("<error: " + ec.message() + ">");
