@@ -33,9 +33,17 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   23m48s, full tier). The run before it failed in the macOS sanitizer step on the new B-Side
   save test, which lacked the skip every editor test carries there (the system graphics
   library's known false report); test code only. Pull request 88 holds the branch. **Not
-  verified: Windows and Linux x86_64** until CI run 52855016332 on `b99091b`
-  (`targets=no-macos`, the owner's "run 88", 2026-12-31) is green; `b99091b` adds records
-  only to `6306c90`.
+  verified: Windows** (below).
+- **CI run 52855016332 on `b99091b` (`targets=no-macos`, the owner's "run 88", 2026-12-31)
+  failed in both Windows jobs, in one test** (1 of 1544 on x64, 1 of 1542 on ARM64: "Saving
+  review: a refused new bank leaves no trace, whatever spelling of the shown file is used").
+  Linux x86_64 and ARM64, both sanitizer shards and the seven distribution checks passed; the
+  bundle jobs were skipped. Cause, in test code only: the helper that lists a folder
+  (`tests/support/SymLink.h`) converted names to the Windows code page, which throws for the
+  test's accented name; the plugin's path code uses wide strings there. Fixed in `394b048`
+  (names read as UTF-8; retry 1 of 3); the orchestrator's full `scripts/preflight.sh` passed
+  on it (all seven steps, 21m29s). **Not verified:** that the test passes on Windows once it
+  runs to its end; a second run needs the owner's word.
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
