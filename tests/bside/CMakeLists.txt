@@ -179,6 +179,7 @@ if(VS_BUILD_BSIDE)
         integration/R36Tests.cpp
         integration/R36ReviewTests.cpp
         integration/UserBankTests.cpp
+        integration/UserBankReviewTests.cpp
         integration/ParamTests.cpp
         integration/BankTests.cpp
         integration/BankRender.cpp
