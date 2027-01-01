@@ -376,7 +376,10 @@ TEST_CASE ("Saves: a host restoring sessions on its own thread during saves; eve
             {
                 if (kind == 2)
                     REQUIRE (pm.saveBankCopy (target, "Target").isEmpty());
-                REQUIRE (pm.selectProgram (40));
+                if (kind == 0)
+                    pm.initialise(); // in no slot: only then the save takes the program to the file (R6)
+                else
+                    REQUIRE (pm.selectProgram (40));
             }
             rig.setAll (randomProgram (schema, 1000u + static_cast<unsigned> (k), "X").values);
             return rig.raw();
@@ -618,8 +621,16 @@ TEST_CASE ("Saves: the host is told when a program file is saved and when its re
     REQUIRE (pm.selectProgram (kSlotDual));
     rig.set ("lower.vcf.cutoff", 0.4f);
 
-    SECTION ("saveProgramFile: the program leaves its slot")
+    SECTION ("saveProgramFile from a slot: nothing changed for the host (R6)")
     {
+        const int before = host.programChanges.load();
+        REQUIRE (pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("Quiet.vsprog"), "Quiet").isEmpty());
+        CHECK (host.programChanges.load() == before);
+        CHECK (rig.proc.getCurrentProgram() == kSlotDual);
+    }
+    SECTION ("saveProgramFile in no slot: the program is the file's, with its name")
+    {
+        pm.initialise();
         const int before = host.programChanges.load();
         REQUIRE (pm.saveProgramFile ((rig.temp / "Programs").getChildFile ("Told.vsprog"), "Told").isEmpty());
         CHECK (host.programChanges.load() > before);
@@ -1247,6 +1258,7 @@ TEST_CASE ("Saves through links: a program file link is written through and stay
     PresetRig rig;
     auto& pm = rig.presets();
     const auto real = emptyFolder (rig, "Elsewhere").getChildFile ("real.vsprog");
+    pm.initialise(); // in no slot: the program takes the file's name (R6)
     REQUIRE (pm.saveProgramFile (real, "Old").isEmpty());
     const auto link = emptyFolder (rig, "Programs").getChildFile ("link.vsprog");
     if (! makeLink (link, fsPath (real)))
@@ -1440,7 +1452,7 @@ namespace
 juce::String newBankRefusal (const juce::String& fileName)
 {
     return "\"" + fileName + "\" is the file of your bank \"Shown Bank\", which is shown: a new bank file would replace all its programs. "
-           "Choose another name, or use \"Save as...\" and \"Into your bank\" to store this program in a slot.";
+           "Choose another name, or use \"Save\" to store this program in a slot.";
 }
 
 /** "Shown Bank" in `file`, shown, its 64 programs named after their slots, the current program slot 3, changed. */
@@ -2043,8 +2055,8 @@ TEST_CASE ("Saving review: a new bank onto the file of a bank a song reports as 
     CHECK (pm.isModified()); // R36: the slot is blank now
 }
 
-// B-25, reproduced: not part of the four fixes.
-TEST_CASE ("Saving review: two instances that show one bank file keep each other's stores (B-25, open)", "[.b25]")
+// B-25: every store reads the file again and replaces one slot (R43 of docs/ui/user-bank-design.md).
+TEST_CASE ("Saving review: two instances that show one bank file keep each other's stores (B-25)", "[presets][save-safety][user-bank]")
 {
     PresetRig one, two;
     two.presets().setLocations (one.presets().getLocations());

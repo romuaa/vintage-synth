@@ -178,6 +178,8 @@ if(VS_BUILD_BSIDE)
         integration/R35ReviewTests.cpp
         integration/R36Tests.cpp
         integration/R36ReviewTests.cpp
+        integration/UserBankTests.cpp
+        integration/UserBankReviewTests.cpp
         integration/ParamTests.cpp
         integration/BankTests.cpp
         integration/BankRender.cpp
@@ -214,6 +216,8 @@ if(VS_BUILD_BSIDE)
         ui/SharedPagesTests.cpp
         ui/TableEditorTests.cpp
         ui/SaveFlowTests.cpp
+        ui/UserBankTests.cpp
+        ui/UserBankReviewTests.cpp
         ui/SpaceBarTests.cpp
         ui/BSideSaveReviewShots.cpp)
     target_compile_definitions(BSideTests PRIVATE

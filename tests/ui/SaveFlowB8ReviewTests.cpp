@@ -143,7 +143,7 @@ struct B8Rig : EditorRig
 } // namespace
 
 // Item (b) of the review: the Save window is open when the host's request arrives (or is opened after it), and Save is
-// pressed before the poll. It stores into slot 5, the slot of the sound (a save "in place": the confirmation says so),
+// pressed before the poll. It stores into slot 5, the slot of the sound (the slot its question is about),
 // program 7 is untouched in memory and on disk, and the poll then applies program 7 over the just-saved 5 with every
 // display and the host agreeing.
 TEST_CASE ("B-8 review: a Save window committed between a host's program request and the poll stores into the slot of the current sound and the request then wins everywhere", "[ui][save][stale][r31]")
@@ -158,29 +158,41 @@ TEST_CASE ("B-8 review: a Save window committed between a host's program request
     const auto stored7 = rig.slotValues (7);
     const auto edited = rig.soundValues();
 
+    // Another instance stored into slot 5 meanwhile, so Save asks, and its Replace goes into that slot.
+    {
+        PresetRig other;
+        REQUIRE (other.presets().loadBankFile (rig.bankFile()).isEmpty());
+        REQUIRE (other.presets().selectProgram (5));
+        REQUIRE (other.presets().storeInBank (5, "Theirs").isEmpty());
+    }
+    const auto openWindow = [&rig] {
+        rig.bar().getActions().save (rig.bar().getSaveButton());
+        return rig.window();
+    };
     ui::SaveWindow* w = nullptr;
     SECTION ("opened before the request")
     {
-        w = rig.openWindow();
+        w = openWindow();
         REQUIRE (w != nullptr);
         rig.hostRequests (7);
     }
     SECTION ("opened after the request")
     {
         rig.hostRequests (7);
-        w = rig.openWindow();
+        w = openWindow();
         REQUIRE (w != nullptr);
     }
     REQUIRE (pm.currentIndex() == 7);
     REQUIRE (pm.linkedIndex() == 5);
-    CHECK (w->slot() == 5);
-    CHECK (w->replacesText().contains (pm.positionName (5)));
+    CHECK (w->question().slot == 5);
+    CHECK (w->targetText().contains (pm.positionName (5)));
+    w->chooseReplace (true);
     w->commit();
     rig.tick();
     INFO ("messages: " << rig.messages.joinIntoString (" | ") << "; errors: " << rig.errors.joinIntoString (" | "));
     CHECK (rig.errors.isEmpty());
     REQUIRE (rig.messages.size() == 1);
-    CHECK (rig.messages[0] == juce::String (ui::model::savedInPlace (name5.toStdString(), pm.positionName (5).toStdString(), "Mine")));
+    CHECK (rig.messages[0] == juce::String (ui::model::savedReplacing (name5.toStdString(), { pm.positionName (5).toStdString(), false, "Mine" }, "Theirs")));
     CHECK (rig.same (rig.slotValues (5), edited));
     CHECK (rig.same (rig.slotValues (7), stored7));
     CHECK (pm.programName (7) == name7);
@@ -222,7 +234,7 @@ TEST_CASE ("B-8 review: two host program requests queued in a row leave Save in 
     rig.bar().getActions().save (rig.bar().getSaveButton());
     INFO ("messages: " << rig.messages.joinIntoString (" | ") << "; errors: " << rig.errors.joinIntoString (" | "));
     CHECK (rig.errors.isEmpty());
-    CHECK (rig.messages.joinIntoString (" | ").contains (" into " + pm.positionName (5) + " of your bank"));
+    CHECK (rig.messages.joinIntoString (" | ").contains (" into " + pm.positionName (5) + " of \"Mine\""));
     CHECK (rig.same (rig.slotValues (5), edited));
     CHECK (rig.same (rig.slotValues (7), stored7));
     CHECK (rig.same (rig.slotValues (9), stored9));
@@ -265,7 +277,7 @@ TEST_CASE ("B-8 review: a host request for the slot that is already current keep
 }
 
 // Items (c) and (d): a program in no slot, and the factory bank. Save does not store in place but opens the Save window,
-// whose "your bank" slot is not the requested one (no user bank shown, or the program is unlinked); Init leaves no slot.
+// for a new program in User; Init leaves no slot.
 // Nothing is written anywhere until the window's Save, and no factory program changes. Init is the later action and
 // drops the request (R32, B-10; until then the poll applied it over Init).
 TEST_CASE ("B-8 review: with a host request queued a detached program or a factory program opens the Save window and Init leaves no slot and drops the request", "[ui][save][stale][r31][r32]")
@@ -301,8 +313,7 @@ TEST_CASE ("B-8 review: with a host request queued a detached program or a facto
     REQUIRE (w != nullptr); // not stored in place
     CHECK (w->state().userBank == expectUserBank);
     CHECK_FALSE ((w->state().linked && w->state().currentSlot == 7));
-    if (expectUserBank)
-        CHECK (w->slot() != 7); // the requested slot is never offered as "this program's own"
+    CHECK (w->ask() == ui::model::SaveAsk::NewProgram);
     w->cancel();
     CHECK (rig.messages.isEmpty());
     CHECK (rig.errors.isEmpty());
@@ -322,9 +333,9 @@ TEST_CASE ("B-8 review: with a host request queued a detached program or a facto
 }
 
 // Item (e): the session's user bank is still pending (restored, not yet looked up) when the host's request arrives.
-// Save does not store in place (the bank is not read yet); Init keeps the restored slot, not the requested one, and drops
+// Save does not store in place (the bank is not read yet); Init is in no slot (R7) and drops
 // the request (R32, B-10; until then the poll applied it in the found bank). The poll finds the bank and applies nothing.
-TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init keeps the restored slot and drops the request and the poll finds the bank", "[ui][save][stale][r31][r32]")
+TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init is in no slot and drops the request and the poll finds the bank", "[ui][save][stale][r31][r32]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B8Rig rig;
@@ -346,27 +357,24 @@ TEST_CASE ("B-8 review: with the session's bank pending and a host request queue
     w->cancel();
 
     pm.initialise();
-    CHECK (pm.linkedIndex() == 5);
-    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.isDetached());
     CHECK (pm.currentName() == "Init");
 
-    CHECK (rig.proc.getCurrentProgram() == 5);
+    CHECK (rig.proc.getCurrentProgram() == 0);
 
     pm.pollRequests();
     rig.tick();
     CHECK (pm.bankStatus() == presets::BankStatus::User);
     CHECK (pm.bankName() == "Mine");
-    CHECK (pm.linkedIndex() == 5);
-    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.isDetached());
     CHECK (pm.currentName() == "Init");
     CHECK (pm.isModified());
-    CHECK (rig.proc.getCurrentProgram() == 5);
+    CHECK (rig.proc.getCurrentProgram() == 0);
     INFO ("bar: " << rig.bar().describe() << "; current line: " << rig.browser().currentLineText());
-    CHECK (rig.barShows (5));
-    CHECK (rig.menuTick() == 5);
-    CHECK (rig.browser().getGrid().current() == 5);
-    CHECK (rig.browser().selectedSlot() == 5);
-    CHECK (rig.browser().currentLineText().contains (pm.positionName (5)));
+    CHECK (rig.bar().describe().contains ("  --  Init"));
+    CHECK (rig.menuTick() == -1);
+    CHECK (rig.browser().getGrid().current() == -1);
+    CHECK (rig.browser().currentLineText().contains ("in no slot"));
 }
 
 // Item (i): a host restores a session on its own thread after its program request and before the poll. The restore is
@@ -577,14 +585,14 @@ TEST_CASE ("R32: New blank program while a host's request is queued drops it whe
         rig.browser().getInitButton().onClick();
         CHECK (answers.questions == 1);
         CHECK (pm.currentName() == "Init");
-        CHECK (rig.proc.getCurrentProgram() == 5);
+        CHECK (rig.proc.getCurrentProgram() == 0); // in no slot (R7)
         pm.pollRequests();
         rig.tick();
         CHECK (pm.currentName() == "Init");
-        CHECK (pm.linkedIndex() == 5);
+        CHECK (pm.isDetached());
         CHECK (pm.isModified());
-        CHECK (rig.proc.getCurrentProgram() == 5);
-        CHECK (rig.barShows (5));
+        CHECK (rig.proc.getCurrentProgram() == 0);
+        CHECK (rig.bar().describe().contains ("  --  Init"));
     }
     SECTION ("answered keep: the request is applied by the poll")
     {

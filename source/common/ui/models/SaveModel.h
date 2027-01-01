@@ -1,18 +1,15 @@
 #pragma once
 
-// What the Save window offers and every text of the save flow (docs/architecture.md 6b.6, the rules R11 to R14,
-// R18 and R19 of docs/ui/save-design.md, whose texts these are). JUCE-free: plain UTF-8 strings and numbers, so
-// it is tested on every target without a display.
+// The states of the Save window and every text of the save flow (docs/architecture.md 6b.6 and 6b.7; the rules R38 to
+// R50 and the table "Texts" of docs/ui/user-bank-design.md, whose texts these are; what stays of
+// docs/ui/save-design.md: R13, R19, R26). JUCE-free: plain UTF-8 strings and numbers, so it is tested on every
+// target without a display.
 //
-//   placesFor           the "Where should it go?" rows for what is saved: never the factory bank; "Into your
-//                       bank" only while a bank of the user's is shown; for one tone only "As a tone file..." is
-//                       enabled (the others are shown greyed with the reason).
-//   defaultPlace        your bank's slot when the program is linked to it; a new bank file in the factory bank;
-//                       a program file when the program is in no slot. One tone: a tone file.
-//   replacesText        "Replaces B3 "Glass Pad"" for the chosen slot (R14).
-//   saveButtonText      "Save" when no file dialog follows, else "Save...".
-//   suggested names     R18: the program's name; "<program> Lower"; "My bank", "My bank 2", ...; "<bank> copy".
-//   currentProgramLine  the Browser's "Current program" line, six states.
+//   SaveAsk             what the Save window asks: a new program, another version in the slot, User full, User
+//                       unreadable.
+//   SlotPlace           a slot as the texts name it: "User B3", or "B3 of "My bank"" for a bank file.
+//   suggested names     a tone file "<program> Lower"; a new bank "My bank", "My bank 2", ...; "<bank> copy".
+//   currentProgramLine  the Browser's "Current program" line.
 //   confirmations       R13's sentences (and R19's), one per kind of save; each takes the longest name it shows whole
 //                       (and, where it names a folder, whether it does), so that fitMessage can make it fit (R26).
 //   messages            the help row's label for each kind of message (SAVED, NOT SAVED, NOTE).
@@ -24,42 +21,21 @@
 
 namespace vs::ui::model
 {
-enum class SaveWhat
+/** What the Save window asks (docs/ui/user-bank-design.md, section 3). */
+enum class SaveAsk
 {
-    Program,
-    Tone
+    NewProgram,   // the name; the program goes into the first empty User slot
+    OtherVersion, // the program's slot holds another version by now: keep both, or replace it (R41)
+    Full,         // User has no empty slot: which program to replace (R48)
+    Unreadable    // the bank cannot be read: nothing can be saved into it (R45)
 };
 
-/** The places a save can go. There is no factory place: the factory bank is never written (R12). */
-enum class SavePlace
+/** A slot as the texts name it. */
+struct SlotPlace
 {
-    YourBank,    // a slot of the user's bank that is shown
-    BankFile,    // a slot of another bank file of the user's (chosen in a file dialog, then the slot)
-    NewBank,     // a new bank file: the program in A1, Init in the others (D2 "blank")
-    ProgramFile, // a program file
-    ToneFile     // a tone file (one part)
-};
-
-/** What the window needs to know about the manager's state when it opens. */
-struct SaveState
-{
-    bool userBank = false;               // a bank file of the user's is shown (status User)
-    bool linked = false;                 // the current program belongs to a slot of the bank shown
-    int currentSlot = 0;                 // that slot (when linked)
-    std::string bankName;                // the bank shown
-    std::string programName;             // the current program's name
-    std::vector<std::string> positions;  // "A1", "A2", ...
-    std::vector<std::string> slotNames;  // the stored names of the bank shown, by slot
-    std::string programExtension = ".vsprog", toneExtension = ".vstone";
-    std::vector<std::string> partNames { "Lower", "Upper" };
-};
-
-struct PlaceRow
-{
-    SavePlace place;
-    std::string label;       // "Into a new bank file..."
-    std::string explanation; // "a new bank of 64; yours goes into A1" (empty for your bank: the slot chooser is there)
-    bool enabled = true;
+    std::string position; // "B3"
+    bool user = true;     // a slot of User, else of the bank file named:
+    std::string bankName;
 };
 
 inline std::string quoted (const std::string& s) { return "\"" + s + "\""; }
@@ -159,26 +135,24 @@ inline const char* messageLabel (MessageKind k)
     return "NOTE";
 }
 
-inline std::string partName (const SaveState& s, int part)
+/** "User B3", or "B3 of "My bank"". */
+inline std::string placeText (const SlotPlace& p, size_t limit = kMaxShownName)
 {
-    return part >= 0 && static_cast<size_t> (part) < s.partNames.size() ? s.partNames[static_cast<size_t> (part)] : std::string ("Lower");
-}
-
-inline std::string positionOf (const SaveState& s, int slot)
-{
-    return slot >= 0 && static_cast<size_t> (slot) < s.positions.size() ? s.positions[static_cast<size_t> (slot)] : std::string();
+    return p.user ? "User " + p.position : p.position + " of " + quoted (shortName (p.bankName, limit));
 }
 
 // ---- The window's fixed texts ----
 inline constexpr const char* kSaveTitle = "SAVE";
-inline constexpr const char* kWhatQuestion = "What do you want to save?";
-inline constexpr const char* kWhereQuestion = "Where should it go?";
 inline constexpr const char* kNameLabel = "Name";
-inline constexpr const char* kProgramChoice = "The program";
-inline constexpr const char* kProgramExplanation = "both parts' sounds and all settings (what the top bar shows)";
-inline constexpr const char* kToneChoice = "One tone";
-inline constexpr const char* kToneExplanation = "the sound of one part only";
-inline constexpr const char* kFactoryLine = "Factory programs cannot be changed. Your version is saved as your own.";
+inline constexpr const char* kFactoryStays = "The factory program stays as it is.";
+inline constexpr const char* kUserUnreadable = "Your User bank cannot be read, so nothing can be saved into it. The file is left as it is.";
+inline constexpr const char* kUserUnreadableShort = "User (cannot be read)"; // where a bank's name stands
+inline constexpr const char* kEmptySlot = "(empty)";
+inline constexpr const char* kSaved = "Saved"; // on the Save button, for 2 seconds after a save
+inline constexpr const char* kReplaceButton = "Replace";
+inline constexpr const char* kClose = "Close";
+inline constexpr const char* kShowFile = "Show the file";
+inline constexpr const char* kMore = "More...";
 inline constexpr const char* kCancel = "Cancel";
 inline constexpr const char* kBankChanged = "The bank changed; nothing was saved.";
 inline constexpr const char* kBankFileChanged = "The bank file changed; nothing was saved.";
@@ -186,9 +160,6 @@ inline constexpr const char* kBankFileChanged = "The bank file changed; nothing 
 inline constexpr const char* kProgramChanged = "The program changed; nothing was saved.";
 /** The bank file dialog of R24 returned after the program was replaced: nothing is loaded. */
 inline constexpr const char* kNoBankLoaded = "The program changed; no bank was loaded.";
-/** Above the places of a Save window opened again (R29) whose place is not offered now (R25 made exact). */
-inline constexpr const char* kBankNotAvailable = "Your bank is not available now; choose where to save.";
-inline constexpr const char* kBankNotShown = "The bank you chose is not shown now; choose where to save.";
 inline constexpr const char* kQuestionTitle = "Unsaved changes";
 inline constexpr const char* kDiscard = "Discard changes";
 inline std::string discardQuestion (const std::string& programName) { return "Discard your unsaved changes to " + quoted (shortName (programName)) + "?"; }
@@ -198,79 +169,34 @@ inline std::string slotMenuHeader (const std::string& programName)
     return "Save " + quoted (shortName (programName)) + " into which slot? It replaces the program named.";
 }
 
-/** The label of the row "Into your bank", the bank's name cut in the middle to `limit` characters. */
-inline std::string yourBankLabel (const std::string& bankName, size_t limit = kMaxShownName) { return "Into your bank " + quoted (shortName (bankName, limit)); }
+/** The window's line for a new program. `position`: the first empty User slot. */
+inline std::string goesInto (const std::string& position) { return "Goes into User " + position + ", the first free slot."; }
 
-/** The rows of "Where should it go?" in order. */
-inline std::vector<PlaceRow> placesFor (const SaveState& s, SaveWhat what)
+/** The question when the slot holds another version than the one the program came from. */
+inline std::string holdsAnother (const SlotPlace& place, const std::string& heldName, const std::string& ownName, size_t limit = kMaxShownName)
 {
-    const bool tone = what == SaveWhat::Tone;
-    const std::string banksOnlyPrograms = "banks hold whole programs only";
-    const auto size = std::to_string (s.positions.size());
-    const auto first = s.positions.empty() ? std::string ("A1") : s.positions.front();
-    std::vector<PlaceRow> rows;
-    if (s.userBank)
-        rows.push_back ({ SavePlace::YourBank, yourBankLabel (s.bankName), tone ? banksOnlyPrograms : std::string(), ! tone });
-    rows.push_back ({ SavePlace::BankFile, "Into a bank file of yours...", tone ? banksOnlyPrograms : "you choose the file, then the slot", ! tone });
-    rows.push_back ({ SavePlace::NewBank, "Into a new bank file...", tone ? banksOnlyPrograms : "a new bank of " + size + "; yours goes into " + first, ! tone });
-    rows.push_back ({ SavePlace::ProgramFile, "As a program file...",
-                      tone ? std::string ("a program file holds both parts") : "one program in one file (" + s.programExtension + ")", ! tone });
-    if (tone)
-        rows.push_back ({ SavePlace::ToneFile, "As a tone file...", "one part's sound (" + s.toneExtension + "); load it later into either part", true });
-    return rows;
+    return placeText (place, limit) + " holds " + (heldName == ownName ? "another version now: " + quoted (shortName (heldName, limit)) + "."
+                                                                       : quoted (shortName (heldName, limit)) + " now.");
+}
+/** `position`: the first empty User slot. */
+inline std::string keepBoth (const std::string& position) { return "Keep both: save this one into User " + position + " (free)"; }
+inline constexpr const char* kKeepBothFull = "Keep both: User is full, you choose a program to replace";
+inline constexpr const char* kKeepBothUnreadable = "Keep both: not possible, your User bank cannot be read";
+inline std::string replaceTheOne (const SlotPlace& place, size_t limit = kMaxShownName) { return "Replace the one in " + placeText (place, limit); }
+
+inline std::string userFull (int size) { return "User is full (" + std::to_string (size) + " programs). Choose one to replace:"; }
+
+inline std::string bankFileUnreadable (const std::string& bank, size_t limit = kMaxShownName)
+{
+    return "The bank file " + quoted (shortName (bank, limit)) + " cannot be read, so nothing can be saved into it. The file is left as it is.";
 }
 
-inline bool offers (const SaveState& s, SaveWhat what, SavePlace place)
-{
-    for (const auto& r : placesFor (s, what))
-        if (r.place == place)
-            return r.enabled;
-    return false;
-}
-
-inline SavePlace defaultPlace (const SaveState& s, SaveWhat what)
-{
-    if (what == SaveWhat::Tone)
-        return SavePlace::ToneFile;
-    if (s.userBank && s.linked)
-        return SavePlace::YourBank;
-    if (! s.linked)
-        return SavePlace::ProgramFile;
-    return SavePlace::NewBank; // the factory bank
-}
-
-/** The slot "Into your bank" starts at: the program's own slot when it is linked to the bank shown, else A1. */
-inline int defaultSlot (const SaveState& s)
-{
-    return s.userBank && s.linked && s.currentSlot >= 0 && static_cast<size_t> (s.currentSlot) < s.positions.size() ? s.currentSlot : 0;
-}
-
-/** The factory line is shown while the bank shown is not one of the user's. */
-inline bool showsFactoryLine (const SaveState& s) { return ! s.userBank; }
-
-inline std::string replacesText (const SaveState& s, int slot)
-{
-    if (slot < 0 || static_cast<size_t> (slot) >= s.slotNames.size())
-        return {};
-    return "Replaces " + positionOf (s, slot) + " " + quoted (shortName (s.slotNames[static_cast<size_t> (slot)]));
-}
-
-inline bool needsFileDialog (SavePlace p) { return p != SavePlace::YourBank; }
-
-inline std::string saveButtonText (SavePlace p) { return needsFileDialog (p) ? "Save..." : "Save"; }
-
-// ---- Suggested names (R18) ----
+// ---- Suggested names of files (R18; a program's name in User: PresetManager::suggestedUserName) ----
 
 /** A tone file: the program's name and the part ("Copper Fanfare Lower"). */
 inline std::string toneFileName (const std::string& programName, const std::string& part)
 {
     return programName.empty() ? part : programName + " " + part;
-}
-
-/** The name field's start: the program's name, or for one tone the tone file's name. */
-inline std::string suggestedName (const SaveState& s, SaveWhat what, int part)
-{
-    return what == SaveWhat::Tone ? toneFileName (s.programName, partName (s, part)) : s.programName;
 }
 
 inline std::string asciiLower (std::string t)
@@ -304,14 +230,15 @@ inline std::string bankCopyName (const std::string& bankName) { return (bankName
 
 struct CurrentProgram
 {
-    bool yourBank = false;        // the bank shown is the user's (or one a session is about to show)
+    bool factory = true;          // linked to a factory slot; else to a slot of User or of a bank file:
+    bool user = false;            // ... of User (also one a session is about to show)
     bool linked = false;
     bool modified = false;
     bool fromProgramFile = false; // the editor saw it come from a program file (not saved with the session)
     std::string position, name, bankName;
 };
 
-/** The line in three runs: "Current program: ", the program in bold ("A3 "Copper Fanfare""), the rest. */
+/** The line in three runs: "Current program: ", the program in bold ("User B3 "Glass Pad""), the rest. */
 struct LineParts
 {
     std::string lead, bold, tail;
@@ -326,29 +253,34 @@ inline LineParts currentProgramParts (const CurrentProgram& c)
     if (! c.linked)
     {
         p.bold = quoted (c.name);
-        p.tail = c.modified ? star + ", in no slot of this bank. Save asks where to keep it."
-                            : std::string (", in no slot of this bank") + (c.fromProgramFile ? " (from a program file)" : "") + ". Save asks where to keep it.";
+        p.tail = star + ", in no slot" + (c.fromProgramFile && ! c.modified ? " (from a program file)" : "") + ". Save puts it into User.";
+        return p;
+    }
+    if (c.factory || c.user)
+    {
+        p.bold = std::string (c.factory ? "Factory " : "User ") + c.position + " " + quoted (c.name);
+        p.tail = ! c.modified ? std::string (".") : star + (c.factory ? ", changed. Save puts your version into User." : ", changed. Save stores it there.");
         return p;
     }
     p.bold = c.position + " " + quoted (c.name);
-    if (! c.yourBank)
-        p.tail = c.modified ? star + ", changed. Factory programs cannot be changed: Save keeps your version as your own." : std::string (", factory bank.");
-    else
-        p.tail = c.modified ? star + ", changed. Save writes it into " + c.position + " of " + quoted (c.bankName) + "." : ", your bank " + quoted (c.bankName) + ".";
+    p.tail = star + " of " + quoted (shortName (c.bankName)) + (c.modified ? ", changed. Save stores it there." : ".");
     return p;
 }
 
 inline std::string currentProgramLine (const CurrentProgram& c) { return currentProgramParts (c).text(); }
 
-/** The note under the Browser's panel. `fileName`: the bank's file name when it is in the Banks folder, else empty. */
-inline constexpr const char* kFactoryNote = "Factory programs cannot be changed. Save keeps your version as your own program.";
-inline std::string yourBankNote (const std::string& bank, const std::string& fileName)
+/** The note under the Browser's panel: what the bank shown is. */
+inline constexpr const char* kFactoryNote = "The 64 programs that come with the plugin. They never change.";
+inline constexpr const char* kUserNote = "Your own 64 slots. Save puts your programs here.";
+/** `fileName`: the bank's file name when it is in the Banks folder, else empty. */
+inline std::string bankFileNote (const std::string& bank, const std::string& fileName)
 {
-    return "Your bank " + quoted (shortName (bank)) + " (" + (fileName.empty() ? std::string ("outside the Banks folder") : shortFile (fileName))
-           + "). Save writes into it.";
+    return "Bank file " + quoted (shortName (bank)) + " (" + (fileName.empty() ? std::string ("outside the Banks folder") : shortFile (fileName))
+           + "). Save stores its programs back into it.";
 }
 
-// ---- Confirmations (R13, R19). `folder`: "Banks folder", "Programs folder", ... ----
+// ---- Confirmations (R13, R19). `folder`: "Banks folder", ...; `path`: "Exitium/Vintage Synth/Programs", or the name of a
+// folder elsewhere ----
 
 inline constexpr const char* kOutsideBanks =
     "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.";
@@ -356,16 +288,22 @@ inline constexpr const char* kOutsideBanks =
 // `limit`: the longest name shown whole (shortName); `withFolder`: false drops the folder part " (Banks folder)" (R26
 // made exact: fitMessage uses both when a sentence is wider than the help row).
 
-inline std::string savedInPlace (const std::string& name, const std::string& position, const std::string& bank, size_t limit = kMaxShownName)
+/** A new program in User. `fromFactory`: it was a factory program. */
+inline std::string savedIntoUser (const std::string& name, const std::string& position, bool fromFactory, size_t limit = kMaxShownName)
 {
-    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of your bank " + quoted (shortName (bank, limit)) + ".";
+    return "Saved " + quoted (shortName (name, limit)) + " into User " + position + "." + (fromFactory ? " The factory program is unchanged." : "");
 }
 
-inline std::string savedIntoYourBank (const std::string& name, const std::string& position, const std::string& bank, const std::string& replaced,
-                                      size_t limit = kMaxShownName)
+/** Into the slot the program is linked to. */
+inline std::string savedInPlace (const std::string& name, const SlotPlace& place, size_t limit = kMaxShownName)
 {
-    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of your bank " + quoted (shortName (bank, limit)) + ", replacing "
-           + quoted (shortName (replaced, limit)) + ". Current program: " + position + ".";
+    return "Saved " + quoted (shortName (name, limit)) + " into " + placeText (place, limit) + ".";
+}
+
+/** Over the program `replaced`, after the question that named it. */
+inline std::string savedReplacing (const std::string& name, const SlotPlace& place, const std::string& replaced, size_t limit = kMaxShownName)
+{
+    return "Saved " + quoted (shortName (name, limit)) + " into " + placeText (place, limit) + ", replacing " + quoted (shortName (replaced, limit)) + ".";
 }
 
 inline std::string folderPart (const std::string& folder, size_t limit, bool withFolder)
@@ -379,22 +317,27 @@ inline std::string savedIntoNewBank (const std::string& name, const std::string&
 {
     return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of the new bank " + quoted (shortName (bank, limit))
            + folderPart (folder, limit, withFolder) + ". The grid now shows it; "
-           + (previous.empty() ? std::string ("the factory bank") : "your bank " + quoted (shortName (previous, limit))) + " is unchanged.";
+           + (previous.empty() ? std::string ("the factory bank") : quoted (shortName (previous, limit))) + " is unchanged.";
 }
 
 /** The file's name stands where the other confirmations name a folder: `withFolder` false drops it. */
-inline std::string savedIntoBankFile (const std::string& name, const std::string& position, const std::string& bank, const std::string& fileName,
-                                      size_t limit = kMaxShownName, bool withFolder = true)
+inline std::string savedIntoBankFile (const std::string& name, const SlotPlace& place, const std::string& fileName, size_t limit = kMaxShownName,
+                                      bool withFolder = true)
 {
-    return "Saved " + quoted (shortName (name, limit)) + " into " + position + " of your bank " + quoted (shortName (bank, limit))
-           + (withFolder ? " (" + shortFile (fileName, limit) + ")" : std::string()) + ". The grid now shows " + quoted (shortName (bank, limit)) + ".";
+    return "Saved " + quoted (shortName (name, limit)) + " into " + placeText (place, limit)
+           + (withFolder ? " (" + shortFile (fileName, limit) + ")" : std::string()) + ". The grid now shows it.";
 }
 
-inline std::string savedProgramFile (const std::string& name, const std::string& fileName, const std::string& folder, size_t limit = kMaxShownName,
+/** " in Exitium/Vintage Synth/Programs" */
+inline std::string inPath (const std::string& path, size_t limit, bool withFolder)
+{
+    return withFolder ? " in " + shortFolder (path, limit) : std::string();
+}
+
+inline std::string savedProgramFile (const std::string& name, const std::string& fileName, const std::string& path, size_t limit = kMaxShownName,
                                      bool withFolder = true)
 {
-    return "Saved the program " + quoted (shortName (name, limit)) + " as " + shortFile (fileName, limit) + folderPart (folder, limit, withFolder)
-           + ". Current program: that file, in no slot.";
+    return "Saved a copy of " + quoted (shortName (name, limit)) + " as " + shortFile (fileName, limit) + inPath (path, limit, withFolder) + ".";
 }
 
 inline std::string savedToneFile (const std::string& part, const std::string& fileName, const std::string& folder, size_t limit = kMaxShownName,
@@ -403,14 +346,15 @@ inline std::string savedToneFile (const std::string& part, const std::string& fi
     return "Saved the " + part + " part's sound as " + shortFile (fileName, limit) + folderPart (folder, limit, withFolder) + ". Nothing else changed.";
 }
 
-/** `changedProgram`: the current program's name when it has unsaved changes (they are not in the copy), else empty. */
-inline std::string savedBankCopy (const std::string& bank, const std::string& fileName, const std::string& folder, const std::string& changedProgram,
+/** The stored programs of the bank shown, in a file. `programs`: how many it holds (empty slots not counted);
+    `changedProgram`: the current program's name when it has unsaved changes (they are not in the file), else empty. */
+inline std::string savedBankFile (const std::string& bank, int programs, const std::string& fileName, const std::string& path, const std::string& changedProgram,
                                   size_t limit = kMaxShownName, bool withFolder = true)
 {
-    auto t = "Saved a copy of " + quoted (shortName (bank, limit)) + " as " + shortFile (fileName, limit) + folderPart (folder, limit, withFolder)
-             + ". The grid still shows " + quoted (shortName (bank, limit)) + ".";
+    auto t = "Saved " + quoted (shortName (bank, limit)) + " (" + std::to_string (programs) + (programs == 1 ? " program" : " programs") + ") as "
+             + shortFile (fileName, limit) + inPath (path, limit, withFolder) + ".";
     if (! changedProgram.empty())
-        t += " Your unsaved changes to " + quoted (shortName (changedProgram, limit)) + " are not in the copy.";
+        t += " Your unsaved changes to " + quoted (shortName (changedProgram, limit)) + " are not in it.";
     return t;
 }
 
@@ -418,16 +362,30 @@ inline std::string savedBankCopy (const std::string& bank, const std::string& fi
     Banks folder; else empty. */
 inline std::string banksWarning (bool outsideBanks) { return outsideBanks ? std::string (kOutsideBanks) : std::string(); }
 
+// ---- The More... menu (R50) ----
+inline constexpr const char* kSaveGroup = "Save what you hear";
+inline constexpr const char* kLoadGroup = "Load";
+inline constexpr const char* kSaveProgramItem = "As a program file...";
+inline std::string saveToneItem (const std::string& part) { return part + " part only, as a tone file..."; }
+inline constexpr const char* kLoadProgramItem = "Program file...";
+inline std::string loadToneItem (const std::string& part) { return "Tone file into " + part + "..."; }
+inline std::string bankGroup (int size) { return "Bank files (" + std::to_string (size) + " programs in one file)"; }
+inline constexpr const char* kOpenBankItem = "Open bank file...";
+inline std::string saveBankItem (const std::string& bank) { return "Save " + quoted (shortName (bank)) + " as a bank file..."; }
+// The two saves of the old Save window; they stay here until the slot actions of a bank file replace them (U4).
+inline constexpr const char* kIntoBankFileItem = "Save this program into a bank file...";
+inline constexpr const char* kIntoNewBankItem = "Save this program into a new bank file...";
+
 // ---- File dialog titles ----
 inline std::string titleSaveProgram (const std::string& name) { return "Save the program " + quoted (name) + " as a program file"; }
 inline std::string titleSaveTone (const std::string& part) { return "Save the " + part + " part's sound as a tone file"; }
 inline std::string titleNewBank (int size) { return "Name the new bank file (" + std::to_string (size) + " programs)"; }
-inline std::string titleIntoBankFile (const std::string& name) { return "Choose your bank file to save " + quoted (name) + " into"; }
+inline std::string titleIntoBankFile (const std::string& name) { return "Choose the bank file to save " + quoted (name) + " into"; }
 inline std::string titleBankCopy (const std::string& bank, int size)
 {
-    return "Save a copy of the bank " + quoted (bank) + " (" + std::to_string (size) + " programs)";
+    return "Save " + quoted (bank) + " as a bank file (" + std::to_string (size) + " programs)";
 }
 inline std::string titleLoadProgram() { return "Load a program file (both parts and all settings)"; }
-inline std::string titleLoadBank (int size) { return "Load a bank file (" + std::to_string (size) + " programs)"; }
+inline std::string titleLoadBank (int size) { return "Open a bank file (" + std::to_string (size) + " programs)"; }
 inline std::string titleLoadTone (const std::string& part) { return "Load a tone file into the " + part + " part"; }
 } // namespace vs::ui::model

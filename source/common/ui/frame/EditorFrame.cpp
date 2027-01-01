@@ -378,7 +378,8 @@ void EditorFrame::showPage (int pageIndex, int partIndex)
     rail.setCurrent (page, isPartPage() ? part : -1);
     helpLine.setBanner (isPartPage() ? banner : juce::String());
     bubble.setVisible (false);
-    showHint();
+    if (! messageStays())
+        showHint();
     if (auto* h = getAccessibilityHandler())
         h->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
     repaint();
@@ -415,7 +416,7 @@ void EditorFrame::closeOutputPopover()
 void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Component* returnFocusTo)
 {
     // Opened with a key, its first control gets the focus. Opened by a press, the window itself does: its first control is
-    // a radio button, which would use the space bar (ClickFocus.h). A window opened again after a failed save (R29) follows
+    // the name field, which would take the space bar and every other key from the host (ClickFocus.h). A window opened again after a failed save (R29) follows
     // the input that saved, the last one before it.
     closeDialog();
     closeOutputPopover();
@@ -464,8 +465,11 @@ void EditorFrame::showMessage (const juce::String& text, int ms, model::MessageK
     helpLine.showMessage (text, model::messageLabel (kind));
     shownKind = kind;
     messageTimer->startTimer (juce::jmax (1, ms));
-    if (kind == model::MessageKind::NotSaved && announce)
-        announce (juce::String (model::messageLabel (kind)) + ": " + text); // a refusal is heard when it appears
+    // A result is heard when it appears: what was saved (the sentence says so), or that nothing was.
+    if (announce && kind == model::MessageKind::Saved)
+        announce (text);
+    else if (announce && kind == model::MessageKind::NotSaved)
+        announce (juce::String (model::messageLabel (kind)) + ": " + text);
 }
 
 void EditorFrame::queueMessage (const juce::String& text, int ms, model::MessageKind kind)
@@ -588,8 +592,8 @@ void EditorFrame::hoverHelp (juce::Component* c)
     hoveredLabel = label;
     bubble.setVisible (false);
     stopTimer();
-    if (helpLine.isMessage() && shownKind == model::MessageKind::NotSaved && messageTimer->isTimerRunning())
-        return; // "NOT SAVED" stays its whole time; endMessage shows this control's help after it (third review)
+    if (messageStays())
+        return; // endMessage shows this control's help after it
     messageTimer->stopTimer(); // another control: its help replaces a message (R13)
     if (helpLine.isMessage() && ! queuedMessages.empty())
     {
@@ -605,6 +609,11 @@ void EditorFrame::hoverHelp (juce::Component* c)
     const auto* text = ctx.help.find (id.toStdString());
     helpLine.show (label, text != nullptr ? juce::String::fromUTF8 (text->c_str()) : juce::String());
     startTimer (kBubbleDelayMs);
+}
+
+bool EditorFrame::messageStays() const
+{
+    return helpLine.isMessage() && shownKind != model::MessageKind::Note && messageTimer->isTimerRunning();
 }
 
 void EditorFrame::showHint()

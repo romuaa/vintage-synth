@@ -158,9 +158,9 @@ void BSideEditor::buildPages()
     frame.addPageComponent (static_cast<int> (BSidePage::Effects), -1, *effectsPage);
 
     registry.setContext (name (BSidePage::Browser), -1);
-    browser = std::make_unique<vs::ui::BrowserPage> (ctx, owner.getPresets(), [this] { return frame.getPart(); });
+    browser = std::make_unique<vs::ui::BrowserPage> (ctx, owner.getPresets());
     frame.addPageComponent (static_cast<int> (BSidePage::Browser), -1, *browser);
-    vs::ui::connectSaveFlow (frame, ctx, bar, *browser, [this] { return frame.getPart(); }); // Save window and confirmations (6b.6)
+    vs::ui::connectSaveFlow (frame, ctx, bar, *browser); // Save window and confirmations (6b.6)
 
     installSharedPageHooks (*arpSeq, *browser, services); // B-Side's note and line on two shared pages
     registry.setContext ("frame", -1);

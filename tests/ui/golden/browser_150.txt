@@ -12,8 +12,8 @@ Editor 0 0 1360 784
   - 396 8 510 32
     < 4 3 28 26
     > 34 3 28 26
-    Load... 396 3 52 26
-    Save... 454 3 52 26
+    More... 396 3 52 26
+    Save 454 3 52 26
     - 96 3 56 26
     - 68 3 28 26
     - 154 3 236 26
@@ -31,24 +31,19 @@ Editor 0 0 1360 784
       - 1 1 216 30
         - 0 0 216 30
           - 0 0 216 30
-    Program and bank 888 88 348 578
+    Selected program 888 88 348 284
       - 12 36 324 74
-      Take its tone 12 190 324 30
-      - 12 170 324 18
-      - 12 285 324 18
-      - 12 348 324 18
-      - 12 411 324 18
-      - 12 474 324 18
-      - 12 222 324 16
-      - 12 538 324 32
+      Take its tone 12 188 324 30
+      - 12 168 324 18
+      - 12 220 324 16
       Load program 12 118 324 40
-      Load tone > Lower 12 242 156 32
-      Load tone > Upper 180 242 156 32
-      Save 12 305 156 32
-      Save as... 180 305 156 32
-      New blank program 12 368 156 32
-      Save tone file... 12 431 156 32
-      Load tone file... 180 431 156 32
-      Load bank file... 12 494 156 32
-      Save a copy... 180 494 156 32
+      Load tone > Lower 12 240 156 32
+      Load tone > Upper 180 240 156 32
+    What you hear 888 382 348 284
+      - 12 118 324 18
+      - 12 176 324 32
+      Save 12 36 156 32
+      Save as new... 180 36 156 32
+      More... 12 76 324 32
+      New blank program 12 138 156 32
     browser.current 12 674 1224 30

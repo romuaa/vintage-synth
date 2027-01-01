@@ -9,6 +9,7 @@
 #include "../preset_unit/PresetTestHelpers.h"
 #include "../support/UserBank.h"
 #include "../support/FailingSave.h"
+#include "../support/ui/SaveWindowStates.h"
 #include "common/ui/PaintFonts.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
@@ -153,8 +154,7 @@ TEST_CASE ("R25: a host program change while the Save window is open closes it, 
     const auto before = storedCutoff (file, 5);
 
     auto& w = rig.openWindow();
-    REQUIRE (w.place() == m::SavePlace::YourBank);
-    REQUIRE (w.slot() == 5);
+    REQUIRE (w.ask() == m::SaveAsk::NewProgram);
     REQUIRE (w.nameText() == editedName);
 
     rig.proc.setCurrentProgram (7); // the host (or a MIDI program change) while the window is open
@@ -166,11 +166,12 @@ TEST_CASE ("R25: a host program change while the Save window is open closes it, 
     CHECK (heard.errors.isEmpty());
     CHECK (nearly (storedCutoff (file, 5), before));
     w.commit(); // a stale click on the closed window writes nothing either
+    CHECK_FALSE (pm.userBankFile().exists());
     CHECK (nearly (storedCutoff (file, 5), before));
     CHECK (heard.messages.size() == 1);
 }
 
-TEST_CASE ("R25: a host restore on its own thread while the window is open: nothing is stored into your bank (nobody told the window)", "[ui][save][stale]")
+TEST_CASE ("R25: a host restore on its own thread while the window is open: nothing is stored (nobody told the window)", "[ui][save][stale]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
@@ -192,6 +193,7 @@ TEST_CASE ("R25: a host restore on its own thread while the window is open: noth
     REQUIRE (rig.frame().isDialogOpen()); // nobody told the window
     w.commit();
     CHECK (nearly (storedCutoff (file, 5), before));
+    CHECK_FALSE (pm.userBankFile().exists());
     REQUIRE (heard.messages.size() == 1);
     CHECK (heard.messages[0] == "The program changed; nothing was saved.");
 }
@@ -210,11 +212,10 @@ TEST_CASE ("R25: the commit itself checks the program again: no file dialog open
     rig.proc.getStateInformation (session);
     rig.set ("lower.vcf.cutoff", 0.41f);
     auto& w = rig.openWindow();
-    REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
     std::thread host ([&] { rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize())); });
     host.join();
     REQUIRE (rig.frame().isDialogOpen()); // nobody told the window
-    w.commit();
+    w.saveToFile (presets::PresetActions::kSaveProgram);
     CHECK (heard.requests.empty());                          // no file dialog
     CHECK_FALSE (pm.getLocations().programs().exists());     // and no folder for it
     CHECK_FALSE (rig.frame().isDialogOpen());
@@ -245,7 +246,7 @@ TEST_CASE ("R25: a session restore and a Browser selection close the window; a p
         CHECK (heard.errors.isEmpty());
         REQUIRE (heard.messages.size() == 1);
         CHECK (heard.messages[0].startsWith ("Saved \""));
-        CHECK (std::abs (storedCutoff (file, 5) - 0.83f) < 0.01f);
+        CHECK (std::abs (storedCutoff (pm.userBankFile(), 0) - 0.83f) < 0.01f);
     }
     SECTION ("a session restore while the window is open")
     {
@@ -287,8 +288,7 @@ TEST_CASE ("R25: a file dialog of a save that is still open when the program is 
     SECTION ("a program file")
     {
         auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
-        w.commit();
+        w.saveToFile (presets::PresetActions::kSaveProgram);
         REQUIRE (heard.pendingFiles.size() == 1);
         REQUIRE (pm.selectProgram (3));
         const auto target = pm.getLocations().programs().getChildFile ("Late.vsprog");
@@ -299,9 +299,7 @@ TEST_CASE ("R25: a file dialog of a save that is still open when the program is 
     }
     SECTION ("a new bank")
     {
-        auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::NewBank));
-        w.commit();
+        rig.bar().getActions().handleMoreChoice (presets::PresetActions::kIntoNewBank);
         REQUIRE (heard.pendingFiles.size() == 1);
         REQUIRE (pm.selectProgram (3));
         const auto target = rig.banks().getChildFile ("Late.vsbank");
@@ -309,13 +307,11 @@ TEST_CASE ("R25: a file dialog of a save that is still open when the program is 
         CHECK_FALSE (target.existsAsFile());
         CHECK (pm.isFactoryBank());
     }
-    SECTION ("a bank file of yours: after the file dialog, and after the slot menu")
+    SECTION ("a bank file: after the file dialog, and after the slot menu")
     {
         rig.makeUserBank ("Other", "other.vsbank");
         rig.set ("lower.vcf.cutoff", 0.41f);
-        auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::BankFile));
-        w.commit();
+        rig.bar().getActions().handleMoreChoice (presets::PresetActions::kIntoBankFile);
         REQUIRE (heard.pendingFiles.size() == 1);
         REQUIRE (pm.selectProgram (3));
         heard.pendingFiles[0] (rig.banks().getChildFile ("other.vsbank"));
@@ -339,7 +335,7 @@ TEST_CASE ("Review: the editor closes with the Save window, a file dialog or the
         rig.open();
         rig.show();
         auto& w = rig.openWindow(); // the reopened editor works
-        CHECK (w.place() == m::SavePlace::NewBank);
+        CHECK (w.ask() == m::SaveAsk::NewProgram);
         w.cancel();
     }
     SECTION ("a file dialog of the window open (its answer arrives after the editor closed)")
@@ -347,8 +343,7 @@ TEST_CASE ("Review: the editor closes with the Save window, a file dialog or the
         Heard heard;
         heard.install (rig.bar().getActions());
         auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
-        w.commit();
+        w.saveToFile (presets::PresetActions::kSaveProgram);
         REQUIRE (heard.pendingFiles.size() == 1);
         rig.editor.reset();
         heard.pendingFiles[0] (pm.getLocations().programs().getChildFile ("Late.vsprog"));
@@ -441,17 +436,50 @@ TEST_CASE ("R29: a save that cannot be written reports an error, confirms nothin
         return *w;
     };
 
-    SECTION ("into your bank, its file read-only")
+    SECTION ("a new program, User's file read-only")
+    {
+        int slot = -1;
+        REQUIRE (pm.storeInUser (slot, "First").isEmpty());
+        rig.makeUserBank();
+        REQUIRE (pm.selectProgram (3));
+        rig.set ("lower.vcf.cutoff", 0.2f);
+        const auto before = state();
+        const auto bytes = readText (pm.userBankFile());
+        vs::tsupport::ReadOnlyFileScope readOnly (pm.userBankFile());
+        REQUIRE (readOnly.stopsWrites());
+        auto& w = rig.openWindow();
+        w.setNameText ("Typed Name");
+        w.commit();
+        readOnly.release();
+        CHECK (heard.errors.size() == 1);
+        CHECK (heard.messages.isEmpty());
+        CHECK (state() == before);
+        CHECK (readText (pm.userBankFile()) == bytes);
+        auto& again = reopened();
+        CHECK (again.ask() == m::SaveAsk::NewProgram);
+        CHECK (again.nameText() == "Typed Name");
+        again.cancel();
+        CHECK_FALSE (rig.frame().isDialogOpen());
+    }
+    SECTION ("over another version, the bank file read-only: the question and the choice come back")
     {
         const auto file = rig.makeUserBank();
         REQUIRE (pm.selectProgram (3));
         rig.set ("lower.vcf.cutoff", 0.2f);
+        {
+            PresetRig other;
+            REQUIRE (other.presets().loadBankFile (file).isEmpty());
+            REQUIRE (other.presets().selectProgram (3));
+            REQUIRE (other.presets().storeInBank (3, "Theirs").isEmpty());
+        }
+        rig.bar().getActions().save (rig.bar().getSaveButton());
+        auto& w = reopened();
+        REQUIRE (w.ask() == m::SaveAsk::OtherVersion);
         const auto before = state();
         const auto bytes = readText (file);
         vs::tsupport::ReadOnlyFileScope readOnly (file);
         REQUIRE (readOnly.stopsWrites());
-        auto& w = rig.openWindow();
-        w.chooseSlot (9);
+        w.chooseReplace (true);
         w.setNameText ("Typed Name");
         w.commit();
         readOnly.release();
@@ -460,65 +488,44 @@ TEST_CASE ("R29: a save that cannot be written reports an error, confirms nothin
         CHECK (state() == before);
         CHECK (readText (file) == bytes);
         auto& again = reopened();
-        CHECK (again.place() == m::SavePlace::YourBank);
-        CHECK (again.slot() == 9);
+        CHECK (again.ask() == m::SaveAsk::OtherVersion);
+        CHECK (again.replaces());
         CHECK (again.nameText() == "Typed Name");
-        CHECK (again.what() == m::SaveWhat::Program);
-        again.cancel();
-        CHECK_FALSE (rig.frame().isDialogOpen());
+        again.commit(); // now it can be written
+        CHECK (heard.messages == juce::StringArray { "Saved \"Typed Name\" into A4 of \"My Bank\", replacing \"Theirs\"." });
     }
-    SECTION ("into a new bank file, the name taken by a folder")
-    {
-        rig.set ("lower.vcf.cutoff", 0.2f);
-        const auto before = state();
-        heard.answer = rig.banks().getChildFile ("My bank.vsbank");
-        REQUIRE (heard.answer.createDirectory());
-        auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::NewBank));
-        w.setNameText ("First Of Mine");
-        w.commit();
-        CHECK (heard.errors.size() == 1);
-        CHECK (heard.messages.isEmpty());
-        CHECK (state() == before);
-        auto& again = reopened();
-        CHECK (again.place() == m::SavePlace::NewBank);
-        CHECK (again.nameText() == "First Of Mine");
-    }
-    SECTION ("a tone file whose name is taken by a folder: the part and the name come back")
+    SECTION ("a tone file of More... whose name is taken by a folder: the window and the name come back")
     {
         rig.set ("lower.vcf.cutoff", 0.2f);
         const auto before = state();
         heard.answer = rig.pm().getLocations().tones().getChildFile ("Tone X.vstone");
         REQUIRE (heard.answer.createDirectory());
         auto& w = rig.openWindow();
-        w.chooseWhat (m::SaveWhat::Tone);
-        w.choosePart (1);
         w.setNameText ("Tone X");
-        w.commit();
+        w.saveToFile (presets::PresetActions::kSaveTone + 1);
+        REQUIRE (heard.requests.size() == 1);
+        CHECK (heard.requests[0].suggestedName == "Tone X Upper");
         CHECK (heard.errors.size() == 1);
         CHECK (heard.messages.isEmpty());
         CHECK (state() == before);
-        auto& again = reopened();
-        CHECK (again.what() == m::SaveWhat::Tone);
-        CHECK (again.place() == m::SavePlace::ToneFile);
-        CHECK (again.part() == 1);
-        CHECK (again.nameText() == "Tone X");
+        CHECK (reopened().nameText() == "Tone X");
     }
-    SECTION ("into a bank file of yours that is not a bank")
+    SECTION ("the two bank saves of the More... menu have no window to open again: the error, and nothing changed")
     {
         rig.set ("lower.vcf.cutoff", 0.2f);
         const auto before = state();
-        heard.answer = rig.banks().getChildFile ("Not a bank.vsbank");
-        REQUIRE (rig.banks().createDirectory());
-        REQUIRE (heard.answer.replaceWithText ("{ \"hello\": 1 }"));
-        auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::BankFile));
-        w.commit();
-        CHECK (heard.menus.empty()); // no slot menu for a file that is no bank
+        heard.answer = rig.banks().getChildFile ("My bank.vsbank");
+        REQUIRE (heard.answer.createDirectory()); // the name is taken by a folder
+        rig.bar().getActions().handleMoreChoice (presets::PresetActions::kIntoNewBank);
         CHECK (heard.errors.size() == 1);
+        heard.answer = rig.banks().getChildFile ("Not a bank.vsbank");
+        REQUIRE (heard.answer.replaceWithText ("{ \"hello\": 1 }"));
+        rig.bar().getActions().handleMoreChoice (presets::PresetActions::kIntoBankFile);
+        CHECK (heard.menus.empty()); // no slot menu for a file that is no bank
+        CHECK (heard.errors.size() == 2);
         CHECK (heard.messages.isEmpty());
         CHECK (state() == before);
-        CHECK (reopened().place() == m::SavePlace::BankFile);
+        CHECK_FALSE (rig.frame().isDialogOpen());
     }
 }
 
@@ -542,7 +549,8 @@ TEST_CASE ("Review: the name field: only spaces keeps the suggested name; a long
     w.setNameText ("    ");
     w.commit();
     REQUIRE (heard.messages.size() == 1);
-    CHECK (pm.programName (2) == original);
+    CHECK (pm.isUserBankShown());
+    CHECK (pm.programName (0) == original);
 
     rig.set ("lower.vcf.cutoff", 0.31f);
     auto& w2 = rig.openWindow();
@@ -550,8 +558,9 @@ TEST_CASE ("Review: the name field: only spaces keeps the suggested name; a long
     w2.commit();
     REQUIRE (heard.messages.size() == 2);
     INFO (heard.messages[1]);
-    CHECK (heard.messages[1].contains ("\"" + juce::String (m::shortName (pm.programName (2).toStdString())) + "\"")); // R26: cut in the middle
-    CHECK (pm.programName (2).length() < 320);
+    CHECK (heard.messages[1].contains ("\"" + juce::String (m::shortName (pm.programName (1).toStdString())) + "\"")); // R26: cut in the middle
+    CHECK (pm.linkedIndex() == 1);
+    CHECK (pm.programName (1).length() < 320);
     CHECK (heard.errors.isEmpty());
 }
 
@@ -575,16 +584,18 @@ TEST_CASE ("R26: every confirmation of the design's table fits the whole help ro
     REQUIRE (bank24.size() == 24);
     // One entry per row of the table "Confirmation texts"; the warning of R19 is a message of its own.
     const std::vector<std::pair<const char*, std::string>> rows {
-        { "save in place", m::savedInPlace (bank24, "H8", bank24) },
-        { "into another slot", m::savedIntoYourBank (bank24, "H8", bank24, bank24) },
+        { "a new program in User", m::savedIntoUser (bank24, "H8", true) },
+        { "in place", m::savedInPlace (bank24, { "H8", true, {} }) },
+        { "in place in a bank file", m::savedInPlace (bank24, { "H8", false, bank24 }) },
+        { "replacing in User", m::savedReplacing (bank24, { "H8", true, {} }, bank24) },
+        { "replacing in a bank file", m::savedReplacing (bank24, { "H8", false, bank24 }, bank24) },
         { "new bank file", m::savedIntoNewBank (bank24, "H8", bank24, "Banks folder", bank24) },
         { "new bank file outside Banks", m::savedIntoNewBank (bank24, "H8", bank24, folder, bank24) },
-        { "bank file of yours", m::savedIntoBankFile (bank24, "H8", bank24, file24) },
-        { "program file", m::savedProgramFile (bank24, bank24 + ".vsprog", "Programs folder") },
+        { "into a bank file", m::savedIntoBankFile (bank24, { "H8", false, bank24 }, file24) },
+        { "program file", m::savedProgramFile (bank24, bank24 + ".vsprog", "Exitium/Vintage Synth/Programs") },
         { "tone file", m::savedToneFile ("Upper", bank24 + " Upper.vstone", "Tones folder") },
-        { "bank copy", m::savedBankCopy (bank24, file24, "Banks folder", "") },
-        { "bank copy, program changed", m::savedBankCopy (bank24, file24, "Banks folder", bank24) },
-        { "bank copy, outside Banks, changed", m::savedBankCopy (bank24, file24, folder, bank24) },
+        { "bank file", m::savedBankFile (bank24, 64, file24, "Exitium/Vintage Synth/Banks", "") },
+        { "bank file, program changed", m::savedBankFile (bank24, 64, file24, "Exitium/Vintage Synth/Banks", bank24) },
         { "the warning of R19", m::banksWarning (true) },
         { "the program changed", m::kProgramChanged },
         { "the bank changed", m::kBankChanged },
@@ -604,38 +615,42 @@ TEST_CASE ("R26: every confirmation of the design's table fits the whole help ro
     CHECK (cut.substr (0, 5) == "A ban");
     CHECK (cut.substr (cut.size() - 4) == "note");
     CHECK (cut.find ("...") != std::string::npos);
-    CHECK (m::savedInPlace (longName, "A1", "Short") == "Saved \"" + cut + "\" into A1 of your bank \"Short\".");
+    CHECK (m::savedInPlace (longName, { "A1", false, "Short" }) == "Saved \"" + cut + "\" into A1 of \"Short\".");
     CHECK (m::shortFile ("Another long long long bank name.vsbank").size() == 24 + 7);
     CHECK (m::shortFile ("Another long long long bank name.vsbank").find (".vsbank") == 24);
 }
 
-TEST_CASE ("Review: the slot that will be replaced is told to a screen reader too (R14, 9.2.5)", "[ui][save][a11y]")
+TEST_CASE ("Review: the program that would be replaced is told to a screen reader too, with its whole name (R14, 9.2.5)", "[ui][save][a11y]")
 {
-    // EXPECTED TO FAIL on ea4381f: "Replaces A6 "..."" is painted text only; the slot chooser is titled "Slot" and its
-    // description is the generic help text, so a screen-reader user is not told which program will be replaced.
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
-    rig.makeUserBank();
-    REQUIRE (rig.pm().selectProgram (5));
-    rig.set ("lower.vcf.cutoff", 0.4f);
-    auto& w = rig.openWindow();
-    const auto replaced = rig.pm().programName (5);
-    auto& chooser = w.getSlotChooser();
-    const auto handler = chooser.createAccessibilityHandler();
-    REQUIRE (handler != nullptr);
-    juce::String heardText = chooser.getTitle() + " | " + chooser.getDescription();
-    if (auto* v = handler->getValueInterface())
-        heardText += " | " + v->getCurrentValueAsString();
-    INFO (heardText);
-    CHECK (heardText.contains (replaced));
-    w.cancel();
+    const juce::String longName ("A program with quite a long name of its own");
+    auto choices = vs::tsupport::saveChoicesFor (m::SaveAsk::OtherVersion, rig.pm());
+    choices.question.held->meta.name = longName;
+    rig.bar().getActions().reopenSaveWindow (choices);
+    auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+    REQUIRE (w != nullptr);
+    CHECK (w->getChoiceGroup().getTitle() == "User B3 holds \"" + longName + "\" now.");
+    CHECK (w->getChoiceGroup().createAccessibilityHandler()->getRole() == juce::AccessibilityRole::group);
+    CHECK (w->getNameField().getDescription().contains ("User B3 holds "));
+    CHECK (w->getReplaceButton().getTitle() == "Replace the one in User B3");
+    CHECK (w->getKeepButton().getTitle() == "Keep both: save this one into User A1 (free)");
+    for (juce::Component* b : { static_cast<juce::Component*> (&w->getKeepButton()), static_cast<juce::Component*> (&w->getReplaceButton()) })
+        CHECK (b->createAccessibilityHandler()->getRole() == juce::AccessibilityRole::radioButton);
+    juce::Component& keepRadio = w->getKeepButton(); // the handler is public in Component only
+    juce::Component& replaceRadio = w->getReplaceButton();
+    CHECK (keepRadio.createAccessibilityHandler()->getCurrentState().isChecked());
+    CHECK_FALSE (replaceRadio.createAccessibilityHandler()->getCurrentState().isChecked());
+    w->getReplaceButton().setToggleState (true, juce::sendNotificationSync); // what a press of it does
+    CHECK (w->replaces());
+    w->cancel();
 }
 
 // -------------------------------------------------------------------------------------------------
 // A session whose bank is missing
 // -------------------------------------------------------------------------------------------------
 
-TEST_CASE ("R28: with the session's bank missing or pending, Save a copy names the bank shown \"Factory\": title, suggested name, confirmation and the copy", "[ui][save][missing]")
+TEST_CASE ("R28: with the session's bank missing or pending, the save as a bank file names the bank shown \"Factory\": title, suggested name, confirmation and the copy", "[ui][save][missing]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
@@ -653,13 +668,12 @@ TEST_CASE ("R28: with the session's bank missing or pending, Save a copy names t
     const auto copyAndCheck = [&] {
         heard.requests.clear();
         heard.messages.clear();
-        rig.page().getExportButton().onClick();
+        rig.page().getActions().handleMoreChoice (presets::PresetActions::kSaveBank);
         REQUIRE (heard.requests.size() == 1);
         CHECK (heard.requests[0].suggestedName == "Factory copy");
-        CHECK (heard.requests[0].title == "Save a copy of the bank \"Factory\" (64 programs)");
+        CHECK (heard.requests[0].title == "Save \"Factory\" as a bank file (64 programs)");
         REQUIRE (heard.messages.size() == 1);
-        CHECK (heard.messages[0].startsWith ("Saved a copy of \"Factory\" as Factory copy.vsbank"));
-        CHECK (heard.messages[0].contains ("The grid still shows \"Factory\"."));
+        CHECK (heard.messages[0].startsWith ("Saved \"Factory\" (64 programs) as Factory copy.vsbank"));
         PresetRig other;
         REQUIRE (other.presets().loadBankFile (heard.answer).isEmpty());
         CHECK (other.presets().bankName() == "Factory copy");
@@ -711,28 +725,35 @@ TEST_CASE ("Review: the Browser's panel and the Save window: no child overlaps a
             }
         }
     };
-    juce::Component* panel = nullptr;
+    std::vector<juce::Component*> panels;
     for (auto* c : rig.page().getChildren())
-        if (c->getTitle() == "Program and bank")
-            panel = c;
-    REQUIRE (panel != nullptr);
-    checkChildren (*panel, "Browser panel, factory");
+        if (c->getTitle() == "Selected program" || c->getTitle() == "What you hear")
+            panels.push_back (c);
+    REQUIRE (panels.size() == 2);
+    const auto checkPage = [&] (const char* what) {
+        rig.tick();
+        for (auto* panel : panels)
+            checkChildren (*panel, what);
+        checkChildren (rig.page(), what);
+    };
+    checkPage ("Browser, factory");
     rig.makeUserBank();
-    rig.tick();
-    checkChildren (*panel, "Browser panel, your bank");
-    CHECK_FALSE (rig.page().getCurrentLine().getBounds().intersects (panel->getBounds()));
-    CHECK_FALSE (rig.page().getCurrentLine().getBounds().intersects (rig.page().getGrid().getBounds()));
+    checkPage ("Browser, a bank file");
+    REQUIRE (rig.pm().showUser().isEmpty());
+    checkPage ("Browser, User");
 
     rig.set ("lower.vcf.cutoff", 0.4f);
-    auto& w = rig.openWindow();
-    CHECK (rig.frame().getLocalBounds().withTrimmedBottom (24).contains (w.getBounds()));
-    checkChildren (w.getWhereGroup(), "Save window, where");
-    checkChildren (w.getWhatGroup(), "Save window, what");
-    checkChildren (w, "Save window");
-    w.chooseWhat (m::SaveWhat::Tone);
-    checkChildren (w.getWhereGroup(), "Save window, where (one tone)");
-    checkChildren (w, "Save window (one tone)");
-    w.cancel();
+    for (const auto ask : vs::tsupport::kSaveAsks)
+    {
+        INFO (vs::tsupport::nameOf (ask));
+        rig.bar().getActions().reopenSaveWindow (vs::tsupport::saveChoicesFor (ask, rig.pm()));
+        auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        CHECK (rig.frame().getLocalBounds().withTrimmedBottom (24).contains (w->getBounds()));
+        checkChildren (*w, "Save window");
+        checkChildren (w->getChoiceGroup(), "Save window, the choices");
+        w->cancel();
+    }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -767,49 +788,24 @@ TEST_CASE ("Review shots: the Browser and the Save window at 150 %, a long confi
         REQUIRE (pm.selectProgram (3));
         rig.set ("lower.vcf.cutoff", 0.45f);
         write ("02_browser_your_bank_long_name");
-        auto& w = rig.openWindow();
-        w.chooseSlot (12);
-        write ("03_save_window_your_bank");
-        w.chooseWhat (m::SaveWhat::Tone);
-        write ("04_save_window_tone");
-        w.cancel();
-        { // R25 made exact: opened again with a place that is not offered now
-            presets::PresetActions::SaveChoices choices;
-            choices.place = m::SavePlace::YourBank;
-            choices.name = "Typed";
-            choices.epoch = pm.programEpoch();
-            choices.bankFile = rig.banks().getChildFile ("not-shown.vsbank");
-            rig.bar().getActions().reopenSaveWindow (choices);
-            write ("07_save_window_reopened_bank_not_shown"); // another bank of the user's is shown
-            if (auto* reopened = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog()))
-            {
-                reopened->choosePlace (m::SavePlace::ProgramFile);
-                write ("08_save_window_reopened_place_chosen"); // the notice is gone, the usual height
-            }
+        int n = 3;
+        for (const auto ask : vs::tsupport::kSaveAsks)
+        {
+            rig.bar().getActions().reopenSaveWindow (vs::tsupport::saveChoicesFor (ask, pm));
+            write ("0" + juce::String (n++) + "_save_window_" + juce::String (vs::tsupport::nameOf (ask)).replaceCharacter (' ', '_'));
             rig.frame().closeDialog();
-            const auto shownFile = pm.bankFile();
-            const auto shownBank = pm.bankName();
-            pm.setBank ({}, juce::File());
-            choices.epoch = pm.programEpoch();
-            rig.bar().getActions().reopenSaveWindow (choices);
-            write ("09_save_window_reopened_bank_not_available"); // no bank of the user's is shown
-            rig.frame().closeDialog();
-            REQUIRE (pm.loadBankFile (shownFile).isEmpty());
-            REQUIRE (pm.bankName() == shownBank);
-            REQUIRE (pm.selectProgram (3));
-            rig.set ("lower.vcf.cutoff", 0.45f);
         }
         auto& actions = rig.bar().getActions();
         actions.setFileSource ([&rig] (const presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
             done (rig.temp.dir.getChildFile ("Elsewhere").getChildFile (r.suggestedName + r.extension));
         });
         actions.saveIntoNewBank ({});
-        write ("05_help_line_after_new_bank_outside_banks");
+        write ("07_help_line_after_new_bank_outside_banks");
         rig.editor->selectPage (kBrowserPage, 1);
         rig.set ("key.mode", 0.0f); // Whole: the banner takes the right of the help row
         rig.set ("lower.vcf.cutoff", 0.47f); // changed: the copy's confirmation adds its sentence
         actions.saveBankCopy();
-        write ("06_help_line_bank_copy_with_banner");
+        write ("08_help_line_bank_copy_with_banner");
     }
 }
 
@@ -881,7 +877,7 @@ TEST_CASE ("R25: an edit of a parameter does not dismiss the question; the file 
     SECTION ("the program is replaced while the bank file dialog is open")
     {
         heard.answer = juce::File(); // the file dialog stays open
-        rig.page().getImportButton().onClick(); // answered Discard at once
+        rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank); // answered Discard at once
         REQUIRE (heard.requests.size() == 1);
         REQUIRE (heard.pendingFiles.size() == 1);
         REQUIRE (pm.selectProgram (3));
@@ -894,7 +890,7 @@ TEST_CASE ("R25: an edit of a parameter does not dismiss the question; the file 
     }
     SECTION ("the same dialog without a replaced program loads")
     {
-        rig.page().getImportButton().onClick();
+        rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
         heard.pendingFiles.back() (file);
         CHECK (pm.bankStatus() == presets::BankStatus::User);
     }
@@ -913,8 +909,8 @@ TEST_CASE ("R24: one question at a time in an editor: the bar and the Browser sh
     REQUIRE (heard.questions.size() == 1);
     CHECK (rig.page().getActions().isAsking());
     rig.page().getInitButton().onClick(); // the Browser asks while the bar's question is open: nothing new
-    rig.page().getImportButton().onClick();
-    rig.bar().getActions().handleLoadChoice (2);
+    rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
+    rig.bar().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     CHECK (heard.questions.size() == 1);
     heard.pendingQuestions[0] (false);
     CHECK_FALSE (rig.page().getActions().isAsking());
@@ -942,7 +938,7 @@ TEST_CASE ("R24: the default question: one window at a time in an editor, centre
     rig.bar().getInitButton().onClick();
     REQUIRE (mcm->getNumModalComponents() == 1);
     rig.page().getInitButton().onClick();
-    rig.page().getImportButton().onClick();
+    rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     CHECK (mcm->getNumModalComponents() == 1);
     auto* window = dynamic_cast<juce::AlertWindow*> (mcm->getModalComponent (0));
     REQUIRE (window != nullptr);
@@ -978,7 +974,7 @@ TEST_CASE ("R24: the default question: one window at a time in an editor, centre
 // R26: messages
 // -------------------------------------------------------------------------------------------------
 
-TEST_CASE ("R26: a confirmation and then its warning, each for its own time (the real timer); a hover ends the confirmation and shows the warning", "[ui][save][confirm][queue]")
+TEST_CASE ("R26: a confirmation and then its warning, each for its own time (the real timer); a hover leaves the confirmation and never drops the warning", "[ui][save][confirm][queue]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
@@ -1031,9 +1027,20 @@ TEST_CASE ("R26: a confirmation and then its warning, each for its own time (the
         frame.showMessage ("Second.", 8000);
         CHECK (frame.queuedMessageCount() == 0);
     }
-    SECTION ("hovering a control: the confirmation ends, the queued warning is not dropped")
+    SECTION ("hovering a control: the confirmation stays its whole time, and the warning follows it")
     {
-        frame.showMessage ("Saved it.", 8000);
+        frame.showMessage ("Saved it.", 8000, m::MessageKind::Saved);
+        frame.queueMessage ("The warning.", 6000);
+        frame.hoverHelp (&rig.page().getSaveButton());
+        CHECK (line.getText() == "Saved it.");
+        CHECK (frame.messageMilliseconds() == 8000);
+        messageTimeUp (frame);
+        CHECK (line.getText() == "The warning.");
+        CHECK (frame.messageMilliseconds() == 6000);
+    }
+    SECTION ("hovering a control: a note ends, the message queued behind it is not dropped")
+    {
+        frame.showMessage ("A note.", 8000);
         frame.queueMessage ("The warning.", 8000);
         frame.hoverHelp (&rig.page().getSaveButton());
         CHECK (line.isMessage());
@@ -1043,9 +1050,9 @@ TEST_CASE ("R26: a confirmation and then its warning, each for its own time (the
         CHECK_FALSE (line.isMessage());
         CHECK (line.getText().startsWith ("New blank program: "));
     }
-    SECTION ("a message with nothing queued is ended by a hover as before")
+    SECTION ("a note with nothing queued is ended by a hover as before")
     {
-        frame.showMessage ("Saved it.", 8000);
+        frame.showMessage ("A note.", 8000);
         frame.hoverHelp (&rig.page().getSaveButton());
         CHECK_FALSE (line.isMessage());
     }
@@ -1118,17 +1125,17 @@ TEST_CASE ("R30: a name changed in the program file dialog wins over the Name fi
     ReviewRig rig;
     Heard heard;
     heard.install (rig.bar().getActions());
+    rig.pm().initialise(); // in no slot: the program takes the file's name (R6)
     rig.set ("lower.vcf.cutoff", 0.3f);
     auto& w = rig.openWindow();
-    REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
     w.setNameText ("Alpha");
     heard.answer = rig.pm().getLocations().programs().getChildFile ("Beta.vsprog");
-    w.commit();
+    w.saveToFile (presets::PresetActions::kSaveProgram);
     REQUIRE (heard.requests.size() == 1);
     CHECK (heard.requests[0].suggestedName == "Alpha"); // the Name field is the suggested file name
     CHECK (rig.pm().currentName() == "Beta");
     REQUIRE (heard.messages.size() == 1);
-    CHECK (heard.messages[0].startsWith ("Saved the program \"Beta\" as Beta.vsprog"));
+    CHECK (heard.messages[0].startsWith ("Saved a copy of \"Beta\" as Beta.vsprog"));
     PresetRig other;
     REQUIRE (other.presets().loadProgramFile (heard.answer).isEmpty());
     CHECK (other.presets().currentName() == "Beta");
@@ -1138,79 +1145,54 @@ TEST_CASE ("R30: a name changed in the program file dialog wins over the Name fi
 // Screen reader
 // -------------------------------------------------------------------------------------------------
 
-TEST_CASE ("Screen reader: the slot chooser says what it replaces when it changes; the factory line is a text element; the part switch is a radio group", "[ui][save][a11y]")
+TEST_CASE ("Screen reader: every text of the Save window is a text element; the list names the program chosen", "[ui][save][a11y]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
-    rig.makeUserBank();
-    REQUIRE (rig.pm().selectProgram (5));
-    rig.set ("lower.vcf.cutoff", 0.4f);
-    {
-        auto& w = rig.openWindow();
-        juce::StringArray announced;
-        w.setAnnouncer ([&announced] (const juce::String& t) { announced.add (t); });
-        auto& chooser = w.getSlotChooser();
-        CHECK (chooser.getDescription() == "Replaces A6 \"" + rig.pm().programName (5) + "\"");
-        CHECK (w.slotDescription() == chooser.getDescription());
-        w.chooseSlot (11);
-        CHECK (chooser.getDescription() == "Replaces B4 \"" + rig.pm().programName (11) + "\"");
-        // ... and announced when it changes (once per change; not again for the same slot).
-        REQUIRE (announced.size() == 1);
-        CHECK (announced[0] == chooser.getDescription());
-        w.chooseSlot (11);
-        CHECK (announced.size() == 1);
-        REQUIRE (w.choosePlace (m::SavePlace::NewBank)); // no slot is replaced: the help text again
-        CHECK_FALSE (chooser.getDescription().startsWith ("Replaces"));
-        CHECK (chooser.getDescription().isNotEmpty());
-        CHECK (announced.size() == 1); // the help text is not announced
-        REQUIRE (w.choosePlace (m::SavePlace::YourBank)); // back: what B4 replaces is told again
-        REQUIRE (announced.size() == 2);
-        CHECK (announced[1] == "Replaces B4 \"" + rig.pm().programName (11) + "\"");
-        // Not the factory bank: the factory line is not shown.
-        for (auto* c : w.getChildren())
-            CHECK_FALSE ((c->getTitle() == m::kFactoryLine && c->isVisible()));
-        w.cancel();
-    }
-    rig.pm().setBank ({}, juce::File());
     rig.set ("lower.vcf.cutoff", 0.45f);
-    {
-        auto& w = rig.openWindow();
-        juce::Component* note = nullptr;
+    const auto requireText = [] (ui::SaveWindow& w, const juce::String& text) {
+        juce::Component* found = nullptr;
         for (auto* c : w.getChildren())
-            if (c->getTitle() == m::kFactoryLine)
-                note = c;
-        REQUIRE (note != nullptr);
-        CHECK (note->isVisible());
-        const auto handler = note->createAccessibilityHandler();
+            if (c->isVisible() && c->getTitle() == text)
+                found = c;
+        INFO (text);
+        REQUIRE (found != nullptr);
+        const auto handler = found->createAccessibilityHandler();
         REQUIRE (handler != nullptr);
         CHECK (handler->getRole() == juce::AccessibilityRole::staticText);
-
-        // The part switch: a group of two radio buttons named by the parts; the checked one follows the choice.
-        w.chooseWhat (m::SaveWhat::Tone);
-        auto& partSwitch = w.getPartSwitch();
-        const auto group = partSwitch.createAccessibilityHandler();
-        REQUIRE (group != nullptr);
-        CHECK (group->getRole() == juce::AccessibilityRole::group);
-        REQUIRE (partSwitch.getNumChildComponents() == 2);
-        const auto radio = [&] (int i) { return partSwitch.getChildComponent (i)->createAccessibilityHandler(); };
-        CHECK (partSwitch.getChildComponent (0)->getTitle() == "Lower");
-        CHECK (partSwitch.getChildComponent (1)->getTitle() == "Upper");
-        for (int i = 0; i < 2; ++i)
-        {
-            const auto h = radio (i);
-            REQUIRE (h != nullptr);
-            CHECK (h->getRole() == juce::AccessibilityRole::radioButton);
-        }
-        CHECK (radio (0)->getCurrentState().isChecked());
-        CHECK_FALSE (radio (1)->getCurrentState().isChecked());
-        w.choosePart (1);
-        CHECK_FALSE (radio (0)->getCurrentState().isChecked());
-        CHECK (radio (1)->getCurrentState().isChecked());
-        // Pressing a segment for a screen reader chooses the part.
-        radio (0)->getActions().invoke (juce::AccessibilityActionType::press);
-        CHECK (w.part() == 0);
+    };
+    const auto windowFor = [&rig] (m::SaveAsk ask) -> ui::SaveWindow& {
+        rig.bar().getActions().reopenSaveWindow (vs::tsupport::saveChoicesFor (ask, rig.pm()));
+        auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        return *w;
+    };
+    {
+        auto& w = windowFor (m::SaveAsk::NewProgram);
+        requireText (w, "Goes into User A1, the first free slot.");
+        requireText (w, m::kFactoryStays);
         w.cancel();
     }
+    {
+        auto& w = windowFor (m::SaveAsk::Full);
+        requireText (w, "User is full (64 programs). Choose one to replace:");
+        CHECK (w.getProgramList().getTitle() == "Program to replace");
+        w.chooseProgram (11);
+        CHECK (w.getProgramList().getText() == "B4  Old Pad");
+        w.cancel();
+    }
+    {
+        auto& w = windowFor (m::SaveAsk::Unreadable);
+        requireText (w, m::kUserUnreadable);
+        requireText (w, "User.vsbank: not a bank file.");
+        w.cancel();
+    }
+    // Not a factory program: no line about it.
+    rig.makeUserBank();
+    auto& w = rig.openWindow();
+    for (auto* c : w.getChildren())
+        CHECK_FALSE ((c->getTitle() == m::kFactoryStays && c->isVisible()));
+    w.cancel();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1226,14 +1208,13 @@ TEST_CASE ("Texts: names in sentences are in double quotes; the extra texts of t
     CHECK (m::kBankFileChanged == std::string ("The bank file changed; nothing was saved."));
     CHECK (m::kProgramChanged == std::string ("The program changed; nothing was saved."));
     CHECK (m::slotMenuHeader ("Copper Fanfare") == "Save \"Copper Fanfare\" into which slot? It replaces the program named.");
-    CHECK (m::yourBankNote ("My Bank", "mine.vsbank") == "Your bank \"My Bank\" (mine.vsbank). Save writes into it.");
-    CHECK (m::yourBankNote ("My Bank", "") == "Your bank \"My Bank\" (outside the Banks folder). Save writes into it.");
+    CHECK (m::bankFileNote ("My Bank", "mine.vsbank") == "Bank file \"My Bank\" (mine.vsbank). Save stores its programs back into it.");
+    CHECK (m::bankFileNote ("My Bank", "") == "Bank file \"My Bank\" (outside the Banks folder). Save stores its programs back into it.");
     CHECK (m::savedIntoNewBank ("A", "A1", "B", "Banks folder", "Old")
-           == "Saved \"A\" into A1 of the new bank \"B\" (Banks folder). The grid now shows it; your bank \"Old\" is unchanged.");
-    CHECK (m::replacesText (m::SaveState { false, false, 0, "", "", { "A1" }, { "Glass Pad" } }, 0) == "Replaces A1 \"Glass Pad\"");
+           == "Saved \"A\" into A1 of the new bank \"B\" (Banks folder). The grid now shows it; \"Old\" is unchanged.");
     // A long bank name and a long file name are cut in the middle in the note (it has two lines of 324 px).
-    const auto note = m::yourBankNote ("A bank with a rather long name for the note", "A bank with a rather long name for the note.bsbank");
-    CHECK (note.size() < 100);
+    const auto note = m::bankFileNote ("A bank with a rather long name for the note", "A bank with a rather long name for the note.bsbank");
+    CHECK (note.size() < 130);
     CHECK (note.find ("...") != std::string::npos);
     CHECK (note.find (".bsbank") != std::string::npos);
 }
@@ -1250,10 +1231,10 @@ TEST_CASE ("Browser: its own confirmation reaches the frame's help line through 
     REQUIRE (rig.pm().selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.42f);
     const auto name = rig.pm().currentName();
-    rig.page().getSaveButton().onClick(); // in place into your bank
+    rig.page().getSaveButton().onClick(); // in place
     auto& frame = rig.frame();
     CHECK (frame.isShowingMessage());
-    CHECK (frame.getHelpLine().getText() == "Saved \"" + name + "\" into A4 of your bank \"My Bank\".");
+    CHECK (frame.getHelpLine().getText() == "Saved \"" + name + "\" into A4 of \"My Bank\".");
     CHECK (frame.messageMilliseconds() == 8000);
     CHECK (frame.getHelpLine().getLabel() == "SAVED");
     // The message timer runs and ends the message when its time is up (its own callback, run here).
@@ -1293,7 +1274,7 @@ TEST_CASE ("Defaults: an error with no handler installed opens an alert window; 
 // The Current program line while the session's bank is pending
 // -------------------------------------------------------------------------------------------------
 
-TEST_CASE ("Current program line: a session's bank that is still pending reads as the user's bank (the line of a linked program)", "[ui][save][browser][pending]")
+TEST_CASE ("Current program line: a session's bank that is still pending reads as that bank (the line of a linked program)", "[ui][save][browser][pending]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
@@ -1305,14 +1286,14 @@ TEST_CASE ("Current program line: a session's bank that is still pending reads a
     rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize()));
     REQUIRE (pm.bankStatus() == presets::BankStatus::Pending);
     rig.tick();
-    CHECK (rig.page().currentLineText() == "Current program: A6 \"" + pm.currentName() + "\", your bank \"Mine\".");
+    CHECK (rig.page().currentLineText() == "Current program: A6 \"" + pm.currentName() + "\" of \"Mine\".");
     CHECK (rig.page().bankButtonText() == "Mine (loading)");
     // Found: the same line, now a loaded bank.
     for (int i = 0; i < 5 && pm.bankStatus() == presets::BankStatus::Pending; ++i)
         pm.pollRequests();
     rig.tick();
     CHECK (pm.bankStatus() == presets::BankStatus::User);
-    CHECK (rig.page().currentLineText() == "Current program: A6 \"" + pm.currentName() + "\", your bank \"Mine\".");
+    CHECK (rig.page().currentLineText() == "Current program: A6 \"" + pm.currentName() + "\" of \"Mine\".");
 }
 
 TEST_CASE ("R25: Discard answered after a host restored another program on its own thread (no change message yet) discards nothing", "[ui][save][discard][epoch]")
@@ -1380,12 +1361,11 @@ TEST_CASE ("Message labels: SAVED only before a confirmation, NOT SAVED before t
         CHECK (line.getText() == m::kProgramChanged);
         CHECK (line.getLabel() == "NOT SAVED");
     }
-    SECTION ("the bank changed while the window was open: NOT SAVED, in the help row (not an error window)")
+    SECTION ("another bank was shown while the More... menu was open: NOT SAVED, in the help row (not an error window)")
     {
-        rig.set ("lower.vcf.cutoff", 0.3f);
-        auto& w = rig.openWindow();
-        REQUIRE (pm.renameProgram (20, "Elsewhere").isEmpty());
-        w.commit();
+        const auto named = pm.bankFile();
+        pm.setBank ({}, juce::File());
+        actions.handleMoreChoice (presets::PresetActions::kSaveBank, named);
         CHECK (line.getText() == m::kBankChanged);
         CHECK (line.getLabel() == "NOT SAVED");
         CHECK (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0);
@@ -1457,12 +1437,12 @@ TEST_CASE ("R25 made exact: a restore between the window's check and the manager
         host.join();
     });
     auto& w = rig.openWindow();
-    w.chooseSlot (9);
     w.setNameText ("Typed Name");
     w.commit();
     pm.setBeforeCaptureHookForTest ({});
     REQUIRE (fired);
     CHECK (readText (file) == before);            // nothing written
+    CHECK_FALSE (pm.userBankFile().exists());
     CHECK (heard.errors.isEmpty());               // not an error: R25's message
     REQUIRE (heard.messages.size() == 1);
     CHECK (heard.messages[0] == m::kProgramChanged);
@@ -1470,7 +1450,7 @@ TEST_CASE ("R25 made exact: a restore between the window's check and the manager
     CHECK_FALSE (rig.frame().isDialogOpen());     // and no window for the restored program
 }
 
-TEST_CASE ("R25 made exact: a window opened again belongs to the program of the first one; a place no longer offered is never replaced silently", "[ui][save][errors][epoch]")
+TEST_CASE ("R25 made exact: a window opened again belongs to the program and the question of the first one", "[ui][save][errors][epoch]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
@@ -1484,10 +1464,9 @@ TEST_CASE ("R25 made exact: a window opened again belongs to the program of the 
     actions.saveAs (rig.bar().getSaveButton()); // the opener the window opens again at
     rig.frame().closeDialog();
     presets::PresetActions::SaveChoices choices;
-    choices.place = m::SavePlace::YourBank;
-    choices.slot = 6;
+    choices = vs::tsupport::saveChoicesFor (m::SaveAsk::OtherVersion, pm);
+    choices.replace = true;
     choices.name = "Typed";
-    choices.bankFile = file;
 
     SECTION ("the program was replaced: no window, R25's message")
     {
@@ -1509,81 +1488,29 @@ TEST_CASE ("R25 made exact: a window opened again belongs to the program of the 
         auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
         REQUIRE (w != nullptr);
         CHECK (w->openedForEpoch() == epoch);
-        CHECK (w->place() == m::SavePlace::YourBank);
-        CHECK (w->slot() == 6);
+        CHECK (w->ask() == m::SaveAsk::OtherVersion);
+        CHECK (w->question().slot == 10);
+        CHECK (w->replaces());
         CHECK (w->nameText() == "Typed");
-        CHECK_FALSE (w->noticeShown());
+        CHECK (w->targetText() == "User B3 holds \"Old Pad\" now."); // the program the question was about, not read again
         w->cancel();
     }
-    const auto checkNotice = [&] (const char* expected) {
+    SECTION ("the slot does not hold the program of the question: Replace writes nothing and asks about what is there")
+    {
+        choices.question.slot = 3;
+        choices.question.place = { "A4", false, "Mine" };
+        const auto before = readText (file);
+        actions.reopenSaveWindow (choices);
         auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
         REQUIRE (w != nullptr);
-        CHECK_FALSE (w->place().has_value()); // nothing chosen in its place
-        CHECK (w->noticeShown());
-        CHECK (w->noticeText() == juce::String (expected));
-        juce::Component* notice = nullptr;
-        for (auto* c : w->getChildren())
-            if (c->getTitle() == juce::String (expected))
-                notice = c;
-        REQUIRE (notice != nullptr);
-        CHECK (notice->isVisible());
-        CHECK (notice->createAccessibilityHandler()->getRole() == juce::AccessibilityRole::staticText);
-        CHECK (notice->getBottom() <= w->getWhereGroup().getY()); // above the places
-        CHECK (notice->getY() >= 184 + 18);                       // below the question
-        for (const auto p : { m::SavePlace::BankFile, m::SavePlace::NewBank, m::SavePlace::ProgramFile })
-        {
-            auto* radio = w->getPlaceButton (p);
-            REQUIRE (radio != nullptr);
-            CHECK_FALSE (radio->getToggleState());
-        }
-        CHECK_FALSE (w->getSaveButton().isEnabled());
-        const auto requests = heard.requests.size();
-        w->commit(); // nothing to save into yet
-        CHECK (rig.frame().isDialogOpen());
-        CHECK (heard.requests.size() == requests);
-        CHECK (w->nameText() == "Typed");
-        const int heightWithNotice = w->getHeight();
-        const int rowsWithNotice = w->getWhereGroup().getY();
-        REQUIRE (w->choosePlace (m::SavePlace::ProgramFile)); // the user chooses: now it saves
-        CHECK (w->getSaveButton().isEnabled());
-        // "Choose where to save" is answered: the notice goes, the rows move up and the window has its usual height.
-        CHECK_FALSE (w->noticeShown());
-        CHECK_FALSE (notice->isVisible());
-        CHECK (w->getHeight() < heightWithNotice);
-        CHECK (w->getWhereGroup().getY() < rowsWithNotice);
-        CHECK (w->getSaveButton().getBottom() < w->getHeight()); // the buttons stay inside
         w->commit();
-        CHECK (heard.requests.size() == requests + 1);
-    };
-    SECTION ("your bank is not shown now: the window says so above the places and chooses none")
-    {
-        pm.setBank ({}, juce::File());
-        choices.epoch = pm.programEpoch();
-        actions.reopenSaveWindow (choices);
-        checkNotice (m::kBankNotAvailable);
-    }
-    SECTION ("another bank of yours is shown now: not the bank the place was chosen in, and the notice says so")
-    {
-        rig.makeUserBank ("Other", "other.vsbank");
-        rig.set ("lower.vcf.cutoff", 0.3f);
-        choices.epoch = pm.programEpoch();
-        actions.reopenSaveWindow (choices);
-        checkNotice (m::kBankNotShown);
-    }
-    SECTION ("the usual height: the window opened again and the place chosen is as tall as a window opened afresh")
-    {
-        pm.setBank ({}, juce::File());
-        choices.epoch = pm.programEpoch();
-        auto& fresh = rig.openWindow();
-        const int usual = fresh.getHeight();
-        fresh.cancel();
-        actions.reopenSaveWindow (choices);
-        auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        CHECK (readText (file) == before);
+        CHECK (heard.errors.isEmpty());
+        CHECK_FALSE (heard.messages.joinIntoString (" ").contains ("Saved"));
+        w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
         REQUIRE (w != nullptr);
-        REQUIRE (w->noticeShown());
-        CHECK (w->getHeight() > usual);
-        REQUIRE (w->choosePlace (m::SavePlace::ProgramFile));
-        CHECK (w->getHeight() == usual);
+        CHECK_FALSE (w->replaces());
+        CHECK (w->nameText() == "Typed");
         w->cancel();
     }
 }
@@ -1612,18 +1539,27 @@ TEST_CASE ("R26 made exact: the editor measures a confirmation and shortens its 
 
     const auto ws = wide.toStdString();
     const auto folder = std::string (40, 'W') + " folder";
-    SECTION ("into another slot of your bank: three wide names fit as they are")
+    SECTION ("over another version in a bank file: three wide names fit as they are")
     {
         rig.set ("lower.vcf.cutoff", 0.3f);
-        auto& w = rig.openWindow();
-        w.chooseSlot (6);
-        w.commit();
+        {
+            PresetRig other;
+            REQUIRE (other.presets().loadBankFile (pm.bankFile()).isEmpty());
+            REQUIRE (other.presets().selectProgram (3));
+            other.set ("lower.vcf.cutoff", 0.8f);
+            REQUIRE (other.presets().storeInBank (3, wide).isEmpty());
+        }
+        actions.save (rig.bar().getSaveButton());
+        auto* w = dynamic_cast<ui::SaveWindow*> (frame.getDialog());
+        REQUIRE (w != nullptr);
+        w->chooseReplace (true);
+        w->commit();
         INFO (line.getText() << "\n  width " << width() << " px, row " << row() << " px");
         CHECK (line.getLabel() == "SAVED");
         CHECK (width() <= row());
-        CHECK (line.getText() == juce::String (m::savedIntoYourBank (ws, "A7", ws, ws).c_str())); // nothing shortened that fits
+        CHECK (line.getText() == juce::String (m::savedReplacing (ws, { "A4", false, ws }, ws).c_str())); // nothing shortened that fits
     }
-    SECTION ("a new bank outside Banks, made from your bank: four wide names and a wide folder")
+    SECTION ("a new bank outside Banks, made from a bank file: four wide names and a wide folder")
     {
         rig.set ("lower.vcf.cutoff", 0.3f);
         actions.saveIntoNewBank (wide);
@@ -1643,9 +1579,9 @@ TEST_CASE ("R26 made exact: the editor measures a confirmation and shortens its 
         INFO (line.getText() << "\n  width " << width() << " px, row " << row() << " px");
         CHECK (line.getLabel() == "SAVED");
         CHECK (width() <= row());
-        CHECK (line.getText().endsWith ("\" are not in the copy."));
+        CHECK (line.getText().endsWith ("\" are not in it."));
         CHECK (line.getText().contains ("..."));
-        const auto whole = m::savedBankCopy (ws, ws + ".vsbank", folder, ws);
+        const auto whole = m::savedBankFile (ws, 64, ws + ".vsbank", std::string (40, 'W'), ws);
         CHECK (ui::PreparedText::widthOf (juce::String (whole.c_str()), fonts.text) > row());
     }
     SECTION ("a narrower help row: the names at their shortest with the folder are too wide, so the folder is dropped")
@@ -1770,41 +1706,38 @@ TEST_CASE ("R26: shortening never splits a character: multi-byte names, accents 
     for (size_t limit = m::kMinShownName; limit <= m::kMaxShownName; ++limit)
         for (const auto* name : { &umlauts, &kanji, &emoji, &accented })
         {
-            CHECK (valid (m::savedIntoYourBank (*name, "A1", *name, *name, limit)));
-            CHECK (valid (m::savedBankCopy (*name, *name + ".vsbank", *name + " folder", *name, limit, true)));
+            CHECK (valid (m::savedReplacing (*name, { "A1", false, *name }, *name, limit)));
+            CHECK (valid (m::savedBankFile (*name, 64, *name + ".vsbank", *name, *name, limit, true)));
             CHECK (valid (m::savedIntoNewBank (*name, "A1", *name, *name + " folder", *name, limit, false)));
         }
 }
 
-TEST_CASE ("Save window: the row of your bank shortens a long bank name in the middle; its screen reader name keeps it whole", "[ui][save][window][layout]")
+TEST_CASE ("Save window: the choice of a bank file shortens a long bank name in the middle; its screen reader name keeps it whole", "[ui][save][window][layout]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
-    const juce::String longName ("A bank with a rather long name for the note");
-    rig.makeUserBank (longName, "long.vsbank");
-    REQUIRE (rig.pm().selectProgram (3));
-    rig.set ("lower.vcf.cutoff", 0.3f);
-    auto& w = rig.openWindow();
-    auto* radio = w.getPlaceButton (m::SavePlace::YourBank);
-    REQUIRE (radio != nullptr);
     auto* theme = dynamic_cast<ui::Theme*> (&rig.editor->getLookAndFeel());
     REQUIRE (theme != nullptr);
     const ui::PaintFonts fonts (*theme);
-    const auto stored = rig.pm().bankName(); // as the manager keeps it (names are capped)
-    INFO (radio->getButtonText() << " | " << stored);
-    CHECK (radio->getButtonText().startsWith ("Into your bank \"A ban"));
-    CHECK (radio->getButtonText().contains ("..."));
-    CHECK (radio->getButtonText().endsWith (stored.getLastCharacters (3) + "\""));
-    CHECK (ui::PreparedText::widthOf (radio->getButtonText(), fonts.textBold) <= static_cast<float> (radio->getWidth() - 26)); // the label's room
-    CHECK (radio->getTitle().contains ("\"" + stored + "\""));
-    // A short name stays whole.
-    w.cancel();
-    rig.makeUserBank ("Short", "short.vsbank");
-    REQUIRE (rig.pm().selectProgram (3));
-    rig.set ("lower.vcf.cutoff", 0.3f);
-    auto& w2 = rig.openWindow();
-    CHECK (w2.getPlaceButton (m::SavePlace::YourBank)->getButtonText() == "Into your bank \"Short\"");
-    w2.cancel();
+    const std::string longName ("A bank with a rather long name for the note");
+    for (const auto& name : { longName, std::string ("Short"), std::string (60, 'W') })
+    {
+        auto choices = vs::tsupport::saveChoicesFor (m::SaveAsk::OtherVersion, rig.pm());
+        choices.question.place = { "B3", false, name };
+        choices.question.held->meta.name = juce::String (std::string (60, 'W'));
+        rig.bar().getActions().reopenSaveWindow (choices);
+        auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        auto& radio = w->getReplaceButton();
+        INFO (radio.getButtonText() << " | " << w->targetText());
+        CHECK (radio.getButtonText() == juce::String (m::replaceTheOne ({ "B3", false, name }))); // it fits at 24 characters
+        CHECK (ui::PreparedText::widthOf (radio.getButtonText(), fonts.textBold) <= static_cast<float> (radio.getWidth() - 26)); // the label's room
+        CHECK (radio.getTitle() == "Replace the one in B3 of \"" + juce::String (name) + "\"");
+        // The question above it: shortened until it fits, to its end.
+        CHECK (ui::PreparedText::widthOf (w->targetText(), fonts.text) <= static_cast<float> (ui::SaveWindow::kWidth - 40));
+        CHECK (w->targetText().endsWith ("\" now."));
+        w->cancel();
+    }
 }
 
 TEST_CASE ("R25 against R29: a session restored while the file is written: the error says it was written, no window opens again, and nothing claims it was not saved", "[ui][save][errors][epoch]")
@@ -1829,13 +1762,12 @@ TEST_CASE ("R25 against R29: a session restored while the file is written: the e
         host.join();
     });
     auto& w = rig.openWindow();
-    w.chooseSlot (9);
     w.commit();
     pm.setAfterWriteHookForTest ({});
     REQUIRE (fired);
     REQUIRE (heard.errors.size() == 1);
     CHECK (presets::PresetManager::isRestoredMeanwhile (heard.errors[0]));
-    CHECK (std::abs (storedCutoff (file, 9) - 0.77f) < 0.01f); // it was written, with the sound it was saved for
+    CHECK (std::abs (storedCutoff (pm.userBankFile(), 0) - 0.77f) < 0.01f); // it was written, with the sound it was saved for
     CHECK_FALSE (rig.frame().isDialogOpen());
     CHECK_FALSE (heard.messages.contains (m::kProgramChanged)); // "nothing was saved" would not be true
 }
@@ -1859,7 +1791,6 @@ TEST_CASE ("Save in place reads its program first: a host restore during the cli
     rig.proc.getStateInformation (session);
     REQUIRE (pm.selectProgram (5));
     rig.set ("lower.vcf.cutoff", 0.77f);
-    REQUIRE (actions.savesInPlace());
     const auto before = readText (file);
     bool fired = false;
     const auto restoreOnce = [&] {
@@ -1892,7 +1823,7 @@ TEST_CASE ("Save in place reads its program first: a host restore during the cli
     CHECK (readText (file) == before);       // nothing written
 }
 
-TEST_CASE ("R25 made exact through the Save window: every file save names the program it expects; a restore right before the capture writes nothing", "[ui][save][stale][epoch]")
+TEST_CASE ("R25 made exact: every file save, also from the Save window, names the program it expects; a restore right before the capture writes nothing", "[ui][save][stale][epoch]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ReviewRig rig;
@@ -1910,17 +1841,16 @@ TEST_CASE ("R25 made exact through the Save window: every file save names the pr
     const auto mineBefore = readText (file);
     const auto otherBefore = readText (otherBank);
 
-    const auto place = GENERATE (m::SavePlace::ProgramFile, m::SavePlace::ToneFile, m::SavePlace::NewBank, m::SavePlace::BankFile);
+    using A = presets::PresetActions;
+    const int choice = GENERATE (A::kSaveProgram, A::kSaveTone, A::kIntoNewBank, A::kIntoBankFile);
     juce::File target;
-    switch (place)
-    {
-        case m::SavePlace::ProgramFile: target = rig.temp.dir.getChildFile ("Typed" + ext.programExtension); break;
-        case m::SavePlace::ToneFile: target = rig.temp.dir.getChildFile ("Typed" + ext.toneExtension); break;
-        case m::SavePlace::NewBank: target = rig.banks().getChildFile ("new" + ext.bankExtension); break;
-        case m::SavePlace::BankFile: target = otherBank; break;
-        case m::SavePlace::YourBank: break; // the test above (R25 made exact) covers it
-    }
-    INFO ("place " << static_cast<int> (place) << ", file " << target.getFullPathName());
+    if (choice == A::kSaveProgram)
+        target = rig.temp.dir.getChildFile ("Typed" + ext.programExtension);
+    else if (choice == A::kSaveTone)
+        target = rig.temp.dir.getChildFile ("Typed" + ext.toneExtension);
+    else
+        target = choice == A::kIntoNewBank ? rig.banks().getChildFile ("new" + ext.bankExtension) : otherBank;
+    INFO ("choice " << choice << ", file " << target.getFullPathName());
     heard.answer = target;
     bool fired = false;
     pm.setBeforeCaptureHookForTest ([&] {
@@ -1930,13 +1860,11 @@ TEST_CASE ("R25 made exact through the Save window: every file save names the pr
         std::thread host ([&] { rig.proc.setStateInformation (session.getData(), static_cast<int> (session.getSize())); });
         host.join();
     });
-    auto& w = rig.openWindow();
-    if (place == m::SavePlace::ToneFile)
-        w.chooseWhat (m::SaveWhat::Tone);
-    REQUIRE (w.choosePlace (place));
-    w.setNameText ("Typed");
-    w.commit(); // every check of the editor passes: nothing has changed yet
-    if (place == m::SavePlace::BankFile)
+    if (choice == A::kSaveProgram || choice == A::kSaveTone)
+        rig.openWindow().saveToFile (choice); // every check of the editor passes: nothing has changed yet
+    else
+        rig.bar().getActions().handleMoreChoice (choice);
+    if (choice == A::kIntoBankFile)
     {
         REQUIRE (heard.menus.size() == 1);
         heard.menus[0] (7 + 1); // slot A8 of the other bank
@@ -1948,7 +1876,7 @@ TEST_CASE ("R25 made exact through the Save window: every file save names the pr
     CHECK (heard.messages[0] == m::kProgramChanged);
     CHECK (heard.kinds[0] == m::MessageKind::NotSaved);
     CHECK_FALSE (rig.frame().isDialogOpen());
-    if (place == m::SavePlace::BankFile)
+    if (choice == A::kIntoBankFile)
         CHECK (readText (otherBank) == otherBefore);
     else
         CHECK_FALSE (target.existsAsFile()); // nothing written
@@ -1989,23 +1917,21 @@ TEST_CASE ("NOT SAVED stays its whole time: a hover does not end it, the hovered
         CHECK (line.getText() == "The warning.");
         CHECK (frame.messageMilliseconds() == 6000);
     }
-    SECTION ("NOT SAVED behind a confirmation: a hover ends the confirmation, not the NOT SAVED it shows next")
+    SECTION ("NOT SAVED behind a confirmation: each stays its time and is announced when it appears")
     {
         frame.showMessage ("Saved it.", 8000, m::MessageKind::Saved);
         frame.queueMessage (m::kBankChanged, 8000, m::MessageKind::NotSaved);
-        CHECK (announced.isEmpty()); // queued: not shown yet, not announced yet
+        CHECK (announced == juce::StringArray { "Saved it." }); // queued: not shown yet, not announced yet
         frame.hoverHelp (&rig.page().getSaveButton());
+        CHECK (line.getText() == "Saved it.");
+        messageTimeUp (frame);
         CHECK (line.getText() == m::kBankChanged);
         frame.hoverHelp (&rig.page().getInitButton());
         CHECK (line.getText() == m::kBankChanged);
-        REQUIRE (announced.size() == 1);
-        CHECK (announced[0] == "NOT SAVED: " + juce::String (m::kBankChanged));
+        CHECK (announced == juce::StringArray { "Saved it.", "NOT SAVED: " + juce::String (m::kBankChanged) });
     }
-    SECTION ("SAVED and NOTE are still ended by a hover and are not announced")
+    SECTION ("a NOTE is still ended by a hover and is not announced")
     {
-        frame.showMessage ("Saved it.", 8000, m::MessageKind::Saved);
-        frame.hoverHelp (&rig.page().getSaveButton());
-        CHECK_FALSE (line.isMessage());
         frame.showMessage ("A note.", 8000, m::MessageKind::Note);
         frame.hoverHelp (&rig.page().getInitButton());
         CHECK_FALSE (line.isMessage());
@@ -2015,7 +1941,6 @@ TEST_CASE ("NOT SAVED stays its whole time: a hover does not end it, the hovered
     {
         auto& actions = rig.bar().getActions();
         presets::PresetActions::SaveChoices choices;
-        choices.place = m::SavePlace::ProgramFile;
         choices.epoch = rig.pm().programEpoch();
         REQUIRE (rig.pm().selectProgram (4)); // the program changed: R25's message instead of a window
         actions.reopenSaveWindow (choices);

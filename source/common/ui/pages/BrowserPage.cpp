@@ -17,7 +17,7 @@ juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_st
 
 constexpr int kStripX = 12, kStripY = 8, kStripW = 1224, kStripH = 68;
 constexpr int kGridX = 12, kGridY = 88;
-constexpr int kPanelX = 888, kPanelY = 88, kPanelW = 348, kPanelH = 578;
+constexpr int kPanelX = 888, kPanelY = 88, kPanelW = 348, kPanelH = 578, kPanelGap = 10;
 constexpr int kLineY = kPanelY + kPanelH + 8, kLineH = 30; // the Current program line: under the grid, full width
 } // namespace
 
@@ -103,6 +103,7 @@ void ProgramGrid::setSlots (const std::vector<model::SlotInfo>& infos, const std
         c.name.set (utf8 (infos[i].name), nameFont, { r.getX() + 10.0f, r.getY() + 7.0f, r.getWidth() - 16.0f, 36.0f }, juce::Justification::topLeft, 2);
         c.position.set (i < positions.size() ? utf8 (positions[i]) : juce::String(), posFont,
                         { r.getX() + 10.0f, r.getBottom() - 20.0f, r.getWidth() - 16.0f, 14.0f }, juce::Justification::centredRight, 1);
+        c.empty = infos[i].empty;
         c.stripe = i < stripes.size() ? stripes[i] : colour (Tok::TextSecondary);
     }
     // Row letters and column numbers come from the position names ("A3": letter, then number).
@@ -229,9 +230,12 @@ void ProgramGrid::paint (juce::Graphics& g)
         const bool isSelected = slot == selectedSlot, isCurrent = slot == currentSlot;
         g.setColour ((isSelected ? colour (Tok::BgTrack) : colour (Tok::BgPanel)).withMultipliedAlpha (alpha));
         g.fillRoundedRectangle (r, metrics::kRadiusControl);
-        g.setColour (c.stripe.withMultipliedAlpha (alpha));
-        g.fillRoundedRectangle (r.withWidth (5.0f), 2.0f);
-        g.setColour (colour (Tok::TextPrimary).withMultipliedAlpha (alpha));
+        if (! c.empty)
+        {
+            g.setColour (c.stripe.withMultipliedAlpha (alpha));
+            g.fillRoundedRectangle (r.withWidth (5.0f), 2.0f);
+        }
+        g.setColour (colour (c.empty ? Tok::TextSecondary : Tok::TextPrimary).withMultipliedAlpha (alpha)); // an empty slot is dimmed
         c.name.draw (g);
         g.setColour (colour (Tok::TextSecondary).withMultipliedAlpha (alpha));
         c.position.draw (g);
@@ -562,6 +566,8 @@ public:
         g.setColour (colour (Tok::TextSecondary));
         g.setFont (fonts.text);
         drawFittedText (g, meta, r.removeFromTop (20.0f), juce::Justification::centredLeft);
+        if (category.isEmpty())
+            return; // an empty slot
         auto row = r.removeFromTop (22.0f);
         g.setColour (dot);
         g.fillEllipse (row.getX(), row.getCentreY() - 5.0f, 10.0f, 10.0f);
@@ -777,14 +783,14 @@ juce::Colour BrowserPage::categoryColour (int index)
     return vs::ui::categoryColour (index);
 }
 
-BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::function<int()> part)
+BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager)
     : ctx (c),
       presets (manager),
-      editedPart (std::move (part)),
       actions (manager),
       grid (c.theme),
       chips (c.theme),
-      panel (c.theme, "Program and bank", -1) // not "Selected program": Save, Init and the bank buttons below do not act on the selected cell
+      panel (c.theme, "Selected program", -1),
+      hearPanel (c.theme, "What you hear", -1) // the current program: Save and the rest do not act on the selected cell
 {
     setTitle ("Browser");
     setComponentID ("browser");
@@ -799,24 +805,25 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     addAndMakeVisible (bank);
     addAndMakeVisible (search);
     addAndMakeVisible (panel);
+    addAndMakeVisible (hearPanel);
     addAndMakeVisible (*currentLine);
     panel.addAndMakeVisible (*info);
     panel.addAndMakeVisible (*toneSwitch);
-    for (auto* l : { &takeLabel, &programsLabel, &scratchLabel, &toneFilesLabel, &banksLabel, &upperNote, &readOnlyNote })
+    for (auto* l : { &takeLabel, &upperNote, &scratchLabel, &bankNote })
     {
         l->setInterceptsMouseClicks (false, false);
         l->setColour (juce::Label::textColourId, colour (Tok::TextSecondary));
         l->setFont (c.theme.font (kTextSmall + 1.0f));
-        panel.addAndMakeVisible (*l);
+        (l == &takeLabel || l == &upperNote ? panel : hearPanel).addAndMakeVisible (*l);
     }
     takeLabel.setText ("Take only the sound of one part:", juce::dontSendNotification);
-    programsLabel.setText ("Save the program", juce::dontSendNotification);
     scratchLabel.setText ("Start from scratch", juce::dontSendNotification);
-    banksLabel.setText ("Banks (" + juce::String (presets.bankSize()) + " programs)", juce::dontSendNotification);
-    readOnlyNote.setMinimumHorizontalScale (1.0f);
-    readOnlyNote.setJustificationType (juce::Justification::topLeft);
-    for (auto* b : { &loadProgram, &toLower, &toUpper, &saveButton, &saveAs, &initButton, &saveTone, &loadToneFile, &importBank, &exportBank })
+    bankNote.setMinimumHorizontalScale (1.0f);
+    bankNote.setJustificationType (juce::Justification::topLeft);
+    for (auto* b : { &loadProgram, &toLower, &toUpper })
         panel.addAndMakeVisible (*b);
+    for (auto* b : { &saveButton, &saveAs, &moreButton, &initButton })
+        hearPanel.addAndMakeVisible (*b);
 
     search.setTextToShowWhenEmpty ("Search name...", colour (Tok::TextSecondary));
     search.setColour (juce::TextEditor::backgroundColourId, colour (Tok::BgWindow));
@@ -841,13 +848,10 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     loadProgram.onClick = [this] { loadSelected(); };
     toLower.onClick = [this] { loadToneInto (0); };
     toUpper.onClick = [this] { loadToneInto (1); };
-    saveButton.onClick = [this] { actions.save (saveButton); }; // in place into your bank, else the Save window (R11)
+    saveButton.onClick = [this] { actions.save (saveButton); }; // into its slot, else the Save window (R40)
     saveAs.onClick = [this] { actions.saveAs (saveAs); };
     initButton.onClick = [this] { actions.newBlankProgram(); };
-    saveTone.onClick = [this] { actions.saveToneFile (editedPart ? editedPart() : 0); };
-    loadToneFile.onClick = [this] { actions.loadToneFile (editedPart ? editedPart() : 0); };
-    importBank.onClick = [this] { actions.loadBankFile(); };
-    exportBank.onClick = [this] { actions.saveBankCopy(); };
+    moreButton.onClick = [this] { actions.showMoreMenu (moreButton); };
 
     setHelp (grid, "ui.program_cell", "Program", c.help);
     setHelp (chips, "ui.category", "Category", c.help);
@@ -858,24 +862,23 @@ BrowserPage::BrowserPage (UiContext& c, presets::PresetManager& manager, std::fu
     setHelp (toLower, "ui.load_tone_lower", "Load tone > Lower", c.help);
     setHelp (toUpper, "ui.load_tone_upper", "Load tone > Upper", c.help);
     setHelp (saveButton, "ui.save", "Save", c.help);
-    setHelp (saveAs, "ui.save_as", "Save as", c.help);
+    setHelp (saveAs, "ui.save_as", "Save as new", c.help);
+    setHelp (moreButton, "ui.more", "More", c.help);
     setHelp (initButton, "ui.init", "New blank program", c.help);
-    setHelp (importBank, "ui.import_bank", "Load bank file", c.help);
-    setHelp (exportBank, "ui.export_bank", "Save a copy", c.help);
-    setHelp (saveTone, "ui.save_tone", "Save tone file", c.help);
     setHelp (*currentLine, "ui.current_program", "Current program", c.help);
-    setHelp (loadToneFile, "ui.load_tone_file", "Load tone file", c.help);
     bank.setTitle ("Bank");
+    saveButton.setTitle ("Save"); // stays while the button reads "Saved"
     initButton.setTitle ("New blank program"); // the accessible name follows the label (R23)
 
-    // Keyboard order is the reading order: bank, search, chips, grid, the panel on the right (its own
+    // Keyboard order is the reading order: bank, search, chips, grid, the two panels on the right (their own
     // children follow by position). The page itself sits at the frame's page order.
     bank.setExplicitFocusOrder (1);
     search.setExplicitFocusOrder (2);
     chips.setExplicitFocusOrder (3);
     grid.setExplicitFocusOrder (4);
     panel.setExplicitFocusOrder (5);
-    currentLine->setExplicitFocusOrder (6); // read after the panel; static text, not a Tab stop
+    hearPanel.setExplicitFocusOrder (6);
+    currentLine->setExplicitFocusOrder (7); // read after the panels; static text, not a Tab stop
 
     selected = presets.isDetached() ? 0 : presets.linkedIndex(); // the current sound's slot, not a queued host request (R31)
     presets.changes().addChangeListener (this);
@@ -904,14 +907,24 @@ void BrowserPage::setSearch (const juce::String& text)
 
 juce::String BrowserPage::bankText() const
 {
+    if (userUnreadable())
+        return model::kUserUnreadableShort;
     switch (presets.bankStatus())
     {
-        case presets::BankStatus::Factory: return "Factory (cannot be changed)";
-        case presets::BankStatus::User: return "Your bank: " + presets.bankName();
+        case presets::BankStatus::Factory: return "Factory";
+        case presets::BankStatus::User: return presets.bankName();
         case presets::BankStatus::Pending: return presets.bankName() + " (loading)";
         case presets::BankStatus::Missing: return "bank not found: " + presets.bankName();
     }
     return {};
+}
+
+bool BrowserPage::userUnreadable() const
+{
+    if (presets.userBankState() != presets::UserBankState::Unreadable)
+        return false;
+    return presets.isUserBankShown() || (presets.bankStatus() == presets::BankStatus::Missing && presets.bankName() == presets::kUserBankName)
+           || (chosenUser.has_value() && chosenUser->epoch == presets.programEpoch() && chosenUser->generation == presets.bankGeneration());
 }
 
 void BrowserPage::refreshBank()
@@ -920,7 +933,8 @@ void BrowserPage::refreshBank()
     // The active category survives a refresh by name; if it is gone the chips show All.
     const auto wanted = activeCategory();
     seenGeneration = presets.bankGeneration();
-    infos = presets::slotInfos (presets);
+    shownUnreadable = userUnreadable();
+    infos = shownUnreadable ? std::vector<model::SlotInfo>() : presets::slotInfos (presets); // R45: no cells
     groups = model::categoryGroups (infos);
     std::vector<juce::Colour> stripes (infos.size());
     for (size_t g = 0; g < groups.size(); ++g)
@@ -948,7 +962,7 @@ void BrowserPage::refreshLit()
     const auto q = search.getText().toStdString();
     for (size_t i = 0; i < infos.size(); ++i)
     {
-        bool ok = model::matchesSearch (infos[i].name, infos[i].category, q);
+        bool ok = infos[i].empty ? search.getText().trim().isEmpty() : model::matchesSearch (infos[i].name, infos[i].category, q);
         if (ok && a > 0 && a <= static_cast<int> (groups.size()))
         {
             const auto& slots = groups[static_cast<size_t> (a - 1)].slots;
@@ -989,38 +1003,59 @@ void BrowserPage::refreshState()
     // The mark pairs the slot with the current program's modified flag: the slot of that program, never a host request still
     // queued (R31); it moves when the request is applied.
     grid.setState (selected, detached ? -1 : presets.linkedIndex(), presets.isModified());
-    const auto meta = presets.slotMeta (selected);
-    const auto group = model::groupOfSlot (groups, selected);
-    const auto categoryName = meta.category.trim().isEmpty() ? juce::String (model::kUncategorised) : meta.category.trim();
-    juce::String line = presets.positionName (selected);
-    if (meta.author.isNotEmpty())
-        line += "   by " + meta.author;
-    info->setProgram (meta.name, line, categoryName, categoryColour (group < 0 ? 0 : group));
-    grid.setSelectionDescription (presets.positionName (selected) + " " + meta.name);
+    const bool empty = isShownEmpty (selected), noProgram = shownUnreadable || empty;
+    const auto position = presets.positionName (selected);
+    if (shownUnreadable)
+    {
+        info->setProgram (model::kUserUnreadableShort, {}, {}, {});
+        grid.setSelectionDescription ("none: " + juce::String (model::kUserUnreadableShort));
+    }
+    else if (empty)
+    {
+        info->setProgram (model::kEmptySlot, position, {}, {});
+        grid.setSelectionDescription (position + ", empty");
+    }
+    else
+    {
+        const auto meta = presets.slotMeta (selected);
+        const auto group = model::groupOfSlot (groups, selected);
+        const auto categoryName = meta.category.trim().isEmpty() ? juce::String (model::kUncategorised) : meta.category.trim();
+        info->setProgram (meta.name, position + (meta.author.isNotEmpty() ? "   by " + meta.author : juce::String()), categoryName,
+                          categoryColour (group < 0 ? 0 : group));
+        grid.setSelectionDescription (position + " " + meta.name);
+    }
+    for (auto* b : { &loadProgram, &toLower, &toUpper })
+        b->setEnabled (! shownUnreadable);
 
     // The selected program's Upper tone is not heard when its key mode is Whole.
     bool heard = true;
-    if (keyModeIndex >= 0)
+    if (keyModeIndex >= 0 && ! noProgram)
     {
         const float v = presets.slotValue (selected, keyModeIndex);
         heard = std::isnan (v) || v >= 0.5f; // Whole is value 0; no value counts as heard
     }
     upperHeard = heard;
     upperNote.setText (heard ? juce::String() : juce::String ("Upper tone: not heard in this program (Whole mode)."), juce::dontSendNotification);
-    // The note under the panel says what the bank shown is and what Save does there.
+    // The note says what the bank shown is and what Save does there; for a User bank that cannot be read, why.
     const auto status = presets.bankStatus();
-    if (status == presets::BankStatus::User)
+    if (shownUnreadable)
+        bankNote.setText (presets.userBankError(), juce::dontSendNotification);
+    else if (presets.isUserBankShown())
+        bankNote.setText (model::kUserNote, juce::dontSendNotification);
+    else if (status == presets::BankStatus::User)
     {
         const auto file = presets.bankFile();
         const auto reference = file.getParentDirectory() == presets.getLocations().banks() ? file.getFileName() : juce::String(); // the file name, when it is in Banks/
-        readOnlyNote.setText (utf8 (model::yourBankNote (presets.bankName().toStdString(), reference.toStdString())), juce::dontSendNotification);
+        bankNote.setText (utf8 (model::bankFileNote (presets.bankName().toStdString(), reference.toStdString())), juce::dontSendNotification);
     }
     else
-        readOnlyNote.setText (model::kFactoryNote, juce::dontSendNotification);
+        bankNote.setText (model::kFactoryNote, juce::dontSendNotification);
 
     // The Current program line (R13): what is current and where it is kept.
     model::CurrentProgram now;
-    now.yourBank = status == presets::BankStatus::User || status == presets::BankStatus::Pending;
+    const bool inUserBank = status == presets::BankStatus::User || status == presets::BankStatus::Pending;
+    now.factory = ! inUserBank;
+    now.user = presets.isUserBankShown() || (status == presets::BankStatus::Pending && presets.bankName() == presets::kUserBankName);
     now.linked = ! detached;
     now.modified = presets.isModified();
     now.name = presets.currentName().toStdString();
@@ -1031,19 +1066,8 @@ void BrowserPage::refreshState()
     else if (now.linked || now.modified)
         programFileOrigin = false; // that program file's program is not the current one any more
     currentLine->setParts (model::currentProgramParts (now));
-    refreshToneHeading();
     if (extraLine != nullptr)
-        extraLine->setText (extraTextFor ? extraTextFor (selected) : juce::String());
-}
-
-void BrowserPage::refreshToneHeading()
-{
-    const int part = editedPart ? editedPart() : 0;
-    if (part == headingPart)
-        return;
-    headingPart = part;
-    const auto key = presets.getSchema().toneKey (juce::jlimit (0, juce::jmax (0, presets.getSchema().numTones() - 1), part));
-    toneFilesLabel.setText ("One part's sound (tone file): " + key.substring (0, 1).toUpperCase() + key.substring (1), juce::dontSendNotification);
+        extraLine->setText (extraTextFor && ! noProgram ? extraTextFor (selected) : juce::String());
 }
 
 juce::Component& BrowserPage::getCurrentLine() noexcept
@@ -1065,13 +1089,7 @@ void BrowserPage::noteProgramFile()
 
 bool BrowserPage::infosStale() const
 {
-    for (size_t s = 0; s < infos.size(); ++s)
-    {
-        const auto m = presets.slotMeta (static_cast<int> (s));
-        if (m.name.toStdString() != infos[s].name || m.category.toStdString() != infos[s].category)
-            return true;
-    }
-    return false;
+    return ! shownUnreadable && infos != presets::slotInfos (presets);
 }
 
 void BrowserPage::mirrorIdle (double)
@@ -1079,7 +1097,10 @@ void BrowserPage::mirrorIdle (double)
     // The cells are rebuilt only when the bank shown changed (its generation) or a slot's name or
     // category did (a rename of the current program does not change the generation).
     const bool changed = dirty.exchange (false, std::memory_order_relaxed);
-    if (presets.bankGeneration() != seenGeneration || infos.empty() || (changed && infosStale()))
+    const bool unreadable = userUnreadable();
+    if (! unreadable && presets.userBankState() != presets::UserBankState::Unreadable)
+        chosenUser.reset();
+    if (presets.bankGeneration() != seenGeneration || unreadable != shownUnreadable || (infos.empty() && ! unreadable) || (changed && infosStale()))
         refreshBank();
     const bool detached = presets.isDetached();
     const int current = presets.linkedIndex(); // the applied program (R31): the selection follows once a host request is applied
@@ -1088,6 +1109,7 @@ void BrowserPage::mirrorIdle (double)
     key.detached = detached;
     key.modified = presets.isModified();
     key.status = static_cast<int> (presets.bankStatus());
+    key.userBank = presets.userBankGeneration();
     const bool first = seenCurrent == -1;
     if (current != seenCurrent || key.detached != seenState.detached)
     {
@@ -1102,7 +1124,6 @@ void BrowserPage::mirrorIdle (double)
         bank.setButtonText (bankText());
         refreshState();
     }
-    refreshToneHeading(); // the edited part may have changed (the top bar's part switch)
 }
 
 void BrowserPage::selectSlot (int slot)
@@ -1114,8 +1135,30 @@ void BrowserPage::selectSlot (int slot)
     refreshState();
 }
 
+void BrowserPage::showStored()
+{
+    chosenUser.reset();
+    if (! presets.isDetached())
+        selected = presets.linkedIndex();
+    dirty.store (true, std::memory_order_relaxed);
+    mirrorIdle (0.0); // at once: the bank shown, its cells and the selection
+}
+
+void BrowserPage::showSaved (bool saved)
+{
+    saveButton.setButtonText (saved ? model::kSaved : "Save");
+}
+
+void BrowserPage::visibilityChanged()
+{
+    if (isVisible())
+        presets.refreshUserBank(); // R44: the page opens with what the files hold now
+}
+
 void BrowserPage::loadSelected()
 {
+    if (shownUnreadable)
+        return; // there are no cells
     presets.selectProgram (selected);
 }
 
@@ -1127,19 +1170,23 @@ void BrowserPage::setToneSource (int tone)
 
 void BrowserPage::loadToneInto (int part)
 {
+    if (shownUnreadable)
+        return;
     actions.report (presets.applyToneFromSlot (selected, source, part));
 }
 
 void BrowserPage::showBankMenu()
 {
+    presets.refreshUserBank(); // R44
     juce::PopupMenu menu;
     const auto status = presets.bankStatus();
-    menu.addItem (1, "Factory (cannot be changed)", true, status == presets::BankStatus::Factory);
-    if (status == presets::BankStatus::User)
-        menu.addItem (2, "Your bank: " + presets.bankName(), false, true);
+    const bool unreadable = userUnreadable(), userCannotBeRead = presets.userBankState() == presets::UserBankState::Unreadable;
+    menu.addItem (1, "Factory", true, status == presets::BankStatus::Factory && ! unreadable);
+    menu.addItem (2, userCannotBeRead ? model::kUserUnreadableShort : presets::kUserBankName, true, unreadable || presets.isUserBankShown());
+    if (status == presets::BankStatus::User && ! presets.isUserBankShown())
+        menu.addItem (5, presets.bankName(), unreadable, ! unreadable); // the way back from a User bank that cannot be read
     menu.addSeparator();
-    menu.addItem (3, "Load bank file...");
-    menu.addItem (4, "New bank file...");
+    menu.addItem (3, model::kOpenBankItem);
     actions.runMenu (std::move (menu), bank, [safe = juce::Component::SafePointer<BrowserPage> (this)] (int result) {
         if (safe != nullptr && result > 0)
             safe->chooseBank (result);
@@ -1148,19 +1195,35 @@ void BrowserPage::showBankMenu()
 
 void BrowserPage::chooseBank (int choice)
 {
-    if (choice == 1 && presets.bankStatus() != presets::BankStatus::Factory)
+    if (choice == 1)
     {
+        chosenUser.reset();
         // Show the factory bank; load its first program only when nothing would be lost (a modified sound is kept,
         // and then nothing waiting for the poll is dropped). One manager call drops before the switch (R32).
-        if (presets.isModified())
+        if (presets.bankStatus() == presets::BankStatus::Factory)
+            dirty.store (true, std::memory_order_relaxed); // shown already (User was chosen and cannot be read)
+        else if (presets.isModified())
             presets.setBank ({}, juce::File());
         else
             presets.showFactoryBankFirstProgram();
     }
+    else if (choice == 2)
+    {
+        if (presets.isUserBankShown())
+            return;
+        if (presets.showUser().isNotEmpty())
+            chosenUser = ChosenUser { presets.programEpoch(), presets.bankGeneration() }; // R45: shown as what it is
+        else
+            chosenUser.reset();
+        dirty.store (true, std::memory_order_relaxed);
+    }
     else if (choice == 3)
         actions.loadBankFile();
-    else if (choice == 4)
-        actions.saveIntoNewBank ({}); // the current program into A1 of a new bank of yours, which is then shown (R16)
+    else if (choice == 5)
+    {
+        chosenUser.reset(); // the bank file is still the bank shown: its cells again
+        dirty.store (true, std::memory_order_relaxed);
+    }
 }
 
 void BrowserPage::resized()
@@ -1169,61 +1232,44 @@ void BrowserPage::resized()
     bank.setBounds (kStripX + 12, kStripY + 18, 190, 32);
     search.setBounds (kStripX + 12 + 190 + 12, kStripY + 18, 220, 32);
     grid.setBounds (kGridX, kGridY, ProgramGrid::kWidth, ProgramGrid::kHeight);
-    panel.setBounds (kPanelX, kPanelY, kPanelW, kPanelH);
+    const bool extra = extraLine != nullptr; // an instrument's line: 46 px under the name
+    const int selectedH = metrics::kHeader + 16 + (extra ? 286 : 240);
+    panel.setBounds (kPanelX, kPanelY, kPanelW, selectedH);
+    hearPanel.setBounds (kPanelX, kPanelY + selectedH + kPanelGap, kPanelW, kPanelH - selectedH - kPanelGap);
 
-    const auto b = panel.body();
+    auto b = panel.body();
     const int x = b.getX(), w = b.getWidth(), half = (w - 12) / 2;
-    // With an instrument's extra line (46 px under the name) the gaps below close up so that it fits the panel.
-    const bool extra = extraLine != nullptr;
-    const int closeUp = extra ? 8 : 0;
-    // The panel's groups, top to bottom. `trim` closes up the four gaps between the groups when the panel's body
-    // is too short for all of them (R23 added the group "Start from scratch"); it returns the bottom of the note.
-    const auto layoutPanel = [&] (int trim) {
-        int y = b.getY();
-        info->setBounds (x, y, w, 74);
-        if (extra)
-        {
-            y += 78;
-            extraLine->setBounds (x, y, w, 46);
-            y += 50;
-        }
-        else
-            y += 82;
-        loadProgram.setBounds (x, y, w, 40);
-        y += 52 - closeUp;
-        takeLabel.setBounds (x, y, w, 18);
-        y += 20;
-        toneSwitch->setBounds (x, y, w, 30);
-        y += 32;
-        upperNote.setBounds (x, y, w, 16);
-        y += 20;
-        toLower.setBounds (x, y, half, 32);
-        toUpper.setBounds (x + half + 12, y, half, 32);
-        y += 48 - closeUp - trim;
-        programsLabel.setBounds (x, y, w, 18);
-        y += 20;
-        saveButton.setBounds (x, y, half, 32);
-        saveAs.setBounds (x + half + 12, y, half, 32);
-        y += 48 - closeUp - trim;
-        scratchLabel.setBounds (x, y, w, 18);
-        y += 20;
-        initButton.setBounds (x, y, half, 32);
-        y += 48 - closeUp - trim;
-        toneFilesLabel.setBounds (x, y, w, 18);
-        y += 20;
-        saveTone.setBounds (x, y, half, 32);
-        loadToneFile.setBounds (x + half + 12, y, half, 32);
-        y += 48 - closeUp - trim;
-        banksLabel.setBounds (x, y, w, 18);
-        y += 20;
-        importBank.setBounds (x, y, half, 32);
-        exportBank.setBounds (x + half + 12, y, half, 32);
-        y += extra ? 38 : 44;
-        readOnlyNote.setBounds (x, y, w, 32);
-        return readOnlyNote.getBottom();
-    };
-    if (const int overflow = layoutPanel (0) - b.getBottom(); overflow > 0)
-        layoutPanel ((overflow + 3) / 4);
+    int y = b.getY();
+    info->setBounds (x, y, w, 74);
+    y += extra ? 78 : 82;
+    if (extra)
+    {
+        extraLine->setBounds (x, y, w, 46);
+        y += 50;
+    }
+    loadProgram.setBounds (x, y, w, 40);
+    y += 50;
+    takeLabel.setBounds (x, y, w, 18);
+    y += 20;
+    toneSwitch->setBounds (x, y, w, 30);
+    y += 32;
+    upperNote.setBounds (x, y, w, 16);
+    y += 20;
+    toLower.setBounds (x, y, half, 32);
+    toUpper.setBounds (x + half + 12, y, half, 32);
+
+    b = hearPanel.body();
+    y = b.getY();
+    saveButton.setBounds (x, y, half, 32);
+    saveAs.setBounds (x + half + 12, y, half, 32);
+    y += 40;
+    moreButton.setBounds (x, y, w, 32);
+    y += 42;
+    scratchLabel.setBounds (x, y, w, 18);
+    y += 20;
+    initButton.setBounds (x, y, half, 32);
+    y += 38;
+    bankNote.setBounds (x, y, w, 32);
     currentLine->setBounds (kGridX, kLineY, kStripW, kLineH);
 }
 

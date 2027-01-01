@@ -114,6 +114,9 @@ target_sources(VintageSynthTests PRIVATE
     preset_unit/PresetR35ReviewTests.cpp
     preset_unit/PresetR36Tests.cpp
     preset_unit/PresetR36ReviewTests.cpp
+    preset_unit/PresetUserBankTests.cpp
+    preset_unit/PresetUserBankReviewTests.cpp
+    preset_unit/PresetUserBankReview2Tests.cpp
     preset_unit/Release0100FixtureTests.cpp)
 target_compile_definitions(VintageSynthTests PRIVATE VS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
@@ -138,6 +141,8 @@ target_sources(VintageSynthTests PRIVATE
     ui/BrowserModelTests.cpp
     ui/BrowserPageTests.cpp
     ui/SaveFlowTests.cpp
+    ui/UserBankTests.cpp
+    ui/UserBankReviewTests.cpp
     ui/SaveFlowReviewTests.cpp
     ui/SaveFlowReview2Tests.cpp
     ui/SaveFlowReview3Tests.cpp

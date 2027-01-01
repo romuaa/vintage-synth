@@ -181,7 +181,7 @@ TEST_CASE ("Review 2, R25: a program file, a bank file and a MIDI program change
         REQUIRE (rig.frame().isDialogOpen());
         w.commit();
         CHECK (said.errors.isEmpty());
-        CHECK (near (cutoffInSlot (mine, 5), 0.66f));
+        CHECK (near (cutoffInSlot (pm.userBankFile(), 0), 0.66f));
     }
 }
 
@@ -192,13 +192,15 @@ TEST_CASE ("Review 2, R25 in state (d): the window reopened after a failed save 
     Said said;
     said.install (rig.bar().getActions());
     auto& pm = rig.pm();
-    const auto file = rig.makeUserBank ("Mine", "mine.vsbank");
+    int first = -1; // User exists, so that it can be read-only
+    REQUIRE (pm.storeInUser (first, "First").isEmpty());
+    const auto file = pm.userBankFile();
+    rig.makeUserBank ("Mine", "mine.vsbank");
     REQUIRE (pm.selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.2f);
     vs::tsupport::ReadOnlyFileScope readOnly (file);
     REQUIRE (readOnly.stopsWrites());
     auto& w = rig.openWindow();
-    w.chooseSlot (9);
     w.setNameText ("Typed Name");
     w.commit();
     readOnly.release();
@@ -214,7 +216,7 @@ TEST_CASE ("Review 2, R25 in state (d): the window reopened after a failed save 
     rig.tick();
     CHECK_FALSE (rig.frame().isDialogOpen());
     CHECK (said.messages.contains (m::kProgramChanged));
-    CHECK_FALSE (near (cutoffInSlot (file, 9), 0.2f, 1.0e-4f));
+    CHECK (pm.firstEmptySlot() == 1); // User holds "First" only
 }
 
 TEST_CASE ("Review 2, R25 against R29: a session restored while the file is written does not reopen the window for the new program", "[ui][save][stale]")
@@ -228,6 +230,7 @@ TEST_CASE ("Review 2, R25 against R29: a session restored while the file is writ
     said.install (rig.bar().getActions());
     auto& pm = rig.pm();
     const auto file = rig.makeUserBank ("Mine", "mine.vsbank");
+    const auto before = readText (file);
     REQUIRE (pm.selectProgram (2));
     rig.set ("lower.vcf.cutoff", 0.11f); // the session's sound
     juce::MemoryBlock session;
@@ -244,37 +247,14 @@ TEST_CASE ("Review 2, R25 against R29: a session restored while the file is writ
         host.join();
     });
     auto& w = rig.openWindow();
-    w.chooseSlot (9);
     w.setNameText ("Typed Name");
     w.commit();
     pm.setAfterWriteHookForTest ({});
     REQUIRE (fired);
     CHECK (said.errors.size() == 1);
-    CHECK (near (cutoffInSlot (file, 9), 0.77f)); // the file holds the sound of the old program, as the error says
-    auto* again = rig.window();
-    CHECK (again == nullptr); // the program the window was opened for is gone
-    if (again != nullptr)
-    {
-        INFO ("reopened: place " << (again->place().has_value() ? static_cast<int> (*again->place()) : -1) << ", slot " << again->slot() << ", name "
-                                  << again->nameText());
-        // What the user then gets by pressing Save in the reopened window.
-        for (int i = 0; i < 5 && pm.bankStatus() == presets::BankStatus::Pending; ++i)
-            pm.pollRequests();
-        rig.tick();
-        if ((again = rig.window()) != nullptr)
-        {
-            // The slot of the window was not kept when "your bank" is not offered (place 1 = BankFile, 2 = NewBank).
-            CHECK (again->place() == m::SavePlace::YourBank);
-            const auto reopenedTarget = rig.banks().getChildFile ("Reopened.vsbank");
-            said.answer = reopenedTarget;
-            again->commit();
-            bool restoredSoundUnderOldName = near (cutoffInSlot (file, 9), 0.11f);
-            if (reopenedTarget.existsAsFile())
-                restoredSoundUnderOldName = restoredSoundUnderOldName || near (cutoffInSlot (reopenedTarget, 0), 0.11f);
-            INFO ("errors: " << said.errors.joinIntoString (" | ") << "\nmessages: " << said.messages.joinIntoString (" | "));
-            CHECK_FALSE (restoredSoundUnderOldName);
-        }
-    }
+    CHECK (near (cutoffInSlot (pm.userBankFile(), 0), 0.77f)); // the file holds the sound of the old program, as the error says
+    CHECK (readText (file) == before);
+    CHECK (rig.window() == nullptr); // the program the window was opened for is gone
 }
 
 TEST_CASE ("Review 2, R25 probe: a host restore between the actions' epoch check and the manager's capture", "[.race]")
@@ -396,6 +376,8 @@ TEST_CASE ("Review 2, R26: a newer save's confirmation is never followed by an o
     actions.saveIntoNewBank ("Third");
     REQUIRE (frame.queuedMessageCount() == 1);
     frame.hoverHelp (&rig.page().getSaveButton());
+    CHECK (line.getText().startsWith ("Saved \"Third\"")); // a confirmation stays its time
+    frame.getMessageTimer().timerCallback();
     CHECK (line.isMessage());
     CHECK (line.getText() == juce::String (m::kOutsideBanks));
     frame.hoverHelp (&rig.page().getInitButton());
@@ -463,18 +445,19 @@ TEST_CASE ("Review 2, R26: the whole sentence fits at 100 % with wide 24-charact
             std::string end; // the sentence's own end, never cut
         };
         const std::vector<Row> rows {
-            { "into your bank, in place", [&] (size_t l, bool) { return m::savedInPlace (name, "H8", name, l); }, " into H8 of your bank \"" },
-            { "into another slot", [&] (size_t l, bool) { return m::savedIntoYourBank (name, "H8", name, name, l); }, ". Current program: H8." },
+            { "a new program in User", [&] (size_t l, bool) { return m::savedIntoUser (name, "H8", true, l); }, " into User H8. The factory program is unchanged." },
+            { "in place in a bank file", [&] (size_t l, bool) { return m::savedInPlace (name, { "H8", false, name }, l); }, " into H8 of \"" },
+            { "replacing in a bank file", [&] (size_t l, bool) { return m::savedReplacing (name, { "H8", false, name }, name, l); }, ", replacing \"" },
             { "new bank outside Banks", [&] (size_t l, bool f) { return m::savedIntoNewBank (name, "H8", name, name + " folder", name, l, f); }, "\" is unchanged." },
             { "new bank from the factory bank", [&] (size_t l, bool f) { return m::savedIntoNewBank (name, "H8", name, "Banks folder", "", l, f); },
               "; the factory bank is unchanged." },
-            { "bank file of yours", [&] (size_t l, bool f) { return m::savedIntoBankFile (name, "H8", name, name + ".vsbank", l, f); }, "The grid now shows \"" },
-            { "program file elsewhere", [&] (size_t l, bool f) { return m::savedProgramFile (name, name + ".vsprog", name + " folder", l, f); },
-              ". Current program: that file, in no slot." },
+            { "into a bank file", [&] (size_t l, bool f) { return m::savedIntoBankFile (name, { "H8", false, name }, name + ".vsbank", l, f); }, "The grid now shows it." },
+            { "program file elsewhere", [&] (size_t l, bool f) { return m::savedProgramFile (name, name + ".vsprog", name, l, f); },
+              ".vsprog" },
             { "tone file elsewhere", [&] (size_t l, bool f) { return m::savedToneFile ("Upper", name + " Upper.vstone", name + " folder", l, f); },
               ". Nothing else changed." },
-            { "bank copy, changed, elsewhere", [&] (size_t l, bool f) { return m::savedBankCopy (name, name + ".vsbank", name + " folder", name, l, f); },
-              "\" are not in the copy." },
+            { "bank copy, changed, elsewhere", [&] (size_t l, bool f) { return m::savedBankFile (name, 64, name + ".vsbank", name, name, l, f); },
+              "\" are not in it." },
         };
         for (const auto& r : rows)
         {
@@ -595,12 +578,12 @@ TEST_CASE ("Review 2, R30: a program file stores the file's name, also from the 
     Said said;
     said.install (rig.bar().getActions());
     auto& pm = rig.pm();
+    pm.initialise(); // in no slot: the program takes the file's name (R6)
     rig.set ("lower.vcf.cutoff", 0.4f);
     auto& w = rig.openWindow();
-    REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
     w.setNameText ("Typed In Window");
     said.answer = pm.getLocations().programs().getChildFile ("Chosen In Dialog.vsprog");
-    w.commit();
+    w.saveToFile (presets::PresetActions::kSaveProgram);
     REQUIRE (said.answer.existsAsFile());
     PresetRig other;
     REQUIRE (other.presets().loadProgramFile (said.answer).isEmpty());

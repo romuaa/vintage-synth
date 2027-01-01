@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "BSideEditorRig.h"
+#include "../../support/ui/SaveWindowStates.h"
 #include "common/ui/SaveWindow.h"
 #include "bside/ui/PageList.h"
 #include "bside/ui/OscillatorsPage.h"
@@ -388,32 +389,36 @@ TEST_CASE ("B-Side UI shots: the save flow (Browser, Save window, confirmation) 
         write ("01_browser_factory_changed");
 
         bar.getActions().saveAs (bar.getSaveButton());
-        write ("02_save_window_factory");
+        write ("02_save_window_new_program");
         auto* window = dynamic_cast<vs::ui::SaveWindow*> (frame.getDialog());
         REQUIRE (window != nullptr);
-        window->chooseWhat (vs::ui::model::SaveWhat::Tone);
-        write ("03_save_window_one_tone");
-        window->cancel();
-
-        // "Into a new bank file...": the file is named in the dialog (answered here), then the Browser shows the new bank.
-        bar.getActions().setFileSource ([&temp] (const vs::presets::PresetActions::FileRequest& r, std::function<void (const juce::File&)> done) {
-            done (temp.getChildFile ("Banks").getChildFile (r.suggestedName + r.extension));
-        });
-        bar.getActions().saveAs (bar.getSaveButton());
-        window = dynamic_cast<vs::ui::SaveWindow*> (frame.getDialog());
-        REQUIRE (window != nullptr);
         window->commit();
-        write ("04_browser_after_new_bank");
+        write ("03_browser_after_save"); // User, A1 selected, SAVED in the help line
 
-        REQUIRE (pm.storeInBank (10, "Old Pad").isEmpty()); // a program to replace
-        REQUIRE (pm.selectProgram (5));
+        // Another version in the slot, User full, and User unreadable: real files, as another instance leaves them.
+        const auto user = pm.userBankFile();
+        const auto another = [&] { // the same file as it is after a store by another copy of the plugin
+            REQUIRE (user.replaceWithText (user.loadFileAsString().replace (pm.currentName(), "Glass Pad")));
+            REQUIRE (user.setLastModificationTime (juce::Time::getCurrentTime() + juce::RelativeTime::seconds (5)));
+        };
+        another();
         rig.set ("lower.tick.free_hz", 33.0f);
+        bar.getActions().save (bar.getSaveButton());
+        write ("04_save_window_other_version");
+        frame.closeDialog();
+
+        REQUIRE (pm.selectProgram (0));
+        for (int slot = 0; pm.firstEmptySlot() >= 0;)
+            REQUIRE (pm.storeInUser (slot, "Pad " + juce::String (pm.firstEmptySlot() + 1)).isEmpty());
         bar.getActions().saveAs (bar.getSaveButton());
-        window = dynamic_cast<vs::ui::SaveWindow*> (frame.getDialog());
-        REQUIRE (window != nullptr);
-        window->chooseSlot (10);
-        write ("05_save_window_user_bank_replaces");
-        window->cancel();
+        write ("05_save_window_user_full");
+        frame.closeDialog();
+
+        REQUIRE (user.replaceWithText ("{ \"format\": 2 }"));
+        bar.getActions().saveAs (bar.getSaveButton());
+        write ("06_save_window_user_unreadable");
+        frame.closeDialog();
+        write ("07_browser_user_unreadable");
     }
     temp.deleteRecursively();
 }

@@ -10,6 +10,7 @@
 #include "EditorWalk.h"
 #include "../preset_unit/PresetTestHelpers.h"
 
+#include "../support/ui/SaveWindowStates.h"
 #include "common/ui/ClickFocus.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/graphs/GraphView.h"
@@ -101,7 +102,7 @@ juce::String kindOf (juce::Component& c)
 bool usesSpaceItself (juce::Component& c)
 {
     const auto kind = kindOf (c);
-    for (const char* user : { "Toggle", "PowerSwitch", "LimitChip", "NameButton", "RadioButton", "ToneSourceSwitch", "ChipStrip", "NoteLine", "PageRail::Button", "StepTypeToggle::Button", "SaveWindow::PartSwitch" })
+    for (const char* user : { "Toggle", "PowerSwitch", "LimitChip", "NameButton", "RadioButton", "ToneSourceSwitch", "ChipStrip", "NoteLine", "PageRail::Button", "StepTypeToggle::Button" })
         if (kind == user)
             return true;
     return false;
@@ -137,10 +138,13 @@ struct SpaceRig : EditorRig
 
     ui::EditorFrame& frame() { return editor->getFrame(); }
 
-    ui::SaveWindow& openSaveWindow()
+    ui::SaveWindow& openSaveWindow (m::SaveAsk ask = m::SaveAsk::NewProgram)
     {
         auto& bar = editor->getBar();
-        bar.getActions().saveAs (bar.getSaveButton());
+        if (ask == m::SaveAsk::NewProgram)
+            bar.getActions().saveAs (bar.getSaveButton());
+        else
+            bar.getActions().reopenSaveWindow (vs::tsupport::saveChoicesFor (ask, proc.getPresets()));
         auto* w = dynamic_cast<ui::SaveWindow*> (frame().getDialog());
         REQUIRE (w != nullptr);
         return *w;
@@ -190,13 +194,12 @@ std::vector<State> allStates()
                            showPage (rig, 0, 0);
                            rig.frame().openOutputPopover();
                        } });
-    for (const auto what : { m::SaveWhat::Program, m::SaveWhat::Tone })
-        states.push_back ({ juce::String ("Save window, ") + (what == m::SaveWhat::Tone ? "one tone" : "program"),
-                            [leave, what] (SpaceRig& rig) {
-                                leave (rig);
-                                showPage (rig, kBrowserPage, 0);
-                                rig.openSaveWindow().chooseWhat (what);
-                            } });
+    for (const auto ask : vs::tsupport::kSaveAsks)
+        states.push_back ({ juce::String ("Save window, ") + vs::tsupport::nameOf (ask), [leave, ask] (SpaceRig& rig) {
+                               leave (rig);
+                               showPage (rig, kBrowserPage, 0);
+                               rig.openSaveWindow (ask);
+                           } });
     return states;
 }
 
@@ -245,14 +248,13 @@ struct FlushModals : juce::ModalComponentManager
 
 // ==== Text fields ================================================================================================================
 
-TEST_CASE ("Space bar: types a space in the Save window's name field, for a program and for a tone (T-28)", "[ui][space]")
+TEST_CASE ("Space bar: types a space in the Save window's name field, in every state that has it (T-28)", "[ui][space]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SpaceRig rig;
-    for (const auto what : { m::SaveWhat::Program, m::SaveWhat::Tone })
+    for (const auto ask : { m::SaveAsk::NewProgram, m::SaveAsk::OtherVersion, m::SaveAsk::Full })
     {
-        auto& w = rig.openSaveWindow();
-        w.chooseWhat (what);
+        auto& w = rig.openSaveWindow (ask);
         requireTypesSpace (w.getNameField());
         CHECK (rig.frame().isDialogOpen()); // the space pressed nothing
         rig.closeSaveWindow();
@@ -422,7 +424,7 @@ TEST_CASE ("Space bar: a control focused by Tab uses it if it is one of the butt
         }
     }
     // Every entry of the list is met by Tab somewhere, so the walk is not empty and the list has no dead entry.
-    const std::set<juce::String> expected { "ChipStrip", "LimitChip", "NameButton", "PageRail::Button", "PowerSwitch", "RadioButton", "SaveWindow::PartSwitch", "StepTypeToggle::Button", "Toggle", "ToneSourceSwitch" };
+    const std::set<juce::String> expected { "ChipStrip", "LimitChip", "NameButton", "PageRail::Button", "PowerSwitch", "RadioButton", "StepTypeToggle::Button", "Toggle", "ToneSourceSwitch" };
     CHECK (users == expected);
 }
 
@@ -724,20 +726,16 @@ TEST_CASE ("Space bar, JUCE's own focus: a click on a choice of the Save window 
     WindowRig rig;
     const auto stopsBefore = tabStops (*rig.editor).size();
     const auto clickChoice = [&rig] (ui::SaveWindow& w) {
-        juce::Component* tone = nullptr;
-        forEachVisible (w, [&tone] (juce::Component& c) {
-            if (classNameOf (c) == "RadioButton" && c.getTitle().startsWith (m::kToneChoice))
-                tone = &c;
-        });
-        REQUIRE (tone != nullptr);
-        rig.click (*tone);
+        REQUIRE (classNameOf (w.getReplaceButton()) == "RadioButton");
+        rig.click (w.getReplaceButton());
     };
-    auto& w = rig.openSaveWindow();
+    auto& w = rig.openSaveWindow (m::SaveAsk::OtherVersion);
+    REQUIRE_FALSE (w.replaces());
     clickChoice (w);
-    CHECK (w.what() == m::SaveWhat::Tone);
+    CHECK (w.replaces());
     CHECK (WindowRig::focused() == &w);
     CHECK_FALSE (rig.space());
-    CHECK (w.what() == m::SaveWhat::Tone);
+    CHECK (w.replaces());
     CHECK (rig.key (juce::KeyPress (juce::KeyPress::tabKey)));
     REQUIRE (WindowRig::focused() != nullptr);
     CHECK (w.isParentOf (WindowRig::focused()));
@@ -835,11 +833,9 @@ TEST_CASE ("Space bar, JUCE's own focus: the Save window opened again after a fa
     auto& actions = rig.editor->getBar().getActions();
     juce::StringArray errors;
     actions.setErrorHandler ([&errors] (const juce::String& e) { errors.add (e); });
-    const auto taken = rig.temp.dir.getChildFile ("Taken.vsprog");
-    REQUIRE (taken.createDirectory()); // the file cannot be written: a folder has its name
-    actions.setFileSource ([taken] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> chosen) { chosen (taken); });
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (rig.temp.dir.getChildFile ("Banks").replaceWithText ("a file")); // the bank cannot be written: its folder cannot be made
     auto& first = rig.openSaveWindow();
-    REQUIRE (first.choosePlace (m::SavePlace::ProgramFile));
     first.setNameText ("Taken");
     juce::Component* saveButton = nullptr;
     for (auto* c : first.getChildren())
@@ -994,7 +990,7 @@ TEST_CASE ("Space bar, JUCE's own focus: what has the focus in the Save window d
         auto& w = rig.saveWindow();
         INFO ("focused " << WindowRig::focusName());
         CHECK (WindowRig::focused() == tabStops (w).front());
-        CHECK (WindowRig::focused() == &w.getWhatButton (m::SaveWhat::Program));
+        CHECK (WindowRig::focused() == &w.getNameField());
     };
 
     SECTION ("the mouse")
@@ -1043,6 +1039,8 @@ TEST_CASE ("Space bar, JUCE's own focus: what has the focus in the Save window d
             rig.returnKeyOn (save, save.onClick);
             requireByKey();
             CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+            rig.saveWindow().getNameField().onEscapeKey(); // JUCE posts a field's Esc as a message; no message loop here
+            CHECK_FALSE (rig.frame().isDialogOpen());
         }
     }
     SECTION ("the Browser's button, and no input at all")
@@ -1069,9 +1067,8 @@ TEST_CASE ("Space bar, JUCE's own focus: the Save window opened again (R29) foll
     auto& actions = rig.editor->getBar().getActions();
     int errors = 0;
     actions.setErrorHandler ([&errors] (const juce::String&) { ++errors; });
-    const auto taken = rig.temp.dir.getChildFile ("Taken.vsprog");
-    REQUIRE (taken.createDirectory()); // the file cannot be written: a folder has its name
-    actions.setFileSource ([taken] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> chosen) { chosen (taken); });
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (rig.temp.dir.getChildFile ("Banks").replaceWithText ("a file")); // the bank cannot be written: its folder cannot be made
     for (const bool openedByKey : { false, true })
         for (const juce::String how : { "click", "Return in the name field", "Return on Save" })
         {
@@ -1081,7 +1078,6 @@ TEST_CASE ("Space bar, JUCE's own focus: the Save window opened again (R29) foll
             else
                 rig.click (save);
             auto& first = rig.saveWindow();
-            REQUIRE (first.choosePlace (m::SavePlace::ProgramFile));
             first.setNameText ("Taken");
             const int before = errors;
             if (how == "click")
@@ -1132,16 +1128,16 @@ TEST_CASE ("Space bar, JUCE's own focus: a click on an empty area ends the searc
         rig.clickAt (empty);
         CHECK (WindowRig::focused() == &button);
     }
-    SECTION ("the Save window: its part switch while it is disabled, and its background")
+    SECTION ("the Save window: its Replace button while it is disabled, and its background")
     {
-        auto& w = rig.openSaveWindow();
-        REQUIRE_FALSE (w.getPartSwitch().isEnabled());
+        auto& w = rig.openSaveWindow (m::SaveAsk::Full);
+        REQUIRE_FALSE (w.getSaveButton().isEnabled()); // nothing chosen yet
         rig.click (w.getNameField());
         rig.clickAt (rig.window->getLocalPoint (&w, juce::Point<int> (w.getWidth() / 2, 4))); // the title row
         CHECK (WindowRig::focused() == &w.getNameField());
-        rig.click (w.getPartSwitch());
+        rig.click (w.getSaveButton());
         CHECK (WindowRig::focused() == &w);
-        CHECK (w.part() == 0);
+        CHECK (rig.editor->getFrame().isDialogOpen()); // and it did nothing
     }
 }
 
@@ -1181,9 +1177,8 @@ TEST_CASE ("Space bar, JUCE's own focus: a failed save whose error window takes 
     WindowRig rig;
     auto& save = rig.editor->getBar().getSaveButton();
     auto& actions = rig.editor->getBar().getActions();
-    const auto taken = rig.temp.dir.getChildFile ("Taken.vsprog");
-    REQUIRE (taken.createDirectory()); // the file cannot be written: a folder has its name
-    actions.setFileSource ([taken] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> chosen) { chosen (taken); });
+    REQUIRE (rig.temp.dir.createDirectory());
+    REQUIRE (rig.temp.dir.getChildFile ("Banks").replaceWithText ("a file")); // the bank cannot be written: its folder cannot be made
     for (const bool lostBefore : { true, false }) // the plugin window hears of it before or after the Save window opens again
         for (const bool byKey : { false, true })
             for (const bool escape : { true, false })
@@ -1198,7 +1193,6 @@ TEST_CASE ("Space bar, JUCE's own focus: a failed save whose error window takes 
                 else
                     rig.click (save);
                 auto& first = rig.saveWindow();
-                REQUIRE (first.choosePlace (m::SavePlace::ProgramFile));
                 first.setNameText ("Taken");
                 if (byKey)
                     rig.returnKeyOn (first.getSaveButton(), first.getSaveButton().onClick);
@@ -1213,7 +1207,10 @@ TEST_CASE ("Space bar, JUCE's own focus: a failed save whose error window takes 
                     CHECK_FALSE (rig.space());
                 if (escape)
                 {
+                    const bool inField = WindowRig::focused() == &again.getNameField();
                     CHECK (rig.key (juce::KeyPress (juce::KeyPress::escapeKey)));
+                    if (inField) // JUCE posts a field's Esc as a message, and there is no message loop here
+                        again.getNameField().onEscapeKey();
                     CHECK_FALSE (rig.frame().isDialogOpen());
                 }
                 else
@@ -1270,9 +1267,10 @@ TEST_CASE ("Space bar, JUCE's own focus: the editor goes with the Save window op
                 CHECK (rig.key (esc));
                 rig.openSaveWindow();
             }
-            if (how == 4) // places made again, one of the old ones had the focus
+            if (how == 4) // another state, with a control of its own
             {
-                w.chooseWhat (m::SaveWhat::Tone);
+                rig.closeSaveWindow();
+                rig.openSaveWindow (m::SaveAsk::OtherVersion);
                 CHECK (rig.key (tab));
             }
         }
@@ -1312,19 +1310,56 @@ TEST_CASE ("Space bar, JUCE's own focus: Tab goes to the first and Shift+Tab to 
         }
 }
 
-// Open (nit): the slot chooser is disabled while another place is chosen. A click on it is offered to the first place, which
-// refuses it, so the name field goes on taking the typing; before T-28 that click ended it (as the disabled part switch does).
-TEST_CASE ("Space bar, JUCE's own focus: a click on the disabled slot chooser ends the typing in the name field (T-28 second review, open)", "[.t28-review2-open]")
+// What was an open point of T-28's second review (the slot chooser of the old window): a click on a disabled button of the
+// window ends the typing in the name field.
+TEST_CASE ("Space bar, JUCE's own focus: a click on the disabled Replace button (User is full) leaves the space bar to the host or the field (T-28)", "[ui][space]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     WindowRig rig;
-    REQUIRE (rig.proc.getPresets().createBankFile (rig.temp.dir.getChildFile ("Mine.vsbank"), "Mine", 0, "Program").isEmpty());
-    auto& w = rig.openSaveWindow();
-    REQUIRE (w.choosePlace (m::SavePlace::BankFile));
-    REQUIRE (w.getSlotChooser().isShowing());
-    REQUIRE_FALSE (w.getSlotChooser().isEnabled());
+    auto& w = rig.openSaveWindow (m::SaveAsk::Full);
+    REQUIRE_FALSE (w.getSaveButton().isEnabled());
     rig.click (w.getNameField());
     REQUIRE (WindowRig::focused() == &w.getNameField());
-    rig.clickAt (rig.pointOf (w.getSlotChooser()));
-    CHECK (WindowRig::focused() != &w.getNameField());
+    rig.clickAt (rig.pointOf (w.getSaveButton()));
+    CHECK (rig.frame().isDialogOpen());
+    CHECK (WindowRig::focused() == &w); // the typing in the field has ended
+    CHECK_FALSE (rig.space());
+}
+
+TEST_CASE ("Space bar, JUCE's own focus: the Save window: opened with a press Return saves from the window itself; opened with a key the name is selected, and typing replaces it (F-12)", "[ui][space][user-bank]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& save = rig.editor->getBar().getSaveButton();
+    auto& pm = rig.proc.getPresets();
+    const juce::KeyPress enter (juce::KeyPress::returnKey);
+    const auto window = [&rig] {
+        auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        return w;
+    };
+    rig.click (save);
+    auto* w = window();
+    REQUIRE (WindowRig::focused() == w);
+    CHECK_FALSE (rig.space()); // the host's
+    REQUIRE (rig.key (enter));
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK (pm.firstEmptySlot() == 1);
+
+    pm.showFactoryBankFirstProgram();
+    rig.tick();
+    save.grabKeyboardFocus();
+    REQUIRE (rig.key (enter));
+    save.onClick(); // JUCE posts a button's Return as a message, and there is no message loop here
+    w = window();
+    REQUIRE (WindowRig::focused() == &w->getNameField());
+    CHECK (w->getNameField().getText().isNotEmpty());
+    CHECK (w->getNameField().getHighlightedText() == w->getNameField().getText());
+    CHECK (rig.key (juce::KeyPress ('Q', juce::ModifierKeys(), 'Q')));
+    CHECK (w->nameText() == "Q");
+    CHECK (rig.space()); // a text field types it
+    w->getNameField().onReturnKey();
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK (pm.userSlotMeta (1).name == "Q");
+    CHECK (pm.firstEmptySlot() == 2);
 }

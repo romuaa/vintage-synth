@@ -147,9 +147,9 @@ void VintageEditor::buildPages()
     effectsPage = std::make_unique<EffectsPage> (ctx, editorState);
     frame.addPageComponent (static_cast<int> (VintagePage::Effects), -1, *effectsPage);
     registry.setContext (kVintagePageNames[static_cast<size_t> (VintagePage::Browser)], -1);
-    browser = std::make_unique<BrowserPage> (ctx, static_cast<VintageSynthProcessor&> (processor).getPresets(), [this] { return frame.getPart(); });
+    browser = std::make_unique<BrowserPage> (ctx, static_cast<VintageSynthProcessor&> (processor).getPresets());
     frame.addPageComponent (static_cast<int> (VintagePage::Browser), -1, *browser);
-    connectSaveFlow (frame, ctx, bar, *browser, [this] { return frame.getPart(); }); // Save window and confirmations (6b.6)
+    connectSaveFlow (frame, ctx, bar, *browser); // Save window and confirmations (6b.6)
     registry.setContext ("frame", -1);
 }
 

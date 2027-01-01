@@ -3,6 +3,7 @@
 // (the Save window, wording, confirmations) is not tested here.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "PresetTestHelpers.h"
 #include "../support/FactoryBankScript.h"
@@ -206,27 +207,55 @@ TEST_CASE ("R5: loading a program file unlinks the program, unmodified, in the f
     }
 }
 
-TEST_CASE ("R6: saving a program file unlinks the program, unmodified, under the file's name", "[presets][save-rules]")
+TEST_CASE ("R6: saving a program file changes nothing else for a program in a slot; one in no slot becomes the file's", "[presets][save-rules][user-bank]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
-    REQUIRE (pm.selectProgram (3));
-    const auto factoryName = pm.slotMeta (3).name;
-    rig.set ("lower.vcf.cutoff", 0.21f);
-    REQUIRE (pm.isModified());
-    REQUIRE (pm.saveProgramFile (rig.temp.dir.getChildFile ("Programs").getChildFile ("mine.vsprog"), "mine").isEmpty());
-    CHECK (pm.isDetached());
-    CHECK_FALSE (pm.isModified());
-    CHECK (pm.currentName() == "mine");
-    CHECK (pm.slotMeta (3).name == factoryName);
-    CHECK (pm.isFactoryBank()); // the bank it came from is unchanged
-    // The session records it as in no slot, under the file's name.
-    const auto info = pm.createSessionInfo();
-    CHECK (static_cast<int> (info.getProperty ("program")) == -1);
-    CHECK (info.getProperty ("name").toString() == "mine");
+    const auto target = rig.temp.dir.getChildFile ("Programs").getChildFile ("mine.vsprog");
+
+    SECTION ("in a slot, factory and user bank: slot, name and changed mark stay")
+    {
+        const bool inUserBank = GENERATE (false, true);
+        if (inUserBank)
+            makeShownUserBank (rig);
+        REQUIRE (pm.selectProgram (3));
+        const auto name = pm.currentName();
+        const bool changed = GENERATE (false, true);
+        if (changed)
+            rig.set ("lower.vcf.cutoff", 0.21f);
+        REQUIRE (pm.isModified() == changed);
+        const auto before = pm.createSessionInfo();
+        const auto generation = pm.bankGeneration();
+        REQUIRE (pm.saveProgramFile (target, "mine").isEmpty());
+        CHECK_FALSE (pm.isDetached());
+        CHECK (pm.linkedIndex() == 3);
+        CHECK (pm.currentName() == name);
+        CHECK (pm.isModified() == changed);
+        CHECK (pm.bankGeneration() == generation);
+        CHECK (pm.createSessionInfo().isEquivalentTo (before));
+        // The file holds the sound as it is, under the name given.
+        const auto sound = rig.raw();
+        PresetRig other;
+        REQUIRE (other.presets().loadProgramFile (target).isEmpty());
+        CHECK (other.presets().currentName() == "mine");
+        CHECK (other.differences (sound).isEmpty());
+    }
+    SECTION ("in no slot: unmodified, under the file's name")
+    {
+        pm.initialise();
+        rig.set ("lower.vcf.cutoff", 0.21f);
+        REQUIRE (pm.saveProgramFile (target, "mine").isEmpty());
+        CHECK (pm.isDetached());
+        CHECK_FALSE (pm.isModified());
+        CHECK (pm.currentName() == "mine");
+        CHECK (pm.isFactoryBank());
+        const auto info = pm.createSessionInfo();
+        CHECK (static_cast<int> (info.getProperty ("program")) == -1);
+        CHECK (info.getProperty ("name").toString() == "mine");
+    }
 }
 
-TEST_CASE ("R7: Init keeps its slot in a user bank and leaves the slot in the factory bank", "[presets][save-rules]")
+TEST_CASE ("R7: New blank program leaves its slot in every bank", "[presets][save-rules][user-bank]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -240,28 +269,45 @@ TEST_CASE ("R7: Init keeps its slot in a user bank and leaves the slot in the fa
         CHECK (pm.currentName() == "Init");
         CHECK (pm.slotMeta (12).name != "Init");
     }
-    SECTION ("user bank")
+    SECTION ("a bank file: Save no longer replaces the program it started from")
     {
-        makeShownUserBank (rig);
+        const auto file = makeShownUserBank (rig);
         REQUIRE (pm.selectProgram (12));
+        const auto bytes = readText (file);
         pm.initialise();
-        CHECK_FALSE (pm.isDetached());
-        CHECK (pm.currentIndex() == 12);
+        CHECK (pm.isDetached());
+        CHECK (pm.currentIndex() == 0);
         CHECK (pm.isModified());
         CHECK (pm.currentName() == "Init");
+        CHECK (pm.bankStatus() == BankStatus::User); // the bank shown stays
+        CHECK (pm.checkSaveInPlace().answer == PresetManager::SaveInPlace::Answer::NoSlot);
+        CHECK (readText (file) == bytes);
     }
-    SECTION ("a session's bank that is still pending counts as a user bank; a missing one has no slot")
+    SECTION ("User")
+    {
+        int slot = -1;
+        REQUIRE (pm.storeInUser (slot, "Mine").isEmpty());
+        pm.initialise();
+        CHECK (pm.isDetached());
+        CHECK (pm.isUserBankShown());
+        CHECK (pm.userSlotMeta (slot).name == "Mine");
+    }
+    SECTION ("a session's bank that is pending or missing")
     {
         makeShownUserBank (rig);
         REQUIRE (pm.selectProgram (12));
         juce::MemoryBlock state;
         rig.proc.getStateInformation (state);
         PresetRig pending;
+        pending.presets().setLocations ({ rig.temp.dir });
         pending.proc.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
         REQUIRE (pending.presets().bankStatus() == BankStatus::Pending);
         pending.presets().initialise();
-        CHECK_FALSE (pending.presets().isDetached());
-        CHECK (pending.presets().currentIndex() == 12);
+        CHECK (pending.presets().isDetached());
+        pending.presets().pollRequests(); // the bank is found; the blank program stays in no slot
+        CHECK (pending.presets().bankStatus() == BankStatus::User);
+        CHECK (pending.presets().isDetached());
+        CHECK (pending.presets().isModified());
 
         PresetRig missing;
         missing.proc.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
@@ -360,7 +406,11 @@ TEST_CASE ("R10: the changed mark follows the rule after each action", "[presets
     rig.set ("lower.vcf.cutoff", 0.9f);
     CHECK (pm.isModified());                          // no longer what its slot holds
     REQUIRE (pm.saveProgramFile (file, "x").isEmpty());
-    CHECK_FALSE (pm.isModified());                    // it is the file's program
+    CHECK (pm.isModified());                          // the file is a copy: the slot still holds another sound (R6)
+    pm.initialise();
+    rig.set ("lower.vcf.cutoff", 0.9f);
+    REQUIRE (pm.saveProgramFile (file, "x").isEmpty());
+    CHECK_FALSE (pm.isModified());                    // in no slot: it is the file's program
     rig.set ("lower.vcf.cutoff", 0.1f);
     CHECK (pm.isModified());                          // no longer what the file holds
     REQUIRE (pm.loadProgramFile (file).isEmpty());
@@ -778,7 +828,7 @@ TEST_CASE ("R31: a store in place while a host's program request is queued lands
 
 // Until B-10 the poll applied the request after Init ("the request still wins"); R32 makes Init the later action: the
 // request queued before it is dropped and the host is told Init's slot.
-TEST_CASE ("R31 R7 and R32: Init while a host's program request is queued keeps the slot of the current sound and drops the request", "[presets][save-rules][r31][r32]")
+TEST_CASE ("R31 R7 and R32: Init while a host's program request is queued is in no slot and drops the request", "[presets][save-rules][r31][r32]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -786,15 +836,14 @@ TEST_CASE ("R31 R7 and R32: Init while a host's program request is queued keeps 
     requestFromHostThread (rig, 7);
     REQUIRE (pm.currentIndex() == 7);
     pm.initialise();
-    CHECK (pm.linkedIndex() == 5); // Init's program is linked to the slot it replaced, not to the requested one
-    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.isDetached()); // neither in the slot it replaced (R7) nor in the requested one
     CHECK (pm.currentName() == "Init");
-    CHECK (pm.currentIndex() == 5); // the host is told Init's slot at once
+    CHECK (pm.currentIndex() == 0); // the host is told at once: in no slot is 0
     pm.pollRequests(); // nothing left to apply
-    CHECK (pm.linkedIndex() == 5);
+    CHECK (pm.isDetached());
     CHECK (pm.currentName() == "Init");
     CHECK (pm.isModified());
-    CHECK (rig.proc.getCurrentProgram() == 5);
+    CHECK (rig.proc.getCurrentProgram() == 0);
 }
 
 // ---- R32 (bug B-10): the later action wins ----
@@ -871,7 +920,8 @@ TEST_CASE ("R32: each action that replaces the program for the user drops a host
     SECTION ("New blank program")
     {
         pm.initialise();
-        slot = 5; // Init keeps the slot in a user bank (R7)
+        slot = 0; // in no slot (R7): the host is told 0
+        detached = true;
         name = "Init";
     }
     SECTION ("a program file")
@@ -1090,11 +1140,11 @@ TEST_CASE ("R32: New blank program answered discard drops the queued request", "
     CHECK (pm.currentIndex() == 9); // the question is open: nothing replaced, nothing dropped yet
     answers[0] (true);
     CHECK (pm.currentName() == "Init");
-    CHECK (pm.currentIndex() == 5);
+    CHECK (pm.currentIndex() == 0);
     pm.pollRequests();
     CHECK (pm.currentName() == "Init");
-    CHECK (pm.linkedIndex() == 5);
-    CHECK (rig.proc.getCurrentProgram() == 5);
+    CHECK (pm.isDetached());
+    CHECK (rig.proc.getCurrentProgram() == 0);
 }
 
 // ---- Independent review of B-10 (R32) ----
@@ -1428,7 +1478,8 @@ TEST_CASE ("R32: each action that replaces the program for the user drops a pend
     SECTION ("New blank program")
     {
         pm.initialise();
-        slot = 5;
+        slot = 0;
+        detached = true;
         name = "Init";
     }
     SECTION ("a program file")

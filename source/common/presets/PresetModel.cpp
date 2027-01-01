@@ -289,7 +289,7 @@ juce::String splitTableText (const Instrument& instrument, const juce::String& t
 Program makeInitProgram (const Schema& schema)
 {
     Program p;
-    p.meta.name = "Init";
+    p.meta.name = kInitName;
     p.values = schema.defaults();
     return p;
 }
@@ -324,5 +324,85 @@ void setTone (const Schema& schema, Program& program, int tone, const Tone& t)
     }
     for (int k = 0; k < schema.toneSize(); ++k)
         program.values[static_cast<size_t> (schema.toneParam (tone, k))] = t.values[static_cast<size_t> (k)];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Comparing programs
+// ---------------------------------------------------------------------------------------------
+bool sameParamValue (const Schema& schema, int i, double a, double b) noexcept
+{
+    const auto& s = schema.spec (i);
+    const double bound = std::ldexp (1.0, -16) * std::max (std::abs (static_cast<double> (s.lo)), std::abs (static_cast<double> (s.hi)));
+    return std::abs (a - b) <= bound;
+}
+
+bool sameTable (const Instrument& instrument, const std::vector<std::string>& a, const std::vector<std::string>& b)
+{
+    if (a == b)
+        return true;
+    const auto& canonicalise = instrument.canonicaliseTable;
+    if (! canonicalise || a.empty() || b.empty())
+        return false;
+    try
+    {
+        const auto ca = canonicalise (a), cb = canonicalise (b);
+        return ! ca.empty() && ca == cb;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+namespace
+{
+const std::vector<std::string>& tableOf (const Program& p, int tone)
+{
+    static const std::vector<std::string> none;
+    return static_cast<size_t> (tone) < p.data.size() ? p.data[static_cast<size_t> (tone)] : none;
+}
+
+bool sameStoredValues (const Schema& schema, const std::vector<float>& a, const std::vector<float>& b) noexcept
+{
+    const auto n = static_cast<size_t> (schema.numParams());
+    if (a.size() != n || b.size() != n)
+        return false;
+    for (int i = 0; i < schema.numParams(); ++i)
+        if (! schema.isExcluded (i) && ! sameParamValue (schema, i, static_cast<double> (a[static_cast<size_t> (i)]), static_cast<double> (b[static_cast<size_t> (i)])))
+            return false;
+    return true;
+}
+} // namespace
+
+bool sameProgramSound (const Schema& schema, const Program& a, const Program& b)
+{
+    if (! sameStoredValues (schema, a.values, b.values))
+        return false;
+    if (schema.instrument().hasTables())
+        for (int t = 0; t < schema.numTones(); ++t)
+            if (! sameTable (schema.instrument(), tableOf (a, t), tableOf (b, t)))
+                return false;
+    return true;
+}
+
+bool sameProgramVersion (const Schema& schema, const Program& a, const Program& b)
+{
+    return a.meta.name == b.meta.name && sameProgramSound (schema, a, b);
+}
+
+bool isEmptyProgram (const Schema& schema, const Program& program)
+{
+    if (program.meta.name != kInitName || program.meta.category.isNotEmpty() || program.meta.author.isNotEmpty())
+        return false;
+    for (const auto& table : program.data)
+        if (! table.empty())
+            return false;
+    if (program.values.size() != static_cast<size_t> (schema.numParams()))
+        return false;
+    for (int i = 0; i < schema.numParams(); ++i)
+        if (! schema.isExcluded (i)
+            && ! sameParamValue (schema, i, static_cast<double> (program.values[static_cast<size_t> (i)]), static_cast<double> (schema.spec (i).def)))
+            return false;
+    return true;
 }
 } // namespace vs::presets

@@ -277,14 +277,13 @@ TEST_CASE ("R35 review: other nested replacements win and leave their own name a
     REQUIRE (n >= 3);
     probe.at = n / 2;
 
-    SECTION ("New blank program: the slot of the sound linked when it ran (the outer apply had not linked yet)")
+    SECTION ("New blank program: in no slot, and the outer apply links nothing")
     {
         probe.during = [&pm] { pm.initialise(); };
         CHECK (pm.selectProgram (4));
         REQUIRE (probe.during == nullptr);
         CHECK (pm.currentName() == "Init");
-        CHECK_FALSE (pm.isDetached());
-        CHECK (pm.linkedIndex() == 2);
+        CHECK (pm.isDetached());
         CHECK (pm.isModified());
         CHECK (rig.differences (makeInitProgram (rig.schema()).values).isEmpty());
         CHECK (pm.getGate().holdDepth() == 0);

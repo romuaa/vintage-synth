@@ -215,8 +215,9 @@ TEST_CASE ("The modified flag", "[presets][manager]")
         t.join();
         CHECK (pm.isModified());
     }
-    SECTION ("saving the program clears it; loading a tone sets it")
+    SECTION ("saving a program in no slot clears it; loading a tone sets it")
     {
+        pm.initialise(); // in no slot: the file is where it is kept then (R6)
         rig.set ("lower.vcf.resonance", 0.9f);
         REQUIRE (pm.isModified());
         REQUIRE (pm.saveProgramFile (rig.temp / "p.vsprog").isEmpty());
@@ -229,7 +230,7 @@ TEST_CASE ("The modified flag", "[presets][manager]")
     }
 }
 
-TEST_CASE ("Initialise: every parameter at its default; the slot stays in a user bank and is left in the factory bank", "[presets][manager]")
+TEST_CASE ("Initialise: every parameter at its default, in no slot, in the factory and in a user bank", "[presets][manager]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -247,9 +248,9 @@ TEST_CASE ("Initialise: every parameter at its default; the slot stays in a user
     REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.temp / "u.vsbank", "U").isEmpty());
     pm.selectProgram (6);
     pm.initialise();
-    CHECK (pm.currentIndex() == 6); // a user bank keeps the slot: Save stores the blank program there
-    CHECK_FALSE (pm.isDetached());
-    CHECK (pm.isModified()); // not the program stored in slot A7
+    CHECK (pm.isDetached()); // R7 as changed by 6b.7: Save must not put the blank program over slot A7
+    CHECK (pm.isModified());
+    CHECK (pm.slotMeta (6).name != "Init");
     CHECK (rig.get ("master.volume") < -11.9f); // master volume untouched
 }
 
@@ -277,6 +278,7 @@ TEST_CASE ("Program files: save, change, load restores the sound exactly", "[pre
     PresetRig rig;
     auto& pm = rig.presets();
     const auto mine = randomProgram (rig.schema(), 21, "My Sound");
+    pm.initialise(); // in no slot, so the program becomes the file's (R6)
     rig.setAll (mine.values);
     const auto file = rig.temp / "mine.vsprog";
     REQUIRE (pm.saveProgramFile (file, "My Sound").isEmpty());
@@ -1789,25 +1791,26 @@ TEST_CASE ("Menu results after the bar is gone, or a dismissed menu, do nothing"
     juce::WeakReference<PresetActions> bar (&const_cast<PresetBar&> (ed->getBar()).getActions());
     REQUIRE (bar != nullptr);
     // Dismissed (0) while open: nothing.
-    // A bank file of yours that the slot menu of the Save window's "Into a bank file of yours..." names.
+    // A bank file of yours that the slot menu of "Save this program into a bank file..." names.
     const auto file = (rig.temp / "Banks").getChildFile ("menu.vsbank");
     REQUIRE (vs::tsupport::adoptAsUserBank (rig.presets(), file, "Menu").isEmpty());
     REQUIRE (rig.presets().loadBankFile (file).isEmpty());
     rig.presets().setBank ({}, juce::File());
     rig.presets().selectProgram (2);
     const auto fileBefore = file.loadFileAsString();
-    juce::StringArray names;
+    std::vector<vs::presets::Program> programs;
     for (int s = 0; s < rig.presets().bankSize(); ++s)
-        names.add (rig.presets().programName (s));
-    PresetActions::handleLoadMenuResult (bar, 0);
-    PresetActions::handleBankFileSlotResult (bar, file, 0, names, "X");
+        programs.push_back (rig.presets().slotProgram (s).value());
+    const auto shown = std::make_shared<const std::vector<vs::presets::Program>> (std::move (programs));
+    PresetActions::handleMoreMenuResult (bar, 0);
+    PresetActions::handleBankFileSlotResult (bar, file, 0, shown, "X");
     // The editor closes while a menu is open; JUCE then calls back with 0 (or anything): nothing.
     editor.reset();
     CHECK (bar == nullptr);
-    for (int choice : { 0, 1, 2, 3, 10, 11, 100, 105 })
+    for (int choice : { 0, 1, 2, 3, 4, 5, 6, 10, 11, 20, 21, 100, 105 })
     {
-        PresetActions::handleLoadMenuResult (bar, choice);
-        PresetActions::handleBankFileSlotResult (bar, file, choice, names, "X");
+        PresetActions::handleMoreMenuResult (bar, choice);
+        PresetActions::handleBankFileSlotResult (bar, file, choice, shown, "X");
     }
     CHECK (file.loadFileAsString() == fileBefore);
     CHECK (rig.presets().isFactoryBank());

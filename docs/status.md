@@ -49,6 +49,62 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   The Linux jobs were not run again: they passed on `b99091b`, and since then only that test
   helper and records changed. The commit after `9f9d267` changes records only. Next: the
   owner's merge word for pull request 88, then the release run on `main`.
+- **Pull request 88 is merged** (the owner's "merge 88 when green", 2027-01-01; merge commit
+  `6dbeaa1`; branch deleted). **Release run 53060494703 on `main` at `6dbeaa1` (`targets=all`,
+  `release=true`, the owner's "release run") made no draft:** every job passed (macOS universal, Windows ARM64, Linux x86_64 and ARM64,
+  both sanitizer shards, the seven distribution checks) except Windows x64, which was
+  cancelled at its 60-minute limit during clean-up after every step had succeeded (build 36
+  minutes with 0 % compiler-cache hits, smoke tests, the validation tool, slow tests 18
+  minutes); the bundle, pack, zip and draft jobs were skipped. T-33 (the Windows x64 job has
+  no margin with a cold compiler cache). A rerun of the failed job needs the owner's word. No
+  tag `v0.10.2` exists.
+- **F-12 (the user bank that always exists) is approved** (the owner's "all as recommended",
+  2027-01-01; `docs/decisions.md`). Contract: `docs/architecture.md` 6b.7. Steps 1 and 2 are
+  built on `design/f12-user-bank` (pull request 87) for 0.10.3, step 1 first (an implementer, an independent
+  review); step 3 follows after 0.10.3. The lines below are the state before the approval.
+  - **Step 1, manager half: built, reviewed, fixed** (2027-01-01; merged into the branch as
+    `5abbdd9`). An implementer (opus), the first independent review (opus: mergeable after
+    small fixes, **1 must, 3 should, 2 nit**; 36 mutations, 30 caught; no path found that
+    overwrites a bank that cannot be read), one fix round (opus; the contract amended for
+    the rename rule and "Replace"). It closes B-25 (two instances that show the same bank
+    file undo each other's stores). The fix round let a refused rename update the bank in
+    memory on a host's thread. **The second review (opus, that commit only): mergeable
+    after small fixes, 0 must, 2 should, 1 nit** (15 mutations, 14 caught; the thread
+    sanitizer reports nothing on the preset tests). Both shoulds are races of a host's
+    refused rename against the message thread, reproduced only with a forced interleaving,
+    neither able to overwrite a stored program: a program applied during the take-in keeps
+    no changed mark; the bank shown and the User bank in memory can diverge when User is
+    chosen while shown. Hidden tests `[.f12-review2-1]` and `[.f12-review2-2]`. By the rule
+    for timing-window bugs the owner is asked before any work (recommended: drop the
+    take-in on a host's thread, which removes both). **Not
+    run yet:** the orchestrator's full gate, a CI run; the fixtures written by release
+    0.10.2 are not made.
+  - **Step 1, editor half: built, merged into the branch as `150c8ab` (2027-01-01),
+    reviewed once and fixed (opus, `51e9b42`, merged as `bbdb1e4`: all of the must, the five
+    shoulds and four nits; the seven hidden tests run normally now; its gates: quick
+    preflight, both sanitizer steps, the slow tests). The second independent review (opus,
+    that commit only, branch `review/f12-editor-2`) is in flight.**
+    **The first independent review (opus; its tests merged as `28292d1`): mergeable after
+    small fixes, 1 must, 5 should, 5 nit** (34 mutations: 23 caught by the author's tests,
+    10 more by the reviewer's, 1 survivor; no path found that overwrites a program in User
+    without the user's word). The must: "Save this program into a bank file..." compares
+    names only, so a newer version with the same name, stored by another instance while
+    the slot menu is open, is replaced. The shoulds: the Save window's state when User
+    becomes unreadable before Save; no way back from an unreadable User in the bank
+    chooser; the top bar still names an unreadable User's programs; a store by another
+    instance cancels "Save "User" as a bank file..."; a refusal text names removed
+    controls. Seven hidden tests, `[.f12-editor-review-1]` to `-7`, each in both plugins.
+    **No editor code has run under a sanitizer in the review** (the macOS sanitizer step
+    skips editor tests; the Linux one was not run by the reviewer). An implementer
+    (opus): Save, the Save window with its four states, the More... menu, the Browser's
+    bank chooser and "(empty)" slots, in both plugins; 44 layout goldens changed (labels
+    and the Browser panel), no render golden. Its gates: quick preflight, both sanitizer
+    steps and the slow tests passed; not the full set. The orchestrator looked at four of
+    its 14 pictures (scratchpad, `f12/`). **Open from its report:** the refusal text of a
+    new bank file still names removed controls; "Save this program into a bank file..."
+    has no check of the version it replaces; the pictures in `docs/images/` and the save
+    wireframes are stale; the help texts `ui.bank` and `ui.more` describe step 2 (kept:
+    steps 1 and 2 are released together).
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
