@@ -152,12 +152,12 @@ public:
     int currentIndex() const noexcept;
     /** The slot the current sound is linked to: the applied program's slot, ignoring a queued host request
         (R31). For the save flow (Save in place, the Save window's "your bank" slot and its "will replace"
-        text), Init's slot, next and previous (R32) and the editor's displays of the current program (position,
+        text), next and previous (R32) and the editor's displays of the current program (position,
         the grid's mark), which pair it with currentName() and isModified(). Changes only when a program is applied, stored
         or restored, or when the sound leaves its slot (then 0). Meaningful only while ! isDetached(). One atomic load; any thread. */
     int linkedIndex() const noexcept { return index.load (std::memory_order_relaxed); }
-    /** True when the sound belongs to no slot of the bank shown (docs/architecture.md 6b.6): after loading or
-        saving a program file, after Init in the factory bank, after a changed sound was kept across a bank
+    /** True when the sound belongs to no slot of the bank shown (docs/architecture.md 6b.6): after loading a
+        program file, after Init in every bank (R7), after a changed sound was kept across a bank
         switch (setBank), for a session restored in the factory bank whose name is not that slot's, and when a
         session's bank was not found. Saved as program -1. */
     bool isDetached() const noexcept { return detached.load (std::memory_order_relaxed); }

@@ -1224,7 +1224,7 @@ juce::String PresetManager::saveProgramFile (const juce::File& file, const juce:
         current.name = sanitiseName (p.meta.name);
         modified.store (false, std::memory_order_relaxed);
     }
-    notifyHost(); // the host's current program changed (no slot now: program 0)
+    notifyHost(); // the program's name and state changed
     broadcaster.sendSynchronousChangeMessage();
     return {};
 }
