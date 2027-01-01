@@ -24,6 +24,7 @@
 namespace vs::presets
 {
 inline constexpr int kFormat = 1; // the file format version written and accepted
+inline constexpr const char* kInitName = "Init"; // the blank program's name (makeInitProgram)
 inline constexpr int kMaxNameChars = 40;
 inline constexpr int kMaxCategoryChars = 24;
 inline constexpr int kMaxAuthorChars = 40;
@@ -190,4 +191,21 @@ Bank makeInitBank (const Schema& schema);
 Tone toneOf (const Schema& schema, const Program& program, int tone);
 /** Replaces the tone's parameters in `program` (the metadata of the program is kept). */
 void setTone (const Schema& schema, Program& program, int tone, const Tone& t);
+
+// ---- Comparing programs (docs/ui/save-design.md R36, docs/ui/user-bank-design.md R39 and R41) ----
+/** Two plain values of parameter `i` are the same setting: they differ by no more than 2^-16 of the larger
+    magnitude of the parameter's range ends (a value that went through a host or another system's reader can be a few
+    last-digit steps away). */
+bool sameParamValue (const Schema& schema, int i, double a, double b) noexcept;
+/** True if the two tables are the same (identical lines, or the same canonical form). */
+bool sameTable (const Instrument& instrument, const std::vector<std::string>& a, const std::vector<std::string>& b);
+/** The same sound: every parameter a program stores (sameParamValue) and every tone's table (sameTable). Names,
+    category and author do not count, nor do parameters a program does not store. Parses tables: not under a lock that
+    a host's thread waits for. */
+bool sameProgramSound (const Schema& schema, const Program& a, const Program& b);
+/** The same version of a program (R41): the same sound under exactly the same name. */
+bool sameProgramVersion (const Schema& schema, const Program& a, const Program& b);
+/** R39: `program` is the blank program of an empty slot: named "Init", no category, no author, every parameter a
+    program stores at its default (sameParamValue) and no table. */
+bool isEmptyProgram (const Schema& schema, const Program& program);
 } // namespace vs::presets

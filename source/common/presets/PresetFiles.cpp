@@ -37,11 +37,78 @@ juce::File fileOf (const std::filesystem::path& p)
 }
 
 constexpr int kMaxLinkHops = 40; // a longer chain is taken for a loop
+
+/** Whether the name `file`, under which nothing could be opened, is really free: no link that leads nowhere, and no
+    placeholder (readPresetFileState). A folder that is there but cannot be listed may hide one: not free. */
+bool nothingStandsFor (const juce::File& file)
+{
+    if (isLinkFile (file))
+        return false;
+    std::error_code ec;
+    const auto folder = pathOf (file.getParentDirectory());
+    const auto status = std::filesystem::status (folder, ec);
+    if (status.type() == std::filesystem::file_type::not_found || (! ec && ! std::filesystem::is_directory (status)))
+        return true; // no folder, so no file
+    const auto name = pathOf (file).filename().native();
+    std::filesystem::path::string_type prefix;
+    prefix += static_cast<std::filesystem::path::value_type> ('.');
+    prefix += name;
+    prefix += static_cast<std::filesystem::path::value_type> ('.');
+    std::filesystem::directory_iterator it (folder, ec);
+    for (const std::filesystem::directory_iterator end; ! ec && it != end; it.increment (ec))
+        if (it->path().filename().native().rfind (prefix, 0) == 0)
+            return false;
+    return ! ec;
+}
+
+juce::String readFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out, bool& missing);
 } // namespace
 
 juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out)
 {
+    bool missing = false;
+    return readFile (file, maxBytes, followSymlinks, out, missing);
+}
+
+FileState readPresetFileState (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out, juce::String& message)
+{
+    bool missing = false;
+    message = readFile (file, maxBytes, followSymlinks, out, missing);
+    if (message.isEmpty())
+        return FileState::Ok;
+    return missing && nothingStandsFor (file) ? FileState::Absent : FileState::Unreadable;
+}
+
+FileStamp stampOf (const juce::File& file)
+{
+    FileStamp s;
+    s.known = true;
+    s.link = isLinkFile (file);
+    std::error_code ec;
+    const auto path = pathOf (file);
+    const auto status = std::filesystem::status (path, ec);
+    if (! std::filesystem::is_regular_file (status))
+        return s;
+    const auto size = std::filesystem::file_size (path, ec);
+    if (ec)
+        return s;
+    const auto time = std::filesystem::last_write_time (path, ec);
+    if (ec)
+        return s;
+    s.exists = true;
+    s.permissions = status.permissions();
+    s.size = size;
+    s.time = time;
+    return s;
+}
+
+namespace
+{
+/** The bounded read. `missing`: the system says there is no such name (a dangling link that is followed included). */
+juce::String readFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out, bool& missing)
+{
     out.clear();
+    missing = false;
     if (file == juce::File())
         return "No file was given.";
 
@@ -52,8 +119,13 @@ juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool follo
     std::error_code ec;
     const std::filesystem::path path (file.getFullPathName().toWideCharPointer());
     const auto linkStatus = std::filesystem::symlink_status (path, ec);
-    if (ec || ! std::filesystem::exists (linkStatus))
+    if (linkStatus.type() == std::filesystem::file_type::not_found)
+    {
+        missing = true;
         return errorFor (file, "The file does not exist");
+    }
+    if (ec || ! std::filesystem::exists (linkStatus))
+        return errorFor (file, "The file could not be opened");
     if (! followSymlinks && std::filesystem::is_symlink (linkStatus))
         return errorFor (file, "The file is a link: not read");
     const auto status = std::filesystem::status (path, ec);
@@ -90,8 +162,12 @@ juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool follo
         flags |= O_NOFOLLOW;
     const int fd = ::open (file.getFullPathName().toRawUTF8(), flags);
     if (fd < 0)
-        return errorFor (file, errno == ENOENT ? "The file does not exist"
-                                               : (errno == ELOOP ? "The file is a link: not read" : "The file could not be opened"));
+    {
+        const int why = errno;
+        missing = why == ENOENT || why == ENOTDIR;
+        return errorFor (file, why == ENOENT ? "The file does not exist"
+                                             : (why == ELOOP ? "The file is a link: not read" : "The file could not be opened"));
+    }
     struct Closer
     {
         int fd;
@@ -143,12 +219,21 @@ juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool follo
     out.resize (total);
     return {};
 }
+} // namespace
 
 bool isLinkFile (const juce::File& file)
 {
     // std::filesystem, not juce: on Windows juce calls every reparse point a link (cloud files too).
     std::error_code ec;
     return std::filesystem::is_symlink (std::filesystem::symlink_status (pathOf (file), ec));
+}
+
+bool isMarkedReadOnly (const juce::File& file)
+{
+    std::error_code ec;
+    const auto status = std::filesystem::status (pathOf (file), ec);
+    return ! ec && std::filesystem::exists (status) && status.permissions() != std::filesystem::perms::unknown
+           && (status.permissions() & std::filesystem::perms::owner_write) == std::filesystem::perms::none;
 }
 
 bool isSpecialFile (const juce::File& file)
@@ -284,7 +369,7 @@ juce::File resolveBankFile (const juce::File& banksFolder, const juce::String& n
     const auto f = banksFolder.getChildFile (name);
     if (f.getParentDirectory() != banksFolder || f.getFileName() != name)
         return {};
-    if (f.isSymbolicLink())
+    if (isLinkFile (f)) // not juce::File::isSymbolicLink: on Windows that is true for every reparse point (cloud files)
         return {};
     return f;
 }

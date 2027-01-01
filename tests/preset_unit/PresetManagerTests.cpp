@@ -215,8 +215,9 @@ TEST_CASE ("The modified flag", "[presets][manager]")
         t.join();
         CHECK (pm.isModified());
     }
-    SECTION ("saving the program clears it; loading a tone sets it")
+    SECTION ("saving a program in no slot clears it; loading a tone sets it")
     {
+        pm.initialise(); // in no slot: the file is where it is kept then (R6)
         rig.set ("lower.vcf.resonance", 0.9f);
         REQUIRE (pm.isModified());
         REQUIRE (pm.saveProgramFile (rig.temp / "p.vsprog").isEmpty());
@@ -229,7 +230,7 @@ TEST_CASE ("The modified flag", "[presets][manager]")
     }
 }
 
-TEST_CASE ("Initialise: every parameter at its default; the slot stays in a user bank and is left in the factory bank", "[presets][manager]")
+TEST_CASE ("Initialise: every parameter at its default, in no slot, in the factory and in a user bank", "[presets][manager]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -247,9 +248,9 @@ TEST_CASE ("Initialise: every parameter at its default; the slot stays in a user
     REQUIRE (vs::tsupport::adoptAsUserBank (pm, rig.temp / "u.vsbank", "U").isEmpty());
     pm.selectProgram (6);
     pm.initialise();
-    CHECK (pm.currentIndex() == 6); // a user bank keeps the slot: Save stores the blank program there
-    CHECK_FALSE (pm.isDetached());
-    CHECK (pm.isModified()); // not the program stored in slot A7
+    CHECK (pm.isDetached()); // R7 as changed by 6b.7: Save must not put the blank program over slot A7
+    CHECK (pm.isModified());
+    CHECK (pm.slotMeta (6).name != "Init");
     CHECK (rig.get ("master.volume") < -11.9f); // master volume untouched
 }
 
@@ -277,6 +278,7 @@ TEST_CASE ("Program files: save, change, load restores the sound exactly", "[pre
     PresetRig rig;
     auto& pm = rig.presets();
     const auto mine = randomProgram (rig.schema(), 21, "My Sound");
+    pm.initialise(); // in no slot, so the program becomes the file's (R6)
     rig.setAll (mine.values);
     const auto file = rig.temp / "mine.vsprog";
     REQUIRE (pm.saveProgramFile (file, "My Sound").isEmpty());

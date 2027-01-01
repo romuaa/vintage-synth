@@ -207,6 +207,7 @@ TEST_CASE ("B-Side save: confirmations for a new bank, a program file and a tone
            == "Saved \"" + programName + "\" into A1 of the new bank \"My bank\" (Banks folder). The grid now shows it; the factory bank is unchanged.");
 
     said.clear();
+    pm.initialise(); // in no slot: the program becomes the file's (R6)
     said.answer = pm.getLocations().programs().getChildFile ("Chip Lead.bsprog");
     auto& w = rig.openWindow();
     REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
@@ -696,15 +697,16 @@ TEST_CASE ("B-Side save: a program the user chooses while a host's program reque
     {
         rig.page().getInitButton().onClick();
         CHECK (said.questions.size() == 1);
-        expected = 5;
+        expected = -1; // in no slot (R7): the host is told 0
         name = "Init";
     }
-    CHECK (rig.proc.getCurrentProgram() == expected);
+    CHECK (rig.proc.getCurrentProgram() == juce::jmax (0, expected));
     pm.pollRequests();
     rig.tick();
-    CHECK (pm.linkedIndex() == expected);
+    CHECK (pm.isDetached() == (expected < 0));
+    CHECK (pm.linkedIndex() == juce::jmax (0, expected));
     CHECK (pm.currentName() == name);
-    CHECK (rig.proc.getCurrentProgram() == expected);
-    CHECK (rig.bar().describe().contains ("  " + pm.positionName (expected) + "  "));
+    CHECK (rig.proc.getCurrentProgram() == juce::jmax (0, expected));
+    CHECK (rig.bar().describe().contains ("  " + (expected < 0 ? juce::String ("--") : pm.positionName (expected)) + "  "));
     CHECK (rig.page().getGrid().current() == expected);
 }

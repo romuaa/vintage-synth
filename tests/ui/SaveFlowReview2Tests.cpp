@@ -595,6 +595,7 @@ TEST_CASE ("Review 2, R30: a program file stores the file's name, also from the 
     Said said;
     said.install (rig.bar().getActions());
     auto& pm = rig.pm();
+    pm.initialise(); // in no slot: the program takes the file's name (R6)
     rig.set ("lower.vcf.cutoff", 0.4f);
     auto& w = rig.openWindow();
     REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));

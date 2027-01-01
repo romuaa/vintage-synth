@@ -322,9 +322,9 @@ TEST_CASE ("B-8 review: with a host request queued a detached program or a facto
 }
 
 // Item (e): the session's user bank is still pending (restored, not yet looked up) when the host's request arrives.
-// Save does not store in place (the bank is not read yet); Init keeps the restored slot, not the requested one, and drops
+// Save does not store in place (the bank is not read yet); Init is in no slot (R7) and drops
 // the request (R32, B-10; until then the poll applied it in the found bank). The poll finds the bank and applies nothing.
-TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init keeps the restored slot and drops the request and the poll finds the bank", "[ui][save][stale][r31][r32]")
+TEST_CASE ("B-8 review: with the session's bank pending and a host request queued Init is in no slot and drops the request and the poll finds the bank", "[ui][save][stale][r31][r32]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     B8Rig rig;
@@ -346,27 +346,24 @@ TEST_CASE ("B-8 review: with the session's bank pending and a host request queue
     w->cancel();
 
     pm.initialise();
-    CHECK (pm.linkedIndex() == 5);
-    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.isDetached());
     CHECK (pm.currentName() == "Init");
 
-    CHECK (rig.proc.getCurrentProgram() == 5);
+    CHECK (rig.proc.getCurrentProgram() == 0);
 
     pm.pollRequests();
     rig.tick();
     CHECK (pm.bankStatus() == presets::BankStatus::User);
     CHECK (pm.bankName() == "Mine");
-    CHECK (pm.linkedIndex() == 5);
-    CHECK_FALSE (pm.isDetached());
+    CHECK (pm.isDetached());
     CHECK (pm.currentName() == "Init");
     CHECK (pm.isModified());
-    CHECK (rig.proc.getCurrentProgram() == 5);
+    CHECK (rig.proc.getCurrentProgram() == 0);
     INFO ("bar: " << rig.bar().describe() << "; current line: " << rig.browser().currentLineText());
-    CHECK (rig.barShows (5));
-    CHECK (rig.menuTick() == 5);
-    CHECK (rig.browser().getGrid().current() == 5);
-    CHECK (rig.browser().selectedSlot() == 5);
-    CHECK (rig.browser().currentLineText().contains (pm.positionName (5)));
+    CHECK (rig.bar().describe().contains ("  --  Init"));
+    CHECK (rig.menuTick() == -1);
+    CHECK (rig.browser().getGrid().current() == -1);
+    CHECK (rig.browser().currentLineText().contains ("in no slot"));
 }
 
 // Item (i): a host restores a session on its own thread after its program request and before the poll. The restore is
@@ -577,14 +574,14 @@ TEST_CASE ("R32: New blank program while a host's request is queued drops it whe
         rig.browser().getInitButton().onClick();
         CHECK (answers.questions == 1);
         CHECK (pm.currentName() == "Init");
-        CHECK (rig.proc.getCurrentProgram() == 5);
+        CHECK (rig.proc.getCurrentProgram() == 0); // in no slot (R7)
         pm.pollRequests();
         rig.tick();
         CHECK (pm.currentName() == "Init");
-        CHECK (pm.linkedIndex() == 5);
+        CHECK (pm.isDetached());
         CHECK (pm.isModified());
-        CHECK (rig.proc.getCurrentProgram() == 5);
-        CHECK (rig.barShows (5));
+        CHECK (rig.proc.getCurrentProgram() == 0);
+        CHECK (rig.bar().describe().contains ("  --  Init"));
     }
     SECTION ("answered keep: the request is applied by the poll")
     {

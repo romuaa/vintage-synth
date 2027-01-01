@@ -782,6 +782,7 @@ TEST_CASE ("Top bar: Save is the contract's Save (R11): in place in a slot of yo
     // In no slot (a program file was loaded): Save opens the window again.
     const auto prog = rig.temp / "p.vsprog";
     REQUIRE (pm.saveProgramFile (prog, "From File").isEmpty());
+    REQUIRE (pm.loadProgramFile (prog).isEmpty());
     REQUIRE (pm.isDetached());
     bar.getSaveButton().onClick();
     CHECK (frame.isDialogOpen());
@@ -1081,6 +1082,7 @@ TEST_CASE ("Top bar: a 20-character program name fits at 100 %; the bank label i
     REQUIRE (name.length() == 20);
     // A factory program cannot be renamed (R20): the name comes from a saved program file (no slot).
     REQUIRE (rig.pm().saveProgramFile (rig.temp.dir.getChildFile ("long.vsprog"), name).isEmpty());
+    REQUIRE (rig.pm().loadProgramFile (rig.temp.dir.getChildFile ("long.vsprog")).isEmpty());
     rig.tick();
     bar.setSize (bar.getWidth(), bar.getHeight());
     auto& button = bar.getNameButton();
