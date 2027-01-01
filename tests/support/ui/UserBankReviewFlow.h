@@ -1,0 +1,401 @@
+// Independent review of the User bank in the editor (F-12 the User bank that always exists, step 1, editor half), as
+// scripts both plugins run: tests/ui/UserBankReviewTests.cpp and tests/bside/ui/UserBankReviewTests.cpp. They use the rig and
+// the helpers of UserBankFlow.h. What another instance does is a file written here, without the manager of the rig, and, where
+// a test says "during the click", from the manager's test hook right before it captures the sound.
+#pragma once
+
+#include "UserBankFlow.h"
+
+namespace vs::tsupport::userreview
+{
+using userflow::Flow;
+using userflow::itemTexts;
+using userflow::PresetActions;
+namespace ub = vs::tsupport::userbank;
+namespace m = vs::ui::model;
+
+/** Runs `what` once, in the middle of the next save: after the editor's checks, before the manager reads the file. */
+template <class RigT>
+void duringTheNextSave (Flow<RigT>& f, std::function<void()> what)
+{
+    auto fired = std::make_shared<bool> (false);
+    f.pm().setBeforeCaptureHookForTest ([fired, run = std::move (what)] {
+        if (! std::exchange (*fired, true))
+            run();
+    });
+}
+
+inline std::vector<juce::Component*> tabOrderOf (juce::Component& container)
+{
+    std::vector<juce::Component*> order;
+    auto traverser = container.createKeyboardFocusTraverser(); // what Tab uses
+    REQUIRE (traverser != nullptr);
+    for (auto* c = traverser->getDefaultComponent (&container); c != nullptr && std::find (order.begin(), order.end(), c) == order.end();
+         c = traverser->getNextComponent (c))
+        order.push_back (c);
+    return order;
+}
+
+// ---- R41: nothing is overwritten that the user did not agree to replace ----
+
+/** Save in place: the slot is stored into between the editor's look at it and the store. */
+template <class RigT>
+void slotTakenDuringSaveInPlace()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    ub::turnKnob (f.rig, 0.66f);
+    const auto theirs = ub::programNamed (f.schema(), "Theirs", 0.12f);
+    duringTheNextSave (f, [&] { ub::writeSlot (f.schema(), f.file(), 0, theirs); });
+    f.pressSave();
+    f.pm().setBeforeCaptureHookForTest ({});
+    CHECK (f.heard.messages.isEmpty());
+    CHECK (f.heard.errors.isEmpty());
+    auto& w = f.asked (m::SaveAsk::OtherVersion);
+    CHECK (w.targetText() == "User A1 holds \"Theirs\" now.");
+    CHECK_FALSE (w.replaces());
+    const auto b = ub::bankIn (f.schema(), f.file());
+    CHECK (b.programs[0].meta.name == "Theirs");
+    CHECK (ub::sameSound (f.schema(), b.programs[0].values, theirs.values));
+    w.chooseReplace (true); // the question names what the other instance stored: this answer is about it
+    w.commit();
+    CHECK (ub::bankIn (f.schema(), f.file()).programs[0].meta.name == "Ours");
+}
+
+/** A new program: the slot the window named is taken before Save, seen by the editor or not. */
+template <class RigT>
+void freeSlotTakenWhileTheWindowIsOpen()
+{
+    Flow<RigT> f;
+    ub::turnKnob (f.rig, 0.66f);
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::NewProgram);
+    w.setNameText ("Ours");
+    const auto theirs = ub::programNamed (f.schema(), "Theirs", 0.12f);
+    const int when = GENERATE (0, 1, 2);
+    INFO ("when " << when);
+    if (when < 2)
+        ub::writeSlot (f.schema(), f.file(), 0, theirs);
+    else
+        duringTheNextSave (f, [&] { ub::writeSlot (f.schema(), f.file(), 0, theirs); });
+    if (when == 1)
+    {
+        f.pollFor (16);
+        CHECK (w.targetText() == "Goes into User A2, the first free slot.");
+        CHECK (w.nameText() == "Ours"); // what was typed stays
+    }
+    w.commit();
+    f.pm().setBeforeCaptureHookForTest ({});
+    CHECK (f.heard.messages == juce::StringArray { "Saved \"Ours\" into User A2. The factory program is unchanged." });
+    const auto b = ub::bankIn (f.schema(), f.file());
+    CHECK (b.programs[0].meta.name == "Theirs");
+    CHECK (b.programs[1].meta.name == "Ours");
+    CHECK (f.pm().linkedIndex() == 1);
+}
+
+/** R48: User becomes full under the open window, or during the click. */
+template <class RigT>
+void userFillsUpWhileTheWindowIsOpen()
+{
+    Flow<RigT> f;
+    ub::turnKnob (f.rig, 0.95f);
+    f.pressSave();
+    f.asked (m::SaveAsk::NewProgram).setNameText ("Ours");
+    auto full = presets::makeInitBank (f.schema());
+    for (size_t i = 0; i < full.programs.size(); ++i)
+        full.programs[i] = ub::programNamed (f.schema(), "Mine " + juce::String (i + 1), 0.1f + 0.01f * static_cast<float> (i));
+    const bool seen = GENERATE (false, true);
+    INFO ("seen " << seen);
+    if (seen)
+    {
+        ub::writeBank (f.schema(), f.file(), full);
+        f.pollFor (16);
+    }
+    else
+    {
+        duringTheNextSave (f, [&] { ub::writeBank (f.schema(), f.file(), full); });
+        f.window()->commit();
+        f.pm().setBeforeCaptureHookForTest ({});
+    }
+    CHECK (f.heard.messages.isEmpty());
+    CHECK (f.heard.errors.isEmpty());
+    const auto bytes = ub::bytesOf (f.file());
+    auto& w = f.asked (m::SaveAsk::Full);
+    CHECK (w.chosenProgram() == -1);
+    CHECK_FALSE (w.canSave());
+    CHECK (w.nameText() == "Ours");
+    w.commit();
+    CHECK (ub::bytesOf (f.file()) == bytes);
+    const int slot = GENERATE (0, 31, 63); // the list's place is the slot, at both ends too
+    w.chooseProgram (slot);
+    w.commit();
+    const auto after = ub::bankIn (f.schema(), f.file());
+    for (size_t i = 0; i < after.programs.size(); ++i)
+        CHECK (after.programs[i].meta.name == (i == static_cast<size_t> (slot) ? juce::String ("Ours") : full.programs[i].meta.name));
+}
+
+/** "Keep both" with no free slot: the question of R48, never the slot of the first question. */
+template <class RigT>
+void keepBothWhenUserIsFull()
+{
+    Flow<RigT> f;
+    f.fillUser();
+    REQUIRE (f.pm().showUser().isEmpty());
+    REQUIRE (f.pm().selectProgram (4));
+    ub::turnKnob (f.rig, 0.95f);
+    ub::writeSlot (f.schema(), f.file(), 4, ub::programNamed (f.schema(), "Theirs", 0.5f));
+    const auto bytes = ub::bytesOf (f.file());
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::OtherVersion);
+    CHECK (w.getKeepButton().getButtonText() == juce::String (m::kKeepBothFull));
+    w.setNameText ("Both");
+    w.commit();
+    CHECK (ub::bytesOf (f.file()) == bytes);
+    auto& again = f.asked (m::SaveAsk::Full);
+    CHECK (again.nameText() == "Both");
+    CHECK (again.chosenProgram() == -1);
+    CHECK (again.getProgramList().getItemText (4) == "A5  Theirs");
+}
+
+/** R25 in the two states that replace: the host changes the program with "Replace" chosen. */
+template <class RigT>
+void programChangedWithReplaceChosen()
+{
+    Flow<RigT> f;
+    f.fillUser();
+    const bool other = GENERATE (false, true);
+    INFO ("another version " << other);
+    if (other)
+    {
+        REQUIRE (f.pm().showUser().isEmpty());
+        REQUIRE (f.pm().selectProgram (4));
+        ub::writeSlot (f.schema(), f.file(), 4, ub::programNamed (f.schema(), "Theirs", 0.5f));
+    }
+    ub::turnKnob (f.rig, 0.95f);
+    f.pressSave();
+    auto& w = f.asked (other ? m::SaveAsk::OtherVersion : m::SaveAsk::Full);
+    if (other)
+        w.chooseReplace (true);
+    else
+        w.chooseProgram (9);
+    REQUIRE (w.canSave());
+    const auto bytes = ub::bytesOf (f.file());
+    f.rig.proc.setCurrentProgram (7);
+    f.pm().pollRequests();
+    CHECK (f.window() == nullptr);
+    w.commit(); // a late click on the closed window
+    CHECK (ub::bytesOf (f.file()) == bytes);
+    CHECK (f.heard.messages == juce::StringArray { m::kProgramChanged });
+}
+
+// ---- R45 for a bank file ----
+template <class RigT>
+void bankFileThatCannotBeRead()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Theirs", 0.5f));
+    REQUIRE (f.pm().loadBankFile (file).isEmpty());
+    ub::turnKnob (f.rig, 0.95f);
+    REQUIRE (file.replaceWithText ("damaged"));
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::Unreadable);
+    CHECK (w.unreadableMessage() == juce::String (m::bankFileUnreadable (f.pm().bankName().toStdString())));
+    CHECK (w.reasonMessage().isNotEmpty());
+    w.getShowFileButton().onClick();
+    CHECK (f.heard.revealed == std::vector<juce::File> { file });
+    w.commit();
+    w.cancel();
+    CHECK (file.loadFileAsString() == "damaged");
+    CHECK_FALSE (f.file().exists());
+}
+
+// ---- Keyboard: every state of the window (docs/ui/user-bank-design.md, "Keyboard, focus, screen reader") ----
+template <class RigT>
+void keysOfEveryState()
+{
+    Flow<RigT> f;
+    SECTION ("another version")
+    {
+        f.saveNew ("Ours", 0.31f);
+        ub::turnKnob (f.rig, 0.66f);
+        ub::writeSlot (f.schema(), f.file(), 0, ub::programNamed (f.schema(), "Theirs", 0.12f));
+        f.pressSave();
+        auto& w = f.asked (m::SaveAsk::OtherVersion);
+        juce::Component &keep = w.getKeepButton(), &replace = w.getReplaceButton();
+        CHECK (tabOrderOf (w)
+               == std::vector<juce::Component*> { &w.getNameField(), &keep, &replace, &w.getMoreButton(), &w.getCancelButton(), &w.getSaveButton(), &w.getCloseButton() });
+        // The arrow keys move through the radio group, and the choice with them.
+        for (const int key : { juce::KeyPress::downKey, juce::KeyPress::rightKey })
+        {
+            CHECK (keep.keyPressed (juce::KeyPress (key)));
+            CHECK (w.replaces());
+            CHECK (replace.keyPressed (juce::KeyPress (key == juce::KeyPress::downKey ? juce::KeyPress::upKey : juce::KeyPress::leftKey)));
+            CHECK_FALSE (w.replaces());
+        }
+        w.cancel();
+    }
+    SECTION ("User is full")
+    {
+        f.fillUser();
+        ub::turnKnob (f.rig, 0.66f);
+        f.pressSave();
+        auto& w = f.asked (m::SaveAsk::Full);
+        CHECK (tabOrderOf (w)
+               == std::vector<juce::Component*> { &w.getNameField(), &w.getProgramList(), &w.getMoreButton(), &w.getCancelButton(), &w.getCloseButton() });
+        w.chooseProgram (2);
+        CHECK (tabOrderOf (w)
+               == std::vector<juce::Component*> { &w.getNameField(), &w.getProgramList(), &w.getMoreButton(), &w.getCancelButton(), &w.getSaveButton(), &w.getCloseButton() });
+        w.cancel();
+    }
+    SECTION ("User cannot be read")
+    {
+        REQUIRE (f.file().getParentDirectory().createDirectory());
+        REQUIRE (f.file().replaceWithText ("damaged"));
+        ub::turnKnob (f.rig, 0.66f);
+        f.pressSave();
+        auto& w = f.asked (m::SaveAsk::Unreadable);
+        CHECK (tabOrderOf (w) == std::vector<juce::Component*> { &w.getMoreButton(), &w.getShowFileButton(), &w.getCancelButton(), &w.getCloseButton() });
+        CHECK (w.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+        CHECK (f.window() == nullptr);
+    }
+}
+
+// ---- Defects found (each fails on 150c8ab) ----
+
+/** R45, R29: the file is damaged between the window's opening and Save, before a poll has seen it. The store refuses and the
+    window opens again with the question of before, which can never be answered. */
+template <class RigT>
+void userBecomesUnreadableDuringTheSave()
+{
+    Flow<RigT> f;
+    ub::turnKnob (f.rig, 0.4f);
+    f.pressSave();
+    f.asked (m::SaveAsk::NewProgram);
+    REQUIRE (f.file().getParentDirectory().createDirectory());
+    REQUIRE (f.file().replaceWithText ("damaged"));
+    f.window()->commit();
+    CHECK (f.file().loadFileAsString() == "damaged");
+    f.pollFor (32);
+    auto* w = f.window();
+    REQUIRE (w != nullptr);
+    INFO ("line '" << w->targetText() << "', can save " << w->canSave());
+    CHECK (w->ask() == m::SaveAsk::Unreadable);
+    CHECK_FALSE (w->canSave());
+}
+
+/** The bank chooser: User was chosen and cannot be read while a bank file is shown. The way back to the bank file, whose
+    program is still the current one. */
+template <class RigT>
+void backFromAnUnreadableUser()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Theirs", 0.5f));
+    REQUIRE (f.pm().loadBankFile (file).isEmpty());
+    REQUIRE (f.file().replaceWithText ("damaged"));
+    f.page().chooseBank (2);
+    f.rig.tick();
+    REQUIRE (f.page().isUserUnreadable());
+    REQUIRE (f.pm().bankFile() == file); // still the bank of the current program
+    f.page().showBankMenu();
+    REQUIRE (f.heard.menus.size() == 1);
+    bool offered = false;
+    for (juce::PopupMenu::MenuItemIterator it (f.heard.menus[0]); it.next();)
+        if (it.getItem().text == f.pm().bankName())
+            offered = it.getItem().isEnabled;
+    CHECK (offered);
+}
+
+/** R45: User is shown and its file is damaged then: the Browser says so; the top bar's menu does too. */
+template <class RigT>
+void topBarOfAnUnreadableUser()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    REQUIRE (f.file().replaceWithText ("damaged"));
+    f.pollFor (16);
+    REQUIRE (f.page().isUserUnreadable());
+    REQUIRE (f.page().bankButtonText() == "User (cannot be read)");
+    INFO (f.bar().describe());
+    CHECK (f.bar().describe().startsWith ("User (cannot be read)"));
+    f.bar().getNameButton().onClick();
+    REQUIRE (f.heard.menus.size() == 1);
+    const auto items = itemTexts (f.heard.menus[0]);
+    REQUIRE_FALSE (items.empty());
+    CHECK (items[0] == "User (cannot be read)");
+}
+
+/** R41, R43: "Save this program into a bank file...": the menu of slots named a program, and the slot holds another version of it
+    under the same name when the answer comes. */
+template <class RigT>
+void bankFileSlotOfTheSameName()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 2, ub::programNamed (f.schema(), "Lead", 0.2f));
+    ub::turnKnob (f.rig, 0.95f);
+    f.heard.answer = file;
+    f.bar().getActions().handleMoreChoice (PresetActions::kIntoBankFile);
+    REQUIRE (f.heard.menuCallbacks.size() == 1);
+    ub::writeSlot (f.schema(), file, 2, ub::programNamed (f.schema(), "Lead", 0.7f)); // another instance: Save, one click
+    const auto bytes = ub::bytesOf (file);
+    f.heard.menuCallbacks[0] (2 + 1);
+    INFO (f.heard.messages.joinIntoString (" | "));
+    CHECK (ub::bytesOf (file) == bytes);
+}
+
+/** R41: "Replace" was refused because the slot changed, and what it holds now is the program's own version again. */
+template <class RigT>
+void ownVersionBackAfterARefusal()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    const auto own = ub::bankIn (f.schema(), f.file()).programs[0];
+    ub::turnKnob (f.rig, 0.66f);
+    ub::writeSlot (f.schema(), f.file(), 0, ub::programNamed (f.schema(), "Theirs", 0.12f));
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::OtherVersion);
+    w.chooseReplace (true);
+    ub::writeSlot (f.schema(), f.file(), 0, own);
+    w.commit();
+    REQUIRE (f.window() != nullptr);
+    INFO (f.window()->targetText());
+    CHECK_FALSE (f.window()->targetText().contains ("another version")); // it is the version this program came from
+}
+
+/** The list asked about B2; it is empty in the file by now, so nothing was replaced. */
+template <class RigT>
+void nothingReplacedButSaidSo()
+{
+    Flow<RigT> f;
+    f.fillUser();
+    ub::turnKnob (f.rig, 0.95f);
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::Full);
+    w.chooseProgram (9);
+    w.setNameText ("Ours");
+    ub::writeSlot (f.schema(), f.file(), 9, presets::makeInitProgram (f.schema()));
+    w.commit();
+    REQUIRE (f.heard.messages.size() == 1);
+    CHECK_FALSE (f.heard.messages[0].contains ("replacing"));
+}
+
+/** R44 against B-21: another instance stores while the file dialog of "Save "User" as a bank file..." is open. */
+template <class RigT>
+void bankFileDialogDuringARefresh()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    std::function<void (const juce::File&)> pending;
+    f.bar().getActions().setFileSource ([&pending] (const PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { pending = std::move (done); });
+    f.bar().getActions().handleMoreChoice (PresetActions::kSaveBank);
+    REQUIRE (pending != nullptr);
+    ub::writeSlot (f.schema(), f.file(), 1, ub::programNamed (f.schema(), "Theirs", 0.12f));
+    f.pollFor (16);
+    const auto out = ub::bankFileNamed (f.rig, "Road Set");
+    pending (out);
+    INFO (f.heard.messages.joinIntoString (" | "));
+    CHECK (out.existsAsFile());
+}
+} // namespace vs::tsupport::userreview
