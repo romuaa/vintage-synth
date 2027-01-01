@@ -6,6 +6,7 @@
 #include "EditorRig.h"
 #include "../preset_unit/PresetTestHelpers.h"
 #include "../support/UserBank.h"
+#include "../support/ui/SaveWindowStates.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/models/SaveModel.h"
 #include "common/ui/pages/BrowserPage.h"
@@ -134,34 +135,40 @@ TEST_CASE ("Review 3: two error windows close with the editor; the next editor i
     CHECK (mcm->getNumModalComponents() == 0);
 }
 
-TEST_CASE ("Review 3: the notice of a reopened window goes once a place is chosen", "[ui][save][errors][epoch]")
+TEST_CASE ("Review 3: a reopened window whose question no longer fits what is there asks again and keeps the name typed", "[ui][save][errors][epoch]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     Rig3 rig;
     auto& actions = rig.bar().getActions();
-    actions.setErrorHandler ([] (const juce::String&) {});
-    actions.setFileSource ([] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)>) {});
+    juce::StringArray errors;
+    actions.setErrorHandler ([&errors] (const juce::String& e) { errors.add (e); });
     auto& pm = rig.pm();
-    const auto file = rig.makeUserBank ("Mine", "mine.vsbank");
+    for (int n = 0; n < pm.bankSize(); ++n)
+    {
+        int slot = -1;
+        REQUIRE (pm.storeInUser (slot, "Mine " + juce::String (n + 1)).isEmpty());
+    }
+    const auto bytes = pm.userBankFile().loadFileAsString();
     REQUIRE (pm.selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.3f);
-    actions.saveAs (rig.bar().getSaveButton());
-    rig.frame().closeDialog();
-    presets::PresetActions::SaveChoices choices;
-    choices.place = m::SavePlace::YourBank;
-    choices.slot = 6;
+    // User was full when the first window opened too, but another program is in the chosen slot now.
+    auto choices = vs::tsupport::saveChoicesFor (m::SaveAsk::Full, pm);
+    choices.chosen = 6;
     choices.name = "Typed";
-    choices.bankFile = file.getSiblingFile ("another.vsbank"); // "your bank" of another bank: not offered as it
-    choices.epoch = pm.programEpoch();
     actions.reopenSaveWindow (choices);
     auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
     REQUIRE (w != nullptr);
-    REQUIRE (w->noticeShown());
-    const int heightWithNotice = w->getHeight();
-    REQUIRE (w->choosePlace (m::SavePlace::ProgramFile));
-    CHECK (w->getSaveButton().isEnabled());
-    INFO ("height with the notice " << heightWithNotice << ", after a place is chosen " << w->getHeight());
-    CHECK_FALSE (w->noticeShown()); // "choose where to save" is answered
+    REQUIRE (w->chosenProgram() == 6);
+    w->commit();
+    CHECK (errors.isEmpty());
+    w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+    REQUIRE (w != nullptr);
+    CHECK (w->ask() == m::SaveAsk::Full);
+    CHECK (w->chosenProgram() == -1); // nothing preselected (R48)
+    CHECK_FALSE (w->canSave());
+    CHECK (w->getProgramList().getItemText (6) == "A7  Mine 7");
+    CHECK (w->nameText() == "Typed");
+    CHECK (pm.userBankFile().loadFileAsString() == bytes);
     w->cancel();
 }
 

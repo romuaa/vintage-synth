@@ -189,7 +189,7 @@ TEST_CASE ("R31: Save in place while a host's program request is queued stores t
     INFO ("messages: " << messages.joinIntoString (" | ") << "; errors: " << errors.joinIntoString (" | "));
     CHECK (errors.isEmpty());
     CHECK (messages.size() == 1);
-    CHECK (messages.joinIntoString (" | ").contains (" into " + pm.positionName (5) + " of your bank"));
+    CHECK (messages.joinIntoString (" | ").contains (" into " + pm.positionName (5) + " of \"Mine\""));
     CHECK_FALSE (messages.joinIntoString (" | ").contains (" into " + pm.positionName (7) + " "));
     CHECK (pm.programName (5) == name5);
     // Within a normalised round trip of the parameter's range (the bank shown is the file as read back).
@@ -210,8 +210,7 @@ TEST_CASE ("R31: Save in place while a host's program request is queued stores t
     CHECK_FALSE (pm.isModified());
 }
 
-// R31 for the Save window: opened while a host's request is queued, its "your bank" slot and its Replaces text are about
-// the slot of the current sound. When the request is applied while it is open, the program has changed: the window
+// R31 for the Save window: opened while a host's request is queued, it is about the slot and the name of the current sound. When the request is applied while it is open, the program has changed: the window
 // closes with R25's message and nothing is saved.
 TEST_CASE ("R31: a Save window opened while a host's program request is queued names the slot of the current sound and closes when the request is applied", "[ui][save][stale][r31]")
 {
@@ -235,9 +234,8 @@ TEST_CASE ("R31: a Save window opened while a host's program request is queued n
     auto* w = rig.openWindow();
     REQUIRE (w != nullptr);
     CHECK (w->state().currentSlot == 5);
-    CHECK (w->place() == ui::model::SavePlace::YourBank);
-    CHECK (w->slot() == 5);
-    CHECK (w->replacesText() == "Replaces " + pm.positionName (5) + " \"" + name5 + "\"");
+    CHECK (w->state().programName == name5.toStdString());
+    CHECK (w->nameText() == name5);
 
     pm.pollRequests(); // the request is applied while the window is open: the program changed (R25)
     rig.tick();

@@ -216,6 +216,7 @@ if(VS_BUILD_BSIDE)
         ui/SharedPagesTests.cpp
         ui/TableEditorTests.cpp
         ui/SaveFlowTests.cpp
+        ui/UserBankTests.cpp
         ui/SpaceBarTests.cpp
         ui/BSideSaveReviewShots.cpp)
     target_compile_definitions(BSideTests PRIVATE

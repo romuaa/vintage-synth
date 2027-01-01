@@ -91,16 +91,16 @@ public:
     bool isOutputPopoverOpen() const { return popover.isVisible(); }
 
     /** A timed message in the help line (docs/architecture.md 6b.6, R13): shown for `ms` milliseconds or until
-        another control is hovered or focused, whichever comes first, after the label of its `kind` ("SAVED" only
-        before a confirmation). A "NOT SAVED" message is not ended by a hover or focus: it stays its whole time and
-        the hovered control's help follows it; it is announced to a screen reader when it appears (third review). */
+        another control is hovered or focused, whichever comes first, after the label of its `kind`. A result, "SAVED" or
+        "NOT SAVED", is not ended by a hover, a focus change or another page: it stays its whole time, and the hovered
+        control's help follows it; it is announced to a screen reader when it appears. */
     void showMessage (const juce::String& text, int ms, model::MessageKind kind = model::MessageKind::Note);
-    /** How a "NOT SAVED" message is announced to a screen reader. Default: AccessibilityHandler::postAnnouncement
-        (high priority). Tests install one that records the text. */
+    /** How a "SAVED" (the sentence) or "NOT SAVED" message is announced to a screen reader. Default:
+        AccessibilityHandler::postAnnouncement (high priority). Tests install one that records the text. */
     void setAnnouncer (std::function<void (const juce::String&)> announcer) { announce = std::move (announcer); }
     /** A message that follows the one showing now (R26: the warning of R19 after its confirmation), for `ms` of its
         own; shown at once if no message is showing. A new showMessage drops what is queued. Hovering a control ends
-        the message showing now (unless it is "NOT SAVED") and the next one takes its place: the queued warning is
+        the message showing now (unless it is "SAVED" or "NOT SAVED") and the next one takes its place: the queued warning is
         never dropped by a hover. */
     void queueMessage (const juce::String& text, int ms, model::MessageKind kind = model::MessageKind::Note);
     /** True if `text` fits the help row whole after the label of `kind` (R26 made exact: measured before it is shown). */
@@ -142,6 +142,8 @@ public:
 
     /** Help for a component (hover or focus): the help line now, the bubble after 600 ms. */
     void hoverHelp (juce::Component* c);
+    /** A "SAVED" or "NOT SAVED" message is showing: it stays its whole time. */
+    bool messageStays() const;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;

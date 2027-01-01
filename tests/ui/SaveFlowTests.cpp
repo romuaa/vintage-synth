@@ -1,8 +1,8 @@
-// The save flow of the editor (docs/architecture.md 6b.6, docs/ui/save-design.md R11 to R14, R18, R19): the JUCE-free
-// model of the Save window (what it offers and starts with in each state, never the factory bank), the Browser's
-// Current program line (six texts), every confirmation through the message handler and the help line (8 s, ended by
-// the next hover), failures that go to the error handler only, the Load menu, the window's keyboard and
-// accessibility (roles, names, Tab order inside it, Esc from every control, focus back to the opener) and its paint.
+// The save flow of the editor (docs/architecture.md 6b.6 and 6b.7; docs/ui/save-design.md R13, R18, R19; the texts of
+// docs/ui/user-bank-design.md): the JUCE-free model's sentences, the Browser's Current program line, every confirmation
+// through the message handler and the help line (8 s, also with a hover), failures that go to the error handler only, the
+// More... menu, the window's keyboard and accessibility (roles, names, Tab order inside it, Esc from every control, focus
+// back to the opener) and its paint. Where Save stores and what it asks: UserBankTests.cpp.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -29,42 +29,6 @@ namespace m = vs::ui::model;
 namespace
 {
 constexpr int kBrowserPage = 6;
-
-m::SaveState factoryState()
-{
-    m::SaveState s;
-    s.userBank = false;
-    s.linked = true;
-    s.currentSlot = 2;
-    s.bankName = "Factory";
-    s.programName = "Copper Fanfare";
-    for (int i = 0; i < 64; ++i)
-    {
-        s.positions.push_back (std::string (1, static_cast<char> ('A' + i / 8)) + std::to_string (i % 8 + 1));
-        s.slotNames.push_back ("Program " + std::to_string (i + 1));
-    }
-    return s;
-}
-
-m::SaveState userState (bool linked)
-{
-    auto s = factoryState();
-    s.userBank = true;
-    s.linked = linked;
-    s.currentSlot = 10;
-    s.bankName = "My Bank";
-    s.programName = "Glass Pad";
-    return s;
-}
-
-std::vector<m::SavePlace> placesOf (const std::vector<m::PlaceRow>& rows, bool enabledOnly)
-{
-    std::vector<m::SavePlace> v;
-    for (const auto& r : rows)
-        if (r.enabled || ! enabledOnly)
-            v.push_back (r.place);
-    return v;
-}
 
 /** Everything the flows say: confirmations (the message handler) and errors. */
 struct Said
@@ -181,85 +145,22 @@ std::vector<juce::Component*> tabOrder (juce::Component& container)
 // The model (JUCE-free)
 // =================================================================================================
 
-TEST_CASE ("Save model: the places offered and the default in each state; never the factory bank (R11, R12)", "[ui][save][model]")
+TEST_CASE ("Save model: the Save window's lines name the slot and the program; the suggested file names (R14, R18) and the dialog titles", "[ui][save][model]")
 {
-    using P = m::SavePlace;
-    SECTION ("factory bank, a factory program (linked)")
-    {
-        const auto s = factoryState();
-        const auto rows = m::placesFor (s, m::SaveWhat::Program);
-        CHECK (placesOf (rows, true) == std::vector<P> { P::BankFile, P::NewBank, P::ProgramFile });
-        CHECK (m::defaultPlace (s, m::SaveWhat::Program) == P::NewBank);
-        CHECK_FALSE (m::offers (s, m::SaveWhat::Program, P::YourBank));
-        CHECK (m::showsFactoryLine (s));
-        CHECK (rows[0].label == "Into a bank file of yours...");
-        CHECK (rows[0].explanation == "you choose the file, then the slot");
-        CHECK (rows[1].label == "Into a new bank file...");
-        CHECK (rows[1].explanation == "a new bank of 64; yours goes into A1");
-        CHECK (rows[2].label == "As a program file...");
-        CHECK (rows[2].explanation == "one program in one file (.vsprog)");
-    }
-    SECTION ("your bank, linked to a slot")
-    {
-        const auto s = userState (true);
-        const auto rows = m::placesFor (s, m::SaveWhat::Program);
-        CHECK (placesOf (rows, true) == std::vector<P> { P::YourBank, P::BankFile, P::NewBank, P::ProgramFile });
-        CHECK (rows[0].label == "Into your bank \"My Bank\"");
-        CHECK (m::defaultPlace (s, m::SaveWhat::Program) == P::YourBank);
-        CHECK (m::defaultSlot (s) == 10);
-        CHECK_FALSE (m::showsFactoryLine (s));
-    }
-    SECTION ("your bank, the program in no slot")
-    {
-        const auto s = userState (false);
-        CHECK (placesOf (m::placesFor (s, m::SaveWhat::Program), true) == std::vector<P> { P::YourBank, P::BankFile, P::NewBank, P::ProgramFile });
-        CHECK (m::defaultPlace (s, m::SaveWhat::Program) == P::ProgramFile);
-        CHECK (m::defaultSlot (s) == 0);
-    }
-    SECTION ("factory bank, the program in no slot")
-    {
-        auto s = factoryState();
-        s.linked = false;
-        CHECK (m::defaultPlace (s, m::SaveWhat::Program) == P::ProgramFile);
-        CHECK_FALSE (m::offers (s, m::SaveWhat::Program, P::YourBank));
-    }
-    SECTION ("one tone: only a tone file; the rest shown greyed with the reason")
-    {
-        for (const auto& s : { factoryState(), userState (true) })
-        {
-            const auto rows = m::placesFor (s, m::SaveWhat::Tone);
-            CHECK (placesOf (rows, true) == std::vector<P> { P::ToneFile });
-            CHECK (m::defaultPlace (s, m::SaveWhat::Tone) == P::ToneFile);
-            for (const auto& r : rows)
-                if (! r.enabled)
-                    CHECK ((r.explanation == "banks hold whole programs only" || r.explanation == "a program file holds both parts"));
-            CHECK (rows.back().label == "As a tone file...");
-            CHECK (rows.back().explanation == "one part's sound (.vstone); load it later into either part");
-        }
-    }
-    // No row names the factory bank, in any state.
-    for (const auto& s : { factoryState(), userState (true), userState (false) })
-        for (auto what : { m::SaveWhat::Program, m::SaveWhat::Tone })
-            for (const auto& r : m::placesFor (s, what))
-            {
-                INFO (r.label);
-                CHECK (m::asciiLower (r.label).find ("factory") == std::string::npos);
-            }
-}
+    const m::SlotPlace user { "B3", true, {} }, file { "B3", false, "My Bank" };
+    CHECK (m::goesInto ("A4") == "Goes into User A4, the first free slot.");
+    CHECK (juce::String (m::kFactoryStays) == "The factory program stays as it is.");
+    CHECK (m::holdsAnother (user, "Glass Pad", "Glass Pad") == "User B3 holds another version now: \"Glass Pad\".");
+    CHECK (m::holdsAnother (user, "Old Pad", "Glass Pad") == "User B3 holds \"Old Pad\" now.");
+    CHECK (m::holdsAnother (file, "Old Pad", "Glass Pad") == "B3 of \"My Bank\" holds \"Old Pad\" now.");
+    CHECK (m::keepBoth ("A7") == "Keep both: save this one into User A7 (free)");
+    CHECK (m::replaceTheOne (user) == "Replace the one in User B3");
+    CHECK (m::replaceTheOne (file) == "Replace the one in B3 of \"My Bank\"");
+    CHECK (m::userFull (64) == "User is full (64 programs). Choose one to replace:");
+    CHECK (juce::String (m::kUserUnreadable) == "Your User bank cannot be read, so nothing can be saved into it. The file is left as it is.");
+    CHECK (m::bankFileUnreadable ("Live") == "The bank file \"Live\" cannot be read, so nothing can be saved into it. The file is left as it is.");
 
-TEST_CASE ("Save model: Replaces, the button text, the suggested names (R14, R18) and the dialog titles", "[ui][save][model]")
-{
-    const auto s = userState (true);
-    CHECK (m::replacesText (s, 5) == "Replaces A6 \"Program 6\"");
-    CHECK (m::replacesText (s, 10) == "Replaces B3 \"Program 11\"");
-    CHECK (m::replacesText (s, 64).empty());
-    CHECK (m::saveButtonText (m::SavePlace::YourBank) == "Save");
-    for (auto p : { m::SavePlace::BankFile, m::SavePlace::NewBank, m::SavePlace::ProgramFile, m::SavePlace::ToneFile })
-        CHECK (m::saveButtonText (p) == "Save...");
-
-    CHECK (m::suggestedName (s, m::SaveWhat::Program, 0) == "Glass Pad");
-    CHECK (m::suggestedName (s, m::SaveWhat::Tone, 0) == "Glass Pad Lower");
-    CHECK (m::suggestedName (s, m::SaveWhat::Tone, 1) == "Glass Pad Upper");
+    CHECK (m::toneFileName ("Glass Pad", "Lower") == "Glass Pad Lower");
     CHECK (m::newBankName ({}) == "My bank");
     CHECK (m::newBankName ({ "my BANK" }) == "My bank 2");
     CHECK (m::newBankName ({ "My bank", "My bank 2", "Other" }) == "My bank 3");
@@ -268,40 +169,45 @@ TEST_CASE ("Save model: Replaces, the button text, the suggested names (R14, R18
     CHECK (m::titleSaveProgram ("Copper Fanfare") == "Save the program \"Copper Fanfare\" as a program file");
     CHECK (m::titleSaveTone ("Lower") == "Save the Lower part's sound as a tone file");
     CHECK (m::titleNewBank (64) == "Name the new bank file (64 programs)");
-    CHECK (m::titleIntoBankFile ("Copper Fanfare") == "Choose your bank file to save \"Copper Fanfare\" into");
-    CHECK (m::titleBankCopy ("Factory", 64) == "Save a copy of the bank \"Factory\" (64 programs)");
+    CHECK (m::titleIntoBankFile ("Copper Fanfare") == "Choose the bank file to save \"Copper Fanfare\" into");
+    CHECK (m::titleBankCopy ("Factory", 64) == "Save \"Factory\" as a bank file (64 programs)");
     CHECK (m::titleLoadProgram() == "Load a program file (both parts and all settings)");
-    CHECK (m::titleLoadBank (64) == "Load a bank file (64 programs)");
+    CHECK (m::titleLoadBank (64) == "Open a bank file (64 programs)");
     CHECK (m::titleLoadTone ("Lower") == "Load a tone file into the Lower part");
 }
 
-TEST_CASE ("Save model: the six texts of the Current program line", "[ui][save][model]")
+TEST_CASE ("Save model: the texts of the Current program line", "[ui][save][model]")
 {
     m::CurrentProgram c;
     c.linked = true;
     c.position = "A3";
     c.name = "Copper Fanfare";
-    CHECK (m::currentProgramLine (c) == "Current program: A3 \"Copper Fanfare\", factory bank.");
+    CHECK (m::currentProgramLine (c) == "Current program: Factory A3 \"Copper Fanfare\".");
     c.modified = true;
-    CHECK (m::currentProgramLine (c)
-           == "Current program: A3 \"Copper Fanfare\" *, changed. Factory programs cannot be changed: Save keeps your version as your own.");
+    CHECK (m::currentProgramLine (c) == "Current program: Factory A3 \"Copper Fanfare\" *, changed. Save puts your version into User.");
     c = {};
     c.linked = true;
-    c.yourBank = true;
+    c.factory = false;
+    c.user = true;
     c.position = "B3";
     c.name = "Glass Pad";
-    c.bankName = "My Bank";
-    CHECK (m::currentProgramLine (c) == "Current program: B3 \"Glass Pad\", your bank \"My Bank\".");
+    c.bankName = "User";
+    CHECK (m::currentProgramLine (c) == "Current program: User B3 \"Glass Pad\".");
     c.modified = true;
-    CHECK (m::currentProgramLine (c) == "Current program: B3 \"Glass Pad\" *, changed. Save writes it into B3 of \"My Bank\".");
+    CHECK (m::currentProgramLine (c) == "Current program: User B3 \"Glass Pad\" *, changed. Save stores it there.");
+    c.user = false; // a bank file
+    c.bankName = "My Bank";
+    CHECK (m::currentProgramLine (c) == "Current program: B3 \"Glass Pad\" * of \"My Bank\", changed. Save stores it there.");
+    c.modified = false;
+    CHECK (m::currentProgramLine (c) == "Current program: B3 \"Glass Pad\" of \"My Bank\".");
     c = {};
     c.name = "My Lead";
     c.fromProgramFile = true;
-    CHECK (m::currentProgramLine (c) == "Current program: \"My Lead\", in no slot of this bank (from a program file). Save asks where to keep it.");
+    CHECK (m::currentProgramLine (c) == "Current program: \"My Lead\", in no slot (from a program file). Save puts it into User.");
     c = {};
     c.name = "Init";
     c.modified = true;
-    CHECK (m::currentProgramLine (c) == "Current program: \"Init\" *, in no slot of this bank. Save asks where to keep it.");
+    CHECK (m::currentProgramLine (c) == "Current program: \"Init\" *, in no slot. Save puts it into User.");
     // The program is the bold run.
     c = {};
     c.linked = true;
@@ -309,27 +215,30 @@ TEST_CASE ("Save model: the six texts of the Current program line", "[ui][save][
     c.name = "Copper Fanfare";
     const auto parts = m::currentProgramParts (c);
     CHECK (parts.lead == "Current program: ");
-    CHECK (parts.bold == "A3 \"Copper Fanfare\"");
+    CHECK (parts.bold == "Factory A3 \"Copper Fanfare\"");
 }
 
 TEST_CASE ("Save model: the confirmation sentences (R13) and the sentence for a bank outside the Banks folder (R19)", "[ui][save][model]")
 {
-    CHECK (m::savedInPlace ("Glass Pad", "B3", "My Bank") == "Saved \"Glass Pad\" into B3 of your bank \"My Bank\".");
-    CHECK (m::savedIntoYourBank ("Glass Pad", "B5", "My Bank", "Old Pad")
-           == "Saved \"Glass Pad\" into B5 of your bank \"My Bank\", replacing \"Old Pad\". Current program: B5.");
+    const m::SlotPlace user { "B3", true, {} }, file { "B3", false, "My bank" };
+    CHECK (m::savedIntoUser ("Copper Fanfare", "A1", true) == "Saved \"Copper Fanfare\" into User A1. The factory program is unchanged.");
+    CHECK (m::savedIntoUser ("Glass Pad", "A7", false) == "Saved \"Glass Pad\" into User A7.");
+    CHECK (m::savedInPlace ("Glass Pad", user) == "Saved \"Glass Pad\" into User B3.");
+    CHECK (m::savedInPlace ("Glass Pad", file) == "Saved \"Glass Pad\" into B3 of \"My bank\".");
+    CHECK (m::savedReplacing ("Glass Pad", user, "Old Pad") == "Saved \"Glass Pad\" into User B3, replacing \"Old Pad\".");
+    CHECK (m::savedReplacing ("Glass Pad", file, "Old Pad") == "Saved \"Glass Pad\" into B3 of \"My bank\", replacing \"Old Pad\".");
     CHECK (m::savedIntoNewBank ("Copper Fanfare", "A1", "My bank", "Banks folder", "")
            == "Saved \"Copper Fanfare\" into A1 of the new bank \"My bank\" (Banks folder). The grid now shows it; the factory bank is unchanged.");
-    CHECK (m::savedIntoBankFile ("Copper Fanfare", "C2", "Live", "Live.vsbank")
-           == "Saved \"Copper Fanfare\" into C2 of your bank \"Live\" (Live.vsbank). The grid now shows \"Live\".");
-    CHECK (m::savedProgramFile ("My Lead", "My Lead.vsprog", "Programs folder")
-           == "Saved the program \"My Lead\" as My Lead.vsprog (Programs folder). Current program: that file, in no slot.");
+    CHECK (m::savedIntoBankFile ("Copper Fanfare", { "C2", false, "Live" }, "Live.vsbank")
+           == "Saved \"Copper Fanfare\" into C2 of \"Live\" (Live.vsbank). The grid now shows it.");
+    CHECK (m::savedProgramFile ("Glass Pad", "Glass Pad.vsprog", "Exitium/Vintage Synth/Programs")
+           == "Saved a copy of \"Glass Pad\" as Glass Pad.vsprog in Exitium/Vintage Synth/Programs.");
     CHECK (m::savedToneFile ("Lower", "Copper Fanfare Lower.vstone", "Tones folder")
            == "Saved the Lower part's sound as Copper Fanfare Lower.vstone (Tones folder). Nothing else changed.");
-    CHECK (m::savedBankCopy ("Factory", "Factory copy.vsbank", "Banks folder", "")
-           == "Saved a copy of \"Factory\" as Factory copy.vsbank (Banks folder). The grid still shows \"Factory\".");
-    CHECK (m::savedBankCopy ("Factory", "Factory copy.vsbank", "Banks folder", "Copper Fanfare")
-           == "Saved a copy of \"Factory\" as Factory copy.vsbank (Banks folder). The grid still shows \"Factory\". Your unsaved changes to "
-              "\"Copper Fanfare\" are not in the copy.");
+    CHECK (m::savedBankFile ("User", 23, "Road Set.vsbank", "Exitium/Vintage Synth/Banks", "")
+           == "Saved \"User\" (23 programs) as Road Set.vsbank in Exitium/Vintage Synth/Banks.");
+    CHECK (m::savedBankFile ("User", 1, "Road Set.vsbank", "Exitium/Vintage Synth/Banks", "Glass Pad")
+           == "Saved \"User\" (1 program) as Road Set.vsbank in Exitium/Vintage Synth/Banks. Your unsaved changes to \"Glass Pad\" are not in it.");
     CHECK (m::banksWarning (false).empty());
     CHECK (m::banksWarning (true) == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
 }
@@ -338,7 +247,7 @@ TEST_CASE ("Save model: the confirmation sentences (R13) and the sentence for a 
 // The editor
 // =================================================================================================
 
-TEST_CASE ("Current program line: the Browser shows the six states as the program changes", "[ui][save][browser]")
+TEST_CASE ("Current program line: the Browser shows each state as the program changes", "[ui][save][browser]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -350,14 +259,14 @@ TEST_CASE ("Current program line: the Browser shows the six states as the progra
     };
     REQUIRE (pm.selectProgram (2));
     const auto factoryName = pm.currentName();
-    CHECK (line() == "Current program: A3 \"" + factoryName + "\", factory bank.");
-    CHECK (page.noteText() == "Factory programs cannot be changed. Save keeps your version as your own program.");
+    CHECK (line() == "Current program: Factory A3 \"" + factoryName + "\".");
+    CHECK (page.noteText() == "The 64 programs that come with the plugin. They never change.");
     rig.set ("lower.vcf.cutoff", 0.31f);
-    CHECK (line() == "Current program: A3 \"" + factoryName + "\" *, changed. Factory programs cannot be changed: Save keeps your version as your own.");
+    CHECK (line() == "Current program: Factory A3 \"" + factoryName + "\" *, changed. Save puts your version into User.");
 
     // Init in the factory bank leaves the slot (D4): "Init", changed, in no slot; the top bar shows "--".
     pm.initialise();
-    CHECK (line() == "Current program: \"Init\" *, in no slot of this bank. Save asks where to keep it.");
+    CHECK (line() == "Current program: \"Init\" *, in no slot. Save puts it into User.");
     CHECK (barShowsSlot (rig.bar(), "--")); // the top bar's slot (it refreshes from the manager's change message)
 
     // A program file loaded through the Browser's flows: "(from a program file)".
@@ -371,92 +280,83 @@ TEST_CASE ("Current program line: the Browser shows the six states as the progra
     said.answer = prog;
     page.getActions().loadProgramFile();
     REQUIRE (said.errors.isEmpty());
-    CHECK (line() == "Current program: \"My Lead\", in no slot of this bank (from a program file). Save asks where to keep it.");
+    CHECK (line() == "Current program: \"My Lead\", in no slot (from a program file). Save puts it into User.");
 
-    // Your bank.
+    // A bank file.
     rig.makeUserBank();
     REQUIRE (pm.selectProgram (10));
     const auto userName = pm.currentName();
-    CHECK (line() == "Current program: B3 \"" + userName + "\", your bank \"My Bank\".");
-    CHECK (page.noteText() == "Your bank \"My Bank\" (mine.vsbank). Save writes into it.");
+    CHECK (line() == "Current program: B3 \"" + userName + "\" of \"My Bank\".");
+    CHECK (page.noteText() == "Bank file \"My Bank\" (mine.vsbank). Save stores its programs back into it.");
     rig.set ("lower.vcf.cutoff", 0.32f);
-    CHECK (line() == "Current program: B3 \"" + userName + "\" *, changed. Save writes it into B3 of \"My Bank\".");
+    CHECK (line() == "Current program: B3 \"" + userName + "\" * of \"My Bank\", changed. Save stores it there.");
 
-    // The headings of the panel.
-    CHECK (page.programsHeadingText() == "Save the program");
-    CHECK (page.banksHeadingText() == "Banks (64 programs)");
-    CHECK (page.toneHeadingText() == "One part's sound (tone file): Lower");
-    rig.editor->selectPage (kBrowserPage, 1);
-    rig.tick();
-    CHECK (page.toneHeadingText() == "One part's sound (tone file): Upper");
+    // User.
+    REQUIRE (pm.showUser().isEmpty());
+    int slot = -1;
+    REQUIRE (pm.storeInUser (slot, "Mine").isEmpty());
+    CHECK (line() == "Current program: User A1 \"Mine\".");
+    CHECK (page.noteText() == "Your own 64 slots. Save puts your programs here.");
+    rig.set ("lower.vcf.cutoff", 0.33f);
+    CHECK (line() == "Current program: User A1 \"Mine\" *, changed. Save stores it there.");
 }
 
-TEST_CASE ("Save window: what it offers and starts with in the editor; Replaces follows the slot; Save names the next step", "[ui][save][window]")
+TEST_CASE ("Save window: it asks for the name only and says where the program goes; the name offered is free in User", "[ui][save][window]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
     auto& pm = rig.pm();
     REQUIRE (pm.selectProgram (2));
     rig.set ("lower.vcf.cutoff", 0.4f);
+    const auto name = pm.currentName();
 
-    SECTION ("factory bank")
+    SECTION ("a factory program")
     {
         auto& w = rig.openWindow();
+        CHECK (w.ask() == m::SaveAsk::NewProgram);
+        CHECK (w.targetText() == "Goes into User A1, the first free slot.");
         CHECK (w.factoryLineShown());
-        CHECK (w.place() == m::SavePlace::NewBank);
-        CHECK (w.getPlaceButton (m::SavePlace::YourBank) == nullptr);
-        CHECK (w.nameText() == pm.currentName());
-        CHECK (w.saveButtonText() == "Save...");
-        CHECK_FALSE (w.getSlotChooser().isVisible());
-        CHECK_FALSE (w.choosePlace (m::SavePlace::YourBank));
-        CHECK (w.place() == m::SavePlace::NewBank);
-        // One tone: only a tone file, named after the program and the part shown; the part switch is enabled.
-        w.chooseWhat (m::SaveWhat::Tone);
-        CHECK (w.place() == m::SavePlace::ToneFile);
-        CHECK (w.nameText() == pm.currentName() + " Lower");
-        CHECK (w.getPartSwitch().isEnabled());
-        w.choosePart (1);
-        CHECK (w.nameText() == pm.currentName() + " Upper");
-        CHECK_FALSE (w.choosePlace (m::SavePlace::ProgramFile));
-        CHECK_FALSE (w.getPlaceButton (m::SavePlace::ProgramFile)->isEnabled());
-        // A name the user typed is kept when the choice changes.
-        w.setNameText ("Typed");
-        w.chooseWhat (m::SaveWhat::Program);
-        CHECK (w.nameText() == "Typed");
-        CHECK_FALSE (w.getPartSwitch().isEnabled());
-        w.cancel();
+        CHECK (w.nameText() == name);
+        CHECK (w.getSaveButton().getButtonText() == "Save");
+        CHECK (w.canSave());
+        CHECK_FALSE (w.getChoiceGroup().isVisible());
+        CHECK_FALSE (w.getProgramList().isVisible());
+        CHECK_FALSE (w.getShowFileButton().isVisible());
+        w.commit();
+        REQUIRE (pm.isUserBankShown());
+
+        // "Save as new..." for a User program: the next slot, a name that is free, no line about the factory.
+        auto& again = rig.openWindow();
+        CHECK (again.targetText() == "Goes into User A2, the first free slot.");
+        CHECK_FALSE (again.factoryLineShown());
+        CHECK (again.nameText() == name + " 2");
+        again.cancel();
     }
-    SECTION ("your bank: the slot, Replaces and a Save without a dialog")
+    SECTION ("a program of a bank file: User is where a new program goes")
     {
         rig.makeUserBank();
         REQUIRE (pm.selectProgram (5));
-        rig.set ("lower.vcf.cutoff", 0.41f);
         auto& w = rig.openWindow();
+        CHECK (w.ask() == m::SaveAsk::NewProgram);
+        CHECK (w.targetText() == "Goes into User A1, the first free slot.");
         CHECK_FALSE (w.factoryLineShown());
-        CHECK (w.place() == m::SavePlace::YourBank);
-        CHECK (w.slot() == 5);
-        CHECK (w.getSlotChooser().isVisible());
-        CHECK (w.replacesText() == "Replaces A6 \"" + pm.programName (5) + "\"");
-        w.chooseSlot (10);
-        CHECK (w.replacesText() == "Replaces B3 \"" + pm.programName (10) + "\"");
-        CHECK (w.saveButtonText() == "Save");
-        REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
-        CHECK (w.replacesText().isEmpty());
-        CHECK (w.saveButtonText() == "Save...");
         w.cancel();
     }
-    SECTION ("in no slot: a program file first")
+    SECTION ("in no slot: a blank program gets a name of its own")
     {
         pm.initialise();
         auto& w = rig.openWindow();
-        CHECK (w.place() == m::SavePlace::ProgramFile);
-        CHECK (w.nameText() == "Init");
+        CHECK (w.nameText() == "My program");
+        CHECK_FALSE (w.factoryLineShown());
+        // An empty field saves under the name that was offered.
+        w.setNameText ("  ");
+        CHECK (w.nameText() == "My program");
         w.cancel();
     }
     CHECK_FALSE (rig.frame().isDialogOpen());
 }
 
-TEST_CASE ("Save window: Cancel, the close button and Esc write nothing; Save writes only after the place is chosen (R11)", "[ui][save][window]")
+TEST_CASE ("Save window: Cancel and the close button write nothing; a file of More... is written only after its dialog (R11)", "[ui][save][window]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -479,15 +379,14 @@ TEST_CASE ("Save window: Cancel, the close button and Esc write nothing; Save wr
     rig.openWindow().getCancelButton().onClick();
     nothingWritten();
     CHECK_FALSE (rig.frame().isDialogOpen());
-    // Save with "Into a new bank file...": the file dialog comes first; cancelled there, nothing is written.
-    rig.openWindow().getSaveButton().onClick();
+    // More... > As a program file...: the file dialog comes first; cancelled there, nothing is written.
+    rig.openWindow().saveToFile (presets::PresetActions::kSaveProgram);
     CHECK_FALSE (rig.frame().isDialogOpen());
     REQUIRE (said.requests.size() == 1);
-    CHECK (said.requests[0].title == "Name the new bank file (64 programs)");
-    CHECK (said.requests[0].suggestedName == "My bank");
-    CHECK (said.requests[0].extension == ".vsbank");
-    CHECK (rig.banks().isDirectory()); // R27: made when the save's file dialog was about to open
-    CHECK (rig.banks().findChildFiles (juce::File::findFiles, false).isEmpty()); // nothing is written
+    CHECK (said.requests[0].title == "Save the program \"My program\" as a program file");
+    CHECK (said.requests[0].extension == ".vsprog");
+    CHECK (pm.getLocations().programs().isDirectory()); // R27: made when the save's file dialog was about to open
+    CHECK (pm.getLocations().programs().findChildFiles (juce::File::findFiles, false).isEmpty()); // nothing is written
     CHECK (said.messages.isEmpty());
 }
 
@@ -503,12 +402,10 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
     rig.set ("lower.vcf.cutoff", 0.4f);
     const auto programName = pm.currentName();
 
-    SECTION ("a new bank file from the factory bank, then from your bank, then outside the Banks folder")
+    SECTION ("a new bank file from the factory bank, then from a bank file, then outside the Banks folder")
     {
         said.answer = rig.banks().getChildFile ("My bank.vsbank");
-        auto& w = rig.openWindow();
-        REQUIRE (w.place() == m::SavePlace::NewBank);
-        w.commit();
+        actions.handleMoreChoice (presets::PresetActions::kIntoNewBank);
         REQUIRE (said.errors.isEmpty());
         REQUIRE (said.messages.size() == 1);
         CHECK (said.messages[0]
@@ -523,18 +420,18 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         REQUIRE (said.messages.size() == 1);
         CHECK (said.requests[0].suggestedName == "My bank 2");
         CHECK (said.messages[0]
-               == "Saved \"Second Sound\" into A1 of the new bank \"Second\" (Banks folder). The grid now shows it; your bank \"My bank\" is unchanged.");
+               == "Saved \"Second Sound\" into A1 of the new bank \"Second\" (Banks folder). The grid now shows it; \"My bank\" is unchanged.");
 
         said.clear();
         said.answer = (rig.temp / "elsewhere").getChildFile ("Away.vsbank");
         actions.saveIntoNewBank ({});
         // R26: the warning of R19 is a message of its own, after the confirmation.
         REQUIRE (said.messages.size() == 2);
-        CHECK (said.messages[0].endsWith ("(elsewhere folder). The grid now shows it; your bank \"Second\" is unchanged."));
+        CHECK (said.messages[0].endsWith ("(elsewhere folder). The grid now shows it; \"Second\" is unchanged."));
         CHECK (said.messages[1]
                == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
     }
-    SECTION ("into a slot of your bank: in place, and another slot replacing a program")
+    SECTION ("into the slot of a bank file, in place; as a new program into User; in place there")
     {
         rig.makeUserBank();
         REQUIRE (pm.selectProgram (3));
@@ -542,20 +439,28 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         const auto own = pm.currentName();
         actions.save (rig.bar().getSaveButton());
         REQUIRE (said.messages.size() == 1);
-        CHECK (said.messages[0] == "Saved \"" + own + "\" into A4 of your bank \"My Bank\".");
+        CHECK (said.messages[0] == "Saved \"" + own + "\" into A4 of \"My Bank\".");
         CHECK_FALSE (rig.frame().isDialogOpen());
 
         said.clear();
         rig.set ("lower.vcf.cutoff", 0.43f);
-        const auto replaced = pm.programName (12);
         auto& w = rig.openWindow();
-        w.chooseSlot (12);
         w.setNameText ("Moved Pad");
         w.commit();
         REQUIRE (said.messages.size() == 1);
-        CHECK (said.messages[0] == "Saved \"Moved Pad\" into B5 of your bank \"My Bank\", replacing \"" + replaced + "\". Current program: B5.");
-        CHECK (pm.currentIndex() == 12);
-        CHECK (pm.programName (12) == "Moved Pad");
+        CHECK (said.messages[0] == "Saved \"Moved Pad\" into User A1.");
+        CHECK (pm.isUserBankShown());
+        CHECK (pm.programName (0) == "Moved Pad");
+
+        said.clear();
+        rig.set ("lower.vcf.cutoff", 0.44f);
+        actions.save (rig.bar().getSaveButton());
+        CHECK (said.messages == juce::StringArray { "Saved \"Moved Pad\" into User A1." });
+    }
+    SECTION ("a factory program into User")
+    {
+        rig.openWindow().commit();
+        CHECK (said.messages == juce::StringArray { "Saved \"" + programName + "\" into User A1. The factory program is unchanged." });
     }
     SECTION ("into a bank file of yours: the file, then its slot, each named")
     {
@@ -565,17 +470,15 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
             REQUIRE (other.presets().saveBankCopy (live, "Live").isEmpty());
         }
         said.answer = live;
-        auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::BankFile));
-        w.commit();
+        actions.handleMoreChoice (presets::PresetActions::kIntoBankFile);
         REQUIRE (said.requests.size() == 1);
-        CHECK (said.requests[0].title == "Choose your bank file to save \"" + programName + "\" into");
+        CHECK (said.requests[0].title == "Choose the bank file to save \"" + programName + "\" into");
         CHECK_FALSE (said.requests[0].save);
         REQUIRE (said.menus.size() == 1);
         said.menuCallbacks.back() (9 + 1); // C2
         REQUIRE (said.errors.isEmpty());
         REQUIRE (said.messages.size() == 1);
-        CHECK (said.messages[0] == "Saved \"" + programName + "\" into B2 of your bank \"Live\" (Live.vsbank). The grid now shows \"Live\".");
+        CHECK (said.messages[0] == "Saved \"" + programName + "\" into B2 of \"Live\" (Live.vsbank). The grid now shows it.");
         CHECK (pm.bankName() == "Live");
     }
     SECTION ("a program file, a tone file and a copy of the bank")
@@ -583,14 +486,14 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         pm.initialise(); // in no slot: the program becomes the file's (R6)
         said.answer = pm.getLocations().programs().getChildFile ("My Lead.vsprog");
         auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));
         w.setNameText ("My Lead");
-        w.commit();
+        w.saveToFile (presets::PresetActions::kSaveProgram);
         REQUIRE (said.requests.size() == 1);
         CHECK (said.requests[0].title == "Save the program \"My Lead\" as a program file");
         CHECK (said.requests[0].suggestedName == "My Lead");
         REQUIRE (said.messages.size() == 1);
-        CHECK (said.messages[0] == "Saved the program \"My Lead\" as My Lead.vsprog (Programs folder). Current program: that file, in no slot.");
+        CHECK (said.messages[0] == "Saved a copy of \"My Lead\" as My Lead.vsprog in "
+                                      + juce::String (m::shortFolder (presets::PresetActions::pathText (said.answer, pm.getLocations().programs()).toStdString())) + ".");
         CHECK (pm.isDetached());
         rig.tick();
         CHECK (rig.page().currentLineText().contains ("(from a program file)"));
@@ -598,9 +501,7 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         said.clear();
         said.answer = pm.getLocations().tones().getChildFile ("My Lead Upper.vstone");
         auto& t = rig.openWindow();
-        t.chooseWhat (m::SaveWhat::Tone);
-        t.choosePart (1);
-        t.commit();
+        t.saveToFile (presets::PresetActions::kSaveTone + 1);
         REQUIRE (said.requests.size() == 1);
         CHECK (said.requests[0].title == "Save the Upper part's sound as a tone file");
         CHECK (said.requests[0].suggestedName == "My Lead Upper");
@@ -613,12 +514,12 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
         said.answer = rig.temp / "Factory copy.vsbank";
         actions.saveBankCopy();
         REQUIRE (said.requests.size() == 1);
-        CHECK (said.requests[0].title == "Save a copy of the bank \"Factory\" (64 programs)");
+        CHECK (said.requests[0].title == "Save \"Factory\" as a bank file (64 programs)");
         CHECK (said.requests[0].suggestedName == "Factory copy");
         REQUIRE (said.messages.size() == 2);
         CHECK (said.messages[0]
-               == "Saved a copy of \"Factory\" as Factory copy.vsbank (" + juce::String (m::shortFolder (rig.temp.dir.getFileName().toStdString() + " folder"))
-                      + "). The grid still shows \"Factory\". Your unsaved changes to \"" + programName + "\" are not in the copy.");
+               == "Saved \"Factory\" (64 programs) as Factory copy.vsbank in " + juce::String (m::shortFolder (rig.temp.dir.getFileName().toStdString()))
+                      + ". Your unsaved changes to \"" + programName + "\" are not in it.");
         CHECK (said.messages[1]
                == "Songs find banks only in the Banks folder, so this one will be reported as not found when a song is reopened.");
         CHECK (pm.isFactoryBank());
@@ -683,59 +584,112 @@ TEST_CASE ("Save flow: a failed save goes to the error handler only; so does a s
     }
 }
 
-TEST_CASE ("Help line: a confirmation stays 8 s or until another control is hovered", "[ui][save][confirm]")
+TEST_CASE ("Help line: a confirmation stays its full 8 s, also with a hover or another page, and is announced", "[ui][save][confirm]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
     auto& frame = rig.frame();
+    juce::StringArray announced;
+    frame.setAnnouncer ([&announced] (const juce::String& t) { announced.add (t); });
     rig.makeUserBank();
     rig.set ("lower.vcf.cutoff", 0.5f);
     rig.bar().getSaveButton().onClick(); // in place: the editor's own handler shows it
     REQUIRE (frame.isShowingMessage());
     CHECK (frame.messageMilliseconds() == ui::SaveWindow::kMessageMs);
     CHECK (ui::SaveWindow::kMessageMs == 8000);
-    CHECK (frame.getHelpLine().getText().startsWith ("Saved \""));
-    frame.endMessage(); // what the timer does after 8 s
-    CHECK_FALSE (frame.isShowingMessage());
-    CHECK_FALSE (frame.getHelpLine().getText().startsWith ("Saved")); // the page hint again
-    CHECK (frame.messageMilliseconds() == 0);
+    const auto sentence = frame.getHelpLine().getText();
+    CHECK (sentence.startsWith ("Saved \""));
+    CHECK (announced == juce::StringArray { sentence }); // the sentence, when it appears
 
-    rig.set ("lower.vcf.cutoff", 0.51f);
-    rig.bar().getSaveButton().onClick();
-    REQUIRE (frame.isShowingMessage());
     frame.hoverHelp (&rig.page().getSaveAsButton());
+    CHECK (frame.getHelpLine().getText() == sentence);
+    CHECK (frame.messageMilliseconds() == 8000);
+    frame.hoverHelp (nullptr);
+    CHECK (frame.getHelpLine().getText() == sentence);
+    rig.editor->selectPage (0, 0);
+    CHECK (frame.getHelpLine().getText() == sentence);
+    rig.editor->selectPage (kBrowserPage, 0);
+    frame.hoverHelp (&rig.page().getSaveAsButton());
+    frame.getMessageTimer().timerCallback(); // its time is over: the hovered control's help
     CHECK_FALSE (frame.isShowingMessage());
     CHECK (frame.messageMilliseconds() == 0);
-    CHECK (frame.getHelpLine().getText().startsWith ("Save as: Saves the current program"));
+    CHECK (frame.getHelpLine().getText().startsWith ("Save as new: Keeps what you hear as a new program"));
+    CHECK (announced.size() == 1);
 }
 
-TEST_CASE ("Load menu: each kind of file says what it is", "[ui][save][menu]")
+TEST_CASE ("More... menu: the three groups, the same in the top bar and the Browser; each kind of file says what it is (R50)", "[ui][save][menu]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
     Said said;
-    said.install (rig.bar().getActions());
-    rig.bar().getActions().showLoadMenu (rig.bar().getLoadButton());
-    REQUIRE (said.menus.size() == 1);
-    std::vector<std::pair<juce::String, juce::String>> items;
-    for (juce::PopupMenu::MenuItemIterator it (said.menus[0]); it.next();)
-        if (! it.getItem().isSeparator)
-            items.emplace_back (it.getItem().text, it.getItem().shortcutKeyDescription);
-    const std::vector<std::pair<juce::String, juce::String>> expected {
-        { "Program file...", "both parts and all settings" },
-        { "Bank file...", "64 programs, shown in the Browser" },
-        { "Tone file into Lower...", "one part's sound" },
-        { "Tone file into Upper...", "one part's sound" },
+    const bool inBrowser = GENERATE (false, true);
+    auto& actions = inBrowser ? rig.page().getActions() : rig.bar().getActions();
+    said.install (actions);
+    const auto click = [&] { (inBrowser ? static_cast<juce::Button&> (rig.page().getMoreButton()) : rig.bar().getMoreButton()).onClick(); };
+    using Items = std::vector<std::pair<juce::String, juce::String>>;
+    const auto itemsOf = [] (const juce::PopupMenu& menu) {
+        Items items;
+        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+            if (! it.getItem().isSeparator)
+                items.emplace_back (it.getItem().text, it.getItem().shortcutKeyDescription);
+        return items;
     };
-    CHECK (items == expected);
+    const auto expected = [] (const juce::String& bank) {
+        return Items {
+            { "Save what you hear", "" },
+            { "As a program file...", "" },
+            { "Lower part only, as a tone file...", "" },
+            { "Upper part only, as a tone file...", "" },
+            { "Load", "" },
+            { "Program file...", "both parts and all settings" },
+            { "Tone file into Lower...", "one part's sound" },
+            { "Tone file into Upper...", "one part's sound" },
+            { "Bank files (64 programs in one file)", "" },
+            { "Open bank file...", "" },
+            { "Save \"" + bank + "\" as a bank file...", "" },
+            { "Save this program into a bank file...", "" },
+            { "Save this program into a new bank file...", "" },
+        };
+    };
+    CHECK ((inBrowser ? rig.page().getMoreButton().getButtonText() : rig.bar().getMoreButton().getButtonText()) == "More...");
+    click();
+    REQUIRE (said.menus.size() == 1);
+    CHECK (itemsOf (said.menus[0]) == expected ("Factory"));
     // And the titles of their dialogs.
-    said.menuCallbacks.back() (1);
-    said.menuCallbacks.back() (2);
-    said.menuCallbacks.back() (11);
-    REQUIRE (said.requests.size() == 3);
-    CHECK (said.requests[0].title == "Load a program file (both parts and all settings)");
-    CHECK (said.requests[1].title == "Load a bank file (64 programs)");
-    CHECK (said.requests[2].title == "Load a tone file into the Upper part");
+    using A = presets::PresetActions;
+    const std::pair<int, juce::String> dialogs[] = {
+        { A::kSaveProgram, "Save the program \"" + rig.pm().currentName() + "\" as a program file" },
+        { A::kSaveTone, "Save the Lower part's sound as a tone file" },
+        { A::kSaveTone + 1, "Save the Upper part's sound as a tone file" },
+        { A::kLoadProgram, "Load a program file (both parts and all settings)" },
+        { A::kLoadTone, "Load a tone file into the Lower part" },
+        { A::kLoadTone + 1, "Load a tone file into the Upper part" },
+        { A::kOpenBank, "Open a bank file (64 programs)" },
+        { A::kSaveBank, "Save \"Factory\" as a bank file (64 programs)" },
+        { A::kIntoBankFile, "Choose the bank file to save \"" + rig.pm().currentName() + "\" into" },
+        { A::kIntoNewBank, "Name the new bank file (64 programs)" },
+    };
+    for (const auto& [choice, title] : dialogs)
+    {
+        INFO (title);
+        said.requests.clear();
+        said.menuCallbacks[0] (choice);
+        REQUIRE (said.requests.size() == 1);
+        CHECK (said.requests[0].title == title);
+    }
+    // The bank shown is the one named.
+    REQUIRE (rig.pm().showUser().isEmpty());
+    click();
+    CHECK (itemsOf (said.menus[1]) == expected ("User"));
+    rig.makeUserBank();
+    click();
+    CHECK (itemsOf (said.menus[2]) == expected ("My Bank"));
+    // Another bank was shown while the menu was open: its "Save "My Bank" ..." saves nothing under that name.
+    rig.pm().setBank ({}, juce::File());
+    said.clear();
+    actions.handleMoreChoice (A::kSaveBank, rig.pm().bankGeneration() - 1);
+    CHECK (said.requests.empty());
+    CHECK (said.messages == juce::StringArray { m::kBankChanged });
 }
 
 TEST_CASE ("Save window: keyboard and screen reader (9.2, 9.6): roles, names, Tab order inside it, Esc from every control, focus back", "[ui][save][window][a11y]")
@@ -758,36 +712,27 @@ TEST_CASE ("Save window: keyboard and screen reader (9.2, 9.6): roles, names, Ta
         CHECK (role (w) == juce::AccessibilityRole::dialogWindow);
         CHECK (w.getTitle() == "Save");
         CHECK (w.isKeyboardFocusContainer());
-        CHECK (role (w.getWhatGroup()) == juce::AccessibilityRole::group);
-        CHECK (w.getWhatGroup().getTitle() == "What do you want to save?");
-        CHECK (role (w.getWhereGroup()) == juce::AccessibilityRole::group);
-        CHECK (w.getWhereGroup().getTitle() == "Where should it go?");
-        CHECK (role (w.getWhatButton (m::SaveWhat::Program)) == juce::AccessibilityRole::radioButton);
-        CHECK (w.getWhatButton (m::SaveWhat::Program).getTitle() == "The program, both parts' sounds and all settings (what the top bar shows)");
-        CHECK (w.getWhatButton (m::SaveWhat::Tone).getTitle() == "One tone, the sound of one part only");
-        REQUIRE (w.getPlaceButton (m::SavePlace::NewBank) != nullptr);
-        CHECK (role (*w.getPlaceButton (m::SavePlace::NewBank)) == juce::AccessibilityRole::radioButton);
-        CHECK (w.getPlaceButton (m::SavePlace::NewBank)->getTitle() == "Into a new bank file..., a new bank of 64; yours goes into A1");
-        CHECK (w.getPlaceButton (m::SavePlace::YourBank)->getTitle() == "Into your bank \"My Bank\"");
+        CHECK (role (w.getSaveButton()) == juce::AccessibilityRole::button);
         CHECK (w.getNameField().getTitle() == "Name");
-        CHECK (w.getSlotChooser().getTitle() == "Slot");
-        CHECK (w.getPartSwitch().getTitle() == "Part to save");
-        const auto partHandler = handler (w.getPartSwitch());
-        REQUIRE (partHandler != nullptr);
-        REQUIRE (partHandler->getValueInterface() != nullptr);
-        CHECK (partHandler->getValueInterface()->getCurrentValueAsString() == "Lower");
+        CHECK (handler (w.getMoreButton())->getTitle() == "More...");
         CHECK (w.getCancelButton().getTitle() == "Cancel: save nothing");
         CHECK (w.getCloseButton().getTitle() == "Close: save nothing");
-        CHECK (w.getSaveButton().getTitle() == "Save");
-        // The selected radios say so.
-        CHECK (w.getWhatButton (m::SaveWhat::Program).getToggleState());
-        CHECK (w.getPlaceButton (m::SavePlace::YourBank)->getToggleState());
+        CHECK (handler (w.getSaveButton())->getTitle() == "Save");
+        // Where the program goes is read with the name field; the texts are text elements.
+        CHECK (w.getNameField().getDescription()
+               == "Goes into User A1, the first free slot. The name of the program in the grid and in the host's list.");
+        int texts = 0;
+        for (auto* c : w.getChildren())
+            if (c->isVisible() && c->getTitle().startsWith ("Goes into User A1"))
+            {
+                ++texts;
+                CHECK (role (*c) == juce::AccessibilityRole::staticText);
+            }
+        CHECK (texts == 1);
 
-        // Tab: the reading order, inside the window only (the part switch is skipped while it is disabled).
+        // Tab: the reading order, inside the window only.
         const std::vector<juce::Component*> expected {
-            &w.getWhatButton (m::SaveWhat::Program), &w.getWhatButton (m::SaveWhat::Tone), &w.getNameField(), w.getPlaceButton (m::SavePlace::YourBank),
-            &w.getSlotChooser(), w.getPlaceButton (m::SavePlace::BankFile), w.getPlaceButton (m::SavePlace::NewBank),
-            w.getPlaceButton (m::SavePlace::ProgramFile), &w.getCancelButton(), &w.getSaveButton(), &w.getCloseButton(),
+            &w.getNameField(), &w.getMoreButton(), &w.getCancelButton(), &w.getSaveButton(), &w.getCloseButton(),
         };
         CHECK (tabOrder (w) == expected);
         // From inside the window, Tab and Shift+Tab stay in it.
@@ -800,23 +745,6 @@ TEST_CASE ("Save window: keyboard and screen reader (9.2, 9.6): roles, names, Ta
             CHECK ((next == nullptr || w.isParentOf (next)));
             CHECK ((previous == nullptr || w.isParentOf (previous)));
         }
-        w.chooseWhat (m::SaveWhat::Tone);
-        const auto toneOrder = tabOrder (w);
-        CHECK (std::find (toneOrder.begin(), toneOrder.end(), &w.getPartSwitch()) != toneOrder.end());
-        CHECK (std::find (toneOrder.begin(), toneOrder.end(), w.getPlaceButton (m::SavePlace::NewBank)) == toneOrder.end()); // greyed
-        // The arrow keys move through a radio group, skipping the greyed rows.
-        w.chooseWhat (m::SaveWhat::Program);
-        REQUIRE (w.place() == m::SavePlace::YourBank);
-        CHECK (pressKey (*w.getPlaceButton (m::SavePlace::YourBank), juce::KeyPress (juce::KeyPress::downKey)));
-        CHECK (w.place() == m::SavePlace::BankFile);
-        CHECK (pressKey (*w.getPlaceButton (m::SavePlace::BankFile), juce::KeyPress (juce::KeyPress::upKey)));
-        CHECK (w.place() == m::SavePlace::YourBank);
-        CHECK (pressKey (w.getWhatButton (m::SaveWhat::Program), juce::KeyPress (juce::KeyPress::downKey)));
-        CHECK (w.what() == m::SaveWhat::Tone);
-        CHECK (pressKey (*w.getPlaceButton (m::SavePlace::ToneFile), juce::KeyPress (juce::KeyPress::upKey)));
-        CHECK (w.place() == m::SavePlace::ToneFile); // the only enabled row
-        CHECK (pressKey (w.getPartSwitch(), juce::KeyPress (juce::KeyPress::rightKey)));
-        CHECK (w.part() == 1);
         w.cancel();
     }
     CHECK (rig.frame().lastFocusReturn() == &opener);
@@ -846,11 +774,11 @@ TEST_CASE ("Save window: keyboard and screen reader (9.2, 9.6): roles, names, Ta
         CHECK_FALSE (rig.frame().isDialogOpen());
         CHECK (rig.frame().lastFocusReturn() == &opener);
     }
-    CHECK (visited.size() == 11);
+    CHECK (visited.size() == 5);
     CHECK (readText (rig.pm().getLocations().banks().getChildFile ("mine.vsbank")) == before);
     CHECK (rig.pm().isModified());
 
-    // Opened from the Browser's "Save as...", the focus goes back there.
+    // Opened from the Browser's "Save as new...", the focus goes back there.
     rig.page().getActions().saveAs (rig.page().getSaveAsButton());
     REQUIRE (rig.frame().isDialogOpen());
     CHECK (pressKey (*rig.frame().getDialog(), juce::KeyPress (juce::KeyPress::escapeKey)));
@@ -876,11 +804,9 @@ TEST_CASE ("Save window and Current program line: paint allocates nothing (9.5)"
     };
     auto& w = rig.openWindow();
     CHECK (allocations (w) == 0);
-    for (auto* b : { &w.getWhatButton (m::SaveWhat::Program), w.getPlaceButton (m::SavePlace::NewBank) })
-        CHECK (allocations (*b) == 0);
-    w.chooseWhat (m::SaveWhat::Tone);
-    CHECK (allocations (w) == 0);
-    CHECK (allocations (w.getPartSwitch()) == 0);
+    for (auto* c : w.getChildren())
+        if (c->isVisible() && c->getTitle().startsWith ("Goes into"))
+            CHECK (allocations (*c) == 0);
     w.cancel();
     CHECK (allocations (rig.page().getCurrentLine()) == 0);
 #else
@@ -923,7 +849,6 @@ TEST_CASE ("Browser: Init has its own group \"Start from scratch\" with the butt
     SaveRig rig;
     auto& page = rig.page();
     CHECK (page.scratchHeadingText() == "Start from scratch");
-    CHECK (page.programsHeadingText() == "Save the program");
     CHECK (page.getInitButton().getButtonText() == "New blank program");
     // It sits below the save group's buttons (its own heading between), not beside them.
     CHECK (page.getInitButton().getY() > page.getSaveButton().getBottom());
@@ -932,7 +857,7 @@ TEST_CASE ("Browser: Init has its own group \"Start from scratch\" with the butt
     CHECK (page.getInitButton().isAccessible());
 }
 
-TEST_CASE ("Browser: Save and Save as... say they act on the current program, also with another cell selected", "[ui][save][browser]")
+TEST_CASE ("Browser: Save and Save as new... say they act on the current program, also with another cell selected", "[ui][save][browser]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -952,14 +877,12 @@ TEST_CASE ("Browser: Save and Save as... say they act on the current program, al
     for (auto* c : page.getChildren())
         if (c->isParentOf (&page.getSaveButton()))
             panels.add (c->getTitle());
-    CHECK (panels == juce::StringArray { "Program and bank" });
-    CHECK (page.programsHeadingText() == "Save the program");
+    CHECK (panels == juce::StringArray { "What you hear" }); // not "Selected program"
+    CHECK (page.getLoadButton().getParentComponent()->getTitle() == "Selected program");
     CHECK (page.getSaveButton().getDescription()
-           == "Stores the current program, not a cell you only selected, in its slot of your bank. From the factory bank or in no slot, "
-              "it asks where to keep it.");
+           == "Stores your program. A User program goes back into its slot; a factory program is kept as a new one in User.");
     CHECK (page.getSaveAsButton().getDescription()
-           == "Saves the current program, not a cell you only selected, or one tone: to a slot of your bank, a new bank or a file. "
-              "The factory bank is never changed.");
+           == "Keeps what you hear as a new program in the first free User slot. The program you started from stays as it was.");
 
     // What the texts say is what happens: Save stores in the current program's slot, not the selected one.
     Said said;
@@ -968,7 +891,7 @@ TEST_CASE ("Browser: Save and Save as... say they act on the current program, al
     const auto selectedName = pm.programName (9);
     page.getSaveButton().onClick();
     REQUIRE (said.messages.size() == 1);
-    CHECK (said.messages[0] == "Saved \"" + name + "\" into A3 of your bank \"My Bank\".");
+    CHECK (said.messages[0] == "Saved \"" + name + "\" into A3 of \"My Bank\".");
     CHECK (pm.programName (9) == selectedName);
 }
 
@@ -1039,11 +962,11 @@ TEST_CASE ("R24: every way of loading a bank file asks before the file dialog op
     rig.tick();
     const auto before = snapshotOf (rig);
 
-    // The three routes: the bar's Load menu, the Browser's button and the bank chooser's entry.
+    // The three routes: the More... menu of the top bar and of the Browser, and the bank chooser's entry.
     const std::vector<std::pair<const char*, std::function<void()>>> routes {
-        { "top bar Load > Bank file", [&] { rig.bar().getActions().handleLoadChoice (2); } },
-        { "Browser Load bank file", [&] { rig.page().getImportButton().onClick(); } },
-        { "bank chooser Load bank file", [&] { rig.page().chooseBank (3); } },
+        { "top bar More > Open bank file", [&] { rig.bar().getActions().handleMoreChoice (presets::PresetActions::kOpenBank); } },
+        { "Browser More > Open bank file", [&] { rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank); } },
+        { "bank chooser Open bank file", [&] { rig.page().chooseBank (3); } },
     };
     for (const auto& [label, run] : routes)
     {
@@ -1061,7 +984,7 @@ TEST_CASE ("R24: every way of loading a bank file asks before the file dialog op
     }
 
     // Discard: the file dialog opens and the bank is loaded.
-    rig.page().getImportButton().onClick();
+    rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     REQUIRE (pageSaid.pendingAnswers.size() == 3);
     pageSaid.pendingAnswers.back() (true);
     CHECK (pageSaid.requests.size() == 1);
@@ -1074,7 +997,7 @@ TEST_CASE ("R24: every way of loading a bank file asks before the file dialog op
     REQUIRE (rig.pm().selectProgram (3));
     REQUIRE_FALSE (rig.pm().isModified());
     const auto asked = pageSaid.questions.size();
-    rig.page().getImportButton().onClick();
+    rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     CHECK (pageSaid.questions.size() == asked);
     CHECK (pageSaid.requests.size() == 2);
 }
@@ -1100,7 +1023,7 @@ TEST_CASE ("R24: the actions object going away with a question open does nothing
 }
 
 // =================================================================================================
-// B-20: two places where "New bank file..." did not do what it says.
+// B-20 (saving a bank in 0.10.1): two places where a new bank file did not do what it says.
 // =================================================================================================
 
 namespace
@@ -1115,7 +1038,7 @@ presets::Bank readBankFile (const presets::PresetManager& pm, const juce::File& 
 }
 } // namespace
 
-TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's sound under another's name (R16, R25)", "[ui][save]")
+TEST_CASE ("B-20: a new bank file of the More... menu never stores one program's sound under another's name (R16, R25)", "[ui][save]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SaveRig rig;
@@ -1128,7 +1051,7 @@ TEST_CASE ("B-20: the bank chooser's New bank file never stores one program's so
 
     REQUIRE (pm.selectProgram (18));
     rig.param ("lower.vcf.cutoff").setValueNotifyingHost (0.2f);
-    rig.page().chooseBank (4); // "New bank file...": the file dialog opens
+    rig.page().getActions().handleMoreChoice (presets::PresetActions::kIntoNewBank); // the file dialog opens
     REQUIRE (answerDialog != nullptr);
 
     REQUIRE (pm.selectProgram (5)); // a program change while the dialog is open (MIDI, the host)
@@ -1161,9 +1084,9 @@ TEST_CASE ("Save flow: a file dialog outside the Save window belongs to the prog
     juce::File file;
     juce::String message = "The program changed; nothing was saved.";
 
-    SECTION ("Save tone file...")
+    SECTION ("Lower part only, as a tone file...")
     {
-        rig.page().getSaveToneButton().onClick();
+        actions.handleMoreChoice (presets::PresetActions::kSaveTone);
         file = pm.getLocations().tones().getChildFile ("Tone.vstone");
         REQUIRE (pm.selectProgram (5));
     }
@@ -1173,9 +1096,9 @@ TEST_CASE ("Save flow: a file dialog outside the Save window belongs to the prog
         file = pm.getLocations().programs().getChildFile ("Program.vsprog");
         REQUIRE (pm.selectProgram (5));
     }
-    SECTION ("Save a copy...: another bank is shown meanwhile")
+    SECTION ("Save \"Factory\" as a bank file...: another bank is shown meanwhile")
     {
-        rig.page().getExportButton().onClick();
+        actions.handleMoreChoice (presets::PresetActions::kSaveBank);
         file = rig.banks().getChildFile ("Factory copy.vsbank");
         rig.makeUserBank();
         message = "The bank changed; nothing was saved.";
@@ -1374,26 +1297,20 @@ TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leavi
         CHECK (said.messages.isEmpty()); // no confirmation
     };
 
-    SECTION ("the bank chooser's New bank file")
+    SECTION ("from the Browser's More... menu")
     {
-        rig.page().chooseBank (4);
+        rig.page().getActions().handleMoreChoice (presets::PresetActions::kIntoNewBank);
         REQUIRE (said.errors.size() == 1);
         CHECK (said.errors[0] == refusal);
         CHECK (rig.frame().getDialog() == nullptr);
         nothingChanged();
     }
-    SECTION ("the Save window's Into a new bank file: it opens again with the user's choices (R29)")
+    SECTION ("from the top bar's More... menu")
     {
-        auto& w = rig.openWindow();
-        REQUIRE (w.choosePlace (m::SavePlace::NewBank));
-        w.getNameField().setText ("Kept Name", false);
-        w.getSaveButton().onClick();
+        rig.bar().getActions().handleMoreChoice (presets::PresetActions::kIntoNewBank);
         REQUIRE (said.errors.size() == 1);
         CHECK (said.errors[0] == refusal);
-        auto* again = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
-        REQUIRE (again != nullptr);
-        CHECK (again->place() == m::SavePlace::NewBank);
-        CHECK (again->getNameField().getText() == "Kept Name");
+        CHECK (rig.frame().getDialog() == nullptr);
         nothingChanged();
     }
 }
@@ -1573,18 +1490,18 @@ TEST_CASE ("Saving review: Cancel to the replace question brings the Save window
     Said said;
     said.install (rig.bar().getActions());
     said.discardAnswer = false;
-    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsbank");
+    const auto file = rig.temp.dir.getChildFile ("Out 1.2.vsprog");
     REQUIRE (rig.temp.dir.createDirectory());
     REQUIRE (file.replaceWithText ("kept"));
     said.answer = file.getSiblingFile ("Out 1.2");
     auto& w = rig.openWindow();
-    REQUIRE (w.choosePlace (m::SavePlace::NewBank));
     w.getNameField().setText ("My Name", false);
-    w.getSaveButton().onClick();
+    w.saveToFile (presets::PresetActions::kSaveProgram);
     REQUIRE (said.questions.size() == 1);
     CHECK (file.loadFileAsString() == "kept");
     auto* again = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
-    CHECK (again != nullptr);
+    REQUIRE (again != nullptr);
+    CHECK (again->nameText() == "My Name");
 }
 
 TEST_CASE ("Saving review: the editor closed with the Save window's replace question open opens no window", "[ui][save]")

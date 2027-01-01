@@ -126,7 +126,7 @@ TEST_CASE ("Browser: the grid shows the 64 programs of the bank; the page has no
     CHECK (grid.numSlots() == 64);
     CHECK (page.selectedSlot() == rig.pm().currentIndex());
     CHECK (grid.current() == rig.pm().currentIndex());
-    CHECK (page.bankButtonText() == "Factory (cannot be changed)");
+    CHECK (page.bankButtonText() == "Factory");
     for (int s = 0; s < 64; ++s)
         CHECK (grid.isLit (s));
     CHECK (page.categoryGroupsShown().size() > 1);
@@ -402,7 +402,7 @@ TEST_CASE ("Browser: the cells are rebuilt only when the bank shown, or a slot's
     const auto file = rig.makeUserBank (rig.temp.dir);
     rig.tick();
     CHECK (page.bankRefreshes() == base + 1);
-    CHECK (page.bankButtonText() == "Your bank: My Bank");
+    CHECK (page.bankButtonText() == "My Bank");
     REQUIRE (pm.renameProgram (4, "Four").isEmpty());
     rig.tick();
     CHECK (page.bankRefreshes() == base + 2);
@@ -412,11 +412,11 @@ TEST_CASE ("Browser: the cells are rebuilt only when the bank shown, or a slot's
     pm.setBank ({}, juce::File());
     rig.tick();
     CHECK (page.bankRefreshes() == base + 4);
-    CHECK (page.bankButtonText() == "Factory (cannot be changed)");
+    CHECK (page.bankButtonText() == "Factory");
     (void) file;
 }
 
-TEST_CASE ("Browser: Save stores in place in a user bank; Load bank file and Save a copy run the shared flows; errors are reported", "[ui][browser][files]")
+TEST_CASE ("Browser: Save stores in place in a bank file; Open bank file and Save as a bank file run the shared flows; errors are reported", "[ui][browser][files]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     BrowserRig rig;
@@ -430,42 +430,41 @@ TEST_CASE ("Browser: Save stores in place in a user bank; Load bank file and Sav
 
     const auto bankFile = rig.makeUserBank (rig.temp.dir);
     rig.tick();
-    CHECK (page.getActions().savesInPlace());
     rig.set ("lower.vcf.cutoff", 0.77f);
     REQUIRE (pm.renameProgram (0, "From Browser").isEmpty());
     CHECK (pm.isModified());
-    page.getSaveButton().onClick(); // user bank + slot: the file is written, no dialog, no window
+    page.getSaveButton().onClick(); // a slot of a bank file: the file is written, no dialog, no window
     CHECK (dialogs.requests.empty());
     CHECK (dialogs.errors.isEmpty());
     CHECK_FALSE (rig.editor->getFrame().isDialogOpen());
     CHECK_FALSE (pm.isModified());
     REQUIRE (messages.size() == 1);
-    CHECK (messages[0] == "Saved \"From Browser\" into A1 of your bank \"My Bank\".");
+    CHECK (messages[0] == "Saved \"From Browser\" into A1 of \"My Bank\".");
     {
         PresetRig other;
         REQUIRE (other.presets().loadBankFile (bankFile).isEmpty());
         CHECK (other.presets().programName (0) == "From Browser");
     }
 
-    // Save a copy: a dialog for a bank file; the grid keeps showing this bank (R15). Load bank file: a dialog for a
+    // Save "My Bank" as a bank file: a dialog; the grid keeps showing this bank (R15). Open bank file: a dialog for a
     // bank file, then the bank is shown.
     dialogs.answer = rig.temp / "exported";
-    page.getExportButton().onClick();
+    page.getActions().handleMoreChoice (presets::PresetActions::kSaveBank);
     REQUIRE (dialogs.requests.size() == 1);
     CHECK (dialogs.requests.back().extension == ".vsbank");
     CHECK ((rig.temp / "exported").withFileExtension (".vsbank").existsAsFile());
-    CHECK (page.bankButtonText() == "Your bank: My Bank");
+    CHECK (page.bankButtonText() == "My Bank");
     REQUIRE (messages.size() == 2);
-    CHECK (messages[1].startsWith ("Saved a copy of \"My Bank\" as exported.vsbank ("));
+    CHECK (messages[1].startsWith ("Saved \"My Bank\" (64 programs) as exported.vsbank in "));
     pm.setBank ({}, juce::File());
     rig.tick();
     dialogs.answer = bankFile;
-    page.getImportButton().onClick();
+    page.getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     REQUIRE (dialogs.requests.size() == 2);
     CHECK (dialogs.requests.back().pattern == "*.vsbank");
     rig.tick();
     CHECK (pm.bankStatus() == presets::BankStatus::User);
-    CHECK (page.bankButtonText() == "Your bank: My Bank");
+    CHECK (page.bankButtonText() == "My Bank");
     CHECK (page.getGrid().current() == 0);
 
     // A file that is not a bank: refused by the strict reader, reported, nothing changes.
@@ -473,22 +472,20 @@ TEST_CASE ("Browser: Save stores in place in a user bank; Load bank file and Sav
     REQUIRE (junk.replaceWithText ("[1, 2, 3]"));
     dialogs.answer = junk;
     const auto before = rig.raw();
-    page.getImportButton().onClick();
+    page.getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     CHECK (dialogs.errors.size() == 1);
     CHECK (rig.raw() == before);
-    CHECK (page.bankButtonText() == "Your bank: My Bank");
+    CHECK (page.bankButtonText() == "My Bank");
 
-    // Tone files act on the part being edited.
-    rig.editor->selectPage (kBrowserPage, 1);
-    rig.tick();
+    // Tone files: the menu names the part.
     dialogs.answer = rig.temp / "tone";
-    page.getSaveToneButton().onClick();
+    page.getActions().handleMoreChoice (presets::PresetActions::kSaveTone + 1);
     CHECK (dialogs.requests.back().extension == ".vstone");
     rig.set ("lower.vcf.cutoff", 0.5f);
     rig.set ("upper.vcf.cutoff", 0.6f);
     dialogs.answer = (rig.temp / "tone").withFileExtension (".vstone");
     REQUIRE (dialogs.answer.existsAsFile());
-    page.getLoadToneFileButton().onClick(); // the Upper tone file into the Upper part (the edited one)
+    page.getActions().handleMoreChoice (presets::PresetActions::kLoadTone + 1); // the Upper tone file into the Upper part
     CHECK (dialogs.errors.size() == 1);
     CHECK (rig.get ("lower.vcf.cutoff") == Approx (0.5f).margin (0.01));
 }
@@ -516,13 +513,15 @@ TEST_CASE ("Browser: the bank chooser switches to the factory bank (loading its 
     page.chooseBank (99);
     CHECK (pm.bankStatus() == presets::BankStatus::User);
 
-    // New bank file... (R16, D2 "blank"): the current program in A1 of a new bank of yours, Init in the others; shown.
+    // Into a new bank file (R16): the current program in A1, the others empty; shown.
     pm.setBank ({}, juce::File());
     REQUIRE (pm.selectProgram (kSlotDual));
     juce::StringArray messages;
     page.getActions().setMessageHandler ([&messages] (const juce::String& m) { messages.add (m); });
     dialogs.answer = rig.temp.dir.getChildFile ("Banks").getChildFile ("My bank");
-    page.chooseBank (4);
+    page.chooseBank (4); // no such entry any more
+    CHECK (dialogs.requests.size() == 1);
+    page.getActions().handleMoreChoice (presets::PresetActions::kIntoNewBank);
     REQUIRE (dialogs.requests.size() == 2);
     CHECK (dialogs.requests.back().title == "Name the new bank file (64 programs)");
     CHECK (dialogs.requests.back().suggestedName == "My bank");
@@ -536,7 +535,7 @@ TEST_CASE ("Browser: the bank chooser switches to the factory bank (loading its 
     REQUIRE (messages.size() == 1);
     CHECK (messages[0] == "Saved \"Twin Horizon\" into A1 of the new bank \"My bank\" (Banks folder). The grid now shows it; the factory bank is unchanged.");
     rig.tick();
-    CHECK (page.bankButtonText() == "Your bank: My bank");
+    CHECK (page.bankButtonText() == "My bank");
 }
 
 TEST_CASE ("Program menu: the top bar's model, choosing, Open Browser, keyboard operation and help", "[ui][browser][menu]")
@@ -642,7 +641,7 @@ TEST_CASE ("Browser: a dialog still open when the editor closes does nothing aft
     rig.page().getActions().setFileSource ([&pending] (const presets::PresetActions::FileRequest&, std::function<void (const juce::File&)> done) {
         pending = std::move (done);
     });
-    rig.page().getImportButton().onClick();
+    rig.page().getActions().handleMoreChoice (presets::PresetActions::kOpenBank);
     REQUIRE (pending != nullptr);
     const auto file = rig.temp.dir.getChildFile ("Banks").getChildFile ("late.vsbank");
     REQUIRE (vs::tsupport::adoptAsUserBank (rig.pm(), file, "Late").isEmpty());
@@ -736,7 +735,7 @@ struct RepaintRecorder final : juce::CachedComponentImage
 juce::Rectangle<int> inEditor (BrowserRig& rig, juce::Component& c, juce::Rectangle<int> r) { return rig.editor->getLocalArea (&c, r); }
 } // namespace
 
-TEST_CASE ("Top bar: Save is the contract's Save (R11): in place in a slot of your bank, else the Save window; nothing is written before", "[ui][browser][bar]")
+TEST_CASE ("Top bar: Save is the contract's Save (R40): in place in its slot, else the Save window; nothing is written before", "[ui][browser][bar]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     BrowserRig rig;
@@ -748,7 +747,7 @@ TEST_CASE ("Top bar: Save is the contract's Save (R11): in place in a slot of yo
     Dialogs dialogs;
     dialogs.install (bar.getActions());
 
-    // Factory bank: nothing to store into; the Save window opens (no menu, no dialog, no file).
+    // A factory program: nothing to store into; the Save window opens (no menu, no dialog, no file).
     rig.set ("lower.vcf.cutoff", 0.3f);
     bar.getSaveButton().onClick();
     CHECK (frame.isDialogOpen());
@@ -762,7 +761,7 @@ TEST_CASE ("Top bar: Save is the contract's Save (R11): in place in a slot of yo
     CHECK_FALSE (frame.isDialogOpen());
     CHECK (frame.lastFocusReturn() == &bar.getSaveButton()); // the focus goes back to Save
 
-    // A user bank and a slot: Save writes the bank file at once and opens nothing.
+    // A bank file and a slot: Save writes the bank file at once and opens nothing.
     const auto file = rig.makeUserBank (rig.temp.dir);
     REQUIRE (pm.selectProgram (0)); // the changed sound was kept unlinked (R8): link slot A1 again
     rig.set ("lower.vcf.cutoff", 0.77f);
@@ -774,9 +773,9 @@ TEST_CASE ("Top bar: Save is the contract's Save (R11): in place in a slot of yo
     PresetRig other;
     REQUIRE (other.presets().loadBankFile (file).isEmpty());
     CHECK (other.presets().programName (0) == "Saved From Bar");
-    // ... and says so in the help line, for 8 seconds or until the next hover (R13).
+    // ... and says so in the help line, for 8 seconds (R13).
     CHECK (frame.isShowingMessage());
-    CHECK (frame.getHelpLine().getText() == "Saved \"Saved From Bar\" into A1 of your bank \"My Bank\".");
+    CHECK (frame.getHelpLine().getText() == "Saved \"Saved From Bar\" into A1 of \"My Bank\".");
     CHECK (frame.messageMilliseconds() == 8000);
 
     // In no slot (a program file was loaded): Save opens the window again.
@@ -812,41 +811,44 @@ TEST_CASE ("Save window and menus: a choice that names a slot is refused when th
     Dialogs dialogs;
     dialogs.install (bar.getActions());
 
-    SECTION ("the Save window's slot of your bank (R14)")
+    SECTION ("the Save window's Replace (R41)")
     {
+        // Another instance stored into the slot of the current program, so Save asks about what it holds.
+        const auto storeElsewhere = [&file] (const juce::String& name, float cutoff) {
+            PresetRig other;
+            REQUIRE (other.presets().loadBankFile (file).isEmpty());
+            REQUIRE (other.presets().selectProgram (5));
+            other.set ("lower.vcf.cutoff", cutoff);
+            REQUIRE (other.presets().storeInBank (5, name).isEmpty());
+        };
+        REQUIRE (pm.selectProgram (5));
         rig.set ("lower.vcf.cutoff", 0.9f);
-        bar.getActions().saveAs (bar.getSaveButton());
+        storeElsewhere ("Their First", 0.2f);
+        bar.getActions().save (bar.getSaveButton());
         auto* window = dynamic_cast<ui::SaveWindow*> (frame.getDialog());
         REQUIRE (window != nullptr);
-        REQUIRE (window->choosePlace (ui::model::SavePlace::YourBank));
-        window->chooseSlot (5);
-        CHECK (window->replacesText() == "Replaces A6 \"" + pm.programName (5) + "\"");
-        // The bank changes while the window is open, the program does not (a host renames another slot): R14 refuses.
-        REQUIRE (pm.renameProgram (9, "Renamed Elsewhere").isEmpty());
+        CHECK (window->targetText() == "A6 of \"My Bank\" holds \"Their First\" now.");
+        window->chooseReplace (true);
+        // The slot changes again while the window is open: nothing is written, and it asks about the program there now.
+        storeElsewhere ("Their Second", 0.3f);
         const auto before = readText (file);
         window->commit();
-        CHECK_FALSE (frame.isDialogOpen());
-        // Said in the help row with the label NOT SAVED ("Message labels", docs/ui/save-design.md), not as an error.
         CHECK (dialogs.errors.isEmpty());
-        CHECK (frame.getHelpLine().getText() == "The bank changed; nothing was saved.");
-        CHECK (frame.getHelpLine().getLabel() == "NOT SAVED");
         CHECK (readText (file) == before);
-
-        // Without a change the same choice stores.
-        REQUIRE (pm.loadBankFile (file).isEmpty());
-        dialogs.errors.clear();
-        rig.set ("lower.vcf.cutoff", 0.9f);
-        bar.getActions().saveAs (bar.getSaveButton());
         window = dynamic_cast<ui::SaveWindow*> (frame.getDialog());
         REQUIRE (window != nullptr);
-        REQUIRE (window->choosePlace (ui::model::SavePlace::YourBank));
-        window->chooseSlot (5);
+        CHECK (window->targetText() == "A6 of \"My Bank\" holds \"Their Second\" now.");
+        CHECK_FALSE (window->replaces());
+
+        // Without a change the same choice stores.
+        window->chooseReplace (true);
         window->commit();
+        CHECK_FALSE (frame.isDialogOpen());
         CHECK (dialogs.errors.isEmpty());
         CHECK (readText (file) != before);
         CHECK (pm.currentIndex() == 5);
     }
-    SECTION ("the slot menu of a bank file of yours")
+    SECTION ("the slot menu of a bank file")
     {
         pm.setBank ({}, juce::File());
         const auto before = readText (file);

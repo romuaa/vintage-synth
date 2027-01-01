@@ -2,6 +2,7 @@
 
 #include "common/ui/ClickFocus.h"
 #include "common/ui/Theme.h"
+#include "common/ui/models/SaveModel.h"
 
 namespace vs::presets
 {
@@ -67,7 +68,7 @@ private:
 PresetBar::PresetBar (PresetManager& manager) : presets (manager), actions (manager)
 {
     nameButton = std::make_unique<NameButton>();
-    for (auto* b : { &previous, &next, &load, &save, &init })
+    for (auto* b : { &previous, &next, &more, &save, &init })
         addAndMakeVisible (*b);
     for (auto* l : { &bankLabel, &positionLabel })
     {
@@ -82,16 +83,17 @@ PresetBar::PresetBar (PresetManager& manager) : presets (manager), actions (mana
     previous.onClick = [this] { presets.selectPrevious(); };
     next.onClick = [this] { presets.selectNext(); };
     init.onClick = [this] { actions.newBlankProgram(); };
-    load.onClick = [this] { actions.showLoadMenu (load); };
-    save.onClick = [this] { actions.save (save); }; // in place into the user's bank, else the Save window (6b.6, R11)
+    more.onClick = [this] { actions.showMoreMenu (more); };
+    save.onClick = [this] { actions.save (save); }; // into its slot, else the Save window (R40)
     nameButton->onClick = [this] { showProgramMenu(); };
     previous.setTooltip ("Previous program");
     next.setTooltip ("Next program");
+    save.setTitle ("Save"); // stays while the button reads "Saved"
     init.setTooltip ("Initialise: every parameter at its default");
 
     presets.changes().addChangeListener (this);
     refresh();
-    startTimerHz (8);
+    startTimerHz (kPollHz);
 }
 
 PresetBar::~PresetBar()
@@ -104,7 +106,7 @@ juce::String PresetBar::bankText() const
 {
     switch (presets.bankStatus())
     {
-        case BankStatus::Missing: return "bank not found: " + presets.bankName();
+        case BankStatus::Missing: return bankUnavailableText (presets);
         case BankStatus::Pending: return presets.bankName() + " (loading)";
         case BankStatus::Factory:
         case BankStatus::User: break;
@@ -129,6 +131,30 @@ void PresetBar::refresh()
     bankLabel.setText (bankText(), juce::dontSendNotification);
     positionLabel.setText (positionText(), juce::dontSendNotification);
     nameButton->setButtonText (presets.currentName() + (presets.isModified() ? " *" : ""));
+}
+
+void PresetBar::showSaved()
+{
+    savedPolls = kSavedPolls;
+    save.setButtonText (ui::model::kSaved);
+    if (onSavedShown)
+        onSavedShown (true);
+}
+
+void PresetBar::poll()
+{
+    refresh(); // the modified mark is set from any thread
+    if (savedPolls > 0 && --savedPolls == 0)
+    {
+        save.setButtonText ("Save");
+        if (onSavedShown)
+            onSavedShown (false);
+    }
+    if (++polls >= kRefreshPolls)
+    {
+        polls = 0;
+        presets.refreshUserBank();
+    }
 }
 
 void PresetBar::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -158,10 +184,10 @@ void PresetBar::resized()
     r.removeFromLeft (6);
     if (compactLayout)
     {
-        // The name takes all the room that is left: < > position | bank | NAME | Load Save
+        // The name takes all the room that is left: < > position | bank | NAME | More Save
         save.setBounds (r.removeFromRight (52));
         r.removeFromRight (6);
-        load.setBounds (r.removeFromRight (52));
+        more.setBounds (r.removeFromRight (52));
         r.removeFromRight (6);
         positionLabel.setBounds (r.removeFromLeft (28));
         bankLabel.setBounds (r.removeFromLeft (56));
@@ -173,7 +199,7 @@ void PresetBar::resized()
     r.removeFromRight (4);
     save.setBounds (r.removeFromRight (64));
     r.removeFromRight (4);
-    load.setBounds (r.removeFromRight (64));
+    more.setBounds (r.removeFromRight (64));
     r.removeFromRight (6);
     bankLabel.setBounds (r.removeFromLeft (juce::jmin (150, r.getWidth() / 3)));
     positionLabel.setBounds (r.removeFromLeft (36));
@@ -193,6 +219,7 @@ ui::model::ProgramMenu PresetBar::programMenuModel() const
 
 void PresetBar::showProgramMenu()
 {
+    presets.refreshUserBank(); // R44: the menu names what the bank's file holds now
     const auto model = programMenuModel();
     const auto addEntries = [] (juce::PopupMenu& menu, const ui::model::MenuGroup& group) {
         for (const auto& e : group.entries)

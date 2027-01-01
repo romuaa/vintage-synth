@@ -347,8 +347,7 @@ TEST_CASE ("PresetActions: Save stores in place only in a slot of your bank (R11
     });
     juce::Component anchor;
 
-    // Factory bank: nothing to store into. Save opens the window (as "Save as..."), no dialog, no file, no message.
-    CHECK_FALSE (actions.savesInPlace());
+    // A factory program: nothing to store into. Save opens the window (as "Save as new..."), no dialog, no file, no message.
     rig.set ("lower.vcf.cutoff", 0.3f);
     actions.save (anchor);
     CHECK (windows == 1);
@@ -360,15 +359,19 @@ TEST_CASE ("PresetActions: Save stores in place only in a slot of your bank (R11
     CHECK (messages.isEmpty());
     CHECK_FALSE ((rig.temp / "Banks").exists());
     CHECK_FALSE ((rig.temp / "Programs").exists());
-    // A slot of the factory bank is refused with the manager's message (the window never offers it, R12).
-    actions.storeInSlot (0, "Mine");
-    REQUIRE (dialogs.errors.size() == 1);
-    CHECK (dialogs.errors[0] == "Factory programs cannot be changed. Use Save to keep your version as your own program.");
-    CHECK (messages.isEmpty());
-    CHECK (pm.isFactoryBank());
+    // The window's Save without any choice: the first empty slot of User (R40, R42).
+    PresetActions::SaveChoices fresh;
+    fresh.name = "Mine";
+    fresh.epoch = pm.programEpoch();
+    actions.saveFromWindow (fresh);
+    CHECK (dialogs.errors.isEmpty());
+    CHECK (messages == juce::StringArray { "Saved \"Mine\" into User A1. The factory program is unchanged." });
+    CHECK (pm.isUserBankShown());
+    CHECK (pm.linkedIndex() == 0);
+    CHECK_FALSE (pm.isModified());
+    messages.clear();
 
     const auto bank = makeUserBank (rig);
-    CHECK (actions.savesInPlace());
     // Save: the current sound goes into the current slot, the file is written at once, no window opens, and it says so.
     REQUIRE (pm.selectProgram (3));
     rig.set ("lower.vcf.cutoff", 0.123f);
@@ -376,26 +379,35 @@ TEST_CASE ("PresetActions: Save stores in place only in a slot of your bank (R11
     CHECK (pm.isModified());
     actions.save (anchor);
     CHECK (windows == 2);
-    CHECK (dialogs.errors.size() == 1); // no new error
+    CHECK (dialogs.errors.isEmpty());
     CHECK_FALSE (pm.isModified());
     REQUIRE (messages.size() == 1);
-    CHECK (messages[0] == "Saved \"Edited Three\" into A4 of your bank \"My Bank\".");
+    CHECK (messages[0] == "Saved \"Edited Three\" into A4 of \"My Bank\".");
     PresetRig other;
     REQUIRE (other.presets().loadBankFile (bank.file).isEmpty());
     CHECK (other.presets().programName (3) == "Edited Three");
 
-    // Into another slot of your bank (the window's "Into your bank"): named, replacing what was there.
+    // Over the program a question named (R41): named in the sentence, and only while the slot still holds it.
+    REQUIRE (other.presets().selectProgram (3));
+    other.set ("lower.vcf.cutoff", 0.7f);
+    REQUIRE (other.presets().storeInBank (3, "Theirs").isEmpty());
     rig.set ("lower.vcf.cutoff", 0.9f);
-    const auto replaced = pm.programName (20);
-    actions.storeInSlot (20, "Into C5", pm.bankGeneration());
-    CHECK (dialogs.errors.size() == 1);
-    CHECK (pm.currentIndex() == 20);
-    CHECK (pm.currentName() == "Into C5");
+    PresetActions::SaveChoices over;
+    const auto found = pm.checkSaveInPlace();
+    REQUIRE (found.answer == PresetManager::SaveInPlace::Answer::OtherVersion);
+    over.question.ask = ui::model::SaveAsk::OtherVersion;
+    over.question.slot = 3;
+    over.question.held = found.heldProgram;
+    over.replace = true;
+    over.name = "Ours";
+    over.epoch = pm.programEpoch();
+    actions.saveFromWindow (over);
+    CHECK (dialogs.errors.isEmpty());
     REQUIRE (messages.size() == 2);
-    CHECK (messages[1] == "Saved \"Into C5\" into C5 of your bank \"My Bank\", replacing \"" + replaced + "\". Current program: C5.");
+    CHECK (messages[1] == "Saved \"Ours\" into A4 of \"My Bank\", replacing \"Theirs\".");
     PresetRig third;
     REQUIRE (third.presets().loadBankFile (bank.file).isEmpty());
-    REQUIRE (third.presets().selectProgram (20));
+    REQUIRE (third.presets().selectProgram (3));
     CHECK (third.get ("lower.vcf.cutoff") == Approx (0.9f).margin (0.01));
 
     // Without a window (an editor that has none): Save as falls back to the program file dialog; nothing before it.
@@ -417,7 +429,11 @@ TEST_CASE ("PresetActions: Save stores in place only in a slot of your bank (R11
     lost.presets().pollRequests();
     CHECK (lost.presets().bankStatus() == BankStatus::Missing);
     PresetActions lostActions (lost.presets());
-    CHECK_FALSE (lostActions.savesInPlace());
+    int lostWindows = 0;
+    lostActions.setSaveWindowOpener ([&lostWindows] (juce::Component&) { ++lostWindows; });
+    lostActions.save (anchor);
+    CHECK (lostWindows == 1);
+    CHECK_FALSE (lost.presets().userBankFile().exists());
 }
 
 TEST_CASE ("PresetActions: menu results of 0 or after the owner is gone do nothing; no dialog outlives its owner", "[presets][browser][actions]")
@@ -430,7 +446,7 @@ TEST_CASE ("PresetActions: menu results of 0 or after the owner is gone do nothi
         PresetActions actions (pm);
         FakeDialogs dialogs;
         dialogs.install (actions);
-        actions.handleLoadChoice (0);
+        actions.handleMoreChoice (0);
         // The slot menu of a bank file of yours, dismissed: nothing is read or written.
         PresetActions::handleBankFileSlotResult (&actions, rig.temp / "none.vsbank", 0, {}, "X");
         CHECK (dialogs.requests.empty());
