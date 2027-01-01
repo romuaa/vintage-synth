@@ -600,6 +600,73 @@ In short (the design note has the full statements):
 4. `scripts/preflight.sh` in full; one dispatched CI run; **the owner tries the result in the
    editor** (wording and layout are the owner's to judge, T-12).
 
+### 6b.7 The User bank (contract, 2027-01-01; feature F-12; owner decisions U1 to U6)
+
+**The rules R38 to R50 of `docs/ui/user-bank-design.md` are this contract**, together with that
+note's table "Changed rules of `save-design.md`" and the owner's choices U1 A, U2 A, U3 A, U4 A,
+U5 A and U6 B (`docs/decisions.md`). Its texts (labels, the Save window's states, the sentences,
+help texts) are the texts to build; a wording change goes into that file first. Where 6b.3, 6b.6,
+9.3.7, 9.3.8 or 9.9.3.5 say something else about where Save goes, the Save window, the bank
+chooser or what choosing a bank does, this section wins. Every rule of 6b.6 that the table does
+not change stays in force (R1 to R5, R9, R10, R15, R19 to R23, R25, R27, R29 to R32, R34 to
+R37). Both plugins; all logic is in `source/common`.
+
+In short (the design note has the full statements):
+- The bank chooser always offers Factory and User. User is an ordinary bank file of format 1,
+  `Banks/User.vsbank` (B-Side: `User.bsbank`), created only by the first save or copy into it;
+  without a file it shows 64 empty slots (R38). A slot is empty when it holds exactly the blank
+  program (R39); the file carries no mark.
+- Save on a program linked to a slot of User or of a bank file writes that slot at once, but
+  only if the slot, read from the file at that moment, is empty or holds the version the
+  program was loaded from or last saved as (R40, R41; U3). Every other program opens the Save
+  window, which asks for the name and stores into the first empty User slot. Afterwards the
+  program is linked to that slot and the Browser shows User with it selected (R42; U1).
+- Every write to User or a bank file reads the file, checks the slot, replaces that one slot
+  and writes atomically (R43). This closes B-25 (two instances that show one bank file undo
+  each other's stores). A changed file replaces the bank in memory without touching the sound,
+  the link, the name or the program counter (R44). A bank that cannot be read is never written,
+  replaced or treated as empty, and "no file" is told apart from "cannot be read" (R45).
+- Choosing a bank in the Browser changes what the grid shows and nothing else (R46). The
+  host's program list and program changes address the bank of the current program (R47; U2).
+- A full User bank asks which program to replace, nothing preselected (R48). Slot actions:
+  R49. One "More..." menu holds every file action (R50).
+- **No change** to file formats, parameter IDs, `stateVersion` or the session's `Preset` child
+  (R22). A session with a User program stores `bankKind = user` and the file `User.vsbank`, as
+  for any bank file. The files and songs of release 0.10.0 load as before
+  (`Release0100FixtureTests.cpp` passes unchanged).
+- **Threads:** nothing here runs on the audio thread; the function a host calls to request a
+  program stays one atomic store; a program change reads the bank from memory, never from the
+  disk; a refresh runs on the message thread, never from a host's call, and without an open
+  editor only before a write (R44). A host's rename runs its read, check and write on the
+  host's thread, as its write does today. The locking rules of 6b.6 (R34, R35) hold: no host
+  notification and no change broadcast with `writer` or `lock` held.
+
+**Steps** (each: implementer, independent reviewer with its own tests, fixes; the design
+note's section 9 lists the files and functions per step):
+1. **Save into User:** R38 to R45, R47, R48 and the changed R6, R7, R13, R18, R26, R28: the
+   User bank and its states (absent, ready, unreadable), one-slot writes, the origin of a
+   program, the new Save window, the "More..." menu of R50 without step 2's and 3's items,
+   "User" as an entry of today's bank chooser. Until step 2 choosing a bank behaves as today.
+   The Save window's places "a bank file of yours" and "a new bank file" move behind "More..."
+   (U4) and stay until step 3.
+2. **Look without loading:** R46, the changed R8 and R24, the bank switch (Factory, User, the
+   files of the Banks folder), the refresh while an editor is open, "User programs" in the
+   program menu, "Show my files".
+3. **Slot actions and bundles** (after 0.10.3, U6): R49, "New empty bank file...", and the
+   removal of the old bank-file saves (R16, R17).
+
+**Gates**
+1. One test per rule that fails without it, as the design note's table "New tests" lists, for
+   both plugins where it says so. Existing tests that assert a changed rule are changed to the
+   new rule, never deleted without a replacement; the tests of R25 to R37 stay.
+2. R22: `Release0100FixtureTests.cpp` unchanged and passing; a saved session's `Preset` child
+   has the same properties as before. A song and a bank file named "User" written by release
+   0.10.2 open with their programs (fixtures made with the release's code, as in 6b.6).
+3. No render golden changes. Layout snapshots and UI pictures change only on the Browser page,
+   the top bar's labels and the Save window.
+4. `scripts/preflight.sh` in full; one dispatched CI run; **the owner tries the result in the
+   editor** (wording and layout are the owner's to judge).
+
 ## 6c. Wave 4 — output stage: headroom and soft limiter (owner decision, 2026-11-13)
 
 ### 6c.1 Signal path
@@ -3845,6 +3912,9 @@ grey. Chorus needs no switch (its mode has Off).
 | Save | user bank and a slot: `storeInBank (currentIndex)`; factory bank or detached: opens "Save as…" (program file or a user bank slot) | existing |
 | Tone files | "Save tone…" / "Load tone file…" for the edited part | existing `saveToneFile` / `loadToneFile` |
 - The top bar's `<` `>`, name and Save are the same flows on every page.
+- From F-12 on (6b.7): the chooser offers Factory and User in every state; Save, "Save as new..." and
+  "More..." replace the panel's save and file buttons; choosing a bank changes the grid only (step 2).
+  Where this table says otherwise, 6b.7 wins.
 - As built in M7e: a fourth accessor `float slotValue (int slot, int paramIndex) const` (copy of one
   stored value, any thread) serves the "(not heard in this program)" mark; choosing a bank in the
   chooser shows it and loads its first program only when the current program is not modified.
