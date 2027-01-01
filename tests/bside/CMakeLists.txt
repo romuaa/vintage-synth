@@ -217,6 +217,7 @@ if(VS_BUILD_BSIDE)
         ui/TableEditorTests.cpp
         ui/SaveFlowTests.cpp
         ui/UserBankTests.cpp
+        ui/UserBankReviewTests.cpp
         ui/SpaceBarTests.cpp
         ui/BSideSaveReviewShots.cpp)
     target_compile_definitions(BSideTests PRIVATE
