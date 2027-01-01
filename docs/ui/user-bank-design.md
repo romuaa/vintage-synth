@@ -352,13 +352,17 @@ R1 to R5, R9, R10, R15, R19 to R23, R25, R27, R31, R32, R34 and R35 stay as they
   moment, is empty or holds the program the current one was loaded from or last saved as. Sounds compare as in R36, names
   exactly. A restored program has no such origin unless R36 found it equal to its slot. Otherwise the
   window opens in its second state, with "Keep both" chosen. This holds for bank files too. A rename made in this
-  instance is not "another version".
+  instance is not "another version". "Replace" after a question replaces only the program the question named: if the
+  slot holds something else by then, nothing is written and the question is asked again (added after the review of
+  step 1).
 - **R42. After a save into User** the program is linked to that slot, unchanged. The Browser shows User with
   the slot selected, also when another bank was being looked at. "Save here..." links to its slot in the same way,
   in User or in a bank file.
 - **R43. One slot at a time.** Every write to User or a bank file (save, copy, rename, delete, a host's rename) reads the
   file, checks the slot, replaces that slot only, and writes atomically. If the target of a new program is no longer
-  empty, the next empty slot is used.
+  empty, the next empty slot is used. A rename of a slot that holds another version by now is refused: nothing is
+  written, the grid shows what the slot really holds, and the host is told the real name (added after the
+  review of step 1).
 - **R44. Refresh.** When the file changed, the bank in memory is replaced and `bankGeneration` advances. The sound, link,
   name and `programEpoch` stay. An unchanged current program that differs from its slot is marked changed. The refresh runs on
   the message thread, never from a host's call, and not while no editor is open, except before a write.
