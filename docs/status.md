@@ -62,6 +62,18 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   2027-01-01; `docs/decisions.md`). Contract: `docs/architecture.md` 6b.7. Steps 1 and 2 are
   built on `design/f12-user-bank` (pull request 87) for 0.10.3, step 1 first (an implementer, an independent
   review); step 3 follows after 0.10.3. The lines below are the state before the approval.
+  - **Step 1, manager half: built, reviewed, fixed** (2027-01-01; merged into the branch as
+    `5abbdd9`). An implementer (opus), the first independent review (opus: mergeable after
+    small fixes, **1 must, 3 should, 2 nit**; 36 mutations, 30 caught; no path found that
+    overwrites a bank that cannot be read), one fix round (opus; the contract amended for
+    the rename rule and "Replace"). It closes B-25 (two instances that show the same bank
+    file undo each other's stores). The fix round let a refused rename update the bank in
+    memory on a host's thread: a second, narrow review of that commit is running. **Not
+    run yet:** the orchestrator's full gate, a CI run; the fixtures written by release
+    0.10.2 are not made.
+  - **Step 1, editor half: in flight** (an implementer, opus, branch `agent/f12-editor`).
+    The two halves are merged and released together: until the editor half is in, Save
+    still overwrites a slot without R41's check.
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
