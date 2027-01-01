@@ -1,5 +1,5 @@
 // Independent review of the User bank in Vintage Synth's editor (F-12 the User bank that always exists, step 1): the scripts
-// of tests/support/ui/UserBankReviewFlow.h, which B-Side runs as well. The cases with a hidden tag fail on the code reviewed.
+// of tests/support/ui/UserBankReviewFlow.h, which B-Side runs as well. The cases tagged f12-editor-review-<n> failed on the code reviewed (150c8ab).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -137,44 +137,74 @@ TEST_CASE ("Editor review, the Save window builds nothing while painting in the 
 }
 #endif
 
-TEST_CASE ("Editor review, R45, R29: User damaged between the window's opening and Save: the window that comes back says so (fails on 150c8ab)", "[.f12-editor-review-1]")
+TEST_CASE ("Editor review, R45, R29: User damaged between the window's opening and Save: the window that comes back says so", "[ui][save][user-bank][f12-editor-review-1]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::userBecomesUnreadableDuringTheSave<ReviewFlowRig>();
 }
 
-TEST_CASE ("Editor review, the bank chooser leads back from a User bank that cannot be read to the bank file shown (fails on 150c8ab)", "[.f12-editor-review-2]")
+TEST_CASE ("Editor review, the bank chooser leads back from a User bank that cannot be read to the bank file shown", "[ui][save][user-bank][f12-editor-review-2]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::backFromAnUnreadableUser<ReviewFlowRig>();
 }
 
-TEST_CASE ("Editor review, R45: the top bar says that the User bank shown cannot be read, as the Browser does (fails on 150c8ab)", "[.f12-editor-review-3]")
+TEST_CASE ("Editor review, R45: the top bar says that the User bank shown cannot be read, as the Browser does", "[ui][save][user-bank][f12-editor-review-3]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::topBarOfAnUnreadableUser<ReviewFlowRig>();
 }
 
-TEST_CASE ("Editor review, R41, R43: a bank file's slot with another version of the same name is not replaced (fails on 150c8ab)", "[.f12-editor-review-4]")
+TEST_CASE ("Editor review, R41, R43: a bank file's slot with another version of the same name is not replaced", "[ui][save][user-bank][f12-editor-review-4]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::bankFileSlotOfTheSameName<ReviewFlowRig>();
 }
 
-TEST_CASE ("Editor review, R41: the program's own version is not called another version (fails on 150c8ab)", "[.f12-editor-review-5]")
+TEST_CASE ("Editor review, R41: the program's own version is not called another version", "[ui][save][user-bank][f12-editor-review-5]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::ownVersionBackAfterARefusal<ReviewFlowRig>();
 }
 
-TEST_CASE ("Editor review, R13: a slot that was empty by then is not said to be replaced (fails on 150c8ab)", "[.f12-editor-review-6]")
+TEST_CASE ("Editor review, R13: a slot that was empty by then is not said to be replaced", "[ui][save][user-bank][f12-editor-review-6]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::nothingReplacedButSaidSo<ReviewFlowRig>();
 }
 
-TEST_CASE ("Editor review, R44: another instance's store does not refuse the save of User as a bank file (fails on 150c8ab)", "[.f12-editor-review-7]")
+TEST_CASE ("Editor review, R44: another instance's store does not refuse the save of User as a bank file", "[ui][save][user-bank][f12-editor-review-7]")
 {
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::bankFileDialogDuringARefresh<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, R45: Keep both is not offered when User became unreadable unseen", "[ui][save][user-bank][r45]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::keepBothWhenNobodyLookedAtUser<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, the bank file's entry of the chooser shows its cells again after an unreadable User", "[ui][save][user-bank][r45]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::chooseTheBankFileAgain<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, R39, R43: an empty slot of a bank file reads (empty) and is written only while it is empty", "[ui][save][user-bank][r39][r43]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::emptySlotOfABankFile<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, R15, R44: the bank saved as a bank file is the one the menu named, as it is when written", "[ui][save][user-bank][r44]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::bankFileOfTheBankNamed<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, R41: the program's own version back after a refusal can be replaced", "[ui][save][user-bank][r41]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::replaceTheOwnVersionAfterARefusal<ReviewFlowRig>();
 }

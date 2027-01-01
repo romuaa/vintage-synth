@@ -1184,7 +1184,7 @@ void BrowserPage::showBankMenu()
     menu.addItem (1, "Factory", true, status == presets::BankStatus::Factory && ! unreadable);
     menu.addItem (2, userCannotBeRead ? model::kUserUnreadableShort : presets::kUserBankName, true, unreadable || presets.isUserBankShown());
     if (status == presets::BankStatus::User && ! presets.isUserBankShown())
-        menu.addItem (5, presets.bankName(), false, ! unreadable);
+        menu.addItem (5, presets.bankName(), unreadable, ! unreadable); // the way back from a User bank that cannot be read
     menu.addSeparator();
     menu.addItem (3, model::kOpenBankItem);
     actions.runMenu (std::move (menu), bank, [safe = juce::Component::SafePointer<BrowserPage> (this)] (int result) {
@@ -1219,6 +1219,11 @@ void BrowserPage::chooseBank (int choice)
     }
     else if (choice == 3)
         actions.loadBankFile();
+    else if (choice == 5)
+    {
+        chosenUser.reset(); // the bank file is still the bank shown: its cells again
+        dirty.store (true, std::memory_order_relaxed);
+    }
 }
 
 void BrowserPage::resized()

@@ -100,6 +100,7 @@ public:
         int slot = -1;                                         // OtherVersion: the slot the program is linked to ...
         ui::model::SlotPlace place;                            // ... and its name; Unreadable: `user` says which kind of bank
         std::optional<Program> held;                           // OtherVersion: the program the question names, copied once (R41)
+        bool ownVersion = false;                               // OtherVersion: `held` is the version this program came from (back since a refusal)
         std::shared_ptr<const std::vector<Program>> programs;  // Full: User's programs as the list names them, copied once
         juce::String error;                                    // Unreadable: why
         juce::File file;                                       // Unreadable: the bank's file ("Show the file")
@@ -119,7 +120,7 @@ public:
     {
         std::optional<std::uint32_t> epoch; // PresetManager::programEpoch() when the window opened: if the program was replaced since, nothing is written
         std::function<void()> onFailed;     // called after a write failed (the error was shown): the window opens again
-        std::optional<std::uint32_t> bankGeneration; // a bank as a bank file: if the bank shown changed since, nothing is written
+        std::optional<juce::File> bank;     // a bank as a bank file: its file (none: the factory bank); if another bank is shown by then, nothing is written
     };
     /** Opens the Save window again with `choices` (the opener that was used last; the window takes them with
         takeSaveChoices()). When `choices.epoch` is set and another program is current, no window opens and R25's message
@@ -203,9 +204,9 @@ public:
     /** A file dialog for a tone file of `part`, `suggested` as its name (default: "<program> <Part>"). */
     void saveToneFile (int part, const juce::String& suggested = {}, const SaveGuard& guard = {});
     /** `Save "<bank>" as a bank file...`: a file dialog (suggested "<bank> copy"); writes the stored programs of the bank
-        shown and changes nothing else (R15). `generation`: the bank's when its name was offered; if the bank shown changed
-        since, nothing is written. */
-    void saveBankCopy (std::optional<std::uint32_t> generation = {});
+        shown, as they are when the file is written, and changes nothing else (R15). `named`: the file (PresetManager::bankFile)
+        of the bank whose name was offered; if another bank is shown since, nothing is written. */
+    void saveBankCopy (std::optional<juce::File> named = {});
 
     // ---- The More... menu (R50) ----
     /** Its items' ids (stable; tests use them). A tone's item is its id + the tone. */
@@ -226,10 +227,10 @@ public:
     juce::PopupMenu saveFileMenu() const;
     /** Opens the menu (through the menu runner) at `target`, after a refresh of the bank it names (R44). */
     void showMoreMenu (juce::Component& target);
-    /** 0 (dismissed) does nothing. `generation`: the bank's when the menu opened (saveBankCopy). Public for tests. */
-    void handleMoreChoice (int choice, std::optional<std::uint32_t> generation = {});
+    /** 0 (dismissed) does nothing. `bank`: the file of the bank the menu named (saveBankCopy). Public for tests. */
+    void handleMoreChoice (int choice, std::optional<juce::File> bank = {});
     /** What the menu does with its result: nothing for 0 (dismissed) or when the actions object is gone. */
-    static void handleMoreMenuResult (juce::WeakReference<PresetActions> actions, int choice, std::optional<std::uint32_t> generation = {});
+    static void handleMoreMenuResult (juce::WeakReference<PresetActions> actions, int choice, std::optional<juce::File> bank = {});
     /** A choice of saveFileMenu() made in a Save window: the file dialog, `name` as its suggestion (for a tone with the
         part's name behind it). False for any other id. */
     bool saveToFile (int choice, const juce::String& name, const SaveGuard& guard);
@@ -238,19 +239,19 @@ public:
     void setFileRevealer (std::function<void (const juce::File&)> reveal) { revealer = std::move (reveal); }
     void showFile (const juce::File& file) const;
 
-    /** The slot menu of saveIntoBankFile: choice = slot + 1 (0: dismissed). `shownNames`: the names the menu showed;
-        if the file holds another program in that slot by now, nothing is written. Nothing happens when the actions
+    /** The slot menu of saveIntoBankFile: choice = slot + 1 (0: dismissed). `shown`: the programs the menu named;
+        if the file holds another program, or another version, in that slot by now, nothing is written (R41, R43). Nothing happens when the actions
         object is gone. */
     static void handleBankFileSlotResult (juce::WeakReference<PresetActions> actions, const juce::File& file, int choice,
-                                          const juce::StringArray& shownNames, const juce::String& name, const SaveGuard& guard = {});
+                                          const std::shared_ptr<const std::vector<Program>>& shown, const juce::String& name, const SaveGuard& guard = {});
     /** True (and the message reported) if `generation` is set and differs from the bank's now. */
     bool bankChangedSince (std::optional<std::uint32_t> generation, const juce::String& message);
 
     /** The warning after a bank file was written: R19's outside the Banks folder, one of its own inside it for a
         name songs will not find, else "". */
     juce::String bankFileWarning (const juce::File& file) const;
-    /** The stored names of the bank file `file` (strict reader), or a message in `error` and nothing. */
-    juce::StringArray bankFileNames (const juce::File& file, juce::String& error) const;
+    /** The stored programs of the bank file `file`, one per slot (strict reader), or a message in `error` and nothing. */
+    std::vector<Program> bankFilePrograms (const juce::File& file, juce::String& error) const;
     /** Names of the files in the Banks folder (without extension). */
     std::vector<std::string> existingBankNames() const;
 
@@ -276,7 +277,7 @@ private:
     void showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard);
     /** R25: true (and the message told) if the program was replaced since the window opened. */
     bool programReplaced (const SaveGuard& guard);
-    /** The same for the bank shown (guard.bankGeneration). */
+    /** The same for the bank shown (guard.bank). */
     bool bankReplaced (const SaveGuard& guard);
     /** The editor's one question: `done` gets true for the button `yes`, false for Cancel. With `epoch`, it is
         Cancel once another program is current (R25). False, and `done` is never called, if a question is open already. */
@@ -292,8 +293,8 @@ private:
     void dismissQuestion();
     juce::String partName (int part) const;
     void openWindow (juce::Component& opener, SaveChoices choices);
-    /** The question about the slot the current program is linked to, from what the manager found there. */
-    SaveQuestion questionAbout (const PresetManager::SaveInPlace& found) const;
+    /** The question about the slot the current program is linked to, from what the manager found there. Refreshes User (R44). */
+    SaveQuestion questionAbout (const PresetManager::SaveInPlace& found);
     ui::model::SlotPlace placeOf (int slot) const;
     void stored (const juce::String& confirmation, const juce::String& then = {});
 
@@ -335,6 +336,6 @@ private:
 std::vector<ui::model::SlotInfo> slotInfos (const PresetManager& presets);
 /** "A1" ... of every slot. */
 std::vector<std::string> positionNames (const PresetManager& presets);
-/** For a Pending or Missing session bank: the status text shown as the one disabled menu entry; else empty. */
+/** For a Pending or Missing session bank, and for User shown when it cannot be read (R45): the status text shown as the one disabled menu entry; else empty. */
 std::string bankUnavailableText (const PresetManager& presets);
 } // namespace vs::presets

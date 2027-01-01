@@ -333,8 +333,9 @@ public:
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
         atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. A missing
-        file is refused, except User's. */
-    juce::String storeInBankFile (const juce::File& file, int slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
+        file is refused, except User's. `over`, `shown`: as storeInBank; `shown` is the program the slot menu named. */
+    juce::String storeInBankFile (const juce::File& file, int slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {},
+                                  StoreOver over = StoreOver::Anything, const std::optional<Program>& shown = {});
     /** Stores the current sound (named `name` if given) into slot `index` of the current user bank: the bank file is
         read again, that one slot replaced and the file written at once (R43); the other slots are then shown as the
         file holds them. A file that has gone is written again from memory. In the factory bank it is refused (the
@@ -342,9 +343,10 @@ public:
         why). `over`: what the slot may hold in the file; else kSlotHoldsAnother and nothing is written. Save in place
         is OwnVersion (R41); "Replace" after a question is Shown, and then `shown` is REQUIRED: the program the question
         named, as slotProgram (or SaveInPlace::heldProgram) gave it when the question opened, compared with the slot in
-        the file by name and sound. An outdated or missing one never writes over a program. Ignored otherwise. */
+        the file by name and sound. An outdated or missing one never writes over a program. Ignored otherwise.
+        `replaced`, on success: whether the slot held a program in the file (false: it was empty). */
     juce::String storeInBank (int index, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {},
-                              StoreOver over = StoreOver::Anything, const std::optional<Program>& shown = {});
+                              StoreOver over = StoreOver::Anything, const std::optional<Program>& shown = {}, bool* replaced = nullptr);
     /** A new program: stores the current sound (named `name` if given) into an empty slot of User, whatever bank is
         shown, creating the file if there is none. `slot`: the slot the user was told, or -1 for the first empty one;
         when it is not empty in the file any more, the next empty one is used (R43). On success `slot` is the slot
@@ -354,9 +356,9 @@ public:
     /** Stores the current sound over the program in `slot` of User, whatever bank is shown: only if the slot in the file
         is empty or still holds `shown` (the same name and sound, StoreOver::Shown), else kSlotHoldsAnother and nothing
         is written. `shown`: the program the user agreed to replace, as userSlotProgram gave it WHEN THE QUESTION
-        OPENED, never fetched again for this call. Afterwards as storeInUser. */
+        OPENED, never fetched again for this call. Afterwards as storeInUser. `replaced`: as storeInBank. */
     juce::String replaceInUser (int slot, const std::optional<Program>& shown, const juce::String& name = {},
-                                std::optional<std::uint32_t> expectedEpoch = {});
+                                std::optional<std::uint32_t> expectedEpoch = {}, bool* replaced = nullptr);
 
     /** R41: what Save would meet in the slot the current program is linked to, read from the file now. */
     struct SaveInPlace
@@ -615,8 +617,8 @@ private:
         std::optional<std::uint32_t> expectedEpoch;
         std::optional<Program> shown; // StoreOver::Shown: the program the user was asked about
     };
-    /** `storedIn`: the slot used, set on success only. */
-    juce::String storeSlot (const StoreRequest& request, int& storedIn);
+    /** `storedIn`: the slot used, `replaced`: whether it held a program; set on success only. */
+    juce::String storeSlot (const StoreRequest& request, int& storedIn, bool* replaced = nullptr);
     /** The first empty slot of `b` from `from` on, around its end; -1 if none. */
     int nextEmptySlot (const Bank& b, int from) const;
     /** `text`: the file `b` is written as; `asRead`: what this instrument's reader makes of that text, i.e. what a

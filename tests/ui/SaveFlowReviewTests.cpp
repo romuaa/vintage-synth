@@ -1361,11 +1361,11 @@ TEST_CASE ("Message labels: SAVED only before a confirmation, NOT SAVED before t
         CHECK (line.getText() == m::kProgramChanged);
         CHECK (line.getLabel() == "NOT SAVED");
     }
-    SECTION ("the bank changed while the More... menu was open: NOT SAVED, in the help row (not an error window)")
+    SECTION ("another bank was shown while the More... menu was open: NOT SAVED, in the help row (not an error window)")
     {
-        const auto generation = pm.bankGeneration();
-        REQUIRE (pm.renameProgram (20, "Elsewhere").isEmpty());
-        actions.handleMoreChoice (presets::PresetActions::kSaveBank, generation);
+        const auto named = pm.bankFile();
+        pm.setBank ({}, juce::File());
+        actions.handleMoreChoice (presets::PresetActions::kSaveBank, named);
         CHECK (line.getText() == m::kBankChanged);
         CHECK (line.getLabel() == "NOT SAVED");
         CHECK (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0);

@@ -1798,18 +1798,19 @@ TEST_CASE ("Menu results after the bar is gone, or a dismissed menu, do nothing"
     rig.presets().setBank ({}, juce::File());
     rig.presets().selectProgram (2);
     const auto fileBefore = file.loadFileAsString();
-    juce::StringArray names;
+    std::vector<vs::presets::Program> programs;
     for (int s = 0; s < rig.presets().bankSize(); ++s)
-        names.add (rig.presets().programName (s));
+        programs.push_back (rig.presets().slotProgram (s).value());
+    const auto shown = std::make_shared<const std::vector<vs::presets::Program>> (std::move (programs));
     PresetActions::handleMoreMenuResult (bar, 0);
-    PresetActions::handleBankFileSlotResult (bar, file, 0, names, "X");
+    PresetActions::handleBankFileSlotResult (bar, file, 0, shown, "X");
     // The editor closes while a menu is open; JUCE then calls back with 0 (or anything): nothing.
     editor.reset();
     CHECK (bar == nullptr);
     for (int choice : { 0, 1, 2, 3, 4, 5, 6, 10, 11, 20, 21, 100, 105 })
     {
         PresetActions::handleMoreMenuResult (bar, choice);
-        PresetActions::handleBankFileSlotResult (bar, file, choice, names, "X");
+        PresetActions::handleBankFileSlotResult (bar, file, choice, shown, "X");
     }
     CHECK (file.loadFileAsString() == fileBefore);
     CHECK (rig.presets().isFactoryBank());

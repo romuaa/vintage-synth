@@ -1452,7 +1452,7 @@ namespace
 juce::String newBankRefusal (const juce::String& fileName)
 {
     return "\"" + fileName + "\" is the file of your bank \"Shown Bank\", which is shown: a new bank file would replace all its programs. "
-           "Choose another name, or use \"Save as...\" and \"Into your bank\" to store this program in a slot.";
+           "Choose another name, or use \"Save\" to store this program in a slot.";
 }
 
 /** "Shown Bank" in `file`, shown, its 64 programs named after their slots, the current program slot 3, changed. */
