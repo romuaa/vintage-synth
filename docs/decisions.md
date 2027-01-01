@@ -149,6 +149,32 @@ F-12 (the user bank that always exists), design note `docs/ui/user-bank-design.m
 - The orchestrator's call (review): B-25 (two instances that show the same bank file undo each
   other's stores) is closed by rule R43 of step 1, as the owner's "B-25 later" placed it.
 
+## The User bank, manager half of step 1: calls (2027-01-01, all review)
+
+F-12 (the user bank that always exists). The implementer's readings of the design note, taken
+over by the orchestrator until the owner says otherwise:
+1. "Equal" for an empty slot and for the version a program came from uses the tolerance of R36
+   (2^-16), not bit equality: values pass through the host's normalised form.
+2. "Another version" in a slot means another name or sound; category and author do not count.
+3. An empty User slot cannot be renamed ("There is no program in A4 to rename."): a name would
+   make a program.
+4. A save that replaces a whole file (new bank, bank copy, program file, tone file) is refused
+   onto User's file, also when the file does not exist yet.
+5. "Never replaced" (R45) covers User and the bank shown; another damaged bank file picked in a
+   save dialog can still be replaced, as before.
+6. Only User skips empty slots on next and previous; bank files do not.
+7. If User's file disappears while the plugin runs, the next save or rename writes the held
+   programs back.
+8. A song whose User bank cannot be read restores in no slot, changed, with the bank status
+   "missing"; the editor tells the two apart by the User bank's state.
+9. A cloud placeholder that appears while User is "absent" is noticed at the next write, not by
+   the cheap refresh.
+10. The fixtures written by release 0.10.2 (a song and a bank file named "User") are not made
+    yet; hand-written files stand in. They are made before the step is merged.
+11. The orchestrator split step 1 into the manager half and the editor half, as the saving
+    rework of 0.10.1 was done. Between the two the editor's Save still overwrites a slot
+    without R41's check: the halves are merged and released together.
+
 ## Release 0.10.2 first, then a user bank (owner decisions, 2026-12-30)
 
 After the owner described the trouble with saving (B-20: a bank saved with "Save a copy" did
