@@ -2,8 +2,9 @@
 
 // The Browser page (docs/architecture.md 9.3.7, 6b.6): bank chooser, search, category chips, the 8 x 8
 // grid of the bank's programs (what the bank holds: the current program is outlined there only while it
-// is linked to its slot), the "Current program" line under the grid, and the panel of the selected program
-// (load, load one tone into a part, save, Init, tone files, bank files, and the note about the bank shown). It has no parameters; everything it does is a
+// is linked to its slot), the "Current program" line under the grid, and two panels: the selected program (load it, or
+// one tone of it into a part) and what you hear (Save, Save as new..., More..., New blank program, and the note about the
+// bank shown). Empty slots read "(empty)" (R39); a User bank that cannot be read has no cells (R45). It has no parameters; everything it does is a
 // PresetManager or PresetActions call, the same flows as the top bar. It reads the bank through
 // slotMeta and refreshes when bankGeneration changes (or the manager broadcasts a change); like
 // every page it is driven by the editor's tick (the mirror's idle hook), never by a timer of its own.
@@ -23,6 +24,7 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace vs::ui
@@ -75,7 +77,7 @@ private:
     {
         PreparedText name, position;
         juce::Colour stripe;
-        bool lit = true;
+        bool lit = true, empty = false;
     };
     void select (int slot);
     void repaintCell (int slot);
@@ -152,7 +154,7 @@ class BrowserPage final : public juce::Component,
                           private juce::ChangeListener
 {
 public:
-    BrowserPage (UiContext& ctx, presets::PresetManager& manager, std::function<int()> editedPart);
+    BrowserPage (UiContext& ctx, presets::PresetManager& manager);
     ~BrowserPage() override;
 
     /** Chip and stripe colour of the category with this index (placeholder hues, final set is an owner decision; see Theme). */
@@ -170,7 +172,7 @@ public:
     juce::String getSearch() const { return search.getText(); }
     bool upperToneHeard() const noexcept { return upperHeard; }
     juce::String bankButtonText() const { return bank.getButtonText(); }
-    /** The bank menu's result: 1 the factory bank, 3 Load bank file..., 4 New bank file... (2, the user bank, is
+    /** The bank menu's result: 1 Factory, 2 User (both always there, R38), 3 Open bank file... (5, the bank file shown, is
         greyed). */
     void chooseBank (int choice);
     /** Opens the bank menu (through the actions' menu runner). */
@@ -182,23 +184,23 @@ public:
     juce::TextButton& getToneButton (int part) noexcept { return part == 0 ? toLower : toUpper; }
     juce::TextButton& getSaveButton() noexcept { return saveButton; }
     juce::TextButton& getSaveAsButton() noexcept { return saveAs; }
+    juce::TextButton& getMoreButton() noexcept { return moreButton; }
     juce::TextButton& getInitButton() noexcept { return initButton; }
-    juce::TextButton& getImportButton() noexcept { return importBank; } // "Load bank file..."
-    juce::TextButton& getExportButton() noexcept { return exportBank; } // "Save a copy..."
     /** The "Current program" line (help ui.current_program) and its text now. */
     juce::Component& getCurrentLine() noexcept;
     juce::String currentLineText() const;
-    /** The note under the panel and the section headings, as shown now (tests). */
-    juce::String noteText() const { return readOnlyNote.getText(); }
-    juce::String toneHeadingText() const { return toneFilesLabel.getText(); }
-    juce::String programsHeadingText() const { return programsLabel.getText(); }
+    /** The note about the bank shown, and the heading over New blank program, as shown now (tests). */
+    juce::String noteText() const { return bankNote.getText(); }
     juce::String scratchHeadingText() const { return scratchLabel.getText(); }
-    juce::String banksHeadingText() const { return banksLabel.getText(); }
+    /** A program was stored in a slot (R42): the page shows its bank with that slot selected. */
+    void showStored();
+    /** The Save button reads "Saved" (its accessible name stays "Save"). */
+    void showSaved (bool saved);
+    /** User is what the grid would show, but it cannot be read (R45): there are no cells. */
+    bool isUserUnreadable() const noexcept { return shownUnreadable; }
     /** A program file was loaded or saved just now: the line says "(from a program file)" while that program is the
         current one, unchanged and in no slot (the editor knows it; it is not saved with the session). */
     void noteProgramFile();
-    juce::TextButton& getSaveToneButton() noexcept { return saveTone; }
-    juce::TextButton& getLoadToneFileButton() noexcept { return loadToneFile; }
     juce::TextButton& getBankButton() noexcept { return bank; }
     juce::TextEditor& getSearchBox() noexcept { return search; }
     presets::PresetActions& getActions() noexcept { return actions; }
@@ -218,6 +220,7 @@ public:
 
     void resized() override;
     void paint (juce::Graphics&) override;
+    void visibilityChanged() override;
 
 private:
     class ToneSourceSwitch;
@@ -232,31 +235,38 @@ private:
     void refreshLit();
     bool infosStale() const;
     juce::String bankText() const;
-    void refreshToneHeading();
+    bool userUnreadable() const;
+    bool isShownEmpty (int slot) const { return slot >= 0 && static_cast<size_t> (slot) < infos.size() && infos[static_cast<size_t> (slot)].empty; }
 
     UiContext& ctx;
     presets::PresetManager& presets;
-    std::function<int()> editedPart;
     presets::PresetActions actions;
 
     ProgramGrid grid;
     ChipStrip chips;
     juce::TextButton bank;
     juce::TextEditor search;
-    Panel panel;
+    Panel panel, hearPanel;
     std::unique_ptr<SelectedInfo> info;
     std::unique_ptr<ToneSourceSwitch> toneSwitch;
     std::unique_ptr<ExtraLine> extraLine;              // null unless setExtraLine (instrument hook)
     std::unique_ptr<CurrentLine> currentLine;
     std::function<juce::String (int)> extraTextFor;
-    juce::Label takeLabel, programsLabel, scratchLabel, toneFilesLabel, banksLabel, upperNote, readOnlyNote;
+    juce::Label takeLabel, scratchLabel, upperNote, bankNote;
     juce::TextButton loadProgram { "Load program" }, toLower { "Load tone > Lower" }, toUpper { "Load tone > Upper" }, saveButton { "Save" },
-        saveAs { "Save as..." }, initButton { "New blank program" }, saveTone { "Save tone file..." }, loadToneFile { "Load tone file..." },
-        importBank { "Load bank file..." }, exportBank { "Save a copy..." };
+        saveAs { "Save as new..." }, moreButton { "More..." }, initButton { "New blank program" };
 
     std::vector<model::SlotInfo> infos;
     std::vector<model::CategoryGroup> groups;
-    int selected = 0, source = 0, headingPart = -1;
+    int selected = 0, source = 0;
+    bool shownUnreadable = false;
+    // User was chosen and could not be read, so the manager still shows another bank: until a program is loaded, another
+    // bank is shown or User can be read. The epoch and the bank's generation of that moment.
+    struct ChosenUser
+    {
+        std::uint32_t epoch, generation;
+    };
+    std::optional<ChosenUser> chosenUser;
     bool programFileOrigin = false;
     juce::String programFileName;
     int keyModeIndex = -1;
@@ -267,9 +277,10 @@ private:
     {
         int current = -1, status = -1;
         bool modified = false, detached = false;
+        std::uint32_t userBank = 0;
         bool operator== (const StateKey& o) const noexcept
         {
-            return current == o.current && status == o.status && modified == o.modified && detached == o.detached;
+            return current == o.current && status == o.status && modified == o.modified && detached == o.detached && userBank == o.userBank;
         }
     } seenState;
     std::atomic<bool> dirty { true };

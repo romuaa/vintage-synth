@@ -8,6 +8,7 @@
 
 #include "BSideEditorRig.h"
 
+#include "../../support/ui/SaveWindowStates.h"
 #include "common/ui/SaveWindow.h"
 #include "common/ui/graphs/GraphView.h"
 #include "common/ui/graphs/KeyboardStrip.h"
@@ -108,7 +109,7 @@ juce::String kindOf (juce::Component& c)
 bool usesSpaceItself (juce::Component& c)
 {
     const auto kind = kindOf (c);
-    for (const char* user : { "Toggle", "PowerSwitch", "LimitChip", "NameButton", "RadioButton", "ToneSourceSwitch", "ChipStrip", "NoteLine", "PageRail::Button", "StepTypeToggle::Button", "SaveWindow::PartSwitch", "FilterModeToggles::Button", "TableLink", "MistakeList" })
+    for (const char* user : { "Toggle", "PowerSwitch", "LimitChip", "NameButton", "RadioButton", "ToneSourceSwitch", "ChipStrip", "NoteLine", "PageRail::Button", "StepTypeToggle::Button", "FilterModeToggles::Button", "TableLink", "MistakeList" })
         if (kind == user)
             return true;
     return false;
@@ -153,11 +154,14 @@ struct SpaceRig : EditorRig
 
     ui::EditorFrame& frame() { return editor->getFrame(); }
 
-    ui::SaveWindow& openSaveWindow()
+    ui::SaveWindow& openSaveWindow (m::SaveAsk ask = m::SaveAsk::NewProgram)
     {
         auto& bar = editor->getBar();
-        bar.getActions().saveAs (bar.getSaveButton());
-        auto* w = dynamic_cast<ui::SaveWindow*> (frame().getDialog());
+        if (ask == m::SaveAsk::NewProgram)
+            bar.getActions().saveAs (bar.getSaveButton());
+        else
+            bar.getActions().reopenSaveWindow (vs::tsupport::saveChoicesFor (ask, proc.getPresets()));
+        auto* w = dynamic_cast<vs::ui::SaveWindow*> (frame().getDialog());
         REQUIRE (w != nullptr);
         return *w;
     }
@@ -212,13 +216,12 @@ std::vector<State> allStates()
                            showPage (rig, 0, 0);
                            rig.frame().openOutputPopover();
                        } });
-    for (const auto what : { m::SaveWhat::Program, m::SaveWhat::Tone })
-        states.push_back ({ juce::String ("Save window, ") + (what == m::SaveWhat::Tone ? "one tone" : "program"),
-                            [leave, what] (SpaceRig& rig) {
-                                leave (rig);
-                                showPage (rig, kBrowserPage, 0);
-                                rig.openSaveWindow().chooseWhat (what);
-                            } });
+    for (const auto ask : vs::tsupport::kSaveAsks)
+        states.push_back ({ juce::String ("Save window, ") + vs::tsupport::nameOf (ask), [leave, ask] (SpaceRig& rig) {
+                               leave (rig);
+                               showPage (rig, kBrowserPage, 0);
+                               rig.openSaveWindow (ask);
+                           } });
     return states;
 }
 
@@ -267,14 +270,13 @@ struct FlushModals : juce::ModalComponentManager
 
 // ==== Text fields ================================================================================================================
 
-TEST_CASE ("B-Side space bar: types a space in the Save window's name field, for a program and for a tone (T-28)", "[bside-ui][space]")
+TEST_CASE ("B-Side space bar: types a space in the Save window's name field, in every state that has it (T-28)", "[bside-ui][space]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     SpaceRig rig;
-    for (const auto what : { m::SaveWhat::Program, m::SaveWhat::Tone })
+    for (const auto ask : { m::SaveAsk::NewProgram, m::SaveAsk::OtherVersion, m::SaveAsk::Full })
     {
-        auto& w = rig.openSaveWindow();
-        w.chooseWhat (what);
+        auto& w = rig.openSaveWindow (ask);
         requireTypesSpace (w.getNameField());
         CHECK (rig.frame().isDialogOpen()); // the space pressed nothing
         rig.closeSaveWindow();
@@ -462,7 +464,7 @@ TEST_CASE ("B-Side space bar: a control focused by Tab uses it if it is one of t
         }
     }
     // Every entry of the list is met by Tab somewhere, so the walk is not empty and the list has no dead entry.
-    const std::set<juce::String> expected { "ChipStrip", "FilterModeToggles::Button", "LimitChip", "MistakeList", "NameButton", "NoteLine", "PageRail::Button", "PowerSwitch", "RadioButton", "SaveWindow::PartSwitch", "StepTypeToggle::Button", "TableLink", "Toggle", "ToneSourceSwitch" };
+    const std::set<juce::String> expected { "ChipStrip", "FilterModeToggles::Button", "LimitChip", "MistakeList", "NameButton", "NoteLine", "PageRail::Button", "PowerSwitch", "RadioButton", "StepTypeToggle::Button", "TableLink", "Toggle", "ToneSourceSwitch" };
     CHECK (users == expected);
 }
 
@@ -743,7 +745,11 @@ TEST_CASE ("B-Side space bar, JUCE's own focus: Esc and Tab in the table text ar
         if (! escape)
         {
             CHECK (rig.frame().getDialog()->isParentOf (WindowRig::focused()));
-            CHECK (rig.key (esc));
+            CHECK (rig.key (esc)); // in the name field: JUCE posts it as a message, and there is no message loop here
+            auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+            REQUIRE (w != nullptr);
+            REQUIRE (WindowRig::focused() == &w->getNameField());
+            w->getNameField().onEscapeKey();
         }
         CHECK_FALSE (rig.frame().isDialogOpen());
     }

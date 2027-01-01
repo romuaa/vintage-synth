@@ -21,11 +21,16 @@ namespace vs::ui::model
 {
 inline constexpr const char* kUncategorised = "Uncategorised";
 
-/** What the models need to know about one slot of a bank. */
+/** What the models need to know about one slot of a bank. An empty slot (R39 of docs/ui/user-bank-design.md) belongs to
+    no category and is not in the program menu. */
 struct SlotInfo
 {
     std::string name, category;
+    bool empty = false;
+    bool operator== (const SlotInfo& o) const { return name == o.name && category == o.category && empty == o.empty; }
 };
+
+inline constexpr const char* kNoPrograms = "(no programs yet)";
 
 struct CategoryGroup
 {
@@ -86,6 +91,8 @@ inline std::vector<CategoryGroup> categoryGroups (const std::vector<SlotInfo>& s
     std::vector<CategoryGroup> groups;
     for (size_t i = 0; i < slots.size(); ++i)
     {
+        if (slots[i].empty)
+            continue;
         const auto label = categoryLabel (slots[i].category);
         CategoryGroup* g = nullptr;
         for (auto& existing : groups)
@@ -143,7 +150,7 @@ struct ProgramMenu
 
 /** `positions[i]` is the slot's position name ("A1"); `current` the slot to tick (-1: none, e.g. a
     detached sound); `unavailable` non-empty: the bank cannot be used now and that text (its status)
-    is shown as one disabled entry instead of the programs. */
+    is shown as one disabled entry instead of the programs, as is kNoPrograms for a bank with empty slots only. */
 inline ProgramMenu programMenu (const std::vector<SlotInfo>& slots, const std::vector<std::string>& positions, int current,
                                 const std::string& unavailable = {})
 {
@@ -154,6 +161,8 @@ inline ProgramMenu programMenu (const std::vector<SlotInfo>& slots, const std::v
         return menu;
     }
     const auto groups = categoryGroups (slots);
+    if (groups.empty())
+        menu.groups.push_back ({ {}, { { kNoPrograms, -1, false, false } } });
     for (const auto& g : groups)
     {
         MenuGroup mg;

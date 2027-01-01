@@ -10,6 +10,7 @@
 #include "bside/ui/FilterChipPage.h"
 #include "bside/ui/OscillatorsPage.h"
 #include "bside/ui/RoutingView.h"
+#include "../../support/ui/SaveWindowStates.h"
 #include "common/ui/SaveWindow.h"
 
 #include <set>
@@ -62,7 +63,8 @@ const Allowed kAllowList[] {
     { "Scrim", Kind::Container, false, "hidden from accessibility; a click outside the open output settings closes them, Esc does the same from the keyboard" },
     { "PlayPartPanels", Kind::Container, false, "a panel of the Play page: its controls are checked" },
     { "CurrentLine", Kind::Display, false, "the Browser's Current program line (static text named by its sentence, help on hover); nothing to operate" },
-    { "SaveWindow", Kind::Container, true, "the Save window (role dialog): its radios, part switch, name field, slot chooser and buttons are the checked targets; Esc closes it" },
+    { "SaveWindow", Kind::Container, false, "the Save window (role dialog): its name field, radios, program list and buttons are checked; Esc closes it" },
+    { "Label", Kind::Container, false, "the text inside the Save window's program list (a combo box): the list itself is the target and is checked" },
     { "ExtraLine", Kind::Display, false, "E7: the Browser's step speed line (static text with a name, help on hover); nothing to operate" },
     // ---- Entries for the classes of the later steps (9.9.12): none is a blanket exemption, each says what is still required. ----
     // E3: B-Side's ScopeView (above, Display: role and name required) and EnvelopeView (above, Container) are the shared classes; the
@@ -209,16 +211,15 @@ TEST_CASE ("Accessibility inventory: every clickable component on every B-Side p
     rig.editor->getFrame().openOutputPopover();
     sweep ("output settings open");
     rig.editor->getFrame().closeOutputPopover();
-    // The Save window (6b.6), opened by the top bar's Save in the factory bank, then with "One tone" chosen.
+    // The Save window (6b.7) in each of its states.
     auto& bar = rig.editor->getBar();
-    bar.getActions().saveAs (bar.getSaveButton());
-    REQUIRE (rig.editor->getFrame().isDialogOpen());
-    sweep ("Save window open");
-    auto* window = dynamic_cast<vs::ui::SaveWindow*> (rig.editor->getFrame().getDialog());
-    REQUIRE (window != nullptr);
-    window->chooseWhat (vs::ui::model::SaveWhat::Tone);
-    sweep ("Save window, one tone");
-    window->cancel();
+    for (const auto ask : vs::tsupport::kSaveAsks)
+    {
+        bar.getActions().reopenSaveWindow (vs::tsupport::saveChoicesFor (ask, rig.proc.getPresets()));
+        REQUIRE (rig.editor->getFrame().isDialogOpen());
+        sweep (vs::tsupport::nameOf (ask));
+        rig.editor->getFrame().closeDialog();
+    }
     CHECK_FALSE (rig.editor->getFrame().isDialogOpen());
 
     INFO (counts.clickable << " clickable components, " << counts.containers << " containers, " << counts.displays << " displays, " << counts.targets
