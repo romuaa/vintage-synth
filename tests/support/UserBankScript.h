@@ -397,13 +397,40 @@ void versionsOfASlot()
         REQUIRE (bankIn (schema, file).programs[3].meta.name == "Renamed");
         expectWrites (3);
     }
-    SECTION ("a rename of a slot that holds another version by now does not make it this one")
+    SECTION ("a rename of a slot that holds another version by now is refused, and the slot is shown as it is (R43)")
     {
-        writeSlot (schema, file, 3, programNamed (schema, "Mine", 0.9f));
-        REQUIRE (pm.renameProgram (3, "Renamed") == juce::String());
-        CHECK (pm.isModified());
-        turnKnob (rig, 0.5f);
-        expectOther ("Renamed");
+        const int slot = GENERATE (3, 6); // linked to the current program, and not
+        const bool fromHost = GENERATE (false, true);
+        writeSlot (schema, file, slot, programNamed (schema, "Theirs", 0.9f));
+        const auto bytes = bytesOf (file);
+        const auto generation = pm.bankGeneration();
+        int told = 0;
+        struct Told final : juce::ChangeListener
+        {
+            int& count;
+            explicit Told (int& c) : count (c) {}
+            void changeListenerCallback (juce::ChangeBroadcaster*) override { ++count; }
+        } listener (told);
+        pm.changes().addChangeListener (&listener);
+        if (fromHost)
+            onHostThread ([&] { rig.proc.changeProgramName (slot, "Renamed"); });
+        else
+            CHECK (pm.renameProgram (slot, "Renamed") == presets::kRenameSlotHoldsAnother);
+        pm.changes().removeChangeListener (&listener);
+        CHECK (bytesOf (file) == bytes);
+        CHECK (rig.proc.getProgramName (slot) == "Theirs"); // what the host is told
+        CHECK (pm.bankGeneration() != generation);
+        CHECK (told == (fromHost ? 0 : 1)); // observers are told on the message thread only
+        CHECK (pm.currentName() == "Mine");
+        CHECK (pm.isModified() == (slot == 3)); // as after a refresh (R44)
+        // The next rename is an informed one; it does not make the slot this instance's version.
+        REQUIRE (pm.renameProgram (slot, "Renamed") == juce::String());
+        CHECK (bankIn (schema, file).programs[static_cast<size_t> (slot)].meta.name == "Renamed");
+        if (slot == 3)
+        {
+            turnKnob (rig, 0.5f);
+            expectOther ("Renamed");
+        }
     }
     SECTION ("a program in no slot has nowhere to be written")
     {
@@ -435,16 +462,22 @@ void versionsOfASlot()
         CHECK (answer.answer == Answer::CannotRead);
         CHECK (answer.error.isNotEmpty());
     }
-    SECTION ("a program chosen to be replaced must be the one shown")
+    SECTION ("a program chosen to be replaced must be the one the user was asked about")
     {
+        const auto asked = pm.slotProgram (6); // the question: replace "Other"?
+        REQUIRE (asked.has_value());
         if (inUser)
         {
+            CHECK (pm.userSlotProgram (6)->meta.name == "Other");
             writeSlot (schema, file, 6, programNamed (schema, "Came later", 0.9f));
             const auto bytes = bytesOf (file);
-            CHECK (pm.replaceInUser (6, "Mine") == presets::kSlotHoldsAnother);
+            CHECK (pm.replaceInUser (6, asked, "Mine") == presets::kSlotHoldsAnother);
             CHECK (bytesOf (file) == bytes);
-            CHECK (pm.userSlotMeta (6).name == "Came later"); // shown now, so the next click is an informed one
-            CHECK (pm.replaceInUser (6, "Mine") == juce::String());
+            CHECK (pm.userSlotMeta (6).name == "Came later"); // shown now, for a new question
+            CHECK (pm.replaceInUser (6, asked, "Mine") == presets::kSlotHoldsAnother); // the old answer stays refused
+            CHECK (pm.replaceInUser (6, {}, "Mine") == presets::kSlotHoldsAnother);
+            CHECK (bytesOf (file) == bytes);
+            CHECK (pm.replaceInUser (6, pm.userSlotProgram (6), "Mine") == juce::String());
             CHECK (bankIn (schema, file).programs[6].meta.name == "Mine");
             CHECK (pm.linkedIndex() == 6);
         }
@@ -689,7 +722,7 @@ void everyWriteRefused (RigT& rig, const juce::File& file, const juce::String& r
     refused ("storeInUser, first empty", [&] { return pm.storeInUser (slot, "X"); });
     CHECK (slot == -1);
     refused ("storeInUser, a slot", [&] { int s = 9; return pm.storeInUser (s, "X"); });
-    refused ("replaceInUser", [&] { return pm.replaceInUser (0, "X"); });
+    refused ("replaceInUser", [&] { return pm.replaceInUser (0, pm.userSlotProgram (0), "X"); });
     refused ("storeInBankFile", [&] { return pm.storeInBankFile (file, 0, "X"); });
     if (pm.isUserBankShown())
     {

@@ -1,11 +1,13 @@
 // Independent review of the User bank in the manager (docs/ui/user-bank-design.md, R38 to R47), written from the
-// contract. Hidden tests, each with its own tag only, expose an open defect and fail until it is fixed.
+// contract.
 #include "PresetTestHelpers.h"
 
 #include "../support/UserBankScript.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
+#include <optional>
 #include <utility>
 
 using namespace vs::ptest;
@@ -94,8 +96,6 @@ TEST_CASE ("User bank review: what happens to the file during the click decides,
         else
         {
             CHECK (pm.storeInUser (slot, "Mine").isNotEmpty());
-            if (kind == 2)
-                pm.refreshUserBank(); // a link is refused before the store looks at the file: the next refresh says so
             CHECK (pm.userBankState() == UserBankState::Unreadable);
             CHECK (pm.createSessionInfo().isEquivalentTo (before));
             if (kind == 0)
@@ -240,12 +240,11 @@ TEST_CASE ("User bank review: a session restored while a store writes keeps its 
     CHECK (pm.checkSaveInPlace().answer == Answer::OtherVersion);
 }
 
-// ---- Open findings -----------------------------------------------------------------------------------------------------
+// ---- Findings of the review -----------------------------------------------------------------------------------------------------
 
 // Section 6 and R45. The file is not there at the first look; then a cloud service puts its placeholder there (or the
-// name is taken by a folder). FileStamp is the same for "nothing" and for those, so no refresh ever reads again: User
-// stays "Absent" with 64 empty slots, also after a save was refused because it cannot be read.
-TEST_CASE ("User bank review 1: a User file that appears but cannot be read is not shown as an empty User bank", "[.f12-review-1]")
+// name is taken by a folder). FileStamp is the same for "nothing" and for those, so without a file every refresh reads.
+TEST_CASE ("User bank review 1: a User file that appears but cannot be read is not shown as an empty User bank", "[presets][user-bank][review]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -266,9 +265,36 @@ TEST_CASE ("User bank review 1: a User file that appears but cannot be read is n
     CHECK (pm.userBankState() == UserBankState::Unreadable); // the refused save at least must tell the editor
 }
 
+// R45 and R37 (b): a link is refused before the store looks at the file behind it; the refusal itself must tell the editor.
+TEST_CASE ("User bank review 1: a User file that became a link is unreadable from the refused store on", "[presets][user-bank][review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto& schema = rig.schema();
+    const auto file = ub::userFile (rig);
+    ub::writeSlot (schema, file, 0, ub::programNamed (schema, "Zero", 0.2f));
+    REQUIRE (pm.showUser() == juce::String());
+    REQUIRE (pm.userBankState() == UserBankState::Ready);
+    const auto real = rig.temp / "real.vsbank";
+    REQUIRE (file.copyFileTo (real));
+    REQUIRE (file.deleteFile());
+    if (! vs::tsupport::makeLink (file, vs::tsupport::fsPath (real)))
+        WARN ("links cannot be made here");
+    else
+    {
+        const auto bytes = readText (real);
+        int slot = -1;
+        CHECK ((GENERATE (true, false) ? pm.storeInUser (slot, "Mine") : pm.storeInBank (1, "Mine")).isNotEmpty());
+        CHECK (pm.userBankState() == UserBankState::Unreadable);
+        CHECK (pm.userBankError().contains ("is a link"));
+        CHECK (pm.firstEmptySlot() == -1);
+        CHECK (readText (real) == bytes);
+    }
+}
+
 // R41 and section 6, "File gone while the plugin runs". The slot holds another program in memory, which the next write
-// puts back. checkSaveInPlace says "Writes", the store then refuses: the editor can neither save nor ask.
-TEST_CASE ("User bank review 2: with the file gone, checkSaveInPlace and the store agree", "[.f12-review-2]")
+// puts back: both must call it another version, or the editor can neither save nor ask.
+TEST_CASE ("User bank review 2: with the file gone, checkSaveInPlace and the store agree", "[presets][user-bank][review]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -289,8 +315,8 @@ TEST_CASE ("User bank review 2: with the file gone, checkSaveInPlace and the sto
 }
 
 // R14 and R41. The user is asked about "Old Pad"; a refresh (every 2 s with an editor open) takes in another program;
-// "Replace" then writes over a program the user was never asked about. StoreOver::Shown compares with memory now.
-TEST_CASE ("User bank review 3: Replace does not overwrite a program that arrived after the question", "[.f12-review-3]")
+// "Replace" must not write over that one. StoreOver::Shown compares with what the question named, not with memory.
+TEST_CASE ("User bank review 3: Replace does not overwrite a program that arrived after the question", "[presets][user-bank][review]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -298,16 +324,76 @@ TEST_CASE ("User bank review 3: Replace does not overwrite a program that arrive
     const auto file = ub::userFile (rig);
     ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Old Pad", 0.3f));
     pm.refreshUserBank();
-    REQUIRE (pm.userSlotMeta (6).name == "Old Pad"); // the question: replace "Old Pad"?
+    const auto asked = pm.userSlotProgram (6); // the question: replace "Old Pad"?
+    REQUIRE (asked.has_value());
+    REQUIRE (asked->meta.name == "Old Pad");
     ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Night Bus", 0.9f));
     pm.refreshUserBank(); // the editor's timer
-    CHECK (pm.replaceInUser (6, "Mine") == vs::presets::kSlotHoldsAnother);
+    CHECK (pm.replaceInUser (6, asked, "Mine") == vs::presets::kSlotHoldsAnother);
     CHECK (ub::bankIn (schema, file).programs[6].meta.name == "Night Bus");
 }
 
-// R43: a host's rename reads the file and checks the slot. Here the slot holds another instance's program by now, and the
-// host's new name, meant for "Old Pad", is put on it.
-TEST_CASE ("User bank review 4: a host's rename does not rename another instance's program", "[.f12-review-4]")
+TEST_CASE ("User bank review 3: storeInBank over the program shown refuses a stale or missing expectation", "[presets][user-bank][review]")
+{
+    PresetRig rig;
+    auto& pm = rig.presets();
+    const auto& schema = rig.schema();
+    const bool inUser = GENERATE (true, false);
+    const auto file = inUser ? ub::userFile (rig) : ub::bankFileNamed (rig, "Live");
+    ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Old Pad", 0.3f));
+    REQUIRE (pm.loadBankFile (file) == juce::String());
+    const auto store = [&] (int slot, const std::optional<vs::presets::Program>& shown)
+    { return pm.storeInBank (slot, "Mine", pm.programEpoch(), StoreOver::Shown, shown); };
+    const auto asked = pm.slotProgram (6);
+    REQUIRE (asked.has_value());
+
+    SECTION ("unchanged: replaced")
+    {
+        CHECK (store (6, asked) == juce::String());
+        CHECK (ub::bankIn (schema, file).programs[6].meta.name == "Mine");
+    }
+    SECTION ("replaced by another sound under the same name, and taken in by a refresh")
+    {
+        ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Old Pad", 0.9f));
+        const bool refreshed = GENERATE (true, false);
+        if (refreshed)
+            pm.refreshUserBank();
+        const auto bytes = readText (file);
+        CHECK (store (6, asked) == vs::presets::kSlotHoldsAnother);
+        CHECK (store (6, asked) == vs::presets::kSlotHoldsAnother); // also now that memory was refreshed by the refusal
+        CHECK (readText (file) == bytes);
+        CHECK (store (6, pm.slotProgram (6)) == juce::String()); // a new question
+    }
+    SECTION ("the file has gone: the bank in memory decides")
+    {
+        ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Night Bus", 0.9f));
+        pm.refreshUserBank();
+        REQUIRE (file.deleteFile());
+        CHECK (store (6, asked) == vs::presets::kSlotHoldsAnother);
+        CHECK_FALSE (file.exists());
+    }
+    SECTION ("nothing was passed: only an empty slot is written")
+    {
+        CHECK (store (6, {}) == vs::presets::kSlotHoldsAnother);
+        CHECK (ub::bankIn (schema, file).programs[6].meta.name == "Old Pad");
+        CHECK (store (7, {}) == juce::String());
+    }
+    SECTION ("what checkSaveInPlace found can be passed on")
+    {
+        REQUIRE (pm.selectProgram (6));
+        ub::turnKnob (rig, 0.5f);
+        ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Night Bus", 0.9f));
+        const auto answer = pm.checkSaveInPlace();
+        REQUIRE (answer.answer == Answer::OtherVersion);
+        REQUIRE (answer.heldProgram.has_value());
+        CHECK (answer.heldProgram->meta.name == "Night Bus");
+        CHECK (store (6, answer.heldProgram) == juce::String());
+    }
+}
+
+// R43: a host's rename reads the file and checks the slot. Here the slot holds another instance's program by now: the
+// host's new name, meant for "Old Pad", must not be put on it, and the host sees the real one.
+TEST_CASE ("User bank review 4: a host's rename does not rename another instance's program", "[presets][user-bank][review]")
 {
     PresetRig rig;
     auto& pm = rig.presets();
@@ -319,4 +405,58 @@ TEST_CASE ("User bank review 4: a host's rename does not rename another instance
     ub::writeSlot (schema, file, 6, ub::programNamed (schema, "Night Bus", 0.9f));
     ub::onHostThread ([&] { rig.proc.changeProgramName (6, "Slow Pad"); });
     CHECK (ub::bankIn (schema, file).programs[6].meta.name == "Night Bus");
+    CHECK (rig.proc.getProgramName (6) == "Night Bus");
+}
+
+// R44: a refresh compares the current program with its slot without holding a lock. When another program was chosen
+// meanwhile, the result belongs to the one before and must not mark the new one changed. The comparison of two tables
+// calls the instrument, which is where this test chooses the other program.
+TEST_CASE ("User bank review 6: a program chosen while a refresh compares is not marked changed", "[presets][user-bank][review]")
+{
+    PresetRig rig; // its own manager stays idle: the one below, with tables, is under test
+    std::function<void()> duringCompare;
+    auto instrument = tableTestInstrument();
+    instrument.canonicaliseTable = [&duringCompare, plain = instrument.canonicaliseTable] (const std::vector<std::string>& lines)
+    {
+        if (const auto f = std::exchange (duringCompare, {}))
+            f();
+        return plain (lines);
+    };
+    const auto schema = vs::presets::Schema::fromProcessor (rig.proc, { "lower.", "upper." },
+                                                            { "master.volume", "master.limiter", "master.limiter.ceiling" }, instrument);
+    REQUIRE (schema.isValid());
+    PresetManager pm (rig.proc.getState(), schema, vs::presets::makeInitBank (schema), rig.presets().getGate(), { rig.temp.dir });
+    const auto withTable = [&] (const juce::String& name, const std::string& line)
+    {
+        auto p = vs::presets::makeInitProgram (schema);
+        p.meta.name = name;
+        p.data = { { line }, {} };
+        return p;
+    };
+    auto b = vs::presets::makeInitBank (schema);
+    b.programs[4] = withTable ("Four", "ok four");
+    b.programs[5] = withTable ("Five", "ok five");
+    const auto file = pm.userBankFile();
+    ub::writeBank (schema, file, b);
+    REQUIRE (pm.showUser() == juce::String());
+    REQUIRE (pm.selectProgram (4));
+    REQUIRE_FALSE (pm.isModified());
+    b.programs[4] = withTable ("Four", "ok replaced elsewhere");
+    ub::writeBank (schema, file, b);
+
+    SECTION ("nothing else happens: marked")
+    {
+        CHECK (pm.refreshUserBank());
+        CHECK (pm.isModified());
+    }
+    SECTION ("another program is chosen during the comparison: not marked")
+    {
+        bool chosen = false;
+        duringCompare = [&] { chosen = pm.selectProgram (5); };
+        CHECK (pm.refreshUserBank());
+        REQUIRE (chosen);
+        CHECK (pm.linkedIndex() == 5);
+        CHECK (pm.currentName() == "Five");
+        CHECK_FALSE (pm.isModified());
+    }
 }

@@ -240,8 +240,9 @@ void PresetManager::setCurrent (int i, const Meta& meta, bool nowModified, bool 
         detached.store (nowDetached, std::memory_order_relaxed);
         current = meta;
         setOrigin (nowDetached ? std::optional<Program>() : std::move (from));
+        // In the same scope: a host's refused rename may mark the program changed on its own thread (takeIn).
+        modified.store (nowModified, std::memory_order_relaxed);
     }
-    modified.store (nowModified, std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -269,6 +270,22 @@ Meta PresetManager::userSlotMeta (int slot) const
     if (slot < 0 || slot >= bankSize() || userBank.state == UserBankState::Unreadable)
         return { {}, {}, {} };
     return userBank.bank.programs[static_cast<size_t> (slot)].meta;
+}
+
+std::optional<Program> PresetManager::userSlotProgram (int slot) const
+{
+    const juce::ScopedLock sl (lock);
+    if (slot < 0 || slot >= bankSize() || userBank.state == UserBankState::Unreadable)
+        return {};
+    return userBank.bank.programs[static_cast<size_t> (slot)];
+}
+
+std::optional<Program> PresetManager::slotProgram (int slot) const
+{
+    const juce::ScopedLock sl (lock);
+    if (slot < 0 || slot >= bankSize())
+        return {};
+    return bank.programs[static_cast<size_t> (slot)];
 }
 
 bool PresetManager::isUserSlotEmpty (int slot) const
@@ -392,15 +409,23 @@ PresetManager::Refreshed PresetManager::refreshBank (const juce::File& file, boo
     Refreshed out;
     FileStamp last;
     bool again = false, follow = false;
+    Generations seen;
     {
         const juce::ScopedLock sl (lock);
         last = user ? userBank.stamp : shownStamp;
         again = user ? userBank.tryAgain : shownTryAgain;
         follow = ! user && ! bankFoundByName;
+        seen = { generation, userBank.generation };
     }
-    if (! always && ! again && last.known && stampOf (file) == last)
+    // Without an ordinary file the stamp cannot tell "nothing" from a cloud placeholder or a folder: then always read (R45).
+    if (! always && ! again && last.known && last.exists && stampOf (file) == last)
         return out;
-    auto r = readBank (file, follow);
+    return takeIn (file, user, readBank (file, follow), seen);
+}
+
+PresetManager::Refreshed PresetManager::takeIn (const juce::File& file, bool user, FileBank r, Generations seen)
+{
+    Refreshed out;
     out.state = r.state;
     if (user)
         r.bank.name = kUserBankName;
@@ -409,7 +434,7 @@ PresetManager::Refreshed PresetManager::refreshBank (const juce::File& file, boo
     Bank had;
     std::optional<Program> own; // the version an unchanged current program is, when it is in a slot of this bank
     int slot = 0;
-    std::uint32_t gen = 0, userGen = 0, serial = 0;
+    std::uint32_t serial = 0;
     bool shown = false;
     {
         const juce::ScopedLock sl (lock);
@@ -417,8 +442,6 @@ PresetManager::Refreshed PresetManager::refreshBank (const juce::File& file, boo
         if (! user && ! shown)
             return out; // another bank is shown by now
         had = user ? userBank.bank : bank;
-        gen = generation;
-        userGen = userBank.generation;
         serial = originSerial;
         slot = index.load (std::memory_order_relaxed);
         if (shown && ! detached.load (std::memory_order_relaxed) && ! modified.load (std::memory_order_relaxed))
@@ -434,8 +457,8 @@ PresetManager::Refreshed PresetManager::refreshBank (const juce::File& file, boo
         const juce::ScopedLock sl (lock);
         if (user)
         {
-            if (userGen != userBank.generation)
-                return out; // a host's rename wrote it meanwhile: the next refresh reads that file
+            if (seen.user != userBank.generation)
+                return out; // written by this instance since the read began: the next refresh reads that file
             const auto stateBefore = userBank.state;
             const bool otherReason = userBank.error != reason;
             if (r.state == FileState::Ok)
@@ -456,7 +479,7 @@ PresetManager::Refreshed PresetManager::refreshBank (const juce::File& file, boo
                 out.userChanged = true;
             }
         }
-        if (shown && gen == generation)
+        if (shown && seen.shown == generation)
         {
             shownStamp = r.stamp;
             shownTryAgain = r.tryAgain;
@@ -541,13 +564,14 @@ PresetManager::SaveInPlace PresetManager::checkSaveInPlace()
         own = origin;
     }
     answer.held = held.meta;
+    answer.heldProgram = held;
     if (r.state == FileState::Unreadable)
     {
         answer.answer = SaveInPlace::Answer::CannotRead;
         answer.error = r.error;
     }
-    else if (r.state == FileState::Absent || isEmptyProgram (schema, held) || (own.has_value() && sameProgramVersion (schema, *own, held)))
-        answer.answer = SaveInPlace::Answer::Writes; // (a file that has gone holds nothing that could be lost)
+    else if (isEmptyProgram (schema, held) || (own.has_value() && sameProgramVersion (schema, *own, held)))
+        answer.answer = SaveInPlace::Answer::Writes; // (also with the file gone: the store writes the bank in memory back)
     else
         answer.answer = SaveInPlace::Answer::OtherVersion;
     return answer;
@@ -1419,7 +1443,10 @@ juce::String PresetManager::storeSlot (const StoreRequest& request, int& storedI
 
     // R43: the file as it is now, one slot of it replaced. Another instance may have stored into it since.
     if (auto e = refusedLink (file, follow); e.isNotEmpty())
+    {
+        refreshUserBank(); // as for a file that cannot be read, below: it may have become a link just now
         return e;
+    }
     auto now = readBank (file, follow);
     if (now.state == FileState::Unreadable || (now.state == FileState::Absent && ! memory.has_value()))
     {
@@ -1437,7 +1464,8 @@ juce::String PresetManager::storeSlot (const StoreRequest& request, int& storedI
     auto& target = updated.programs[static_cast<size_t> (slot)];
     if (request.over != StoreOver::Anything && ! isEmptyProgram (schema, target))
     {
-        const auto allowed = request.over == StoreOver::OwnVersion ? own : std::optional<Program> (memory->programs[static_cast<size_t> (slot)]);
+        // Shown: what the caller's question named, never the bank in memory, which a refresh may have changed since.
+        const auto& allowed = request.over == StoreOver::OwnVersion ? own : request.shown;
         if (! allowed.has_value() || ! sameProgramVersion (schema, *allowed, target))
         {
             refreshUserBank(); // what sits there is shown now, for the question that follows
@@ -1465,64 +1493,67 @@ juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, c
     if (file == juce::File())
         return "No file was given.";
     int storedIn = -1;
-    return storeSlot ({ file, slot, false, StoreOver::Anything, name, expectedEpoch }, storedIn);
+    return storeSlot ({ file, slot, false, StoreOver::Anything, name, expectedEpoch, {} }, storedIn);
 }
 
-juce::String PresetManager::storeInBank (int i, const juce::String& name, std::optional<std::uint32_t> expectedEpoch, StoreOver over)
+juce::String PresetManager::storeInBank (int i, const juce::String& name, std::optional<std::uint32_t> expectedEpoch, StoreOver over,
+                                         const std::optional<Program>& shown)
 {
     if (i < 0 || i >= bankSize())
         return "No such slot.";
     int storedIn = -1;
-    return storeSlot ({ juce::File(), i, false, over, name, expectedEpoch }, storedIn);
+    return storeSlot ({ juce::File(), i, false, over, name, expectedEpoch, shown }, storedIn);
 }
 
 juce::String PresetManager::storeInUser (int& slot, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
 {
     if (slot < -1 || slot >= bankSize())
         return "No such slot.";
-    return storeSlot ({ userBankFile(), std::max (0, slot), true, StoreOver::Anything, name, expectedEpoch }, slot);
+    return storeSlot ({ userBankFile(), std::max (0, slot), true, StoreOver::Anything, name, expectedEpoch, {} }, slot);
 }
 
-juce::String PresetManager::replaceInUser (int slot, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
+juce::String PresetManager::replaceInUser (int slot, const std::optional<Program>& shown, const juce::String& name,
+                                           std::optional<std::uint32_t> expectedEpoch)
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
     int storedIn = -1;
-    return storeSlot ({ userBankFile(), slot, false, StoreOver::Shown, name, expectedEpoch }, storedIn);
+    return storeSlot ({ userBankFile(), slot, false, StoreOver::Shown, name, expectedEpoch, shown }, storedIn);
 }
 
 juce::String PresetManager::renameProgram (int i, const juce::String& name)
 {
     // Any thread, no lock held here; takes `lock` only, never `writer` (see renameSlot). Also a refused rename
     // tells the host: it shows the name it was given until it asks again (R20).
-    auto result = renameSlot (i, name);
+    bool bankChanged = false;
+    auto result = renameSlot (i, name, bankChanged);
     notifyHost();
-    if (result.isEmpty())
+    if (bankChanged)
         broadcastIfMessageThread();
     return result;
 }
 
-juce::String PresetManager::renameSlot (int i, const juce::String& name)
+juce::String PresetManager::renameSlot (int i, const juce::String& name, bool& bankChanged)
 {
     if (i < 0 || i >= bankSize())
         return "No such slot.";
     const auto n = sanitiseName (name);
     Bank memory;
-    std::uint32_t gen = 0, serial = 0;
+    Generations seen;
+    std::uint32_t serial = 0;
     juce::File file;
-    bool followSymlinks = true, user = false, unchanged = false;
+    bool followSymlinks = true, user = false;
     std::optional<Program> own; // the version the current program is, when it is linked to this slot
     {
         const juce::ScopedLock sl (lock);
         if (status != BankStatus::User)
             return "Factory programs cannot be renamed."; // the factory bank never changes
         memory = bank;
-        gen = generation;
+        seen = { generation, userBank.generation };
         file = shownBankFile;
         followSymlinks = ! bankFoundByName;
         user = userShownLocked();
         serial = originSerial;
-        unchanged = ! modified.load (std::memory_order_relaxed);
         if (! detached.load (std::memory_order_relaxed) && i == index.load (std::memory_order_relaxed))
             own = origin;
     }
@@ -1534,12 +1565,18 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
     auto now = readBank (file, followSymlinks);
     if (now.state == FileState::Unreadable)
         return now.error;
+    // The new name is meant for the program shown there. Another instance's is not renamed: it is shown instead.
+    if (now.state == FileState::Ok
+        && ! sameProgramVersion (schema, memory.programs[static_cast<size_t> (i)], now.bank.programs[static_cast<size_t> (i)]))
+    {
+        bankChanged = takeIn (file, user, std::move (now), seen).any();
+        return kRenameSlotHoldsAnother;
+    }
     auto updated = now.state == FileState::Ok ? std::move (now.bank) : memory;
     auto& target = updated.programs[static_cast<size_t> (i)];
     if (user && isEmptyProgram (schema, target))
         return "There is no program in " + positionName (i) + " to rename."; // a name would make a program of an empty slot
     const bool ownVersion = own.has_value() && sameProgramVersion (schema, *own, target);
-    const bool otherSound = own.has_value() && ! ownVersion && ! sameProgramSound (schema, *own, target);
     if (user)
         memory.name = updated.name; // its file may hold another name than the one shown: no difference
     const bool otherSlotsMoved = toJson (schema, updated) != toJson (schema, memory);
@@ -1554,7 +1591,7 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
         // that the message thread, applying a program under `writer`, waits for in a parameter callback. A
         // restore meanwhile advanced the generation: then nothing is renamed in memory.
         const juce::ScopedLock sl (lock);
-        if (gen != generation || shownBankFile != file)
+        if (seen.shown != generation || shownBankFile != file)
             return "The bank changed while it was being written.";
         // This slot only, and the old stamp when others changed too: those are the message thread's to take in (R44).
         bank.programs[static_cast<size_t> (i)] = target;
@@ -1574,15 +1611,11 @@ juce::String PresetManager::renameSlot (int i, const juce::String& name)
         if (! detached.load (std::memory_order_relaxed) && i == index.load (std::memory_order_relaxed))
         {
             current.name = n;
-            if (serial == originSerial)
-            {
-                if (ownVersion && origin.has_value())
-                    origin->meta.name = n; // R41: a rename made here is not another version
-                if (otherSound && unchanged)
-                    modified.store (true, std::memory_order_relaxed); // the slot was replaced elsewhere (R44)
-            }
+            if (serial == originSerial && ownVersion && origin.has_value())
+                origin->meta.name = n; // R41: a rename made here is not another version
         }
     }
+    bankChanged = true;
     return {};
 }
 

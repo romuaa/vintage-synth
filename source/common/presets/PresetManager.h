@@ -59,6 +59,9 @@ inline constexpr const char* kProgramChangedNothingSaved = "The program changed;
 /** What a store returns when the slot, read from the file now, holds a program that StoreOver does not allow to be
     replaced: nothing was written, and the bank in memory shows what the slot holds (R41, R43). */
 inline constexpr const char* kSlotHoldsAnother = "The slot holds another program now; nothing was saved.";
+/** What renameProgram returns when the slot, read from the file now, holds another program than the one shown there:
+    nothing was written, and the bank in memory shows what the slot holds (R43). */
+inline constexpr const char* kRenameSlotHoldsAnother = "The slot holds another program now; nothing was renamed.";
 /** What storeInUser returns when User has no empty slot: nothing was written (R48). */
 inline constexpr const char* kUserBankFull = "User is full. Nothing was saved.";
 /** The User bank's name, whatever name its file holds (R38). */
@@ -122,7 +125,8 @@ enum class StoreOver
 {
     Anything,   // whatever it holds
     OwnVersion, // R41: an empty slot, or the version the current program was loaded from or last saved as
-    Shown       // an empty slot, or the program this manager shows there (the one the user was asked about)
+    Shown       // an empty slot, or the program the user was asked about, which the caller MUST pass (`shown`: a copy taken
+                // when the question opened, see userSlotProgram). Without it only an empty slot is written.
 };
 
 class PresetManager final : private juce::Timer, private juce::AudioProcessorParameter::Listener
@@ -188,6 +192,13 @@ public:
     /** The stored metadata of a User slot, whatever bank is shown; an empty Meta (no name) out of range or while
         Unreadable. */
     Meta userSlotMeta (int slot) const;
+    /** The stored program of a User slot, whatever bank is shown (a copy); none out of range or while Unreadable.
+        For a question "Replace <name>?": take it ONCE, when the question opens, show the name from this copy, keep it
+        with the question and pass it to replaceInUser as `shown`. Never take it again when the user answers: a
+        refresh in between may have brought another instance's program, which the user was not asked about. */
+    std::optional<Program> userSlotProgram (int slot) const;
+    /** The same for a slot of the bank shown, for storeInBank (..., StoreOver::Shown, shown). None out of range. */
+    std::optional<Program> slotProgram (int slot) const;
     /** Whether a User slot is empty (isEmptyProgram); false out of range or while Unreadable. */
     bool isUserSlotEmpty (int slot) const;
     /** The first empty User slot; -1 when User is full or Unreadable. */
@@ -265,9 +276,9 @@ public:
         (R32). Refreshes first. Works without a file and creates none. Returns "" or, when User cannot be read, why
         (userBankError()); nothing changes then. */
     juce::String showUser();
-    /** R44: reads User and the bank file shown again if their file changed since (time and size; nothing is opened
-        otherwise). Changed programs replace those in memory (bankGeneration or userBankGeneration advances); the
-        sound, link, name and programEpoch stay; an unchanged current program whose sound its slot no longer holds is
+    /** R44: reads User and the bank file shown again if their file changed since (time and size; an ordinary
+        file that did not change is not opened). Changed programs replace those in memory (bankGeneration or
+        userBankGeneration advances); the sound, link, name and programEpoch stay; an unchanged current program whose sound its slot no longer holds is
         marked changed. Call it when a bank is about to be looked at and regularly while an editor is open; message
         thread, never from a host's call. Returns whether anything changed (the host and observers were told then). */
     bool refreshUserBank();
@@ -302,9 +313,10 @@ public:
         Change (R32) once, before the bank switch, when the file is loaded, not when it cannot be. */
     juce::String loadBankFile (const juce::File& file);
     /** Writes a copy of the bank shown: its 64 STORED programs (not the current, unsaved changes), named `name`
-        in the file if given. Changes nothing else: not the bank shown, its name, the link, the current name,
-        the modified flag or bankGeneration. Refused onto the file of the user bank shown (that is Save). It does
-        not capture the current sound, so it names no program it expects. */
+        in the file if given. The bank shown is refreshed first (refreshUserBank), so that the copy holds what its file
+        holds now: when that file changed, the programs shown and bankGeneration change and the program can be marked
+        changed. Apart from that nothing changes: not which bank is shown, the link or the current name. Refused onto
+        the file of the user bank shown (that is Save). It does not capture the current sound, so it names no program it expects. */
     juce::String saveBankCopy (const juce::File& file, const juce::String& name = {});
     /** Whether a save onto `file` writes the file of the user bank shown (`shown`: bankFile(), juce::File() when
         none is): the same path, or the same existing file reached through links or another spelling. */
@@ -328,18 +340,23 @@ public:
         file holds them. A file that has gone is written again from memory. In the factory bank it is refused (the
         factory bank is never written). If the file cannot be read or written nothing changes (and the message says
         why). `over`: what the slot may hold in the file; else kSlotHoldsAnother and nothing is written. Save in place
-        is OwnVersion (R41); "Replace" after a question is Shown. */
+        is OwnVersion (R41); "Replace" after a question is Shown, and then `shown` is REQUIRED: the program the question
+        named, as slotProgram (or SaveInPlace::heldProgram) gave it when the question opened, compared with the slot in
+        the file by name and sound. An outdated or missing one never writes over a program. Ignored otherwise. */
     juce::String storeInBank (int index, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {},
-                              StoreOver over = StoreOver::Anything);
+                              StoreOver over = StoreOver::Anything, const std::optional<Program>& shown = {});
     /** A new program: stores the current sound (named `name` if given) into an empty slot of User, whatever bank is
         shown, creating the file if there is none. `slot`: the slot the user was told, or -1 for the first empty one;
         when it is not empty in the file any more, the next empty one is used (R43). On success `slot` is the slot
         really used, User is the bank shown and the program is linked to it, unmodified. Otherwise `slot` is as given
         and nothing changed (kUserBankFull with no empty slot). */
     juce::String storeInUser (int& slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
-    /** Stores the current sound over the program in `slot` of User, whatever bank is shown: only while the file holds
-        there what userSlotMeta showed (StoreOver::Shown), else kSlotHoldsAnother. Afterwards as storeInUser. */
-    juce::String replaceInUser (int slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
+    /** Stores the current sound over the program in `slot` of User, whatever bank is shown: only if the slot in the file
+        is empty or still holds `shown` (the same name and sound, StoreOver::Shown), else kSlotHoldsAnother and nothing
+        is written. `shown`: the program the user agreed to replace, as userSlotProgram gave it WHEN THE QUESTION
+        OPENED, never fetched again for this call. Afterwards as storeInUser. */
+    juce::String replaceInUser (int slot, const std::optional<Program>& shown, const juce::String& name = {},
+                                std::optional<std::uint32_t> expectedEpoch = {});
 
     /** R41: what Save would meet in the slot the current program is linked to, read from the file now. */
     struct SaveInPlace
@@ -354,13 +371,16 @@ public:
         Answer answer = Answer::NoSlot;
         int slot = -1;
         Meta held;
+        std::optional<Program> heldProgram; // that program: `shown` of a storeInBank (..., Shown) after the question
         juce::String error;
     };
     /** Reads the bank file (message thread) and brings the bank in memory up to date with it, as refreshUserBank. It
         decides what the editor offers; the store itself checks again (StoreOver::OwnVersion). */
     SaveInPlace checkSaveInPlace();
     /** Renames slot `index` of the current user bank (the file is read again, that slot's name replaced and the file
-        written at once; if that fails nothing changes) and the current program's name if it is linked to that slot. An
+        written at once; if that fails nothing changes) and the current program's name if it is linked to that slot. If the
+        slot in the file is not the version shown there (name and sound: another instance stored into it), nothing is
+        written, the bank in memory takes in the file, as a refresh does, and the answer is kRenameSlotHoldsAnother. An
         empty slot of User holds no program to rename: refused. In the factory bank (also while
         a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
         programs. The host is told afterwards also when the rename is refused (it shows the name it was given
@@ -570,9 +590,18 @@ private:
         bool userChanged = false, bankChanged = false, marked = false;
         bool any() const noexcept { return userChanged || bankChanged || marked; }
     };
+    /** `generation` and userBank.generation, copied under `lock` before a file is read: what was read replaces the bank
+        in memory only while they are the same. */
+    struct Generations
+    {
+        std::uint32_t shown = 0, user = 0;
+    };
     /** R44 for one file: User's (`user`) or the bank file shown. `always`: read it also when its stamp is the same.
         Tells nobody (tellRefreshed). Takes `lock` only, never while reading. Message thread. */
     Refreshed refreshBank (const juce::File& file, bool user, bool always);
+    /** refreshBank's second half: `r`, read from `file` after `seen`, replaces the bank in memory. Any thread but the
+        audio thread (a refused rename runs it on the host's); takes `lock` only, reads no file, tells nobody. */
+    Refreshed takeIn (const juce::File& file, bool user, FileBank r, Generations seen);
     void tellRefreshed (const Refreshed& r);
     /** One store of the current sound into one slot of a bank file (R43): the shared way of storeInBank,
         storeInBankFile, storeInUser and replaceInUser. */
@@ -584,6 +613,7 @@ private:
         StoreOver over = StoreOver::Anything;
         juce::String name;
         std::optional<std::uint32_t> expectedEpoch;
+        std::optional<Program> shown; // StoreOver::Shown: the program the user was asked about
     };
     /** `storedIn`: the slot used, set on success only. */
     juce::String storeSlot (const StoreRequest& request, int& storedIn);
@@ -615,8 +645,9 @@ private:
         bool refused = false;
     };
     Captured captureForSave (std::optional<std::uint32_t> expectedEpoch) const;
-    /** renameProgram without telling anyone (it tells the host whatever the outcome). */
-    juce::String renameSlot (int slot, const juce::String& name);
+    /** renameProgram without telling anyone (it tells the host whatever the outcome). `bankChanged`: set when the bank
+        in memory changed: renamed, or refused and refreshed. */
+    juce::String renameSlot (int slot, const juce::String& name, bool& bankChanged);
 
     juce::AudioProcessorValueTreeState& apvts;
     Schema schema;
