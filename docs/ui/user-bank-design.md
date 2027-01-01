@@ -1,7 +1,8 @@
-# The User bank: design for the owner's approval (2026-12-30)
+# The User bank: design, approved by the owner (2027-01-01)
 
-F-12 (user slots: a user bank that always exists). A **proposal, not a contract**: no code has
-changed. It applies to both plugins. It amends `docs/ui/save-design.md`; rules R1 to R37 are there,
+F-12 (user slots: a user bank that always exists). **Approved on 2027-01-01: the owner's "all as
+recommended"** (U1 A, U2 A, U3 A, U4 A, U5 A, U6 B); the contract is `docs/architecture.md` 6b.7.
+Written before any code changed. It applies to both plugins. It amends `docs/ui/save-design.md`; rules R1 to R37 are there,
 the new ones start at R38 (section 8). "Today" means 0.10.1 plus the fixes under way for 0.10.2.
 
 ## Summary
@@ -30,7 +31,8 @@ the new ones start at R38 (section 8). "Today" means 0.10.1 plus the fixes under
 | **U5** | People who already have `My bank`, `My bank 2` and so on. | **A** Nothing moves by itself. The files are listed in the bank chooser, and "Copy all to User" copies one. **B** The plugin offers the copy once, when User is first created. | **A**: no surprise, and no question at the moment of the first save. |
 | **U6** | What goes into 0.10.3? | **A** Step 1 only. **B** Steps 1 and 2. **C** All three. | **B**: step 1 alone still lets a look at the other bank break one-click saving. |
 
-Reply for example "all as recommended", or "U2 B, the rest as recommended".
+**Decided (owner, 2027-01-01): all as recommended.** U1 A, U2 A, U3 A, U4 A, U5 A, U6 B (steps 1 and 2
+go into 0.10.3; step 3 follows).
 
 ---
 

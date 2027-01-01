@@ -131,6 +131,24 @@ feature is started until the owner says so again. The orchestrator's calls (revi
   only in this step; a place where the editors behave differently becomes a hidden test and
   a finding for the owner, not a silent change.
 
+## The User bank: the owner's six decisions (2027-01-01)
+
+F-12 (the user bank that always exists), design note `docs/ui/user-bank-design.md`. The owner:
+"all as recommended".
+- **U1 A:** after a save into User the Browser shows User with the new slot marked.
+- **U2 A:** program numbers address the bank of the current program (User A5 for number 5 while
+  a User program is current); MIDI Bank Select stays unused and can be added later.
+- **U3 A:** the first Save on a reopened song's User program asks (a new slot, or replace) when
+  the slot does not hold the version the program came from; after that, one click.
+- **U4 A:** "Into a new bank file" and "Into a bank file of yours" leave the Save window; they
+  stay behind "More..." until step 3 replaces them.
+- **U5 A:** existing bank files are not moved or copied by the plugin; they are listed, and the
+  user copies.
+- **U6 B:** steps 1 (save into User) and 2 (look without loading) go into 0.10.3; step 3 (slot
+  actions and bundles) follows.
+- The orchestrator's call (review): B-25 (two instances that show the same bank file undo each
+  other's stores) is closed by rule R43 of step 1, as the owner's "B-25 later" placed it.
+
 ## Release 0.10.2 first, then a user bank (owner decisions, 2026-12-30)
 
 After the owner described the trouble with saving (B-20: a bank saved with "Save a copy" did

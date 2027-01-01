@@ -49,6 +49,14 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   The Linux jobs were not run again: they passed on `b99091b`, and since then only that test
   helper and records changed. The commit after `9f9d267` changes records only. Next: the
   owner's merge word for pull request 88, then the release run on `main`.
+- **Pull request 88 is merged** (the owner's "merge 88 when green", 2027-01-01; merge commit
+  `6dbeaa1`; branch deleted). **Release run 53060494703 on `main` at `6dbeaa1` (`targets=all`,
+  `release=true`, the owner's "release run") is started;** its result and the check of the
+  draft follow. No tag `v0.10.2` exists before the owner publishes.
+- **F-12 (the user bank that always exists) is approved** (the owner's "all as recommended",
+  2027-01-01; `docs/decisions.md`). Contract: `docs/architecture.md` 6b.7. Steps 1 and 2 are
+  built on `design/f12-user-bank` (pull request 87) for 0.10.3, step 1 first (an implementer, an independent
+  review); step 3 follows after 0.10.3. The lines below are the state before the approval.
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
