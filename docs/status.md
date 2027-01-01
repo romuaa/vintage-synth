@@ -79,8 +79,20 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
     take-in on a host's thread, which removes both). **Not
     run yet:** the orchestrator's full gate, a CI run; the fixtures written by release
     0.10.2 are not made.
-  - **Step 1, editor half: built, merged into the branch as `150c8ab` (2027-01-01); its
-    independent review (opus, branch `review/f12-editor`) is in flight.** An implementer
+  - **Step 1, editor half: built, merged into the branch as `150c8ab` (2027-01-01) and
+    reviewed once; its fix round (opus, branch `agent/f12-editor-fix`) is in flight.**
+    **The first independent review (opus; its tests merged as `28292d1`): mergeable after
+    small fixes, 1 must, 5 should, 5 nit** (34 mutations: 23 caught by the author's tests,
+    10 more by the reviewer's, 1 survivor; no path found that overwrites a program in User
+    without the user's word). The must: "Save this program into a bank file..." compares
+    names only, so a newer version with the same name, stored by another instance while
+    the slot menu is open, is replaced. The shoulds: the Save window's state when User
+    becomes unreadable before Save; no way back from an unreadable User in the bank
+    chooser; the top bar still names an unreadable User's programs; a store by another
+    instance cancels "Save "User" as a bank file..."; a refusal text names removed
+    controls. Seven hidden tests, `[.f12-editor-review-1]` to `-7`, each in both plugins.
+    **No editor code has run under a sanitizer in the review** (the macOS sanitizer step
+    skips editor tests; the Linux one was not run by the reviewer). An implementer
     (opus): Save, the Save window with its four states, the More... menu, the Browser's
     bank chooser and "(empty)" slots, in both plugins; 44 layout goldens changed (labels
     and the Browser panel), no render golden. Its gates: quick preflight, both sanitizer
