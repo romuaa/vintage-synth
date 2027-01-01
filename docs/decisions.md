@@ -149,6 +149,33 @@ F-12 (the user bank that always exists), design note `docs/ui/user-bank-design.m
 - The orchestrator's call (review): B-25 (two instances that show the same bank file undo each
   other's stores) is closed by rule R43 of step 1, as the owner's "B-25 later" placed it.
 
+## The User bank, editor half of step 1: calls (2027-01-01, all review)
+
+F-12 (the user bank that always exists). The implementer's and the orchestrator's readings of
+the design note, until the owner says otherwise:
+1. "Keep both" with User full stays chosen and leads to the "User is full" state; with User
+   unreadable it is disabled and nothing is preselected.
+2. A bank file that cannot be read gets the same window state as an unreadable User, naming
+   that file.
+3. Choosing an unreadable User leaves the other bank in the manager; the Browser shows "User
+   (cannot be read)" without cells, and the bank file's entry of the chooser leads back.
+4. The bank chooser shows an open bank file as a ticked, greyed entry; "New bank file..." is in
+   More....
+5. The U4 items are worded "Save this program into a bank file..." and "Save this program into
+   a new bank file..."; a failed save of this kind shows only the error (no window to reopen).
+6. The program-file confirmation has no unsaved-changes addition; only the bank-file one has.
+7. The help texts `ui.bank` and `ui.more` describe step 2 (looking without loading, showing the
+   folder). Kept: steps 1 and 2 are released together in 0.10.3.
+8. The top bar treats "User shown and unreadable" like an unavailable bank ("User (cannot be
+   read)"), as the Browser does; it keeps the slot and name of the linked program.
+9. "Save this program into a bank file..." replaces only the program its slot menu named
+   (R41 and R43 applied to bank files); an empty slot is written only while it is empty.
+10. `Save "<bank>" as a bank file...` is refused only when another bank is shown than the one
+    the menu named; a refresh of, or a store into, the same bank while the file dialog is open
+    no longer cancels it, and the file holds the bank as it is when written.
+11. After a refused "Replace", a slot that holds the program's own version again is named
+    without "another version"; the window still asks.
+
 ## The User bank, manager half of step 1: calls (2027-01-01, all review)
 
 F-12 (the user bank that always exists). The implementer's readings of the design note, taken

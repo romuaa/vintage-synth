@@ -79,8 +79,11 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
     take-in on a host's thread, which removes both). **Not
     run yet:** the orchestrator's full gate, a CI run; the fixtures written by release
     0.10.2 are not made.
-  - **Step 1, editor half: built, merged into the branch as `150c8ab` (2027-01-01) and
-    reviewed once; its fix round (opus, branch `agent/f12-editor-fix`) is in flight.**
+  - **Step 1, editor half: built, merged into the branch as `150c8ab` (2027-01-01),
+    reviewed once and fixed (opus, `51e9b42`, merged as `bbdb1e4`: all of the must, the five
+    shoulds and four nits; the seven hidden tests run normally now; its gates: quick
+    preflight, both sanitizer steps, the slow tests). The second independent review (opus,
+    that commit only, branch `review/f12-editor-2`) is in flight.**
     **The first independent review (opus; its tests merged as `28292d1`): mergeable after
     small fixes, 1 must, 5 should, 5 nit** (34 mutations: 23 caught by the author's tests,
     10 more by the reviewer's, 1 survivor; no path found that overwrites a program in User
