@@ -79,9 +79,17 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
     take-in on a host's thread, which removes both). **Not
     run yet:** the orchestrator's full gate, a CI run; the fixtures written by release
     0.10.2 are not made.
-  - **Step 1, editor half: in flight** (an implementer, opus, branch `agent/f12-editor`).
-    The two halves are merged and released together: until the editor half is in, Save
-    still overwrites a slot without R41's check.
+  - **Step 1, editor half: built, merged into the branch as `150c8ab` (2027-01-01); its
+    independent review (opus, branch `review/f12-editor`) is in flight.** An implementer
+    (opus): Save, the Save window with its four states, the More... menu, the Browser's
+    bank chooser and "(empty)" slots, in both plugins; 44 layout goldens changed (labels
+    and the Browser panel), no render golden. Its gates: quick preflight, both sanitizer
+    steps and the slow tests passed; not the full set. The orchestrator looked at four of
+    its 14 pictures (scratchpad, `f12/`). **Open from its report:** the refusal text of a
+    new bank file still names removed controls; "Save this program into a bank file..."
+    has no check of the version it replaces; the pictures in `docs/images/` and the save
+    wireframes are stale; the help texts `ui.bank` and `ui.more` describe step 2 (kept:
+    steps 1 and 2 are released together).
 - **The design of F-12 (the user bank) is written** (`docs/ui/user-bank-design.md`, branch
   `design/f12-user-bank`, draft pull request 87) and waits for the owner's six decisions (U1
   to U6). Nothing of it is built. Still the owner's: T-22 (the saving trial in a host,
