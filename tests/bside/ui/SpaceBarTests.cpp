@@ -785,3 +785,41 @@ TEST_CASE ("B-Side space bar, JUCE's own focus: a click on the empty part of the
     }
     CHECK (kept > 3);
 }
+
+TEST_CASE ("B-Side space bar, JUCE's own focus: the Save window: opened with a press Return saves from the window itself; opened with a key the name is selected, and typing replaces it (F-12)", "[bside-ui][space][user-bank]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    WindowRig rig;
+    auto& save = rig.editor->getBar().getSaveButton();
+    auto& pm = rig.proc.getPresets();
+    const juce::KeyPress enter (juce::KeyPress::returnKey);
+    const auto window = [&rig] {
+        auto* w = dynamic_cast<ui::SaveWindow*> (rig.frame().getDialog());
+        REQUIRE (w != nullptr);
+        return w;
+    };
+    rig.click (save);
+    auto* w = window();
+    REQUIRE (WindowRig::focused() == w);
+    CHECK_FALSE (rig.space()); // the host's
+    REQUIRE (rig.key (enter));
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK (pm.firstEmptySlot() == 1);
+
+    pm.showFactoryBankFirstProgram();
+    rig.tick();
+    save.grabKeyboardFocus();
+    REQUIRE (rig.key (enter));
+    save.onClick(); // JUCE posts a button's Return as a message, and there is no message loop here
+    w = window();
+    REQUIRE (WindowRig::focused() == &w->getNameField());
+    CHECK (w->getNameField().getText().isNotEmpty());
+    CHECK (w->getNameField().getHighlightedText() == w->getNameField().getText());
+    CHECK (rig.key (juce::KeyPress ('Q', juce::ModifierKeys(), 'Q')));
+    CHECK (w->nameText() == "Q");
+    CHECK (rig.space()); // a text field types it
+    w->getNameField().onReturnKey();
+    CHECK_FALSE (rig.frame().isDialogOpen());
+    CHECK (pm.userSlotMeta (1).name == "Q");
+    CHECK (pm.firstEmptySlot() == 2);
+}

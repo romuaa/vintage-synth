@@ -113,6 +113,25 @@ TEST_CASE ("Program menu: groups, entry text, tick, flat menu for one category, 
     CHECK (dup.groups.front().entries[1].text == "A2  Same");
 }
 
+TEST_CASE ("Browser model: an empty slot is in no category and not in the program menu; without programs the menu says so (R39)", "[ui][browser][model][user-bank]")
+{
+    const std::vector<SlotInfo> slots { { "First", "Pad", false }, { "Init", "Init", true }, { "Third", "Pad", false } };
+    const auto groups = categoryGroups (slots);
+    REQUIRE (groups.size() == 1);
+    CHECK (groups[0].label == "Pad");
+    CHECK (groups[0].slots == std::vector<int> { 0, 2 });
+    const auto menu = programMenu (slots, positions (3), 0);
+    REQUIRE (menu.groups.size() == 1);
+    REQUIRE (menu.groups[0].entries.size() == 2);
+    CHECK (menu.groups[0].entries[1].slot == 2);
+
+    const auto none = programMenu ({ { "Init", "Init", true }, { "Init", "Init", true } }, positions (2), -1);
+    REQUIRE (none.groups.size() == 1);
+    REQUIRE (none.groups[0].entries.size() == 1);
+    CHECK (none.groups[0].entries[0].text == kNoPrograms);
+    CHECK_FALSE (none.groups[0].entries[0].enabled);
+}
+
 TEST_CASE ("Program menu of the factory bank: 64 entries, every slot once, groups as the bank's categories", "[ui][browser][model]")
 {
     vs::ptest::PresetRig rig;
