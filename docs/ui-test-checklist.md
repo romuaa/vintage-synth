@@ -157,8 +157,9 @@ Play page keyboard:
 
 Browser and files:
 - Click, double-click, arrows + Enter in the grid; categories and search dim the rest; Load program,
-  Load tone (Lower or Upper tone of the selected program into Lower or Upper), Save into a user bank,
-  Save as, Init, Import and Export bank. Close the editor while a file dialog is open: no crash.
+  Load tone (Lower or Upper tone of the selected program into Lower or Upper), Save on a factory
+  program (the window asks for a name; the program appears in User), Save again after an edit (no window), Save as new...,
+  New blank program, and every item of More... with its real file dialog. Close the editor while a file dialog is open: no crash.
 
 Size, screens, performance:
 - Size menu 75–200 % and the corner resizer: layout identical in proportion, text sharp; the size
