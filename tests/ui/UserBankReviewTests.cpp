@@ -4,6 +4,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "EditorRig.h"
+#include "EditorWalk.h"
+#include "../support/ui/NullGraphicsContext.h"
 #include "../support/ui/UserBankReviewFlow.h"
 
 namespace ur = vs::tsupport::userreview;
@@ -71,6 +73,69 @@ TEST_CASE ("Editor review, the Save window's Tab order in every state and the ar
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     ur::keysOfEveryState<ReviewFlowRig>();
 }
+
+TEST_CASE ("Editor review, R44: the poll looks at the User bank's file every 2 s", "[ui][save][user-bank][r44]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::pollLooksEveryTwoSeconds<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, R45: Keep both is not offered while User cannot be read, and Replace is not chosen instead", "[ui][save][user-bank][r45]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::keepBothWithoutAUserBank<ReviewFlowRig>();
+}
+
+TEST_CASE ("Editor review, answers of menus and file dialogs after the editor is gone write nothing", "[ui][save][user-bank][lifetime]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::answersAfterTheEditorIsGone<ReviewFlowRig>();
+}
+
+#if VS_SEQ_COUNT_ALLOCATIONS
+TEST_CASE ("Editor review, the Save window builds nothing while painting in the states that ask about a program", "[ui][save][user-bank][alloc]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    namespace ub = vs::tsupport::userbank;
+    namespace m = vs::ui::model;
+    vs::tsupport::userflow::Flow<ReviewFlowRig> f;
+    f.fillUser();
+    const auto ask = GENERATE (m::SaveAsk::OtherVersion, m::SaveAsk::Full, m::SaveAsk::Unreadable);
+    INFO ("state " << static_cast<int> (ask));
+    if (ask == m::SaveAsk::OtherVersion)
+    {
+        REQUIRE (f.pm().showUser().isEmpty());
+        REQUIRE (f.pm().selectProgram (4));
+        ub::writeSlot (f.schema(), f.file(), 4, ub::programNamed (f.schema(), "Theirs", 0.5f));
+    }
+    else if (ask == m::SaveAsk::Unreadable)
+        REQUIRE (f.file().replaceWithText ("damaged"));
+    ub::turnKnob (f.rig, 0.95f);
+    f.pressSave();
+    f.asked (ask);
+    vs::itest::NullGraphicsContext context;
+    int measured = 0, radios = 0;
+    vs::itest::forEachVisible (*f.window(), [&] (juce::Component& c) {
+        if (vs::itest::typeNameOf (c).contains ("juce"))
+            return;
+        for (auto* p = c.getParentComponent(); p != nullptr; p = p->getParentComponent())
+            if (vs::itest::typeNameOf (*p).contains ("juce"))
+                return;
+        ++measured;
+        radios += vs::itest::typeNameOf (c).contains ("RadioButton") ? 1 : 0;
+        juce::Graphics g (context);
+        c.paint (g); // warm-up
+        vs::seq::test::AllocationCounter counter;
+        c.paint (g);
+        c.paintOverChildren (g);
+        const int n = counter.count();
+        INFO (vs::itest::typeNameOf (c) << " '" << c.getTitle() << "': " << n << " allocations per paint");
+        CHECK (n == 0);
+    });
+    CHECK (measured >= 1);
+    CHECK (radios == (ask == m::SaveAsk::OtherVersion ? 2 : 0));
+}
+#endif
 
 TEST_CASE ("Editor review, R45, R29: User damaged between the window's opening and Save: the window that comes back says so (fails on 150c8ab)", "[.f12-editor-review-1]")
 {

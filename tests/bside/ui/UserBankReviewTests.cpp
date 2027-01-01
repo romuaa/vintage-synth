@@ -72,6 +72,24 @@ TEST_CASE ("B-Side editor review, the Save window's Tab order in every state and
     ur::keysOfEveryState<ReviewFlowRig>();
 }
 
+TEST_CASE ("B-Side editor review, R44: the poll looks at the User bank's file every 2 s", "[bside-ui][save][user-bank][r44]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::pollLooksEveryTwoSeconds<ReviewFlowRig>();
+}
+
+TEST_CASE ("B-Side editor review, R45: Keep both is not offered while User cannot be read, and Replace is not chosen instead", "[bside-ui][save][user-bank][r45]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::keepBothWithoutAUserBank<ReviewFlowRig>();
+}
+
+TEST_CASE ("B-Side editor review, answers of menus and file dialogs after the editor is gone write nothing", "[bside-ui][save][user-bank][lifetime]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    ur::answersAfterTheEditorIsGone<ReviewFlowRig>();
+}
+
 TEST_CASE ("B-Side editor review, R45, R29: User damaged between the window's opening and Save: the window that comes back says so (fails on 150c8ab)", "[.f12-editor-review-1]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();

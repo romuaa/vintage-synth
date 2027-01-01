@@ -261,6 +261,86 @@ void keysOfEveryState()
     }
 }
 
+// ---- R44: how often the file is looked at; R45: no "Keep both" into a User bank that cannot be read ----
+
+/** The poll looks at User's file every 2 s (16 polls), not at every poll. */
+template <class RigT>
+void pollLooksEveryTwoSeconds()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    const auto stored = [&] (int slot, const char* name) { ub::writeSlot (f.schema(), f.file(), slot, ub::programNamed (f.schema(), name, 0.5f)); };
+    const auto pollsUntilSeen = [&] (int slot) {
+        for (int n = 1; n <= 40; ++n)
+        {
+            f.bar().poll();
+            if (f.pm().userSlotProgram (slot).has_value() && ! f.pm().isUserSlotEmpty (slot))
+                return n;
+        }
+        return 99;
+    };
+    stored (1, "Theirs");
+    CHECK (pollsUntilSeen (1) <= 16); // wherever the count stood
+    stored (2, "Theirs too");
+    CHECK (pollsUntilSeen (2) == 16); // right after a look: exactly one period
+}
+
+/** The program came from a bank file whose slot holds another version, and User cannot be read: only "Replace" is possible. */
+template <class RigT>
+void keepBothWithoutAUserBank()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Ours", 0.5f));
+    REQUIRE (f.pm().loadBankFile (file).isEmpty());
+    ub::turnKnob (f.rig, 0.95f);
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Theirs", 0.12f));
+    REQUIRE (f.file().replaceWithText ("damaged"));
+    f.pollFor (16); // the manager knows by now
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::OtherVersion);
+    CHECK_FALSE (w.getKeepButton().isEnabled());
+    CHECK_FALSE (w.replaces()); // never chosen for the user
+    CHECK_FALSE (w.canSave());
+    w.commit();
+    CHECK (ub::bankIn (f.schema(), file).programs[0].meta.name == "Theirs");
+    w.chooseReplace (true);
+    REQUIRE (w.canSave());
+    w.commit();
+    CHECK (ub::bankIn (f.schema(), file).programs[0].meta.name == "Ours");
+    CHECK (f.file().loadFileAsString() == "damaged");
+}
+
+// ---- Lifetime: answers that come after the editor is gone ----
+template <class RigT>
+void answersAfterTheEditorIsGone()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 2, ub::programNamed (f.schema(), "Lead", 0.2f));
+    std::vector<std::function<void (const juce::File&)>> files;
+    f.bar().getActions().setFileSource ([&files] (const PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { files.push_back (std::move (done)); });
+    ub::turnKnob (f.rig, 0.66f);
+    f.bar().getMoreButton().onClick();
+    f.page().showBankMenu();
+    f.bar().getNameButton().onClick();
+    for (const int choice : { PresetActions::kIntoBankFile, PresetActions::kIntoBankFile, PresetActions::kSaveBank })
+        f.bar().getActions().handleMoreChoice (choice);
+    REQUIRE (files.size() == 3);
+    files[0] (file); // the menu of its slots
+    REQUIRE (f.heard.menuCallbacks.size() == 4);
+    f.pressSave();
+    REQUIRE (f.window() != nullptr);
+    const auto bytes = ub::bytesOf (file);
+    f.rig.editor.reset();
+    for (auto& done : f.heard.menuCallbacks)
+        done (3);
+    for (size_t i = 1; i < files.size(); ++i)
+        files[i] (file);
+    CHECK (ub::bytesOf (file) == bytes);
+    CHECK_FALSE (f.file().exists());
+}
+
 // ---- Defects found (each fails on 150c8ab) ----
 
 /** R45, R29: the file is damaged between the window's opening and Save, before a poll has seen it. The store refuses and the
