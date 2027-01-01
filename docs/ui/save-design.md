@@ -208,6 +208,11 @@ whose bank is missing).
 - **R19. A bank file outside the `Banks` folder** is written, but the confirmation adds: "Songs find
   banks only in the Banks folder, so this one will be reported as not found when a song is
   reopened." (M7.)
+  A bank file **in** the `Banks` folder whose name a song is never looked up by (one with "..",
+  one starting with "-", ".", "~" or a space, a Windows device name, a character a file name
+  cannot have on every system) is written too, and its confirmation is followed by: "Songs will not
+  find a bank with this file name: choose a name without ".." and not starting with "-", ".", "~"
+  or a space." This holds for a new bank file, a copy and storing into a bank file.
 - **R20. The host cannot rename factory programs.** `changeProgramName` in the factory bank changes
   nothing (today: M12). In a user bank it works as today.
 - **R21. The refusal text changes.** `storeInBank` in the factory bank returns "Factory programs
@@ -274,6 +279,21 @@ for the owner's review; `docs/decisions.md`)
 
 **Added on 2026-12-08 after the second review of the editor step**
 
+- **The extension of a saved file** (B-23) is added behind the whole name the dialog returned
+  unless it ends with it already ("Live v1.5" is written as "Live v1.5.vsbank"). When a file of
+  that longer name exists, the editor asks first ('"Live v1.5.vsbank" exists already. Replace
+  it?', "Cancel" the default): the system's dialog did not ask about it. "Cancel" writes nothing;
+  a save that came from the Save window brings the window back with the user's choices (R29), while
+  the program is still the one it was opened for; after any other save nothing more happens. Dots at
+  the end of the name are dropped before the extension is added ("Three..." is written as
+  "Three.vsprog"). When that question cannot be asked because another question is open, nothing is
+  written and the error window says "Another question is open: nothing was saved." (R29). A name
+  of nothing but dots and spaces ("...", ".vsbank") is refused: nothing is written and the error
+  window says "The file needs a name." (R29).
+- **R25, also without the window** (B-21). A file dialog that the Save window did not open (the
+  bank chooser's "New bank file...", "Save tone file...") belongs to the program current when it
+  was asked for, with the same refusal. "Save a copy..." belongs to the bank shown then: if that
+  changed meanwhile, nothing is written ("The bank changed; nothing was saved.").
 - **R25, made exact.** "The program it was opened for" is checked inside the manager, in the same
   step that captures the sound for the save: a save names the program it expects, and the manager
   refuses when another program is current ("The program changed; nothing was saved."). A window
@@ -430,6 +450,7 @@ for the owner's review; `docs/decisions.md`)
   "Save a copy of this bank" still refuses the file of the bank shown (R15), also when it is
   reached through a link to the file or to a folder on the way. A hard link to that file is
   another name of it and takes the copy as any file does: the bank shown keeps its own.
+  In the same way, a new bank file (R16), a program file and a tone file are never written onto the file of the bank shown, which would lose all its programs: the save is refused, nothing is written or changed, and the error says what to do instead.
 
 ### The Save window (D1 "window", recommended)
 
@@ -504,6 +525,7 @@ Picture: `04-browser-factory-changed.png`. Changes against today (`07-browser.pn
 | Bank chooser button | "Factory (read-only)" or the bank's name | "Factory (cannot be changed)" or "Your bank: My Bank" |
 | Bank chooser menu | Factory (read-only); the user bank (greyed); Load bank file... | Factory (cannot be changed); Your bank: My Bank (greyed, ticked); --; Load bank file...; New bank file... |
 | Current program line (new; under the grid, full width) | none | the sentence of the table below |
+| Panel title (B-24) | "Selected program" | "Program and bank": only Load program and the tone buttons act on the selected cell; Save and Save as... act on the current program |
 | Section "Your programs" | Save, Save as..., Init (blank) | heading "Save the program"; buttons Save, Save as... |
 | Section "Start from scratch" (new; R23) | "Init (blank)" under "Your programs" | its own heading "Start from scratch"; button "New blank program"; asks first when the program is changed (R24) |
 | Section "Tone files (the part you are editing)" | Save tone..., Load tone file... | heading "One part's sound (tone file): Lower"; buttons "Save tone file...", "Load tone file..." |
@@ -581,8 +603,8 @@ These replace or add entries of `docs/ui/help-texts.md` (Vintage) and `docs/ui/b
 (B-Side; its tone texts add "with its table"). All are at most two sentences and 170 characters.
 IDs that exist keep their ID; new ones are marked.
 
-- `ui.save`: Stores the program in its slot of your bank. For a factory program, or one in no slot, it asks where to keep your version.
-- `ui.save_as`: Saves the program or one tone somewhere you choose: a slot of your bank, a new bank file or a file of its own. The factory bank is never changed.
+- `ui.save`: Stores the current program, not a cell you only selected, in its slot of your bank. From the factory bank or in no slot, it asks where to keep it.
+- `ui.save_as`: Saves the current program, not a cell you only selected, or one tone: to a slot of your bank, a new bank or a file. The factory bank is never changed.
 - `ui.init` ("New blank program"): Starts a new sound: every parameter goes to its default. Nothing is saved or stored; unsaved changes are asked about first.
 - `ui.bank`: The bank shown in the grid: the factory bank, which cannot be changed, or a bank file of yours.
 - `ui.import_bank` ("Load bank file..."): Shows a bank file of yours in the grid and loads its first program.

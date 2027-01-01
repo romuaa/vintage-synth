@@ -131,6 +131,48 @@ feature is started until the owner says so again. The orchestrator's calls (revi
   only in this step; a place where the editors behave differently becomes a hidden test and
   a finding for the owner, not a silent change.
 
+## Release 0.10.2 first, then a user bank (owner decisions, 2026-12-30)
+
+After the owner described the trouble with saving (B-20: a bank saved with "Save a copy" did
+not show up and did not hold the edited program; "so many save buttons, then a dialog asking
+for more selections"), the owner answered four questions:
+- **A fix release now** with what is merged (the space bar fix T-28, the save through a
+  symbolic link T-16, B-Side's cheaper resonance write T-10): 0.10.2. The owner answered "A" to
+  options named X and Y; read as the first, recommended option, and confirmed again before
+  the release run. Publishing needs the owner's word.
+- **F-12 (user slots): a user bank that always exists** (option A of three): Factory and User
+  in the bank chooser, one step to keep a changed program, bank files kept for sound bundles,
+  tone files kept but out of the main path ("maybe keep it but it is not the most used
+  case"). A design for the owner's approval comes first. This replaces the plan below for the
+  order of work.
+- **B-18 and B-19 (the two link bugs in the Banks folder): later.**
+- **B-22 (a new bank file saved over the file of the bank shown replaces its programs) goes
+  into 0.10.2** (the owner: "in, fix the bank overwrite before 0.10.2"). The fix (orchestrator's
+  call, review): such a save is refused in the preset manager, as "Save a copy" already is,
+  with an error that says what to do instead. The other defects found with B-20 (B-21, B-23,
+  B-24) wait for the saving rework.
+- **Later the same day: B-21, B-23 and B-24 go into this release too** (the owner: "Fix B-21,
+  B-23 and B-24 also for this release. No point of spending time to do two releases."). The
+  fixes (orchestrator's calls, review): B-21, the bank chooser's "New bank file..." gets the
+  Save window's program guard; B-23, the extension is appended to the name and not put in
+  place of what follows a dot, and the plugin asks before replacing a file the system's dialog
+  did not ask about; B-24, no change of behaviour, the Save buttons no longer stand under a
+  heading that says "Selected program". F-12 (the user bank) is not part of this release (the
+  owner's "no"): it follows as the next one, after its design is approved.
+- **B-25 (two instances that show the same bank file undo each other's stores) waits** (the
+  owner's "B-25 later", 2026-12-31): it is not fixed in 0.10.2, whose notes name it, and is
+  fixed together with F-12 (the user bank).
+
+## After the six tasks: two link bugs, then a fix release (owner decision, 2026-12-30)
+
+The owner: "Fix these still and then create a fix release?", after asking whether what is done
+deserves one. Order of work: B-18 (a linked bank in the Banks folder, loaded by hand, is not
+found by the reopened song) and B-19 (the refusal of a bank save onto a link in the Banks
+folder is missed when the folder is reached through a linked folder), then a fix release with
+the space bar fix (T-28), the save through a symbolic link (T-16) and B-Side's cheaper
+resonance write (T-10). The owner's own "hiccups" in saving and loading are B-20; details are
+asked. The release number and publishing need the owner's word. Features stay on hold.
+
 ## Space activates a control reached with Tab (owner decision, 2026-12-30)
 
 The owner's answer to the question T-28 (the space bar belongs to the host unless a text field

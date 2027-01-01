@@ -286,6 +286,52 @@ TEST_CASE ("B-Side save: the Current program line, the Browser's texts and the L
     CHECK (items == expected);
 }
 
+TEST_CASE ("B-Side save: the extension is added behind a name with a dot, and a file of that longer name is asked about first", "[bside-ui][save]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    SaveRig rig;
+    auto& pm = rig.pm();
+    auto& actions = rig.page().getActions();
+    Said said;
+    said.install (actions);
+    said.discardAnswer = false; // Cancel
+    const auto folder = rig.temp.dir.getChildFile ("Out");
+    REQUIRE (folder.createDirectory());
+    const auto& inst = pm.getSchema().instrument();
+    std::function<void()> save;
+    juce::String extension;
+    SECTION ("a new bank")
+    {
+        save = [&] { actions.saveIntoNewBank ({}); };
+        extension = inst.bankExtension;
+    }
+    SECTION ("a program file")
+    {
+        save = [&] { actions.saveProgramFile(); };
+        extension = inst.programExtension;
+    }
+    SECTION ("a tone file")
+    {
+        save = [&] { actions.saveToneFile (0); };
+        extension = inst.toneExtension;
+    }
+    const auto neighbour = folder.getChildFile ("Live v1" + extension);
+    REQUIRE (neighbour.replaceWithText ("kept"));
+    const auto written = folder.getChildFile ("Live v1.5" + extension);
+    pm.setBank ({}, juce::File());
+    said.answer = folder.getChildFile ("Live v1.5");
+    save();
+    CHECK (written.existsAsFile());
+    CHECK (neighbour.loadFileAsString() == "kept");
+    CHECK (said.questions.isEmpty());
+
+    REQUIRE (written.replaceWithText ("also kept"));
+    pm.setBank ({}, juce::File());
+    save();
+    CHECK (said.questions == juce::StringArray { "\"Live v1.5" + extension + "\" exists already. Replace it?" });
+    CHECK (written.loadFileAsString() == "also kept");
+}
+
 TEST_CASE ("B-Side save: the window keeps Tab inside it; Esc from every control closes it and the focus goes back", "[bside-ui][save][a11y]")
 {
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();

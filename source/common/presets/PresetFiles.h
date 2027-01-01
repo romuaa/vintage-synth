@@ -33,6 +33,10 @@ bool isSpecialFile (const juce::File& file);
     the message (and nothing may be written). The caller still checks what `target` is. */
 juce::String resolveSaveTarget (const juce::File& file, bool followSymlinks, juce::File& target);
 
+/** The file `name` (a file name, no path) in `folder`. The name is never read as a path, unlike with getChildFile and
+    getSiblingFile, which take "~x" for a home folder. */
+juce::File fileInFolder (const juce::File& folder, const juce::String& name);
+
 /** Whether `a` and `b` name one existing file once every link on the way (the file's or a folder's) is
     followed. Two hard links to a file are two names, not one. */
 bool isSameFilePath (const juce::File& a, const juce::File& b);
