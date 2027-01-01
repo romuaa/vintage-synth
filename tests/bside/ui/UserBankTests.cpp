@@ -84,3 +84,9 @@ TEST_CASE ("B-Side editor, R13, R26: a save is announced, stays 8 s and the Save
     VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
     uf::whatASaveShows<FlowRig>();
 }
+
+TEST_CASE ("B-Side editor, R41: a slot that is empty by now is written at once", "[bside-ui][save][user-bank][r41]")
+{
+    VS_BS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    uf::saveOverAnEmptiedSlot<FlowRig>();
+}

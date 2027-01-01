@@ -207,7 +207,10 @@ void saveOfANewProgram()
     const auto edited = ub::soundOf (f.rig);
     f.rig.tick();
     CHECK (f.page().currentLineText() == "Current program: User A2 \"Second\" *, changed. Save stores it there.");
+    f.page().selectSlot (20); // the user has looked elsewhere meanwhile
     f.pressSave (inBrowser);
+    f.rig.tick();
+    CHECK (f.page().selectedSlot() == 1); // the Browser shows where it went
     CHECK (f.window() == nullptr);
     CHECK (f.heard.messages == juce::StringArray { "Saved \"Second\" into User A2." });
     CHECK (ub::sameSound (f.schema(), bankIn (f.schema(), f.file()).programs[1].values, edited));
@@ -231,16 +234,6 @@ void saveOverAnotherVersion()
     f.saveNew ("Ours", 0.31f);
     turnKnob (f.rig, 0.66f);
     const auto edited = ub::soundOf (f.rig);
-
-    SECTION ("the slot is empty in the file: written at once, no window")
-    {
-        ub::writeBank (f.schema(), f.file(), presets::makeInitBank (f.schema()));
-        f.pressSave();
-        CHECK (f.window() == nullptr);
-        CHECK (f.heard.messages == juce::StringArray { "Saved \"Ours\" into User A1." });
-        CHECK (ub::sameSound (f.schema(), bankIn (f.schema(), f.file()).programs[0].values, edited));
-        return;
-    }
 
     const auto theirs = programNamed (f.schema(), "Theirs", 0.12f);
     writeSlot (f.schema(), f.file(), 0, theirs);
@@ -310,7 +303,7 @@ void saveOverAnotherVersion()
         w.cancel();
         writeSlot (f.schema(), f.file(), 0, programNamed (f.schema(), "Ours", 0.12f));
         f.pressSave();
-        CHECK (f.asked (m::SaveAsk::OtherVersion).targetText() == "User A1 holds another version of this program now.");
+        CHECK (f.asked (m::SaveAsk::OtherVersion).targetText() == "User A1 holds another version now: \"Ours\".");
     }
     SECTION ("Cancel writes nothing")
     {
@@ -319,6 +312,21 @@ void saveOverAnotherVersion()
         CHECK (f.heard.messages.isEmpty());
         CHECK (pm.isModified());
     }
+}
+
+/** The slot is empty in the file by now: written at once, no window. */
+template <class RigT>
+void saveOverAnEmptiedSlot()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    turnKnob (f.rig, 0.66f);
+    const auto edited = ub::soundOf (f.rig);
+    ub::writeBank (f.schema(), f.file(), presets::makeInitBank (f.schema()));
+    f.pressSave();
+    CHECK (f.window() == nullptr);
+    CHECK (f.heard.messages == juce::StringArray { "Saved \"Ours\" into User A1." });
+    CHECK (ub::sameSound (f.schema(), bankIn (f.schema(), f.file()).programs[0].values, edited));
 }
 
 /** A song saved with a changed program, opened after the slot was stored into again. */

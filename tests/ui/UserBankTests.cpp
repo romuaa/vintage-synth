@@ -84,3 +84,9 @@ TEST_CASE ("Editor, R13, R26: a save is announced, stays 8 s and the Save button
     VS_SKIP_EDITOR_UNDER_MAC_ASAN();
     uf::whatASaveShows<FlowRig>();
 }
+
+TEST_CASE ("Editor, R41: a slot that is empty by now is written at once", "[ui][save][user-bank][r41]")
+{
+    VS_SKIP_EDITOR_UNDER_MAC_ASAN();
+    uf::saveOverAnEmptiedSlot<FlowRig>();
+}
