@@ -638,7 +638,10 @@ In short (the design note has the full statements):
   program stays one atomic store; a program change reads the bank from memory, never from the
   disk; a refresh runs on the message thread, never from a host's call, and without an open
   editor only before a write (R44). A host's rename runs its read, check and write on the
-  host's thread, as its write does today. The locking rules of 6b.6 (R34, R35) hold: no host
+  host's thread, as its write does today. A rename is refused when the slot read from the
+  file is not the version in memory (R43); the bank just read is then taken into memory on
+  the calling thread, also a host's (the one exception to R44's thread rule: no second read,
+  `lock` only), and the host is told the real name with no lock held. The locking rules of 6b.6 (R34, R35) hold: no host
   notification and no change broadcast with `writer` or `lock` held.
 
 **Steps** (each: implementer, independent reviewer with its own tests, fixes; the design
