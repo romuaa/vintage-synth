@@ -259,6 +259,7 @@ TEST_CASE ("User bank review 2: after renames beside stores, refreshes and appli
             rig.proc.changeProgramName (k % 8, "H" + juce::String (k));
             juce::ignoreUnused (rig.proc.getProgramName (k % 8));
             ++renames;
+            std::this_thread::sleep_for (std::chrono::microseconds (200)); // the locks are not fair: let the other thread in
         }
     });
     PresetRig other; // another instance on the same folder
