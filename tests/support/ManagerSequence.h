@@ -119,6 +119,7 @@ void runManagerSequence (unsigned seed, int steps, const presets::Bank& factory)
     };
     std::vector<Session> sessions;
     bool sinceRestore = false; // the link and the flag still come from a restored session
+    std::uint32_t restoredEpoch = 0;
 
     std::map<std::string, int> broken;
     std::map<std::string, std::string> first;
@@ -144,7 +145,7 @@ void runManagerSequence (unsigned seed, int steps, const presets::Bank& factory)
     {
         juce::String what;
         bool definesUnlinked = false;
-        switch (pick (22))
+        switch (pick (25))
         {
             case 0: case 1: what = "select"; pm.selectProgram (pick (64)); break;
             case 2: case 3: what = "edit"; edit(); break;
@@ -234,20 +235,46 @@ void runManagerSequence (unsigned seed, int steps, const presets::Bank& factory)
                 break;
             }
             case 20: what = "next"; pm.selectNext(); break;
-            default: what = "previous"; pm.selectPrevious(); break;
+            case 21: what = "previous"; pm.selectPrevious(); break;
+            case 22:
+            {
+                what = "storeInUser";
+                int slot = pick (2) == 0 ? -1 : pick (64);
+                if (pm.storeInUser (slot, "U" + juce::String (pick (100))).isEmpty())
+                    shown = pm.userBankFile();
+                break;
+            }
+            case 23:
+                what = "showUser";
+                if (pm.showUser().isEmpty())
+                    shown = pm.userBankFile();
+                break;
+            default: what = "refreshUserBank"; pm.refreshUserBank(); break; // nobody else writes: nothing changes
         }
         if (definesUnlinked)
             unlinkedReference = soundOf (rig);
+        // Until the program is replaced, stored or edited: an action that did nothing (a file that is not there, an
+        // edit of a parameter that is in no program) leaves the restored name and link as they are.
         if (what == "restoreSession")
+        {
             sinceRestore = true;
-        else if (what != "saveBankCopy" && what != "saveSession" && what != "saveToneFile" && what != "hostRename")
+            restoredEpoch = pm.programEpoch();
+        }
+        else if (pm.programEpoch() != restoredEpoch || pm.isModified() || what.startsWith ("storeIn") || what == "createBankFile")
             sinceRestore = false;
 
         const auto where = "seed " + juce::String (seed) + ", step " + juce::String (step) + " (" + what + ")";
         if (pm.bankStatus() == BankStatus::User)
         {
             presets::Bank onDisk;
-            if (! readBank (schema, shown, onDisk))
+            if (shown == pm.userBankFile() && ! shown.exists()) // User without a file: 64 empty slots (R38)
+            {
+                onDisk = presets::makeInitBank (schema);
+                onDisk.name = "User";
+                if (auto d = bankShownDiffers (pm, onDisk); d.isNotEmpty())
+                    violate ("R38: User without a file is empty", where + ": " + d);
+            }
+            else if (! readBank (schema, shown, onDisk))
                 violate ("R2: the user bank's file reads back", where);
             else if (auto d = bankShownDiffers (pm, onDisk); d.isNotEmpty())
                 violate ("R2: a user bank shows what its file holds", where + ": " + d);
