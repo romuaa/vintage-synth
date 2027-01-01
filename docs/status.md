@@ -51,8 +51,13 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
   owner's merge word for pull request 88, then the release run on `main`.
 - **Pull request 88 is merged** (the owner's "merge 88 when green", 2027-01-01; merge commit
   `6dbeaa1`; branch deleted). **Release run 53060494703 on `main` at `6dbeaa1` (`targets=all`,
-  `release=true`, the owner's "release run") is started;** its result and the check of the
-  draft follow. No tag `v0.10.2` exists before the owner publishes.
+  `release=true`, the owner's "release run") made no draft:** every job passed (macOS universal, Windows ARM64, Linux x86_64 and ARM64,
+  both sanitizer shards, the seven distribution checks) except Windows x64, which was
+  cancelled at its 60-minute limit during clean-up after every step had succeeded (build 36
+  minutes with 0 % compiler-cache hits, smoke tests, the validation tool, slow tests 18
+  minutes); the bundle, pack, zip and draft jobs were skipped. T-33 (the Windows x64 job has
+  no margin with a cold compiler cache). A rerun of the failed job needs the owner's word. No
+  tag `v0.10.2` exists.
 - **F-12 (the user bank that always exists) is approved** (the owner's "all as recommended",
   2027-01-01; `docs/decisions.md`). Contract: `docs/architecture.md` 6b.7. Steps 1 and 2 are
   built on `design/f12-user-bank` (pull request 87) for 0.10.3, step 1 first (an implementer, an independent
