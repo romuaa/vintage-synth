@@ -68,7 +68,15 @@ first). B-18 and B-19 (links in the Banks folder) are later. No other feature is
     overwrites a bank that cannot be read), one fix round (opus; the contract amended for
     the rename rule and "Replace"). It closes B-25 (two instances that show the same bank
     file undo each other's stores). The fix round let a refused rename update the bank in
-    memory on a host's thread: a second, narrow review of that commit is running. **Not
+    memory on a host's thread. **The second review (opus, that commit only): mergeable
+    after small fixes, 0 must, 2 should, 1 nit** (15 mutations, 14 caught; the thread
+    sanitizer reports nothing on the preset tests). Both shoulds are races of a host's
+    refused rename against the message thread, reproduced only with a forced interleaving,
+    neither able to overwrite a stored program: a program applied during the take-in keeps
+    no changed mark; the bank shown and the User bank in memory can diverge when User is
+    chosen while shown. Hidden tests `[.f12-review2-1]` and `[.f12-review2-2]`. By the rule
+    for timing-window bugs the owner is asked before any work (recommended: drop the
+    take-in on a host's thread, which removes both). **Not
     run yet:** the orchestrator's full gate, a CI run; the fixtures written by release
     0.10.2 are not made.
   - **Step 1, editor half: in flight** (an implementer, opus, branch `agent/f12-editor`).
