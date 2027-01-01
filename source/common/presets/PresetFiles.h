@@ -6,6 +6,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <cstdint>
+#include <filesystem>
 #include <string>
 
 namespace vs::presets
@@ -17,6 +19,41 @@ namespace vs::presets
     open descriptor (no gap between the check and the read). With followSymlinks false a symbolic
     link is refused. Returns an empty string on success, else a message (and `out` is empty). */
 juce::String readPresetFile (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out);
+
+/** What a read found (R45 of docs/ui/user-bank-design.md): "no file" is not "a file that cannot be read". */
+enum class FileState
+{
+    Ok,
+    Absent,    // there is nothing of that name (nor its folder)
+    Unreadable // something is there, or may be (no permission, a link not followed, a folder, empty, too large, a
+               // placeholder of a file a cloud service has not downloaded): never to be treated as "no file"
+};
+/** readPresetFile, telling those apart. `message`: as readPresetFile returns it ("" for Ok). A placeholder is a
+    hidden file beside the missing one named "." + its whole name + "." + anything. */
+FileState readPresetFileState (const juce::File& file, size_t maxBytes, bool followSymlinks, std::string& out, juce::String& message);
+
+/** When and how large a file is now, to see whether it changed since it was read (R44). Asks the file system only:
+    the file is not opened. Links are followed; whether it is one, and the permissions, count too: both can make a
+    file readable or not with its time and size as before (R45). */
+struct FileStamp
+{
+    bool known = false;  // false: never asked; differs from every stamp that was
+    bool exists = false; // an ordinary file is there
+    bool link = false;   // the name is a symbolic link (also one that leads nowhere)
+    std::filesystem::perms permissions = std::filesystem::perms::none;
+    std::uintmax_t size = 0;
+    std::filesystem::file_time_type time {};
+    bool operator== (const FileStamp& o) const noexcept
+    {
+        return known == o.known && exists == o.exists && link == o.link && permissions == o.permissions && size == o.size && time == o.time;
+    }
+    bool operator!= (const FileStamp& o) const noexcept { return ! (*this == o); }
+};
+FileStamp stampOf (const juce::File& file);
+
+/** Whether the file carries no write permission for its owner; on Windows: its read-only attribute. False when that
+    cannot be told (the write then decides). */
+bool isMarkedReadOnly (const juce::File& file);
 
 /** Whether `file` itself is a symbolic link (not: any other reparse point of Windows). */
 bool isLinkFile (const juce::File& file);

@@ -1118,6 +1118,7 @@ TEST_CASE ("R30: a name changed in the program file dialog wins over the Name fi
     ReviewRig rig;
     Heard heard;
     heard.install (rig.bar().getActions());
+    rig.pm().initialise(); // in no slot: the program takes the file's name (R6)
     rig.set ("lower.vcf.cutoff", 0.3f);
     auto& w = rig.openWindow();
     REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));

@@ -580,6 +580,7 @@ TEST_CASE ("Save flow: every kind of save says what it did in one sentence; the 
     }
     SECTION ("a program file, a tone file and a copy of the bank")
     {
+        pm.initialise(); // in no slot: the program becomes the file's (R6)
         said.answer = pm.getLocations().programs().getChildFile ("My Lead.vsprog");
         auto& w = rig.openWindow();
         REQUIRE (w.choosePlace (m::SavePlace::ProgramFile));

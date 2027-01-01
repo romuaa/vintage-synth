@@ -32,8 +32,14 @@
 // directories are overridable (Locations), so tests never touch the real user directory.
 // A session stores its user bank as a plain file name inside Banks/ (never a path); a bank
 // loaded from elsewhere is used, but a session saved with it reports it as not found later.
+//
+// The User bank (docs/architecture.md 6b.7, docs/ui/user-bank-design.md): the one bank file Banks/User<extension>,
+// which exists for the user also while there is no file. The manager holds its programs and state whatever bank is
+// shown (userBankState, userSlotMeta, firstEmptySlot); looking, loading and restoring create no file.
+// Every write to a bank file reads that file again, checks and replaces one slot, and writes it back (R43).
 
 #include "common/presets/ApplyGate.h"
+#include "common/presets/PresetFiles.h"
 #include "common/presets/PresetFormat.h"
 #include "common/presets/PresetModel.h"
 
@@ -49,6 +55,14 @@ namespace vs::presets
     another program is current by the time it captures the sound: nothing was written (docs/ui/save-design.md, R25
     made exact). The editor shows it as R25's message. */
 inline constexpr const char* kProgramChangedNothingSaved = "The program changed; nothing was saved.";
+
+/** What a store returns when the slot, read from the file now, holds a program that StoreOver does not allow to be
+    replaced: nothing was written, and the bank in memory shows what the slot holds (R41, R43). */
+inline constexpr const char* kSlotHoldsAnother = "The slot holds another program now; nothing was saved.";
+/** What storeInUser returns when User has no empty slot: nothing was written (R48). */
+inline constexpr const char* kUserBankFull = "User is full. Nothing was saved.";
+/** The User bank's name, whatever name its file holds (R38). */
+inline constexpr const char* kUserBankName = "User";
 
 /** The child of a session's state tree that holds the tables (createTablesInfo). */
 inline constexpr const char* kTablesInfoType = "Tables";
@@ -93,6 +107,22 @@ enum class BankStatus
     User,    // a user bank file, loaded
     Pending, // a session named a user bank; it is looked up on the message thread soon
     Missing  // a session named a user bank that could not be loaded: the factory bank is shown
+};
+
+/** The User bank's state (R38, R45). */
+enum class UserBankState
+{
+    Absent,    // no file: 64 empty slots; the first save into it creates the file
+    Ready,     // its programs are held (also when the file has gone since: the next save writes them back)
+    Unreadable // something is there that cannot be read (userBankError()): never written, never taken for empty
+};
+
+/** What a store into a slot may replace. The slot is read from the file right before it is written. */
+enum class StoreOver
+{
+    Anything,   // whatever it holds
+    OwnVersion, // R41: an empty slot, or the version the current program was loaded from or last saved as
+    Shown       // an empty slot, or the program this manager shows there (the one the user was asked about)
 };
 
 class PresetManager final : private juce::Timer, private juce::AudioProcessorParameter::Listener
@@ -145,6 +175,31 @@ public:
     /** The file of the user bank shown (status User); juce::File() in the factory bank and while a session's bank is
         pending or missing. A copy under the manager's small lock; message thread or any non-audio thread. */
     juce::File bankFile() const;
+
+    // ---- The User bank (R38, R39, R45). Any thread, copies, from memory: refreshUserBank() first (message thread),
+    // which reads the file when it changed. Nothing is read before the first refresh (then: Absent). ----
+    /** Banks/User<extension>, whether it exists or not. */
+    juce::File userBankFile() const;
+    UserBankState userBankState() const;
+    /** Why it cannot be read, "User.vsbank: <reason>"; "" unless Unreadable. */
+    juce::String userBankError() const;
+    /** Whether User is the bank shown. */
+    bool isUserBankShown() const;
+    /** The stored metadata of a User slot, whatever bank is shown; an empty Meta (no name) out of range or while
+        Unreadable. */
+    Meta userSlotMeta (int slot) const;
+    /** Whether a User slot is empty (isEmptyProgram); false out of range or while Unreadable. */
+    bool isUserSlotEmpty (int slot) const;
+    /** The first empty User slot; -1 when User is full or Unreadable. */
+    int firstEmptySlot() const;
+    /** Advances whenever userBankState, userBankError or a User program changes, whatever bank is shown
+        (bankGeneration advances only for the bank shown). */
+    std::uint32_t userBankGeneration() const;
+    /** R18: `wanted`, or "My program" for "Init" and an empty name, made free among the User programs ("Copper
+        Fanfare 2"). */
+    juce::String suggestedUserName (const juce::String& wanted) const;
+    /** Whether slot `slot` of the user's bank shown (User or a bank file) is empty; false in the factory bank. */
+    bool isSlotEmpty (int slot) const;
     /** The stored name of a slot of the bank shown, in every bank and also for the current slot (the current
         program's own name is currentName()). */
     juce::String programName (int index) const;
@@ -194,17 +249,28 @@ public:
         out of range. The host is always told (the host's own request, which it knows already, goes through
         requestProgram). */
     bool selectProgram (int index);
-    /** Step from linkedIndex(), the slot the editor shows, never from a queued host request (R32). */
-    bool selectNext() { return selectProgram ((linkedIndex() + 1) % bankSize()); }
-    bool selectPrevious() { return selectProgram ((linkedIndex() + bankSize() - 1) % bankSize()); }
-    /** All parameters at their defaults, named "Init"; the program counts as modified. In a user bank it keeps
-        its slot (Save stores the blank program there); in the factory bank it belongs to no slot (isDetached).
-        Drops a queued host request and a pending MIDI Program Change (R32). */
+    /** Step from linkedIndex(), the slot the editor shows, never from a queued host request (R32). In User they skip
+        the empty slots (R39); with no other program to go to they do nothing (and drop nothing) and return false. */
+    bool selectNext() { return selectStep (1); }
+    bool selectPrevious() { return selectStep (-1); }
+    /** "New blank program": all parameters at their defaults, named "Init"; the program counts as modified and belongs
+        to no slot (isDetached), in every bank (R7). Drops a queued host request and a pending MIDI Program Change (R32). */
     void initialise();
     /** The Browser's "Factory" for a sound that is not changed: the factory bank is shown and its first program loaded,
         in one action that drops a queued host request and a pending MIDI Program Change once, before the bank switch
         (R32). A changed sound that is kept is setBank alone (nothing is dropped). */
     void showFactoryBankFirstProgram();
+    /** Shows the User bank, as the chooser shows the factory bank: a changed sound is kept, in no slot (R8, nothing is
+        dropped); otherwise User A1 is loaded (a blank program when it is empty) and what waits for the poll is dropped
+        (R32). Refreshes first. Works without a file and creates none. Returns "" or, when User cannot be read, why
+        (userBankError()); nothing changes then. */
+    juce::String showUser();
+    /** R44: reads User and the bank file shown again if their file changed since (time and size; nothing is opened
+        otherwise). Changed programs replace those in memory (bankGeneration or userBankGeneration advances); the
+        sound, link, name and programEpoch stay; an unchanged current program whose sound its slot no longer holds is
+        marked changed. Call it when a bank is about to be looked at and regularly while an editor is open; message
+        thread, never from a host's call. Returns whether anything changed (the host and observers were told then). */
+    bool refreshUserBank();
     /** The host's setCurrentProgram. On the message thread it is applied at once and drops an older request queued
         from another thread (the newer, direct one wins); a pending MIDI Program Change is left alone (it is not the
         user's action) and the next poll applies it. On any other thread it is queued for pollRequests(): one
@@ -226,9 +292,9 @@ public:
     /** The file's program becomes the current one, unmodified and in no slot (isDetached). Drops a queued host request
         and a pending MIDI Program Change (R32) when the file is loaded, not when it cannot be. */
     juce::String loadProgramFile (const juce::File& file);
-    /** Writes the current program. Afterwards it is the file's program: in no slot, unmodified, named `name`
-        (or the program's own name), and the host is told (its current program is 0 now). The bank shown and
-        the slot it came from are unchanged. */
+    /** Writes the current program, named `name` (or its own name). A program in a slot stays as it is: slot, name and
+        modified flag (R6). One in no slot is the file's program afterwards: unmodified, with the file's program name.
+        Refused onto the User bank's file, as onto the bank shown. */
     juce::String saveProgramFile (const juce::File& file, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
     juce::String loadToneFile (const juce::File& file, int part);
     juce::String saveToneFile (const juce::File& file, int part, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
@@ -254,18 +320,53 @@ public:
                                  std::optional<std::uint32_t> expectedEpoch = {});
     /** Stores the current sound into `slot` of the bank file `file` (read with the strict reader and the size
         cap; a file that is not a bank of this instrument is refused and nothing changes) and writes it back
-        atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. */
+        atomically. Afterwards that file is the bank shown and the program is linked to `slot`, unmodified. A missing
+        file is refused, except User's. */
     juce::String storeInBankFile (const juce::File& file, int slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
-    /** Stores the current sound (named `name` if given) into slot `index` of the current user bank and writes
-        the bank file at once. In the factory bank it is refused (the factory bank is never written). If the
-        file cannot be written nothing changes (and the message says why). */
-    juce::String storeInBank (int index, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
-    /** Renames slot `index` of the current user bank (written to the bank file at once; if that fails nothing
-        changes) and the current program's name if it is linked to that slot. In the factory bank (also while
+    /** Stores the current sound (named `name` if given) into slot `index` of the current user bank: the bank file is
+        read again, that one slot replaced and the file written at once (R43); the other slots are then shown as the
+        file holds them. A file that has gone is written again from memory. In the factory bank it is refused (the
+        factory bank is never written). If the file cannot be read or written nothing changes (and the message says
+        why). `over`: what the slot may hold in the file; else kSlotHoldsAnother and nothing is written. Save in place
+        is OwnVersion (R41); "Replace" after a question is Shown. */
+    juce::String storeInBank (int index, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {},
+                              StoreOver over = StoreOver::Anything);
+    /** A new program: stores the current sound (named `name` if given) into an empty slot of User, whatever bank is
+        shown, creating the file if there is none. `slot`: the slot the user was told, or -1 for the first empty one;
+        when it is not empty in the file any more, the next empty one is used (R43). On success `slot` is the slot
+        really used, User is the bank shown and the program is linked to it, unmodified. Otherwise `slot` is as given
+        and nothing changed (kUserBankFull with no empty slot). */
+    juce::String storeInUser (int& slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
+    /** Stores the current sound over the program in `slot` of User, whatever bank is shown: only while the file holds
+        there what userSlotMeta showed (StoreOver::Shown), else kSlotHoldsAnother. Afterwards as storeInUser. */
+    juce::String replaceInUser (int slot, const juce::String& name = {}, std::optional<std::uint32_t> expectedEpoch = {});
+
+    /** R41: what Save would meet in the slot the current program is linked to, read from the file now. */
+    struct SaveInPlace
+    {
+        enum class Answer
+        {
+            NoSlot,       // in no slot, or in the factory bank: Save asks for a place
+            Writes,       // the slot is empty or holds the program's own version: storeInBank (slot, ..., OwnVersion) writes
+            OtherVersion, // another version or program sits there (`held`): ask
+            CannotRead    // the bank file cannot be read (`error`): nothing can be stored there
+        };
+        Answer answer = Answer::NoSlot;
+        int slot = -1;
+        Meta held;
+        juce::String error;
+    };
+    /** Reads the bank file (message thread) and brings the bank in memory up to date with it, as refreshUserBank. It
+        decides what the editor offers; the store itself checks again (StoreOver::OwnVersion). */
+    SaveInPlace checkSaveInPlace();
+    /** Renames slot `index` of the current user bank (the file is read again, that slot's name replaced and the file
+        written at once; if that fails nothing changes) and the current program's name if it is linked to that slot. An
+        empty slot of User holds no program to rename: refused. In the factory bank (also while
         a session's bank is pending or missing) it changes nothing and says so: a host cannot rename factory
         programs. The host is told afterwards also when the rename is refused (it shows the name it was given
         until it asks again). Any thread: it takes the manager's small lock only, never writerLock(), so a host
-        that calls it while holding a lock of its own cannot deadlock with an apply on the message thread. */
+        that calls it while holding a lock of its own cannot deadlock with an apply on the message thread. Programs
+        changed in other slots of the file show after the next refresh. */
     juce::String renameProgram (int index, const juce::String& name);
 
     /** Loads a program from in-memory values. slot < 0: the program belongs to no slot (detached). */
@@ -393,19 +494,21 @@ private:
         calls the sink's publishTable: nothing in here allocates, copies a string or can throw. */
     void commitTables (std::vector<TableUpdate>& updates) noexcept;
     juce::String partLabel (int tone) const;
-    /** True if the two tables are the same (identical lines, or the same canonical form). */
-    bool sameTable (const std::vector<std::string>& a, const std::vector<std::string>& b) const;
-    /** R36 (docs/ui/save-design.md): true when the current sound is not `stored` (a slot's program): a parameter a
-        program stores differs by more than 2^-16 of the larger magnitude of its range ends, or a table differs in
-        canonical form. False when it cannot be compared (a restored or stored table did not check out). Names, category
-        and author do not count. Call with `writer` held and `lock` not held (tables are parsed). Message thread. */
-    bool soundDiffersFrom (const Program& stored) const;
+    enum class SoundMatch { Same, Different, Unknown };
+    /** R36 (docs/ui/save-design.md): the current sound against `stored` (a slot's program), as sameProgramSound compares.
+        Unknown when it cannot be compared (a restored or stored table did not check out). Call with `writer` held and
+        `lock` not held (tables are parsed). Message thread. */
+    SoundMatch compareSoundWith (const Program& stored) const;
     /** Tells the host that state that is not a parameter changed (message thread only: a call from another thread is skipped). */
     void notifyNonParameterState();
     void resyncLastValues();
     void notifyHost();
     void broadcastIfMessageThread();
-    void setCurrent (int slot, const Meta& meta, bool nowModified, bool nowDetached);
+    /** `from`: the stored program it is a version of (R41), none for a program in no slot. */
+    void setCurrent (int slot, const Meta& meta, bool nowModified, bool nowDetached, std::optional<Program> from);
+    /** Under `lock`: the origin changes with the link, name or sound it belongs to. */
+    void setOrigin (std::optional<Program> from);
+    bool selectStep (int direction);
     void resolvePendingBank();
     /** selectProgram without R32's drop: the host's own apply on the message thread (requestProgram) and the callers
         that dropped already. */
@@ -432,20 +535,72 @@ private:
     static bool onMessageThread() noexcept { return juce::MessageManager::existsAndIsCurrentThread(); }
     /** The one place a user file is written (temporary file, then renamed over it). A symbolic link is written
         through, or refused with followSymlinks false (R37, resolveSaveTarget). */
-    juce::String writeFile (const juce::File& file, const std::string& text, bool followSymlinks = true) const;
+    juce::String writeFile (const juce::File& file, const std::string& text, bool followSymlinks = true, FileStamp* written = nullptr) const;
     /** writeFile for a bank file: also refused onto a link directly in the Banks folder, which no song can
         open (R37). Every write of a bank goes through here. */
-    juce::String writeBankFile (const juce::File& file, const std::string& text, bool followSymlinks = true) const;
+    juce::String writeBankFile (const juce::File& file, const std::string& text, bool followSymlinks = true, FileStamp* written = nullptr) const;
+    /** "" or why a bank is not written onto `file` because of a link there (R37 (b)). */
+    juce::String refusedLink (const juce::File& file, bool followSymlinks) const;
+    /** A bank file as it is now: read with the strict reader, filled up to bankSize() programs, its own name kept.
+        `stamp` is from before the read, so a change during it is seen by the next refresh. Any thread, no locks. */
+    struct FileBank
+    {
+        FileState state = FileState::Unreadable;
+        Bank bank;
+        juce::String error;    // "" for Ok
+        FileStamp stamp;
+        bool tryAgain = false; // could not be opened or read (not: read and refused): that can end without a new stamp
+    };
+    FileBank readBank (const juce::File& file, bool followSymlinks) const;
+    /** Whether `file` is the User bank's file: its path, or another way to the same file. Not through a link that
+        stands in its place (User is unreadable then, and the file behind it is not User). No locks held. */
+    bool isUserBankFile (const juce::File& file) const;
+    /** Under `lock`: whether User is the bank shown. */
+    bool userShownLocked() const { return status == BankStatus::User && shownBankFile == userBankFile(); }
+    /** Under `lock`: `b`, as the file with `stamp` holds it, is the User bank in memory. */
+    void holdUserBank (Bank b, const FileStamp& stamp);
+    /** Under `lock`: `b` is the bank shown, from `file`. (For User the caller also holds it, holdUserBank.) */
+    void showBankLocked (Bank b, const juce::File& file, bool foundByName, const FileStamp& stamp);
+    /** setBank for a bank whose file had `stamp` when it was read. `hold`: `b` is newer than the User bank held. */
+    void switchBank (Bank b, const juce::File& userFile, const FileStamp& stamp, bool hold);
+    struct Refreshed
+    {
+        FileState state = FileState::Absent; // what the read found (meaningful with `always`) ...
+        juce::String error;                  // ... and why it is Unreadable
+        bool userChanged = false, bankChanged = false, marked = false;
+        bool any() const noexcept { return userChanged || bankChanged || marked; }
+    };
+    /** R44 for one file: User's (`user`) or the bank file shown. `always`: read it also when its stamp is the same.
+        Tells nobody (tellRefreshed). Takes `lock` only, never while reading. Message thread. */
+    Refreshed refreshBank (const juce::File& file, bool user, bool always);
+    void tellRefreshed (const Refreshed& r);
+    /** One store of the current sound into one slot of a bank file (R43): the shared way of storeInBank,
+        storeInBankFile, storeInUser and replaceInUser. */
+    struct StoreRequest
+    {
+        juce::File file;        // juce::File(): the bank file shown
+        int slot = 0;
+        bool nextEmpty = false; // a new program: `slot`, or the next empty one
+        StoreOver over = StoreOver::Anything;
+        juce::String name;
+        std::optional<std::uint32_t> expectedEpoch;
+    };
+    /** `storedIn`: the slot used, set on success only. */
+    juce::String storeSlot (const StoreRequest& request, int& storedIn);
+    /** The first empty slot of `b` from `from` on, around its end; -1 if none. */
+    int nextEmptySlot (const Bank& b, int from) const;
     /** `text`: the file `b` is written as; `asRead`: what this instrument's reader makes of that text, i.e. what a
         reload of the file shows (the bank in memory after a store is always that, R2). Message if it would not read back. */
     juce::String bankAsWritten (const Bank& b, const juce::File& file, std::string& text, Bank& asRead) const;
     /** `b` (already written to `file`) becomes the bank shown, and the program is linked to `slot` (named as that
         slot), unmodified: all of it in one scope under `writer` and `lock`, and only if no state was restored since
-        `restoresSeen` (else nothing changes and the message says so). */
-    juce::String showUserBank (Bank&& b, const juce::File& file, int slot, std::uint32_t restoresSeen);
+        `restoresSeen` and, when given, the bank shown is still that of `generationSeen` (else nothing changes and the
+        message says so). `stamp`: the written file's. */
+    juce::String showStoredBank (Bank&& b, const juce::File& file, bool foundByName, const FileStamp& stamp, int slot, std::uint32_t restoresSeen,
+                                 std::optional<std::uint32_t> generationSeen = {});
     /** The message of a save whose file was written while a session was restored: nothing else changed. */
     static juce::String restoredMeanwhile (const juce::File& file);
-    /** "" unless `file` is the file of the user bank shown (also through a link or another spelling), else the
+    /** "" unless `file` is the file of the user bank shown or of User (also through a link or another spelling), else the
         refusal of a save that would replace that file whole: `what` names the save, `instead` what to do. Takes
         `lock` for the copy of the file and name only. */
     juce::String refusedOverShownBank (const juce::File& file, const juce::String& what, const juce::String& instead) const;
@@ -494,7 +649,7 @@ private:
     // Advanced wherever the current program is replaced (see programEpoch()): applyProgram, setBank, and the two
     // restore steps, so on any thread a host calls on; always under `writer`, so captureForSave compares it exactly.
     // restoreSessionInfo and setBank advance it as the last write of their single `lock` scope that replaces what
-    // readers see: both bank, status, userBankFile, bankReference, generation, index and detached (setBank: index and
+    // readers see: both bank, status, shownBankFile, bankReference, generation, index and detached (setBank: index and
     // detached only for a changed, linked sound); restoreSessionInfo also bankDisplayName, current, modified and
     // queuedProgram. applyHeld advances it first: it and every reader run on the message thread.
     // Read on the message thread. Never touched by the audio thread.
@@ -507,12 +662,32 @@ private:
     Locations locations;
     Bank bank;
     BankStatus status = BankStatus::Factory;
-    juce::File userBankFile;         // status User
-    bool bankFoundByName = false;    // userBankFile was found by a session's name: its link is not followed (R37)
+    juce::File shownBankFile;        // status User
+    FileStamp shownStamp;            // shownBankFile as `bank` was read from it or written to it
+    bool shownTryAgain = false;      // its last refresh could not read it
+    bool bankFoundByName = false;    // shownBankFile was found by a session's name or is User: its link is not followed (R37, R45)
     juce::String bankReference;  // status Pending / Missing: the file name the session named
     juce::String bankDisplayName; // status Pending / Missing: the bank's name as the session had it
     std::uint32_t generation = 0; // bumped by every bank change: a stale lookup result is dropped
     Meta current;
+    // R41: the stored program the current one was loaded from or last saved as; none in no slot and after a session
+    // restore that was not found equal to its slot. While the program is not modified its sound is the current sound,
+    // so the slot's changes can be judged without reading the parameters (refreshBank, renameSlot). The serial advances
+    // with every change of it or of the link: a comparison made outside `lock` counts only if it is the same after.
+    std::optional<Program> origin;
+    std::uint32_t originSerial = 0;
+    /** The User bank in memory. While User is shown, `bank` holds the same programs. */
+    struct UserBank
+    {
+        Bank bank;             // named kUserBankName; blank until the file is read
+        bool held = false;     // `bank` was read from the file or written to it
+        UserBankState state = UserBankState::Absent;
+        juce::String error;
+        FileStamp stamp;       // the file `bank` and `state` are from
+        bool tryAgain = false; // as FileBank::tryAgain
+        std::uint32_t generation = 0;
+    };
+    UserBank userBank;
 
     std::unique_ptr<TableSink> sink;
     std::vector<std::vector<std::string>> tables; // by tone (lock); empty vectors for an instrument without tables
