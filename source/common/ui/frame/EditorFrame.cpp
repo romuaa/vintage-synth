@@ -416,7 +416,7 @@ void EditorFrame::closeOutputPopover()
 void EditorFrame::openDialog (std::unique_ptr<juce::Component> d, juce::Component* returnFocusTo)
 {
     // Opened with a key, its first control gets the focus. Opened by a press, the window itself does: its first control is
-    // a radio button, which would use the space bar (ClickFocus.h). A window opened again after a failed save (R29) follows
+    // the name field, which would take the space bar and every other key from the host (ClickFocus.h). A window opened again after a failed save (R29) follows
     // the input that saved, the last one before it.
     closeDialog();
     closeOutputPopover();

@@ -172,8 +172,8 @@ public:
     juce::String getSearch() const { return search.getText(); }
     bool upperToneHeard() const noexcept { return upperHeard; }
     juce::String bankButtonText() const { return bank.getButtonText(); }
-    /** The bank menu's result: 1 Factory, 2 User (both always there, R38), 3 Open bank file... (5, the bank file shown, is
-        greyed). */
+    /** The bank menu's result: 1 Factory, 2 User (both always there, R38), 3 Open bank file..., 5 the bank file shown
+        (greyed, except while a User bank that cannot be read is looked at: then it leads back to its cells). */
     void chooseBank (int choice);
     /** Opens the bank menu (through the actions' menu runner). */
     void showBankMenu();

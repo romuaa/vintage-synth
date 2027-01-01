@@ -341,7 +341,7 @@ void answersAfterTheEditorIsGone()
     CHECK_FALSE (f.file().exists());
 }
 
-// ---- Defects found (each fails on 150c8ab) ----
+// ---- Defects the review found (each failed on 150c8ab; fixed since) ----
 
 /** R45, R29: the file is damaged between the window's opening and Save, before a poll has seen it. The store refuses and the
     window opens again with the question of before, which can never be answered. */
@@ -477,5 +477,164 @@ void bankFileDialogDuringARefresh()
     pending (out);
     INFO (f.heard.messages.joinIntoString (" | "));
     CHECK (out.existsAsFile());
+}
+
+// ---- Added with the fixes ----
+
+/** R45: "Keep both" is not offered when User became unreadable and nothing has looked at it since. */
+template <class RigT>
+void keepBothWhenNobodyLookedAtUser()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Ours", 0.5f));
+    REQUIRE (f.pm().loadBankFile (file).isEmpty());
+    ub::turnKnob (f.rig, 0.95f);
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Theirs", 0.12f));
+    REQUIRE (f.file().replaceWithText ("damaged"));
+    REQUIRE (f.pm().userBankState() != presets::UserBankState::Unreadable); // the manager does not know yet
+    f.pressSave();
+    auto& w = f.asked (m::SaveAsk::OtherVersion);
+    CHECK_FALSE (w.getKeepButton().isEnabled());
+    CHECK (w.getKeepButton().getButtonText() == juce::String (m::kKeepBothUnreadable));
+    CHECK_FALSE (w.canSave());
+}
+
+/** The bank file's entry, chosen while the Browser shows a User bank that cannot be read: its cells again, nothing loaded. */
+template <class RigT>
+void chooseTheBankFileAgain()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 0, ub::programNamed (f.schema(), "Theirs", 0.5f));
+    REQUIRE (f.pm().loadBankFile (file).isEmpty());
+    REQUIRE (f.file().replaceWithText ("damaged"));
+    f.rig.tick();
+    const auto entry = [&f] {
+        f.page().showBankMenu();
+        for (juce::PopupMenu::MenuItemIterator it (f.heard.menus.back()); it.next();)
+            if (it.getItem().itemID == 5)
+                return it.getItem().isEnabled;
+        return false;
+    };
+    CHECK_FALSE (entry()); // its cells are shown: nothing to go back to
+    f.page().chooseBank (2);
+    f.rig.tick();
+    REQUIRE (f.page().getGrid().numSlots() == 0);
+    const auto epoch = f.pm().programEpoch();
+    REQUIRE (entry());
+    f.heard.menuCallbacks.back() (5);
+    f.rig.tick();
+    CHECK_FALSE (f.page().isUserUnreadable());
+    CHECK (f.page().bankButtonText() == f.pm().bankName());
+    CHECK (f.page().getGrid().numSlots() == 64);
+    CHECK (f.cellTitle (0) == "Programs, selected A1 Theirs");
+    CHECK (f.pm().programEpoch() == epoch);
+    CHECK_FALSE (entry());
+}
+
+/** The slot menu of "Save this program into a bank file...": an empty slot reads "(empty)" (R39) and is written only while it
+    is empty (R43); a refusal says that the bank file changed. */
+template <class RigT>
+void emptySlotOfABankFile()
+{
+    Flow<RigT> f;
+    const auto file = ub::bankFileNamed (f.rig, "Live");
+    ub::writeSlot (f.schema(), file, 2, ub::programNamed (f.schema(), "Lead", 0.2f));
+    ub::turnKnob (f.rig, 0.95f);
+    const auto name = f.pm().currentName();
+    f.heard.answer = file;
+    f.bar().getActions().handleMoreChoice (PresetActions::kIntoBankFile);
+    REQUIRE (f.heard.menus.size() == 1);
+    const auto items = itemTexts (f.heard.menus[0]);
+    REQUIRE (items.size() == 65); // the header first
+    CHECK (items[2] == "A2  (empty)");
+    CHECK (items[3] == "A3  Lead");
+    CHECK (items[64] == f.pm().positionName (63) + "  (empty)");
+    SECTION ("still empty")
+    {
+        f.heard.menuCallbacks[0] (1 + 1);
+        const auto b = ub::bankIn (f.schema(), file);
+        CHECK (b.programs[1].meta.name == name);
+        CHECK (b.programs[2].meta.name == "Lead");
+    }
+    SECTION ("taken meanwhile")
+    {
+        ub::writeSlot (f.schema(), file, 1, ub::programNamed (f.schema(), "Theirs", 0.7f));
+        const auto bytes = ub::bytesOf (file);
+        f.heard.menuCallbacks[0] (1 + 1);
+        CHECK (ub::bytesOf (file) == bytes);
+        CHECK (f.heard.messages == juce::StringArray { m::kBankFileChanged });
+        CHECK (f.heard.errors.isEmpty());
+        CHECK (f.pm().isFactoryBank());
+    }
+    SECTION ("the program named is still there: replaced")
+    {
+        f.heard.menuCallbacks[0] (2 + 1);
+        CHECK (ub::bankIn (f.schema(), file).programs[2].meta.name == name);
+    }
+}
+
+/** The bank saved as a bank file is the one the menu named, as it is when the file is written (R15, R44). */
+template <class RigT>
+void bankFileOfTheBankNamed()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    std::function<void (const juce::File&)> pending;
+    f.bar().getActions().setFileSource ([&pending] (const PresetActions::FileRequest&, std::function<void (const juce::File&)> done) { pending = std::move (done); });
+    f.bar().getMoreButton().onClick();
+    REQUIRE (f.heard.menuCallbacks.size() == 1);
+    ub::writeSlot (f.schema(), f.file(), 1, ub::programNamed (f.schema(), "Second", 0.12f));
+    f.pollFor (16); // while the menu is open
+    f.heard.menuCallbacks[0] (PresetActions::kSaveBank);
+    REQUIRE (pending != nullptr);
+    const auto out = ub::bankFileNamed (f.rig, "Road Set");
+    SECTION ("stored into again, not seen by the editor")
+    {
+        ub::writeSlot (f.schema(), f.file(), 2, ub::programNamed (f.schema(), "Third", 0.5f));
+        pending (out);
+        REQUIRE (out.existsAsFile());
+        const auto b = ub::bankIn (f.schema(), out);
+        CHECK (b.programs[0].meta.name == "Ours");
+        CHECK (b.programs[1].meta.name == "Second");
+        CHECK (b.programs[2].meta.name == "Third");
+    }
+    SECTION ("another bank is shown by then")
+    {
+        f.pm().showFactoryBankFirstProgram();
+        pending (out);
+        CHECK_FALSE (out.exists());
+        CHECK (f.heard.messages == juce::StringArray { m::kBankChanged });
+    }
+    SECTION ("User's own file chosen: refused")
+    {
+        const auto bytes = ub::bytesOf (f.file());
+        pending (f.file());
+        CHECK (ub::bytesOf (f.file()) == bytes);
+        CHECK (f.heard.errors.size() == 1);
+    }
+}
+
+/** After a refused "Replace" the slot holds the program's own version again: the line names it, and "Replace" stores there. */
+template <class RigT>
+void replaceTheOwnVersionAfterARefusal()
+{
+    Flow<RigT> f;
+    f.saveNew ("Ours", 0.31f);
+    const auto own = ub::bankIn (f.schema(), f.file()).programs[0];
+    ub::turnKnob (f.rig, 0.66f);
+    const auto edited = ub::soundOf (f.rig);
+    ub::writeSlot (f.schema(), f.file(), 0, ub::programNamed (f.schema(), "Theirs", 0.12f));
+    f.pressSave();
+    f.asked (m::SaveAsk::OtherVersion).chooseReplace (true);
+    ub::writeSlot (f.schema(), f.file(), 0, own);
+    f.window()->commit();
+    auto& w = f.asked (m::SaveAsk::OtherVersion);
+    CHECK (w.targetText() == "User A1 holds \"Ours\" now.");
+    w.chooseReplace (true);
+    w.commit();
+    CHECK (f.window() == nullptr);
+    CHECK (ub::sameSound (f.schema(), ub::bankIn (f.schema(), f.file()).programs[0].values, edited));
 }
 } // namespace vs::tsupport::userreview

@@ -685,9 +685,10 @@ TEST_CASE ("More... menu: the three groups, the same in the top bar and the Brow
     click();
     CHECK (itemsOf (said.menus[2]) == expected ("My Bank"));
     // Another bank was shown while the menu was open: its "Save "My Bank" ..." saves nothing under that name.
+    const auto named = rig.pm().bankFile();
     rig.pm().setBank ({}, juce::File());
     said.clear();
-    actions.handleMoreChoice (A::kSaveBank, rig.pm().bankGeneration() - 1);
+    actions.handleMoreChoice (A::kSaveBank, named);
     CHECK (said.requests.empty());
     CHECK (said.messages == juce::StringArray { m::kBankChanged });
 }
@@ -1271,8 +1272,7 @@ TEST_CASE ("B-20: a new bank over your bank's own file is not confirmed as leavi
     const auto before = readBankFile (pm, file);
     const auto program = snapshotOf (rig);
     const juce::String refusal = "\"mine.vsbank\" is the file of your bank \"My Bank\", which is shown: a new bank file would replace "
-                                 "all its programs. Choose another name, or use \"Save as...\" and \"Into your bank\" to store this "
-                                 "program in a slot.";
+                                 "all its programs. Choose another name, or use \"Save\" to store this program in a slot.";
 
     const auto nothingChanged = [&]
     {
@@ -1391,11 +1391,21 @@ TEST_CASE ("Saving review: events while a file dialog is open (session restore, 
         actions.saveIntoNewBank ({});
         pm.setBank ({}, juce::File());
     }
-    SECTION ("a copy, and the same bank stored into meanwhile")
+    SECTION ("a copy, and another bank shown meanwhile")
+    {
+        actions.saveBankCopy();
+        pm.setBank ({}, juce::File());
+        expected = m::kBankChanged;
+    }
+    SECTION ("a copy, and the same bank stored into meanwhile: the copy is the bank as it is when it is written")
     {
         actions.saveBankCopy();
         REQUIRE (pm.storeInBank (9, "Later").isEmpty());
-        expected = m::kBankChanged;
+        answer (file);
+        REQUIRE (file.existsAsFile());
+        CHECK (readBankFile (pm, file).programs[9].meta.name == "Later");
+        CHECK (said.errors.isEmpty());
+        return;
     }
     SECTION ("an edit counts as the same program: the sound as it is when the file is written")
     {

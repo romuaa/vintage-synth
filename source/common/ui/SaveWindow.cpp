@@ -423,13 +423,14 @@ void SaveWindow::refresh()
     else if (asked.ask == m::SaveAsk::OtherVersion)
     {
         const auto held = asked.held.has_value() ? asked.held->meta.name.toStdString() : std::string();
-        line = fittedLine ([&] (size_t limit) { return m::holdsAnother (asked.place, held, programNow.programName, limit); }, kInnerW, fonts.text);
+        const auto own = asked.ownVersion ? std::string() : programNow.programName; // its own version is not "another version"
+        line = fittedLine ([&] (size_t limit) { return m::holdsAnother (asked.place, held, own, limit); }, kInnerW, fonts.text);
         const auto keepText = ! canKeepBoth() ? std::string (m::kKeepBothUnreadable) : free < 0 ? std::string (m::kKeepBothFull) : m::keepBoth (freePosition);
         keepRadio->setButtonText (utf8 (keepText));
         keepRadio->setEnabled (canKeepBoth());
         replaceRadio->setButtonText (fittedLine ([&] (size_t limit) { return m::replaceTheOne (asked.place, limit); }, kInnerW - 30, fonts.textBold));
         // A screen reader hears the names whole, also where the line shortens them.
-        choiceGroup->setTitle (utf8 (m::holdsAnother (asked.place, held, programNow.programName, kWholeName)));
+        choiceGroup->setTitle (utf8 (m::holdsAnother (asked.place, held, own, kWholeName)));
         keepRadio->setTitle (utf8 (keepText));
         replaceRadio->setTitle (utf8 (m::replaceTheOne (asked.place, kWholeName)));
         keepRadio->setToggleState (! replaceChosen && canKeepBoth(), juce::dontSendNotification);

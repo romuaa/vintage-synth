@@ -184,8 +184,8 @@ bool PresetActions::programReplaced (const SaveGuard& guard)
 
 bool PresetActions::bankReplaced (const SaveGuard& guard)
 {
-    if (! guard.bankGeneration.has_value() || *guard.bankGeneration == presets.bankGeneration())
-        return false;
+    if (! guard.bank.has_value() || *guard.bank == presets.bankFile())
+        return false; // the same bank, also when its programs were refreshed or stored into since (R44)
     tell (m::kBankChanged, m::MessageKind::NotSaved); // nothing is written
     return true;
 }
@@ -460,8 +460,9 @@ PresetActions::SaveQuestion PresetActions::newProgramQuestion() const
     return q;
 }
 
-PresetActions::SaveQuestion PresetActions::questionAbout (const PresetManager::SaveInPlace& found) const
+PresetActions::SaveQuestion PresetActions::questionAbout (const PresetManager::SaveInPlace& found)
 {
+    presets.refreshUserBank(); // R44, R45: "Keep both" is offered only when User can be read now
     SaveQuestion q;
     q.slot = found.slot;
     q.place = placeOf (found.slot);
@@ -474,6 +475,7 @@ PresetActions::SaveQuestion PresetActions::questionAbout (const PresetManager::S
     }
     q.ask = m::SaveAsk::OtherVersion;
     q.held = found.heldProgram;
+    q.ownVersion = found.answer == PresetManager::SaveInPlace::Answer::Writes;
     return q;
 }
 
@@ -565,11 +567,12 @@ void PresetActions::saveFromWindow (const SaveChoices& c)
     const bool fromFactory = presets.isFactoryBank() && ! presets.isDetached();
 
     int slot = -1;
+    bool replaced = false; // false: the slot was empty by then
     juce::String error;
     if (replacesOther)
-        error = presets.storeInBank (slot = q.slot, c.name, c.epoch, StoreOver::Shown, *over);
+        error = presets.storeInBank (slot = q.slot, c.name, c.epoch, StoreOver::Shown, *over, &replaced);
     else if (replacesChosen)
-        error = presets.replaceInUser (slot = c.chosen, *over, c.name, c.epoch);
+        error = presets.replaceInUser (slot = c.chosen, *over, c.name, c.epoch, &replaced);
     else
         error = presets.storeInUser (slot, c.name, c.epoch); // the first empty slot of the file as it is now (R43)
 
@@ -592,6 +595,16 @@ void PresetActions::saveFromWindow (const SaveChoices& c)
     }
     if (error.isNotEmpty())
     {
+        if ((! replacesOther || q.place.user) && presets.userBankState() == UserBankState::Unreadable)
+            guard.onFailed = [weak = juce::WeakReference<PresetActions> (this), c] { // R45: the question of before cannot be answered any more
+                if (weak == nullptr)
+                    return;
+                auto again = c;
+                again.replace = false;
+                again.chosen = -1;
+                again.question = weak->questionForNewProgram();
+                weak->reopenSaveWindow (std::move (again));
+            };
         failed (guard, error);
         return;
     }
@@ -600,7 +613,9 @@ void PresetActions::saveFromWindow (const SaveChoices& c)
     const auto place = placeOf (slot);
     stored (fitted (
         [&] (size_t limit, bool) {
-            return over != nullptr ? m::savedReplacing (name, place, str (over->meta.name), limit) : m::savedIntoUser (name, place.position, fromFactory, limit);
+            if (replaced)
+                return m::savedReplacing (name, place, str (over->meta.name), limit);
+            return place.user ? m::savedIntoUser (name, place.position, fromFactory, limit) : m::savedInPlace (name, place, limit);
         },
         m::MessageKind::Saved));
 }
@@ -650,7 +665,7 @@ juce::String PresetActions::bankFileWarning (const juce::File& file) const
     return {};
 }
 
-juce::StringArray PresetActions::bankFileNames (const juce::File& file, juce::String& error) const
+std::vector<Program> PresetActions::bankFilePrograms (const juce::File& file, juce::String& error) const
 {
     const auto& schema = presets.getSchema();
     std::string data;
@@ -663,10 +678,8 @@ juce::StringArray PresetActions::bankFileNames (const juce::File& file, juce::St
         error = file.getFileName() + ": " + parsed.error;
         return {};
     }
-    juce::StringArray names;
-    for (int s = 0; s < presets.bankSize(); ++s)
-        names.add (static_cast<size_t> (s) < parsed.value.programs.size() ? parsed.value.programs[static_cast<size_t> (s)].meta.name : juce::String ("Init"));
-    return names;
+    parsed.value.programs.resize (static_cast<size_t> (presets.bankSize()), makeInitProgram (schema));
+    return std::move (parsed.value.programs);
 }
 
 void PresetActions::saveIntoBankFile (const juce::String& name, const SaveGuard& asked)
@@ -688,7 +701,7 @@ void PresetActions::saveIntoBankFile (const juce::String& name, const SaveGuard&
 void PresetActions::showBankFileSlots (const juce::File& file, const juce::String& name, const SaveGuard& guard)
 {
     juce::String error;
-    const auto names = bankFileNames (file, error);
+    const auto shown = std::make_shared<const std::vector<Program>> (bankFilePrograms (file, error));
     if (error.isNotEmpty())
     {
         failed (guard, error); // not a bank of this instrument: nothing changes (R17)
@@ -696,16 +709,19 @@ void PresetActions::showBankFileSlots (const juce::File& file, const juce::Strin
     }
     juce::PopupMenu menu;
     menu.addSectionHeader (text (m::slotMenuHeader (str (name))));
-    for (int s = 0; s < names.size(); ++s)
-        menu.addItem (s + 1, presets.positionName (s) + "  " + names[s]);
+    for (int s = 0; s < static_cast<int> (shown->size()); ++s)
+    {
+        const auto& program = (*shown)[static_cast<size_t> (s)];
+        menu.addItem (s + 1, presets.positionName (s) + "  " + (isEmptyProgram (presets.getSchema(), program) ? juce::String (m::kEmptySlot) : program.meta.name));
+    }
     auto& anchor = lastOpener != nullptr ? *lastOpener.getComponent() : menuAnchor;
-    runMenu (std::move (menu), anchor, [weak = juce::WeakReference<PresetActions> (this), file, names, name, guard] (int choice) {
-        handleBankFileSlotResult (weak, file, choice, names, name, guard);
+    runMenu (std::move (menu), anchor, [weak = juce::WeakReference<PresetActions> (this), file, shown, name, guard] (int choice) {
+        handleBankFileSlotResult (weak, file, choice, shown, name, guard);
     });
 }
 
 void PresetActions::handleBankFileSlotResult (juce::WeakReference<PresetActions> actions, const juce::File& file, int choice,
-                                              const juce::StringArray& shownNames, const juce::String& name, const SaveGuard& guard)
+                                              const std::shared_ptr<const std::vector<Program>>& shown, const juce::String& name, const SaveGuard& guard)
 {
     if (choice <= 0 || actions == nullptr)
         return;
@@ -713,22 +729,16 @@ void PresetActions::handleBankFileSlotResult (juce::WeakReference<PresetActions>
     if (self.programReplaced (guard))
         return;
     const int slot = choice - 1;
-    if (slot >= self.presets.bankSize() || slot >= shownNames.size())
+    if (shown == nullptr || slot >= static_cast<int> (shown->size()))
         return;
-    // The menu named the program it replaces (R14): if the file holds another one there by now, nothing is written.
-    juce::String error;
-    const auto now = self.bankFileNames (file, error);
-    if (error.isNotEmpty())
-    {
-        self.failed (guard, error);
-        return;
-    }
-    if (slot >= now.size() || now[slot] != shownNames[slot])
+    // The menu named the program it replaces (R14, R41): if the file holds another one or another version there by now,
+    // nothing is written. The store compares, on the file it is about to write.
+    const auto error = self.presets.storeInBankFile (file, slot, name, guard.epoch, StoreOver::Shown, (*shown)[static_cast<size_t> (slot)]);
+    if (error == kSlotHoldsAnother)
     {
         self.tell (m::kBankFileChanged, m::MessageKind::NotSaved); // the menu's slot is stale: nothing is written, the window does not open again
         return;
     }
-    error = self.presets.storeInBankFile (file, slot, name, guard.epoch);
     if (error.isNotEmpty())
     {
         self.failed (guard, error);
@@ -784,12 +794,12 @@ void PresetActions::saveToneFile (int part, const juce::String& suggested, const
         guard);
 }
 
-void PresetActions::saveBankCopy (std::optional<std::uint32_t> generation)
+void PresetActions::saveBankCopy (std::optional<juce::File> named)
 {
     auto& pm = presets;
     const auto banks = pm.getLocations().banks();
     SaveGuard guard; // the stored programs of the bank shown, so the bank is guarded and not the program
-    guard.bankGeneration = generation.has_value() ? generation : pm.bankGeneration(); // first: the name below is that bank's
+    guard.bank = named.has_value() ? named : pm.bankFile(); // first: the name below is that bank's
     if (bankReplaced (guard))
         return; // another bank is shown than the one the menu named
     const auto bank = pm.gridBankName(); // R28: "Factory" while the session's bank is pending or missing
@@ -848,9 +858,9 @@ void PresetActions::showMoreMenu (juce::Component& target)
 {
     presets.refreshUserBank(); // R44
     lastOpener = &target; // where the slot menu of a bank file opens
-    const auto generation = presets.bankGeneration(); // first: the menu names that bank
-    runMenu (moreMenu(), target, [weak = juce::WeakReference<PresetActions> (this), generation] (int choice) {
-        handleMoreMenuResult (weak, choice, generation);
+    const auto named = presets.bankFile(); // first: the menu names that bank
+    runMenu (moreMenu(), target, [weak = juce::WeakReference<PresetActions> (this), named] (int choice) {
+        handleMoreMenuResult (weak, choice, named);
     });
 }
 
@@ -875,13 +885,13 @@ bool PresetActions::bankChangedSince (std::optional<std::uint32_t> generation, c
     return true;
 }
 
-void PresetActions::handleMoreMenuResult (juce::WeakReference<PresetActions> actions, int choice, std::optional<std::uint32_t> generation)
+void PresetActions::handleMoreMenuResult (juce::WeakReference<PresetActions> actions, int choice, std::optional<juce::File> bank)
 {
     // JUCE calls a menu's callback with 0 when it is dismissed, also when the owner (with its editor) was
     // deleted while the menu was open: nothing of it may be touched then.
     if (choice == 0 || actions == nullptr)
         return;
-    actions->handleMoreChoice (choice, generation);
+    actions->handleMoreChoice (choice, std::move (bank));
 }
 
 bool PresetActions::saveToFile (int choice, const juce::String& name, const SaveGuard& guard)
@@ -898,7 +908,7 @@ bool PresetActions::saveToFile (int choice, const juce::String& name, const Save
     return true;
 }
 
-void PresetActions::handleMoreChoice (int choice, std::optional<std::uint32_t> generation)
+void PresetActions::handleMoreChoice (int choice, std::optional<juce::File> bank)
 {
     if (saveToFile (choice, {}, {}))
         return;
@@ -907,7 +917,7 @@ void PresetActions::handleMoreChoice (int choice, std::optional<std::uint32_t> g
     else if (choice == kOpenBank)
         loadBankFile();
     else if (choice == kSaveBank)
-        saveBankCopy (generation);
+        saveBankCopy (std::move (bank));
     else if (choice == kIntoBankFile)
         saveIntoBankFile ({});
     else if (choice == kIntoNewBank)
@@ -955,8 +965,11 @@ std::string bankUnavailableText (const PresetManager& presets)
                 return ui::model::kUserUnreadableShort; // R45: it is there, but cannot be read
             return ("bank not found: " + presets.bankName()).toStdString();
         case BankStatus::Pending: return (presets.bankName() + " (loading)").toStdString();
-        case BankStatus::Factory:
-        case BankStatus::User: break;
+        case BankStatus::User:
+            if (presets.isUserBankShown() && presets.userBankState() == UserBankState::Unreadable)
+                return ui::model::kUserUnreadableShort; // R45
+            break;
+        case BankStatus::Factory: break;
     }
     return {};
 }

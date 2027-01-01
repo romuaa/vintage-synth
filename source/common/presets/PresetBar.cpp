@@ -104,14 +104,8 @@ PresetBar::~PresetBar()
 
 juce::String PresetBar::bankText() const
 {
-    switch (presets.bankStatus())
-    {
-        case BankStatus::Missing: return bankUnavailableText (presets);
-        case BankStatus::Pending: return presets.bankName() + " (loading)";
-        case BankStatus::Factory:
-        case BankStatus::User: break;
-    }
-    return presets.bankName();
+    const auto unavailable = bankUnavailableText (presets);
+    return unavailable.empty() ? presets.bankName() : juce::String::fromUTF8 (unavailable.c_str());
 }
 
 juce::String PresetBar::positionText() const

@@ -1376,7 +1376,7 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
         return "No such slot.";
     // Before the capture: a session restored after this check is then another program than expected, and refused.
     if (auto e = refusedOverShownBank (file, "a new bank file",
-                                       "Choose another name, or use \"Save as...\" and \"Into your bank\" to store this program in a slot.");
+                                       "Choose another name, or use \"Save\" to store this program in a slot.");
         e.isNotEmpty())
         return e;
     auto [p, seen, refused] = captureForSave (expectedEpoch); // see restores
@@ -1396,7 +1396,7 @@ juce::String PresetManager::createBankFile (const juce::File& file, const juce::
     return showStoredBank (std::move (asRead), file, false, stamp, slot, seen);
 }
 
-juce::String PresetManager::storeSlot (const StoreRequest& request, int& storedIn)
+juce::String PresetManager::storeSlot (const StoreRequest& request, int& storedIn, bool* replaced)
 {
     jassert (onMessageThread());
     auto [p, seen, refused] = captureForSave (request.expectedEpoch); // see restores; no file I/O under `writer`
@@ -1462,7 +1462,8 @@ juce::String PresetManager::storeSlot (const StoreRequest& request, int& storedI
         return kUserBankFull;
     }
     auto& target = updated.programs[static_cast<size_t> (slot)];
-    if (request.over != StoreOver::Anything && ! isEmptyProgram (schema, target))
+    const bool wasEmpty = isEmptyProgram (schema, target);
+    if (request.over != StoreOver::Anything && ! wasEmpty)
     {
         // Shown: what the caller's question named, never the bank in memory, which a refresh may have changed since.
         const auto& allowed = request.over == StoreOver::OwnVersion ? own : request.shown;
@@ -1483,26 +1484,29 @@ juce::String PresetManager::storeSlot (const StoreRequest& request, int& storedI
     if (auto e = showStoredBank (std::move (asRead), file, ! follow, stamp, slot, seen, gen); e.isNotEmpty())
         return e;
     storedIn = slot;
+    if (replaced != nullptr)
+        *replaced = ! wasEmpty;
     return {};
 }
 
-juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
+juce::String PresetManager::storeInBankFile (const juce::File& file, int slot, const juce::String& name, std::optional<std::uint32_t> expectedEpoch,
+                                             StoreOver over, const std::optional<Program>& shown)
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
     if (file == juce::File())
         return "No file was given.";
     int storedIn = -1;
-    return storeSlot ({ file, slot, false, StoreOver::Anything, name, expectedEpoch, {} }, storedIn);
+    return storeSlot ({ file, slot, false, over, name, expectedEpoch, shown }, storedIn);
 }
 
 juce::String PresetManager::storeInBank (int i, const juce::String& name, std::optional<std::uint32_t> expectedEpoch, StoreOver over,
-                                         const std::optional<Program>& shown)
+                                         const std::optional<Program>& shown, bool* replaced)
 {
     if (i < 0 || i >= bankSize())
         return "No such slot.";
     int storedIn = -1;
-    return storeSlot ({ juce::File(), i, false, over, name, expectedEpoch, shown }, storedIn);
+    return storeSlot ({ juce::File(), i, false, over, name, expectedEpoch, shown }, storedIn, replaced);
 }
 
 juce::String PresetManager::storeInUser (int& slot, const juce::String& name, std::optional<std::uint32_t> expectedEpoch)
@@ -1513,12 +1517,12 @@ juce::String PresetManager::storeInUser (int& slot, const juce::String& name, st
 }
 
 juce::String PresetManager::replaceInUser (int slot, const std::optional<Program>& shown, const juce::String& name,
-                                           std::optional<std::uint32_t> expectedEpoch)
+                                           std::optional<std::uint32_t> expectedEpoch, bool* replaced)
 {
     if (slot < 0 || slot >= bankSize())
         return "No such slot.";
     int storedIn = -1;
-    return storeSlot ({ userBankFile(), slot, false, StoreOver::Shown, name, expectedEpoch, shown }, storedIn);
+    return storeSlot ({ userBankFile(), slot, false, StoreOver::Shown, name, expectedEpoch, shown }, storedIn, replaced);
 }
 
 juce::String PresetManager::renameProgram (int i, const juce::String& name)
